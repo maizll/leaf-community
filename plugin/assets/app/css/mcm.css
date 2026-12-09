@@ -1,0 +1,355 @@
+/* ============================================================
+   落叶社区 移动端 SPA 样式 v1.1 —— 全部类名 mcm- 前缀
+   按真实 App 截图校准：尺寸/配色/徽章/底部栏/气泡
+   ============================================================ */
+.mcm-body { margin: 0; padding: 0; background: #fff; font-family: -apple-system, "PingFang SC", "Helvetica Neue", Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+/* hidden 属性优先级保障：防止组件 display 规则覆盖 [hidden]，导致元素叠放/点击错乱 */
+.mcm-app [hidden], .mcm-app .hidden-fallback { display: none !important; }
+.mcm-app { max-width: 480px; margin: 0 auto; height: 100vh; height: 100dvh; display: flex; flex-direction: column; position: relative; background: #fff; box-sizing: border-box; }
+.mcm-app * { box-sizing: border-box; }
+.mcm-svg { width: 22px; height: 22px; display: block; }
+button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font-family: inherit; }
+
+/* ---------- 顶部栏 ---------- */
+.mcm-header { height: 54px; flex: none; display: flex; align-items: center; background: #fff; position: relative; z-index: 20; }
+.mcm-header-page { width: 100%; height: 100%; display: flex; align-items: center; padding: 0 14px; gap: 8px; }
+.mcm-icon-btn { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; color: #222; flex: none; }
+.mcm-icon-btn .mcm-svg { width: 24px; height: 24px; }
+.mcm-hamburger { width: 20px; height: 2.2px; background: #222; border-radius: 2px; position: relative; display: block; }
+.mcm-hamburger::before, .mcm-hamburger::after { content: ""; position: absolute; left: 0; width: 20px; height: 2.2px; background: #222; border-radius: 2px; }
+.mcm-hamburger::before { top: -6px; } .mcm-hamburger::after { top: 6px; }
+.mcm-header-title { font-size: 20px; font-weight: 700; color: #111; margin: 0; flex: 1; }
+
+/* 横向标签栏：选中黑色加大加粗 + 红色圆角短下划线 */
+.mcm-tabnav { flex: 1; display: flex; align-items: center; gap: 24px; overflow-x: auto; scrollbar-width: none; }
+.mcm-tabnav::-webkit-scrollbar { display: none; }
+.mcm-tabnav-item { position: relative; font-size: 16px; color: #8e8e93; padding: 16px 0 12px; white-space: nowrap; flex: none; line-height: 1; }
+.mcm-tabnav-item.active { color: #111; font-size: 18px; font-weight: 700; }
+.mcm-tabnav-item.active::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); bottom: 5px; width: 28px; height: 4px; border-radius: 4px; background: #fb2c53; }
+
+/* ---------- 内容区 ---------- */
+.mcm-content { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; position: relative; background: #fff; overscroll-behavior-y: contain; }
+.mcm-page { padding-bottom: 8px; }
+
+/* 下拉刷新 */
+.mcm-pull-refresh { position: absolute; top: -46px; left: 0; width: 100%; height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; color: #999; background: #fff; transition: top .25s; z-index: 5; }
+.mcm-pull-refresh.mcm-refreshing { top: 0; }
+.mcm-spinner { width: 18px; height: 18px; border: 2px solid #eee; border-top-color: #fb2c53; border-radius: 50%; animation: mcm-spin .7s linear infinite; flex: none; }
+@keyframes mcm-spin { to { transform: rotate(360deg); } }
+
+/* 加载状态 */
+.mcm-load-state { text-align: center; padding: 18px 0 24px; font-size: 14px; color: #b0b0b5; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.mcm-retry-btn { border: 1.5px solid #fb2c53; color: #fb2c53; background: #fff; border-radius: 22px; padding: 9px 34px; font-size: 16px; }
+.mcm-empty { padding: 60px 20px; text-align: center; color: #bbb; font-size: 14px; }
+.mcm-empty .mcm-empty-icon { font-size: 40px; margin-bottom: 10px; }
+
+/* ---------- 双列瀑布流（白底无边框：圆角大图 + 大字标题） ---------- */
+.mcm-waterfall { display: flex; gap: 12px; padding: 10px 14px; align-items: flex-start; }
+.mcm-waterfall-col { flex: 1; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.mcm-card { background: #fff; border-radius: 12px; overflow: visible; }
+.mcm-card-cover { width: 100%; display: block; background: #f2f3f5; min-height: 100px; border-radius: 10px; }
+.mcm-card-cover.mcm-cover-fail { min-height: 120px; background: #f2f3f5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Ctext x='30' y='36' font-size='28' text-anchor='middle'%3E🍂%3C/text%3E%3C/svg%3E") center no-repeat; }
+.mcm-card-body { padding: 9px 2px 0; }
+.mcm-card-title { font-size: 16px; font-weight: 600; color: #222; line-height: 1.35; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mcm-card-desc { font-size: 14px; color: #9a9aa0; line-height: 1.4; margin: 5px 0 0; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.mcm-card-foot { display: flex; align-items: center; margin-top: 10px; }
+.mcm-card-avatar { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; flex: none; background: #eee; }
+.mcm-card-user { font-size: 13px; color: #9a9aa0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.mcm-card-like { display: flex; align-items: center; gap: 4px; flex: none; color: #b9b9bf; font-size: 13px; margin-left: auto; }
+.mcm-card-like .mcm-heart { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.mcm-card-like.liked { color: #fb2c53; }
+.mcm-card-like.liked .mcm-heart { fill: #fb2c53; stroke: #fb2c53; }
+
+/* ---------- 徽章：LV 橙色描边胶囊 / V钻 / 审 / 官方 ---------- */
+.mcm-lv { display: inline-block; font-size: 11px; line-height: 1; padding: 3px 8px; border-radius: 999px; border: 1.5px solid #ffb054; color: #ff9c2e; background: #fff; font-weight: 700; flex: none; letter-spacing: .2px; }
+.mcm-badge-v { width: 17px; height: 17px; background: #e8342a; border-radius: 4px; transform: rotate(45deg); display: inline-flex; align-items: center; justify-content: center; flex: none; margin: 0 3px; }
+.mcm-badge-v i { transform: rotate(-45deg); font-style: normal; color: #fff; font-size: 10px; font-weight: 800; }
+.mcm-badge-audit { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #4a90ff; color: #3a7dff; font-size: 10px; display: inline-flex; align-items: center; justify-content: center; flex: none; font-weight: 600; margin-right: 3px; position: relative; }
+.mcm-badge-audit::after { content: ""; position: absolute; right: -1px; bottom: -1px; width: 6px; height: 6px; border-radius: 50%; background: #ffd83d; }
+.mcm-badge-official { display: inline-block; font-size: 12px; line-height: 1; padding: 4px 8px; border-radius: 7px; color: #fff; background: #3d7eff; font-weight: 600; flex: none; }
+
+/* ---------- 圈子页 ---------- */
+.mcm-banner { margin: 12px 14px 0; border-radius: 16px; overflow: hidden; position: relative; }
+.mcm-banner-track { display: flex; transition: transform .3s ease; }
+.mcm-banner-item { min-width: 100%; position: relative; }
+.mcm-banner-img { width: 100%; height: 168px; object-fit: cover; display: block; }
+.mcm-banner-strip { position: absolute; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); padding: 13px 16px; }
+.mcm-banner-text { color: #fff; font-size: 17px; font-weight: 700; }
+.mcm-banner-dots { position: absolute; left: 50%; transform: translateX(-50%); bottom: 52px; display: flex; gap: 6px; align-items: center; }
+.mcm-banner-dot { width: 7px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.55); }
+.mcm-banner-dot.active { background: #fff; width: 8px; height: 8px; }
+.mcm-section-title { display: flex; align-items: center; font-size: 19px; font-weight: 800; color: #111; margin: 20px 16px 14px; }
+.mcm-section-title::before { content: ""; width: 5px; height: 20px; border-radius: 3px; background: #fb2c53; margin-right: 10px; }
+.mcm-circle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 14px; }
+.mcm-circle-card { background: #f6f7f9; border-radius: 18px; padding: 16px 14px; display: flex; align-items: center; gap: 12px; min-width: 0; overflow: hidden; }
+.mcm-circle-card > span:last-child { min-width: 0; flex: 1; }
+.mcm-circle-icon { width: 56px; height: 56px; border-radius: 15px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 28px; line-height: 1; }
+.mcm-circle-name { font-size: 17px; font-weight: 700; color: #222; display: block; }
+.mcm-circle-desc { font-size: 12.5px; color: #9a9aa0; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+
+/* ---------- 板块详情 ---------- */
+.mcm-board-hero { position: relative; color: #fff; }
+.mcm-board-bg { width: 100%; height: 150px; object-fit: cover; display: block; }
+.mcm-board-hero-mask { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.15), rgba(0,0,0,.55)); }
+.mcm-board-info { position: absolute; left: 16px; bottom: 12px; right: 16px; display: flex; align-items: flex-end; gap: 10px; }
+.mcm-board-icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 28px; background: rgba(255,255,255,.25); flex: none; border: 1px solid rgba(255,255,255,.4); }
+.mcm-board-name { font-size: 18px; font-weight: 700; }
+.mcm-board-desc { font-size: 12px; opacity: .85; margin-top: 2px; }
+.mcm-board-bar { display: flex; align-items: center; padding: 12px 16px; gap: 10px; }
+.mcm-board-count { font-size: 13px; color: #999; flex: 1; }
+.mcm-signin-btn { border: 0; background: #fb2c53; color: #fff; font-size: 14px; padding: 8px 20px; border-radius: 18px; }
+.mcm-signin-btn.done { background: #eee; color: #999; }
+.mcm-board-tabs { display: flex; gap: 22px; padding: 0 16px; border-bottom: 1px solid #f2f2f2; overflow-x: auto; scrollbar-width: none; }
+.mcm-board-tabs::-webkit-scrollbar { display: none; }
+.mcm-board-tab { position: relative; font-size: 15px; color: #8e8e93; padding: 11px 0; white-space: nowrap; flex: none; }
+.mcm-board-tab.active { color: #111; font-weight: 700; }
+.mcm-board-tab.active::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; width: 24px; height: 4px; border-radius: 4px; background: #fb2c53; }
+
+/* ---------- 消息页：圆角方块图标导航 ---------- */
+.mcm-msg-nav { display: flex; justify-content: space-between; padding: 18px 20px 16px; }
+.mcm-msg-nav-item { display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.mcm-msg-nav-icon { width: 52px; height: 52px; border-radius: 20px; display: flex; align-items: center; justify-content: center; }
+.mcm-msg-nav-icon .mcm-svg { width: 26px; height: 26px; }
+.mcm-msg-nav-label { font-size: 14px; color: #7a7a80; }
+.mcm-msg-divider { height: 8px; background: #fff; border-top: 1px solid #f0f0f2; }
+.mcm-chat-item { display: flex; align-items: center; padding: 12px 16px; gap: 12px; }
+.mcm-chat-avatar-wrap { position: relative; flex: none; }
+.mcm-chat-avatar { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: #eee; display: block; }
+.mcm-online-dot { position: absolute; right: 0; bottom: 2px; width: 13px; height: 13px; border-radius: 50%; background: #35d05e; border: 2.5px solid #fff; }
+.mcm-chat-main { flex: 1; min-width: 0; }
+.mcm-chat-name-row { display: flex; align-items: center; gap: 7px; }
+.mcm-chat-name { font-size: 17px; font-weight: 700; color: #1a1a1a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mcm-chat-preview { font-size: 14px; color: #9a9aa0; margin-top: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcm-chat-time { font-size: 12.5px; color: #b8b8bc; flex: none; align-self: flex-start; margin-top: 4px; }
+
+/* ---------- 聊天窗口 ---------- */
+.mcm-chat-peer { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mcm-chat-peer .mcm-chat-avatar { width: 42px; height: 42px; }
+.mcm-chat-peer-info { line-height: 1.35; min-width: 0; }
+.mcm-chat-peer-name-row { display: flex; align-items: center; gap: 6px; }
+.mcm-chat-peer-name { font-size: 17px; font-weight: 700; color: #111; }
+.mcm-chat-peer-status { font-size: 13px; color: #35d05e; margin-top: 2px; }
+.mcm-chat-peer-status.off { color: #b8b8bc; }
+.mcm-chat-msgs { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 16px; }
+.mcm-msg-date { text-align: center; font-size: 13px; color: #b0b0b5; }
+.mcm-bubble-row { display: flex; gap: 9px; align-items: flex-start; max-width: 100%; }
+.mcm-bubble-row.me { flex-direction: row-reverse; }
+.mcm-bubble-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; background: #eee; }
+.mcm-bubble-wrap { display: flex; flex-direction: column; max-width: 70%; }
+.mcm-bubble-row.me .mcm-bubble-wrap { align-items: flex-end; }
+.mcm-bubble { padding: 11px 14px; border-radius: 15px; font-size: 15px; line-height: 1.45; word-break: break-word; }
+.mcm-bubble.them { background: #f3f4f6; color: #222; border-top-left-radius: 5px; }
+.mcm-bubble.me { background: #fb2c53; color: #fff; border-top-right-radius: 5px; }
+.mcm-bubble-meta { font-size: 12px; color: #b8b8bc; margin-top: 7px; display: flex; gap: 5px; align-items: center; }
+.mcm-read-mark { color: #b8b8bc; }
+.mcm-chat-inputbar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #f0f0f2; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; }
+.mcm-round-btn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #8e8e93; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; cursor: pointer; padding: 0; }
+/* 无底色的图标按钮（麦克风/表情）：灰图标直接露在白底上，避免灰底灰图标隐形 */
+.mcm-round-btn.mcm-plain { background: none; color: #8e8e93; }
+.mcm-round-btn.mcm-plain .mcm-svg { color: #8e8e93; }
+.mcm-chat-input { flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 20px; background: #f4f5f7; padding: 0 15px; font-size: 15px; outline: none; color: #222; }
+.mcm-chat-input::placeholder { color: #b8b8bc; }
+.mcm-send-btn { border: 0; background: #9e9ea3; color: #fff; border-radius: 20px; padding: 0 20px; height: 40px; font-size: 15px; flex: none; cursor: pointer; }
+.mcm-send-btn.mcm-send-active { background: #fb2c53; }
+
+/* ---------- 我的页 ---------- */
+.mcm-profile-hero { position: relative; height: 180px; }
+.mcm-profile-bg { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mcm-profile-head { display: flex; align-items: center; padding: 14px 16px 0; }
+.mcm-profile-avatar { width: 86px; height: 86px; border-radius: 50%; object-fit: cover; background: #eee; flex: none; }
+.mcm-profile-stats { flex: 1; display: flex; align-items: center; justify-content: space-around; padding: 0 4px 0 10px; }
+.mcm-stat { text-align: center; flex: 1; }
+.mcm-stat + .mcm-stat { border-left: 1px solid #ececef; }
+.mcm-stat-num { font-size: 21px; font-weight: 700; color: #111; }
+.mcm-stat-label { font-size: 13.5px; color: #8e8e93; margin-top: 4px; }
+.mcm-profile-name-row { display: flex; align-items: center; gap: 10px; padding: 14px 16px 0; }
+.mcm-profile-name { font-size: 21px; font-weight: 800; color: #111; }
+.mcm-profile-uid-row { display: flex; align-items: center; gap: 6px; padding: 10px 16px 0; font-size: 14px; color: #9a9aa0; }
+.mcm-copy-icon { width: 15px; height: 15px; color: #b8b8bc; }
+.mcm-secret-btn { border: 0; background: #f4f5f7; color: #555; font-size: 14px; padding: 10px 18px; border-radius: 12px; margin: 14px 16px 0; display: inline-block; cursor: pointer; }
+.mcm-profile-tabs { display: flex; justify-content: space-around; margin-top: 16px; border-bottom: 1px solid #f2f2f2; }
+.mcm-profile-tab { position: relative; font-size: 16px; color: #8e8e93; padding: 12px 0; }
+.mcm-profile-tab.active { color: #111; font-weight: 700; }
+.mcm-profile-tab.active::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); bottom: 0; width: 24px; height: 4px; border-radius: 4px; background: #fb2c53; }
+/* 作品卡：图片 + 左下角白色爱心 */
+.mcm-work-card { position: relative; border-radius: 14px; overflow: hidden; background: #f2f3f5; }
+.mcm-work-cover { width: 100%; display: block; min-height: 120px; object-fit: cover; }
+.mcm-work-cover.mcm-cover-fail { min-height: 140px; background: #f2f3f5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Ctext x='30' y='36' font-size='28' text-anchor='middle'%3E🍂%3C/text%3E%3C/svg%3E") center no-repeat; }
+.mcm-work-like { position: absolute; left: 10px; bottom: 9px; display: flex; align-items: center; gap: 4px; color: #fff; font-size: 13px; text-shadow: 0 1px 3px rgba(0,0,0,.5); }
+.mcm-work-like .mcm-heart { width: 15px; height: 15px; fill: none; stroke: #fff; stroke-width: 2; filter: drop-shadow(0 1px 2px rgba(0,0,0,.4)); }
+
+/* 游客登录引导 */
+.mcm-guest-mask { position: absolute; inset: 0; background: rgba(255,255,255,.75); backdrop-filter: blur(2px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; z-index: 8; }
+.mcm-login-btn { border: 0; background: #fb2c53; color: #fff; border-radius: 20px; padding: 9px 30px; font-size: 15px; }
+
+/* ---------- 全局 Toast（占位交互反馈） ---------- */
+.mcm-toast { position: fixed; left: 50%; bottom: 130px; transform: translateX(-50%); background: rgba(17,17,17,.92); color: #fff; font-size: 13px; padding: 10px 18px; border-radius: 20px; z-index: 99; max-width: 72%; text-align: center; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+
+/* ---------- App 内登录弹窗 ---------- */
+.mcm-modal-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 90; display: flex; align-items: center; justify-content: center; }
+.mcm-login-modal { width: 82%; max-width: 320px; background: #fff; border-radius: 16px; padding: 22px 18px 16px; display: flex; flex-direction: column; gap: 10px; }
+.mcm-login-title { font-size: 17px; font-weight: 700; color: #111; text-align: center; margin-bottom: 4px; }
+.mcm-login-input { height: 42px; border: 1px solid #e8e8ec; border-radius: 10px; padding: 0 12px; font-size: 15px; outline: none; background: #fff; color: #222; }
+.mcm-login-input:focus { border-color: #fb2c53; }
+.mcm-login-err { font-size: 12.5px; color: #fb2c53; min-height: 16px; text-align: center; line-height: 1.3; }
+.mcm-login-submit { background: #fb2c53; color: #fff; border: 0; border-radius: 21px; height: 42px; font-size: 16px; }
+.mcm-login-submit:active { opacity: .85; }
+.mcm-login-cancel { background: none; border: 0; color: #9a9aa0; font-size: 14px; padding: 6px 0 0; }
+
+/* ---------- 底部 Tabbar：粉色渐变条 + 选中白色胶囊 + 黑圆加号 ---------- */
+.mcm-tabbar { flex: none; display: flex; align-items: center; background: linear-gradient(90deg, #fff 0%, #fdeaf1 25%, #fce3ee 50%, #fdeaf1 75%, #fff 100%); padding: 8px 0 calc(10px + env(safe-area-inset-bottom)); position: relative; z-index: 10; }
+.mcm-tab-item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; color: #9a9aa0; padding: 2px 0; }
+.mcm-tab-svg { width: 25px; height: 25px; }
+.mcm-tab-label { font-size: 14px; line-height: 1; }
+.mcm-tab-item.active { color: #111; }
+.mcm-tab-item.active .mcm-tab-label { background: #fff; border-radius: 999px; padding: 7px 16px; font-weight: 700; box-shadow: 0 3px 10px rgba(0,0,0,.12); }
+.mcm-tab-add { width: 54px; height: 54px; border-radius: 50%; background: #161616; border: 0; display: flex; align-items: center; justify-content: center; flex: none; margin: 0 10px; box-shadow: 0 3px 10px rgba(0,0,0,.28); position: relative; z-index: 30; transform: translateY(-12px); cursor: pointer; padding: 0; }
+.mcm-tab-add .mcm-tab-svg { width: 26px; height: 26px; }
+
+/* ---------- v1.3.1 细节打磨 ---------- */
+/* 图片淡入 */
+.mcm-lazy { opacity: .35; transition: opacity .3s ease; }
+.mcm-lazy.mcm-loaded { opacity: 1; }
+.mcm-cover-fail.mcm-loaded { opacity: 1; }
+/* 按压反馈 */
+.mcm-card:active, .mcm-work-card:active, .mcm-circle-card:active, .mcm-chat-item:active,
+.mcm-msg-nav-item:active, .mcm-stat:active, .mcm-banner:active { opacity: .82; }
+.mcm-retry-btn:active, .mcm-login-btn:active, .mcm-send-btn:active, .mcm-signin-btn:active { opacity: .85; }
+.mcm-tab-item:active, .mcm-icon-btn:active, .mcm-round-btn:active { opacity: .7; }
+/* 板块页顶部返回浮钮 */
+.mcm-board-back { position: absolute; top: 12px; left: 12px; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,.35); border: 0; display: flex; align-items: center; justify-content: center; z-index: 3; cursor: pointer; padding: 0; }
+.mcm-board-back .mcm-svg { width: 20px; height: 20px; }
+/* 落叶号可点复制 */
+.mcm-profile-uid-row { cursor: pointer; }
+.mcm-copy-icon { flex: none; }
+
+/* ---------- 帖子阅读器 ---------- */
+.mcm-reader { padding: 4px 18px 90px; }
+.mcm-reader-title { font-size: 21px; font-weight: 800; color: #111; line-height: 1.45; margin: 8px 0 14px; }
+.mcm-reader-meta { display: flex; align-items: center; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid #f0f0f2; }
+.mcm-reader-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #eee; flex: none; }
+.mcm-reader-user { font-size: 14px; font-weight: 600; color: #222; }
+.mcm-reader-time { font-size: 12px; color: #b0b0b5; margin-left: auto; }
+/* 正文排版：白名单风格化 */
+.mcm-reader-content { font-size: 16px; line-height: 1.85; color: #333; word-break: break-word; }
+.mcm-reader-content p { margin: 14px 0; }
+.mcm-reader-content h1, .mcm-reader-content h2, .mcm-reader-content h3 { font-size: 18px; font-weight: 700; color: #111; margin: 22px 0 10px; }
+.mcm-reader-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 10px auto; display: block; }
+.mcm-reader-content blockquote { margin: 14px 0; padding: 10px 14px; background: #f7f8fa; border-left: 3px solid #fb2c53; color: #666; border-radius: 0 8px 8px 0; }
+.mcm-reader-content a { color: #3d7eff; }
+.mcm-reader-content pre, .mcm-reader-content code { background: #f4f5f7; border-radius: 6px; font-size: 14px; }
+.mcm-reader-content pre { padding: 12px; overflow-x: auto; }
+.mcm-reader-content code { padding: 2px 5px; }
+.mcm-reader-content pre code { background: none; padding: 0; }
+.mcm-reader-content iframe, .mcm-reader-content video { max-width: 100%; border-radius: 8px; }
+.mcm-reader-content ul, .mcm-reader-content ol { padding-left: 22px; margin: 12px 0; }
+.mcm-reader-content table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+.mcm-reader-content td, .mcm-reader-content th { border: 1px solid #eee; padding: 6px 10px; font-size: 14px; }
+/* 底部互动栏 */
+.mcm-reader-bar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #f0f0f2; display: flex; align-items: center; justify-content: space-around; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+.mcm-reader-act { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #8e8e93; cursor: pointer; padding: 4px 10px; }
+.mcm-reader-act .mcm-heart { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.mcm-reader-act.liked { color: #fb2c53; }
+.mcm-reader-act.liked .mcm-heart { fill: #fb2c53; stroke: #fb2c53; }
+
+/* ---------- 原生发布页 ---------- */
+.mcm-publish-form { padding: 14px 16px 40px; display: flex; flex-direction: column; gap: 12px; }
+.mcm-publish-input { height: 44px; border: 1px solid #e8e8ec; border-radius: 10px; padding: 0 14px; font-size: 15px; outline: none; background: #fff; color: #222; }
+.mcm-publish-textarea { border: 1px solid #e8e8ec; border-radius: 10px; padding: 12px 14px; font-size: 15px; outline: none; background: #fff; color: #222; resize: vertical; font-family: inherit; line-height: 1.6; }
+.mcm-publish-input:focus, .mcm-publish-textarea:focus { border-color: #fb2c53; }
+
+/* ---------- 消息分类列表 ---------- */
+.mcm-msglist { padding: 4px 16px 20px; }
+.mcm-msglist-item { padding: 14px 2px; border-bottom: 1px solid #f4f5f7; }
+.mcm-msglist-item:active { opacity: .8; }
+.mcm-msglist-title { font-size: 15px; font-weight: 600; color: #222; }
+.mcm-msglist-preview { font-size: 13.5px; color: #9a9aa0; margin-top: 6px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mcm-msglist-time { font-size: 11.5px; color: #b8b8bc; margin-top: 6px; }
+
+/* ---------- 阅读器评论区 ---------- */
+.mcm-cmt-title { font-size: 17px; font-weight: 700; color: #111; margin: 26px 0 12px; padding-top: 14px; border-top: 1px solid #f0f0f2; }
+.mcm-cmt-item { display: flex; gap: 10px; padding: 12px 0; border-bottom: 1px solid #f6f7f9; }
+.mcm-cmt-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #eee; flex: none; }
+.mcm-cmt-main { flex: 1; min-width: 0; }
+.mcm-cmt-user { font-size: 13px; font-weight: 600; color: #555; }
+.mcm-cmt-content { font-size: 14.5px; color: #333; line-height: 1.6; margin-top: 4px; word-break: break-word; }
+.mcm-cmt-time { font-size: 11px; color: #b8b8bc; margin-top: 5px; }
+.mcm-cmt-write { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+.mcm-cmt-write .mcm-publish-textarea { background: #f7f8fa; }
+
+/* ---------- v1.3.3 细节打磨 ---------- */
+/* 密码输入 + 显隐按钮 */
+.mcm-pwd-wrap { position: relative; }
+.mcm-pwd-wrap .mcm-login-input { width: 100%; padding-right: 42px; }
+.mcm-pwd-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border: 0; background: none; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+/* 点赞弹跳动画 */
+@keyframes mcm-pop { 0% { transform: scale(1); } 45% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.mcm-card-like.liked .mcm-heart, .mcm-reader-act.liked .mcm-heart { animation: mcm-pop .3s ease; }
+/* 回到顶部悬浮钮 */
+.mcm-backtop { position: absolute; right: 14px; bottom: 96px; width: 40px; height: 40px; border-radius: 50%; background: #fff; border: 1px solid #f0e6ea; box-shadow: 0 4px 12px rgba(0,0,0,.12); display: flex; align-items: center; justify-content: center; z-index: 40; cursor: pointer; padding: 0; }
+.mcm-backtop:active { opacity: .8; }
+/* 正文图片 lightbox */
+.mcm-lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 95; display: flex; align-items: center; justify-content: center; cursor: zoom-out; animation: mcm-fadein .18s ease; }
+.mcm-lightbox img { max-width: 96%; max-height: 92%; object-fit: contain; border-radius: 6px; }
+@keyframes mcm-fadein { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- 卡片角标（分类/价格/阅读） ---------- */
+.mcm-card-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.mcm-chip { display: inline-block; font-size: 11px; line-height: 1; padding: 4px 7px; border-radius: 5px; background: #f4f5f7; color: #8e8e93; }
+.mcm-chip-price { background: #fdeeee; color: #fb2c53; font-weight: 600; }
+.mcm-chip-free { background: #e8f6ee; color: #2fa46a; font-weight: 600; }
+
+/* ---------- 发布封面 / 评论回复 ---------- */
+.mcm-pub-cover-row { display: flex; align-items: center; gap: 10px; }
+.mcm-pub-cover-preview { width: 86px; height: 56px; object-fit: cover; border-radius: 8px; }
+.mcm-cmt-reply { color: #3d7eff; cursor: pointer; margin-left: 8px; }
+.mcm-cmt-reply:active { opacity: .7; }
+
+/* ---------- v1.4.3 阅读器排版重做 ---------- */
+/* 元信息行：窄屏不换行不挤压 */
+.mcm-reader-meta { flex-wrap: nowrap; }
+.mcm-reader-user { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcm-reader-time { flex: none; white-space: nowrap; }
+/* 标题呼吸感 */
+.mcm-reader-title { font-size: 22px; letter-spacing: .2px; margin: 10px 0 16px; }
+/* 正文容器防横向溢出 */
+.mcm-reader-content { overflow: hidden; }
+.mcm-reader-content p:first-child { margin-top: 4px; }
+/* 子比文章标题体系（蓝色系，贴近主题观感） */
+.mcm-reader-content h2 { font-size: 19px; color: #1c7ce0; padding-left: 10px; border-left: 4px solid #1c7ce0; border-radius: 2px; line-height: 1.4; }
+.mcm-reader-content h3 { font-size: 17px; color: #1c7ce0; }
+/* 图片/图注/对齐 */
+.mcm-reader-content img { height: auto !important; }
+.mcm-reader-content figure { margin: 14px 0; }
+.mcm-reader-content figcaption { font-size: 12px; color: #9a9aa0; text-align: center; margin-top: 6px; }
+.mcm-reader-content .aligncenter { margin-left: auto !important; margin-right: auto !important; }
+.mcm-reader-content .alignleft { float: left; margin: 8px 16px 8px 0; }
+.mcm-reader-content .alignright { float: right; margin: 8px 0 8px 16px; }
+.mcm-reader-content::after { content: ""; display: block; clear: both; }
+/* 分隔线 */
+.mcm-reader-content hr { border: none; border-top: 1px dashed #e2e4e8; margin: 20px 0; }
+.mcm-reader-content del, .mcm-reader-content s { color: #aaa; }
+/* 表格横滚容器 */
+.mcm-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 12px 0; border: 1px solid #eef0f3; border-radius: 8px; }
+.mcm-table-wrap table { margin: 0; border: 0; min-width: 100%; }
+.mcm-table-wrap td, .mcm-table-wrap th { white-space: nowrap; }
+/* 子比特殊盒子（隐藏内容/付费盒/下载盒等，theme CSS 缺失时的兜底观感） */
+.mcm-reader-content div[class*="hidden"],
+.mcm-reader-content div[class*="pay-box"],
+.mcm-reader-content div[class*="paybox"],
+.mcm-reader-content div[class*="b2-vote"],
+.mcm-reader-content .hidden-box {
+  border: 1.5px dashed #58c271; background: #f2faf3; padding: 14px; border-radius: 10px;
+  color: #3d7a4a; text-align: center; font-size: 14px; margin: 14px 0;
+}
+/* 主题按钮类元素兜底 */
+.mcm-reader-content .but, .mcm-reader-content [class*="btn"]:not(.mcm-table-wrap) {
+  display: inline-block; padding: 8px 20px; background: #fb2c53; color: #fff;
+  border-radius: 20px; font-size: 14px; margin: 4px 2px;
+}
+/* iframe 视频容器 16:9 */
+.mcm-reader-content iframe { width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 10px; }
+/* 底栏触感 */
+.mcm-reader-bar { box-shadow: 0 -4px 14px rgba(0,0,0,.04); }
+.mcm-reader-act { padding: 6px 12px; border-radius: 10px; }
+.mcm-reader-act:active { background: #f6f7f9; }

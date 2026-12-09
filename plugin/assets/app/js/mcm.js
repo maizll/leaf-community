@@ -1,0 +1,1265 @@
+/* ============================================================
+   落叶社区 移动端 SPA v1.1 —— 原生 JS
+   后端：mobile-community-panel 插件（admin-ajax.php）
+   协议（与插件 class-mcp-ajax.php 一一对应）：
+     mobile_community_get_list    data = [ {id,title,url,desc,cover,thumb,avatar,user,lv_num,likes,...} ]
+     mobile_community_get_circles data = { banner:[{img,text,url}], circles:[{id,name,desc,icon,color,url}], ... }
+     mobile_community_get_msg     data = { chats:[{id,name,avatar,lv,online,preview,time,url}], cats:[], isLogin }
+     mobile_community_get_user    data = { logged,name,avatar,lv,uid,likes,follow,fans,bg,works }
+   统一信封：{ code:200, msg, data, has_more, total }
+   ============================================================ */
+(function () {
+  'use strict';
+
+  /* ============================================================
+   * 【API】统一接口配置（唯一需要修改的地方）
+   *  1. 'direct' —— 直连后端：换域名只改 BASE_URL
+   *  2. 'proxy'  —— Nginx 代理：只改 Nginx proxy_pass，前端永不改
+   * ============================================================ */
+  var API_CONFIG = {
+    API_MODE: 'direct',
+    BASE_URL:  'https://www.maizll.com',
+    PROXY_BASE: '/mcm-api',
+    USE_MOCK: false            // 后端插件已就绪：直连真实接口；离线调试可临时改 true
+  };
+
+  // 最终请求基地址：惰性取值（api_base 等覆盖参数先生效再拼接），业务代码永远不直接碰 URL
+  function ajaxUrl() { return (API_CONFIG.API_MODE === 'proxy' ? API_CONFIG.PROXY_BASE : API_CONFIG.BASE_URL) + '/wp-admin/admin-ajax.php'; }
+
+  var ACTIONS = {
+    list: 'mobile_community_get_list',
+    circles: 'mobile_community_get_circles',
+    msg: 'mobile_community_get_msg',
+    user: 'mobile_community_get_user',
+    post: 'mobile_community_get_post',
+    cats: 'mobile_community_get_cats',
+    comments: 'mobile_community_get_comments',
+    addComment: 'mobile_community_add_comment',
+    createPost: 'mobile_community_create_post',
+    like: 'mobile_community_like_post',
+    upload: 'mobile_community_upload_image',
+    appLogin: 'mobile_community_app_login',
+    appLogout: 'mobile_community_app_logout'
+  };
+
+  /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
+  function qp(k) { var m = location.search.match(new RegExp('[?&]' + k + '=([^&]+)')); return m ? decodeURIComponent(m[1]) : ''; }
+  (function applyQueryOverrides() {
+    if (qp('api_base')) API_CONFIG.BASE_URL = qp('api_base');
+    if (qp('use_mock')) API_CONFIG.USE_MOCK = qp('use_mock') === '1';
+  })();
+
+  function api(action, params) {
+    var body = Object.assign({ action: action, page: 1, per_page: 10, type: 'post', tax: '' }, params || {});
+    if (window.MCM_NONCE) body._mcp_nonce = window.MCM_NONCE; /* 写接口安全校验（app_shell 注入） */
+    if (!API_CONFIG.USE_MOCK) {
+      return fetch(ajaxUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: new URLSearchParams(body).toString(),
+        credentials: 'include'
+      }).then(function (r) { return r.json(); });
+    }
+    return mockApi(action, body);
+  }
+
+  /* ================= 数据缓存（localStorage，SWR：先画缓存秒开，再静默刷新覆盖） ================= */
+  function cacheGet(key, ttl) {
+    try {
+      var raw = localStorage.getItem('mcm_cache:' + key);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || Date.now() - o.t > (ttl || 300000)) return null;
+      return o.d;
+    } catch (e) { return null; }
+  }
+  function cacheSet(key, data) {
+    try { localStorage.setItem('mcm_cache:' + key, JSON.stringify({ t: Date.now(), d: data })); } catch (e) { }
+  }
+
+  /* ================= 模拟数据（离线开发用，形状与插件一致） ================= */
+  function mockApi(action, body) {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        if (action === ACTIONS.list) {
+          var total = 12, start = (body.page - 1) * body.per_page;
+          if (start >= total) return resolve({ code: 200, msg: 'success', data: [], has_more: false, total: total });
+          var data = [];
+          for (var i = 0; i < Math.min(body.per_page, total - start); i++) {
+            var n = start + i + 1;
+            data.push({ id: n, title: '秋日落叶限定的街角咖啡馆，随手一拍都是氛围感', desc: '这家店藏在梧桐树后面，太出片了。',
+              cover: 'https://picsum.photos/seed/mcm' + n + '/400/' + (260 + (n % 4) * 90),
+              avatar: 'https://i.pravatar.cc/48?img=' + ((n % 12) + 1), user: '落叶' + n, lv_num: (n % 6) + 1,
+              likes: (n * 37) % 900, url: '', thumb: '', type: 'post', time: '2026-12-01' });
+          }
+          return resolve({ code: 200, msg: 'success', data: data, has_more: start + body.per_page < total, total: total });
+        }
+        if (action === ACTIONS.circles) {
+          return resolve({ code: 200, msg: 'success', data: {
+            banner: [{ img: '', text: '社区新版本上线,体验升级', url: '' }],
+            circles: [
+              { id: 1, name: '官方公告', desc: '社区动态与活动', icon: '📢', color: '#e3effd', url: '' },
+              { id: 2, name: '游戏动漫', desc: '游戏动漫同好聚集', icon: '🎮', color: '#eceafc', url: '' },
+              { id: 3, name: '摄影日常', desc: '记录光影瞬间', icon: '📷', color: '#fde3ec', url: '' },
+              { id: 4, name: '美食分享', desc: '吃货集中营', icon: '🍜', color: '#fdeedd', url: '' },
+              { id: 5, name: '运动健身', desc: '一起动起来', icon: '💪', color: '#e2f6e9', url: '' },
+              { id: 6, name: '音乐交流', desc: '耳朵的栖息地', icon: '🎵', color: '#fde3ec', url: '' }
+            ], boards: [], notice: null, homeTabs: [], isLogin: false, loginUrl: '', postUrl: '' },
+            has_more: false, total: 6 });
+        }
+        if (action === ACTIONS.msg) {
+          return resolve({ code: 200, msg: 'success', data: {
+            chats: [
+              { id: 1, name: '超级管理员', avatar: 'https://i.pravatar.cc/96?img=60', lv: 2, online: true, preview: '👌', time: '3 天前', url: '' },
+              { id: 2, name: '官方小助手', avatar: '', lv: 1, online: false, preview: '欢迎来到落叶社区,有什么可以帮您?', time: '3 天前', url: '' }
+            ], cats: [], isLogin: true, total: 2 }, has_more: false, total: 2 });
+        }
+        if (action === ACTIONS.post) {
+          var pid = parseInt(body.id, 10) || 0;
+          return resolve({ code: 200, msg: 'success', data: {
+            id: pid, title: '秋日落叶限定的街角咖啡馆，随手一拍都是氛围感',
+            url: '', user: '落叶1', avatar: 'https://i.pravatar.cc/96?img=1', lv: 1,
+            time: '2026-12-01 10:24', views: 46, likes: 13, comments: 2,
+            content: '<p>这家店藏在梧桐树后面，太出片了。</p><h2>一、怎么找到它</h2><p>跟着落叶走就对了。</p><blockquote>拍照记得关闪光灯</blockquote>'
+          }, has_more: false, total: 1 });
+        }
+        if (action === ACTIONS.user) {
+          return resolve({ code: 200, msg: 'success', data: {
+            logged: true, name: '123456', avatar: 'https://i.pravatar.cc/120?img=15', lv: 1,
+            uid: '123456', likes: 0, follow: 1, fans: 1, bg: 'https://picsum.photos/seed/profilebg/750/380', works: 2 },
+            has_more: false, total: 1 });
+        }
+        return resolve({ code: 404, msg: '未知接口', data: [], has_more: false, total: 0 });
+      }, 250);
+    });
+  }
+
+  /* ================= 工具 ================= */
+  /* App 内打开站内页时附加 mcp_clean=1：插件检测后不输出面板壳，文章页纯净显示 */
+  function withClean(url) {
+    if (!url) return url;
+    if (url.indexOf('mcp_clean=1') > -1) return url;
+    return url + (url.indexOf('?') > -1 ? '&' : '?') + 'mcp_clean=1';
+  }
+  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function qs(sel, root) { return (root || document).querySelector(sel); }
+  function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+
+  /* 全局 Toast：所有占位交互必须有可见反馈（App 里 console.log 用户看不到） */
+  var toastTimer = null;
+  function toast(msg) {
+    var t = qs('.mcm-toast');
+    if (!t) { t = document.createElement('div'); t.className = 'mcm-toast'; document.body.appendChild(t); }
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.style.display = 'none'; }, 1800);
+  }
+
+  /* App 环境标记：WebView 用它判断 SPA 是否真正加载成功（防 404/白屏全点死） */
+  window.__MCM_APP__ = true;
+
+  var heartSvg = '<svg class="mcm-heart" viewBox="0 0 24 24"><path d="M12 20.5C7 17 3.5 14 3.5 10.5A4.2 4.2 0 0 1 7.7 6.2 4.6 4.6 0 0 1 12 8.8a4.6 4.6 0 0 1 4.3-2.6 4.2 4.2 0 0 1 4.2 4.3c0 3.5-3.5 6.5-8.5 10z"/></svg>';
+
+  /* 字母头像：头像图加载失败时兜底（Gravatar 国内常不可达） */
+  function letterAvatar(name) {
+    name = (name || '?').trim();
+    var ch = name.charAt(0).toUpperCase();
+    var colors = ['#4aa3f0', '#9b6ef3', '#ff8a3d', '#3ecf6f', '#ff5722', '#fb2c53', '#f0b24a'];
+    var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    var c = colors[h % colors.length];
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96'><rect width='96' height='96' fill='" + c + "'/><text x='48' y='62' text-anchor='middle' font-size='42' fill='#fff' font-family='Arial'>" + ch + "</text></svg>";
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  window.__mcmAvatarFallback = function (el) {
+    el.onerror = null;
+    el.src = letterAvatar(el.getAttribute('data-name') || '?');
+    el.classList.add('mcm-loaded');
+  };
+
+  /* LV.01 格式徽章（橙色描边胶囊） */
+  function lvTag(lv) { lv = Math.max(1, Math.min(6, parseInt(lv, 10) || 1)); var p = lv < 10 ? '0' + lv : '' + lv; return '<span class="mcm-lv">LV.' + p + '</span>'; }
+  /* 可选徽章：后端有 v / audit / official 字段才渲染 */
+  function optBadges(o) {
+    o = o || {}; var h = '';
+    if (o.v) h += '<span class="mcm-badge-v"><i>V</i></span>';
+    if (o.audit) h += '<span class="mcm-badge-audit">审</span>';
+    if (o.official) h += '<span class="mcm-badge-official">官方</span>';
+    return h;
+  }
+
+  /* 双列瀑布流卡片 */
+  function cardHtml(p) {
+    return '<div class="mcm-card" data-post-id="' + esc(p.id) + '" data-url="' + esc(p.url || '') + '">' +
+      '<img class="mcm-card-cover mcm-lazy" decoding="async" data-src="' + esc(p.cover || p.thumb || '') + '" alt="">' +
+      '<div class="mcm-card-body">' +
+        '<p class="mcm-card-title">' + esc(p.title) + '</p>' +
+        '<div class="mcm-card-chips">' +
+          (p.cat ? '<span class="mcm-chip">' + esc(p.cat) + '</span>' : '') +
+          (p.pay && p.price ? '<span class="mcm-chip mcm-chip-price">' + (p.priceUnit === 'points' ? esc(p.price) + ' 积分' : '¥' + esc(p.price)) + '</span>'
+            : (p.pay ? '<span class="mcm-chip mcm-chip-free">免费</span>' : '')) +
+          '<span class="mcm-chip">' + (p.views || 0) + ' 阅读</span>' +
+        '</div>' +
+        (p.desc ? '<p class="mcm-card-desc">' + esc(p.desc) + '</p>' : '') +
+        '<div class="mcm-card-foot">' +
+          (p.avatar ? '<img class="mcm-card-avatar mcm-lazy" decoding="async" data-src="' + esc(p.avatar) + '" data-name="' + esc(p.user) + '" alt="">' : '') +
+          '<span class="mcm-card-user">' + esc(p.user) + '</span>' +
+          lvTag(p.lv_num || p.lv) + optBadges(p) +
+          '<span class="mcm-card-like" data-pid="' + esc(p.id) + '">' + heartSvg + '<i>' + (p.likes || 0) + '</i></span>' +
+        '</div>' +
+      '</div></div>';
+  }
+  /* 作品卡：图片 + 左下角白色爱心（我的页） */
+  function workHtml(p) {
+    return '<div class="mcm-work-card" data-post-id="' + esc(p.id) + '" data-url="' + esc(p.url || '') + '">' +
+      '<img class="mcm-work-cover mcm-lazy" data-src="' + esc(p.cover || p.thumb || '') + '" alt="">' +
+      '<span class="mcm-work-like">' + heartSvg + '<i>' + (p.likes || 0) + '</i></span>' +
+    '</div>';
+  }
+  function waterfallHtml(items, render) {
+    render = render || cardHtml;
+    var l = [], r = [];
+    items.forEach(function (c, i) { (i % 2 === 0 ? l : r).push(render(c)); });
+    return '<div class="mcm-waterfall"><div class="mcm-waterfall-col">' + l.join('') +
+      '</div><div class="mcm-waterfall-col">' + r.join('') + '</div></div>';
+  }
+
+  function stateHtml(kind, text) {
+    if (kind === 'loading') return '<div class="mcm-load-state"><span class="mcm-spinner"></span>加载中…</div>';
+    if (kind === 'end') return '<div class="mcm-load-state">— 没有更多了 —</div>';
+    if (kind === 'error') return '<div class="mcm-load-state"><span>' + esc(text || '请求失败') + '</span><button class="mcm-retry-btn">点击重试</button></div>';
+    return '<div class="mcm-empty"><div class="mcm-empty-icon">🍂</div>' + esc(text || '暂无内容') + '</div>';
+  }
+
+  /* 图片懒加载 */
+  var lazyObs = 'IntersectionObserver' in window
+    ? new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          var img = en.target; lazyObs.unobserve(img);
+          var src = img.getAttribute('data-src') || '';
+          if (!src) { img.classList.add('mcm-cover-fail'); img.classList.add('mcm-loaded'); img.removeAttribute('src'); return; }
+          img.onload = function () { img.classList.add('mcm-loaded'); };
+          img.onerror = function () {
+            if (img.getAttribute('data-name')) { img.src = letterAvatar(img.getAttribute('data-name')); img.classList.add('mcm-loaded'); }
+            else { img.classList.add('mcm-cover-fail'); img.classList.add('mcm-loaded'); img.removeAttribute('src'); }
+          };
+          img.src = src;
+          if (img.complete && img.naturalWidth > 0) { img.classList.add('mcm-loaded'); } /* data URI 同步完成场景 */
+        });
+      }, { root: qs('#mcmContent'), rootMargin: '600px' })
+    : null;
+  function bindLazy(root) {
+    qsa('.mcm-lazy', root).forEach(function (img) {
+      if (lazyObs) lazyObs.observe(img);
+      else { var s = img.getAttribute('data-src') || ''; if (s) img.src = s; else img.classList.add('mcm-cover-fail'); }
+    });
+  }
+
+  /* ================= App 内登录弹窗（不离开 App，wp_signon 静默种 Cookie） ================= */
+  function openLoginModal() {
+    if (qs('#mcmLoginModal')) return;
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask';
+    m.id = 'mcmLoginModal';
+    m.innerHTML =
+      '<div class="mcm-login-modal">' +
+        '<div class="mcm-login-title">登录落叶社区</div>' +
+        '<input class="mcm-login-input" id="mcmLoginUser" placeholder="用户名 / 邮箱">' +
+        '<div class="mcm-pwd-wrap"><input class="mcm-login-input" id="mcmLoginPass" type="password" placeholder="密码">' +
+        '<button type="button" class="mcm-pwd-eye" id="mcmPwdEye" aria-label="显示密码"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" fill="none" stroke="#9a9aa0" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="#9a9aa0"/></svg></button></div>' +
+        '<div class="mcm-login-err" id="mcmLoginErr"></div>' +
+        '<button class="mcm-login-submit" id="mcmLoginGo">登 录</button>' +
+        '<button class="mcm-login-cancel" id="mcmLoginCancel">取消</button>' +
+      '</div>';
+    document.body.appendChild(m);
+    qs('#mcmLoginCancel').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    /* 密码显隐 */
+    qs('#mcmPwdEye').addEventListener('click', function () {
+      var i = qs('#mcmLoginPass');
+      i.type = i.type === 'password' ? 'text' : 'password';
+    });
+    var submit = function () {
+      var go = qs('#mcmLoginGo');
+      if (go.disabled) return;
+      var log = qs('#mcmLoginUser').value.trim();
+      var pwd = qs('#mcmLoginPass').value;
+      var err = qs('#mcmLoginErr');
+      if (!log || !pwd) { err.textContent = '请输入账号和密码'; return; }
+      go.disabled = true; go.textContent = '登录中…';
+      err.textContent = '';
+      /* 【API】mobile_community_app_login：插件 wp_signon 后 Set-Cookie，成功后原地刷新 */
+      api(ACTIONS.appLogin, { log: log, pwd: pwd, remember: 1 }).then(function (res) {
+        if (res && res.code === 200 && res.data && res.data.logged) {
+          toast('登录成功');
+          m.remove();
+          setTimeout(function () { location.reload(); }, 400);
+        } else {
+          err.textContent = (res && res.msg) || '登录失败，请检查账号密码';
+          go.disabled = false; go.textContent = '登 录';
+        }
+      }).catch(function () { err.textContent = '网络异常，请重试'; go.disabled = false; go.textContent = '登 录'; });
+    };
+    qs('#mcmLoginGo').addEventListener('click', submit);
+    qs('#mcmLoginPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    qs('#mcmLoginUser').addEventListener('keydown', function (e) { if (e.key === 'Enter') qs('#mcmLoginPass').focus(); });
+  }
+
+  /* ================= 列表页通用控制器（瀑布流 + 分页 + 下拉刷新） ================= */
+  function ListController(pageEl, opts) {
+    var state = { page: 1, hasMore: true, loading: false, items: [] };
+    var listHost = document.createElement('div');
+    listHost.className = 'mcm-list-host';
+    pageEl.appendChild(listHost);
+    var foot = document.createElement('div');
+    foot.className = 'mcm-list-foot';
+    pageEl.appendChild(foot);
+
+    function renderFoot(kind, text) { foot.innerHTML = stateHtml(kind, text); }
+
+    function load(reset) {
+      if (state.loading) return;
+      state.loading = true;
+      if (reset) {
+        state.page = 1; state.hasMore = true; foot.innerHTML = '';
+        /* SWR：命中缓存先画（秒开），随后请求真实数据覆盖 */
+        if (opts.cacheKey) {
+          try {
+            var c = cacheGet(typeof opts.cacheKey === 'function' ? opts.cacheKey() : opts.cacheKey);
+            if (c && (!Array.isArray(c) || c.length)) {
+              state.items = c;
+              listHost.innerHTML = opts.render(c);
+              bindLazy(listHost);
+            }
+          } catch (e) { }
+        }
+      }
+      renderFoot('loading');
+      opts.request(state.page).then(function (res) {
+        if (!res || res.code !== 200) { renderFoot('error', res && res.msg); if (reset) listHost.innerHTML = ''; return; }
+        var items = Array.isArray(res.data) ? res.data : (res.data && res.data.chats) || [];
+        state.items = reset ? items : state.items.concat(items);
+        state.hasMore = !!res.has_more;
+        listHost.innerHTML = state.items.length ? opts.render(state.items) : '';
+        if (!state.items.length) foot.innerHTML = opts.emptyHtml ? opts.emptyHtml() : stateHtml('empty', opts.emptyText);
+        else if (state.hasMore) renderFoot('none');
+        else renderFoot('end');
+        bindLazy(listHost);
+        state.page++;
+        if (reset && opts.cacheKey && state.items.length) {
+          cacheSet(typeof opts.cacheKey === 'function' ? opts.cacheKey() : opts.cacheKey, state.items);
+        }
+        if (opts.onLoaded) opts.onLoaded(res);
+      }).catch(function () {
+        if (reset) listHost.innerHTML = '';
+        renderFoot('error', '网络异常');
+      }).then(function () { state.loading = false; });
+    }
+
+    var content = qs('#mcmContent');
+    function onScroll() {
+      if (pageEl.hidden) return;
+      if (content.scrollTop + content.clientHeight >= content.scrollHeight - 80) load(false);
+    }
+    content.addEventListener('scroll', onScroll);
+
+    /* 下拉刷新 */
+    var pr = qs('#mcmPullRefresh');
+    var startY = 0, pulling = false, refreshing = false;
+    content.addEventListener('touchstart', function (e) {
+      if (pageEl.hidden || content.scrollTop > 0) return;
+      startY = e.touches[0].clientY; pulling = true;
+    }, { passive: true });
+    content.addEventListener('touchmove', function (e) {
+      if (!pulling || refreshing || state.loading) return;
+      var dy = e.touches[0].clientY - startY;
+      if (dy > 60) { pr.classList.add('mcm-refreshing'); qs('.mcm-pull-text', pr).textContent = '刷新中…'; refreshing = true; load(true); }
+    }, { passive: true });
+    content.addEventListener('touchend', function () {
+      pulling = false;
+      setTimeout(function () { pr.classList.remove('mcm-refreshing'); qs('.mcm-pull-text', pr).textContent = '下拉刷新'; refreshing = false; }, 600);
+    });
+
+    pageEl.addEventListener('click', function (e) {
+      var like = e.target.closest('.mcm-card-like');
+      if (like) {
+        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        like.classList.toggle('liked');
+        toast(like.classList.contains('liked') ? '已点赞' : '已取消点赞');
+        /* 【API】like_post：失败回滚 */
+        api(ACTIONS.like, { id: like.getAttribute('data-pid') }).then(function (res) {
+          if (res.code !== 200) {
+            like.classList.toggle('liked');
+            toast(res.msg || '点赞失败');
+          } else {
+            like.querySelector('i').textContent = res.data.likes;
+          }
+        }).catch(function () { like.classList.toggle('liked'); toast('网络异常'); });
+        return;
+      }
+      var card = e.target.closest('.mcm-card, .mcm-work-card');
+      if (card) {
+        var pid = card.getAttribute('data-post-id');
+        var item = null;
+        for (var i = 0; i < state.items.length; i++) {
+          if (String(state.items[i].id) === String(pid)) { item = state.items[i]; break; }
+        }
+        if (opts.onOpen && item) { opts.onOpen(item); return; }
+        if (pid) { openReader(pid); return; } /* App 内阅读器渲染 */
+        var url = card.getAttribute('data-url');
+        if (url) window.location.href = withClean(url);
+        else toast('帖子地址待后端返回');
+      }
+      if (e.target.closest('.mcm-retry-btn')) load(!state.items.length);
+    });
+
+    load(true);
+    return { reload: function () { load(true); } };
+  }
+
+  /* ================= 页面：首页 ================= */
+  var homeTabs = qs('#mcmHomeTabs');
+  var homeCtrl = null;
+  /* 顶栏标签 → 插件能力映射：推荐=文章 发现=全站 精选=付费 影视=论坛；关注=登录后按作者过滤 */
+  var HOME_TAB_TYPES = {
+    follow: { type: 'post', tax: 'follow' },
+    recommend: { type: 'post', tax: '' },
+    find: { type: 'all', tax: '' },
+    best: { type: 'pay', tax: '' },
+    movie: { type: 'forum', tax: '' }
+  };
+  function initHome() {
+    homeCtrl = ListController(qs('#mcmPageHome'), {
+      emptyText: '暂无帖子',
+      emptyHtml: function () {
+        var tab = qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab');
+        if (tab === 'follow' && !(userData && userData.logged)) {
+          return '<div class="mcm-empty"><div class="mcm-empty-icon">👀</div>登录后查看关注作者的动态' +
+            '<button class="mcm-login-btn" id="mcmTabFollowLogin" style="margin-top:12px">立即登录</button></div>';
+        }
+        return stateHtml('empty', '暂无帖子');
+      },
+      request: function (page) {
+        var tab = qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab');
+        var cfg = HOME_TAB_TYPES[tab] || HOME_TAB_TYPES.recommend;
+        if (tab === 'follow' && !(userData && userData.logged)) {
+          return Promise.resolve({ code: 200, msg: 'success', data: [], has_more: false, total: 0 });
+        }
+        /* 【API】get_list：type 区分内容源；tax=follow 由插件按关注作者过滤 */
+        return api(ACTIONS.list, { page: page, per_page: 10, type: cfg.type, tax: cfg.tax });
+      },
+      render: function (items) { return waterfallHtml(items); },
+      cacheKey: function () { return 'home:' + qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab'); },
+      onOpen: function (item) { openReader(item.id); }
+    });
+    homeTabs.addEventListener('click', function (e) {
+      var t = e.target.closest('.mcm-tabnav-item');
+      if (!t || t.classList.contains('active')) return;
+      qsa('.mcm-tabnav-item', homeTabs).forEach(function (x) { x.classList.remove('active'); });
+      t.classList.add('active');
+      homeCtrl.reload();
+    });
+  }
+
+  /* ================= 页面：圈子 ================= */
+  var circleTabs = qs('#mcmCircleTabs');
+  var circleData = null;
+  var circlesHomeHTML = null;
+  function renderCirclesFeed(listType) {
+    var el = qs('#mcmPageCircles');
+    qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
+    qsa('.mcm-banner, .mcm-section-title, .mcm-circle-grid', el).forEach(function (n) { n.remove(); });
+    el.__circlesCtrl = ListController(el, {
+      emptyText: listType === 'shop' ? '商城暂无商品' : '暂无内容',
+      request: function (page) {
+        /* 【API】get_list：动态=文章流 商城=商品流（原生切换，无网页） */
+        return api(ACTIONS.list, { page: page, per_page: 10, type: listType, tax: '' });
+      },
+      render: function (items) { return waterfallHtml(items); },
+      onOpen: function (item) { openReader(item.id); }
+    });
+  }
+  function renderCirclesHome() {
+    var el = qs('#mcmPageCircles');
+    qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
+    el.innerHTML = circlesHomeHTML || '';
+    bindLazy(el);
+  }
+  function initCircles() {
+    var el = qs('#mcmPageCircles');
+    el.innerHTML = stateHtml('loading');
+    api(ACTIONS.circles, {}).catch(function () { return { code: 0, msg: '网络异常，请重试' }; }).then(function (res) {
+      if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg); return; }
+      circleData = res.data || {};
+      var banner = (circleData.banner || []);
+      var circles = (circleData.circles || circleData.boards || []);
+      el.innerHTML =
+        '<div class="mcm-banner"><div class="mcm-banner-track">' +
+          banner.map(function (b) {
+            return '<div class="mcm-banner-item">' +
+              (b.img ? '<img class="mcm-banner-img" src="' + esc(b.img) + '" alt="">' : '<div class="mcm-banner-img" style="background:linear-gradient(120deg,#f7c873,#e8927c 55%,#7d5a8c)"></div>') +
+              '<div class="mcm-banner-strip"><span class="mcm-banner-text">' + esc(b.text) + '</span></div>' +
+            '</div>';
+          }).join('') +
+        '</div>' +
+        (banner.length > 1 ? '<div class="mcm-banner-dots">' + banner.map(function (_, i) {
+          return '<span class="mcm-banner-dot' + (i === 0 ? ' active' : '') + '"></span>';
+        }).join('') + '</div>' : '') +
+        '</div>' +
+        '<div class="mcm-section-title">全部板块</div>' +
+        '<div class="mcm-circle-grid">' +
+          circles.map(function (c) {
+            return '<div class="mcm-circle-card" data-circle-id="' + esc(c.id) + '" data-cat-id="' + esc(c.cat_id || 0) + '" data-url="' + esc(c.url || '') + '">' +
+              '<span class="mcm-circle-icon" style="background:' + esc(c.color || '#eef0f3') + '">' + esc(c.icon || '🍂') + '</span>' +
+              '<span style="min-width:0"><span class="mcm-circle-name">' + esc(c.name) + '</span>' +
+              (c.desc ? '<span class="mcm-circle-desc">' + esc(c.desc) + '</span>' : '') + '</span>' +
+            '</div>';
+          }).join('') +
+        '</div>';
+      circlesHomeHTML = el.innerHTML;
+      /* 多图轮播：自动播 + 手动滑 + 圆点可点 */
+      if (banner.length > 1) {
+        var track = qs('.mcm-banner-track', el), dots = qsa('.mcm-banner-dot', el), idx = 0;
+        var go = function (i) {
+          idx = (i + banner.length) % banner.length;
+          track.style.transform = 'translateX(-' + idx * 100 + '%)';
+          dots.forEach(function (dt, j) { dt.classList.toggle('active', j === idx); });
+        };
+        setInterval(function () { if (!el.hidden) go(idx + 1); }, 3000);
+        var bx = 0;
+        var wrap = qs('.mcm-banner', el);
+        wrap.addEventListener('touchstart', function (e) { bx = e.touches[0].clientX; }, { passive: true });
+        wrap.addEventListener('touchend', function (e) {
+          var dx = e.changedTouches[0].clientX - bx;
+          if (dx < -40) go(idx + 1); else if (dx > 40) go(idx - 1);
+        }, { passive: true });
+        dots.forEach(function (dt, i) { dt.addEventListener('click', function () { go(i); }); });
+      }
+    });
+    if (!el.__circlesBound) {
+      el.__circlesBound = true;
+      el.addEventListener('click', function (e) {
+        var c = e.target.closest('.mcm-circle-card');
+        if (c) openBoard(c.getAttribute('data-circle-id'), c.getAttribute('data-url'), c.getAttribute('data-cat-id'));
+      });
+    }
+    circleTabs.addEventListener('click', function (e) {
+      var t = e.target.closest('.mcm-tabnav-item');
+      if (!t || t.classList.contains('active')) return;
+      qsa('.mcm-tabnav-item', circleTabs).forEach(function (x) { x.classList.remove('active'); });
+      t.classList.add('active');
+      var sub = t.getAttribute('data-tab');
+      if (sub === 'shop') renderCirclesFeed('shop');
+      else if (sub === 'moment') renderCirclesFeed('post');
+      else renderCirclesHome();
+    });
+  }
+
+  /* ================= 页面：板块详情 ================= */
+  var boardTabs = ['置顶', '推荐', '精选', '最新', '回复', '最热', '获赞'];
+  var boardCtrl = null;
+  var BOARD_SORTS = { '最新': '', '最热': 'comment', '回复': 'comment' };
+  function openBoard(circleId, circleUrl, catId) {
+    var el = qs('#mcmPageBoard');
+    /* 【API】板块详情信息：当前由 circles 数据带出名称/图标；封面用默认渐变占位 */
+    var meta = { name: '板块 ' + circleId, icon: '🍂' };
+    var realCatId = parseInt(catId, 10) || 0;
+    if (circleData && circleData.circles) {
+      var found = circleData.circles.filter(function (c) { return String(c.id) === String(circleId); })[0];
+      if (found) { meta.name = found.name; meta.icon = found.icon || '🍂'; realCatId = realCatId || (found.cat_id || 0); }
+    }
+    el.innerHTML =
+      '<div class="mcm-board-hero">' +
+        '<button class="mcm-board-back" data-back="1" aria-label="返回"><svg viewBox="0 0 24 24" class="mcm-svg"><polyline points="15 5 8 12 15 19" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+        '<div class="mcm-board-bg" style="background:linear-gradient(120deg,#8fb5f0,#b78de0 55%,#e08fae)"></div>' +
+        '<div class="mcm-board-hero-mask"></div>' +
+        '<div class="mcm-board-info">' +
+          '<span class="mcm-board-icon">' + esc(meta.icon) + '</span>' +
+          '<span><div class="mcm-board-name">' + esc(meta.name) + '</div></span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="mcm-board-bar"><span class="mcm-board-count">帖子列表</span>' +
+        '<button class="mcm-signin-btn">签到</button></div>' +
+      '<div class="mcm-board-tabs">' +
+        boardTabs.map(function (t, i) { return '<span class="mcm-board-tab' + (i === 0 ? ' active' : '') + '">' + t + '</span>'; }).join('') +
+      '</div>';
+    // 重建板块页：先移除上一任控制器的列表/页脚容器，防止反复进出累积 DOM
+    qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
+    boardCtrl = ListController(el, {
+      emptyText: '该板块暂无帖子',
+      request: function (page) {
+        var tab = qs('.mcm-board-tab.active', el).textContent;
+        /* 【API】get_list：tax=板块真实分类 ID（circles 返回 cat_id），最热按评论排序 */
+        return api(ACTIONS.list, { page: page, per_page: 10, type: 'post', tax: realCatId || '', sort: BOARD_SORTS[tab] || '' });
+      },
+      render: function (items) { return waterfallHtml(items); },
+      cacheKey: 'board:' + circleId + ':' + (qs('.mcm-board-tab.active', el) ? qs('.mcm-board-tab.active', el).textContent : ''),
+      onOpen: function (item) { openReader(item.id); }
+    });
+    el.addEventListener('click', function (e) {
+      var t = e.target.closest('.mcm-board-tab');
+      if (t && !t.classList.contains('active')) {
+        qsa('.mcm-board-tab', el).forEach(function (x) { x.classList.remove('active'); });
+        t.classList.add('active'); boardCtrl.reload();
+      }
+      if (e.target.closest('.mcm-signin-btn')) {
+        var b = e.target.closest('.mcm-signin-btn');
+        b.classList.add('done'); b.textContent = '已签到'; toast('签到成功'); /* 【API】签到请求占位 */
+      }
+    });
+    showPage('board');
+  }
+
+  /* ================= 页面：帖子阅读器（App 内渲染正文，不跳网页） ================= */
+  var readerData = null;
+  function openReader(postId) {
+    var el = qs('#mcmPageReader');
+    el.innerHTML = stateHtml('loading');
+    showPage('reader');
+    /* 【API】get_post：插件返回正文 HTML/作者/互动数 */
+    api(ACTIONS.post, { id: postId }).then(function (res) {
+      if (res.code !== 200) {
+        el.innerHTML = stateHtml('error', res.msg || '加载失败');
+        return;
+      }
+      readerData = res.data;
+      /* 正文白名单化：仅去掉 script/style（后端已过滤），保留图片/标题/引用/链接 */
+      var box = document.createElement('div');
+      box.innerHTML = readerData.content || '';
+      qsa('script,style', box).forEach(function (n) { n.remove(); });
+      qsa('iframe,img', box).forEach(function (n) {
+        n.removeAttribute('width'); n.removeAttribute('height');
+        n.removeAttribute('loading'); n.setAttribute('loading', 'lazy');
+      });
+      qsa('table', box).forEach(function (t) { /* 表格横滚容器，防撑破版面 */
+        var w = document.createElement('div');
+        w.className = 'mcm-table-wrap';
+        t.parentNode.insertBefore(w, t);
+        w.appendChild(t);
+      });
+      el.innerHTML =
+        '<div class="mcm-reader">' +
+          '<h1 class="mcm-reader-title">' + esc(readerData.title) + '</h1>' +
+          '<div class="mcm-reader-meta">' +
+            (readerData.avatar ? '<img class="mcm-reader-avatar" src="' + esc(readerData.avatar) + '" data-name="' + esc(readerData.user) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">' : '') +
+            '<span class="mcm-reader-user">' + esc(readerData.user) + '</span>' + lvTag(readerData.lv) +
+            '<span class="mcm-reader-time">' + esc(readerData.time) + ' · ' + esc(readerData.views || 0) + ' 阅读</span>' +
+          '</div>' +
+          '<div class="mcm-reader-content" id="mcmReaderContent"></div>' +
+        '</div>' +
+        '<div class="mcm-reader-bar">' +
+          '<span class="mcm-reader-act" id="mcmReaderLike">' + heartSvg + '<i>' + (readerData.likes || 0) + '</i></span>' +
+          '<span class="mcm-reader-act" id="mcmReaderCmt"><svg viewBox="0 0 24 24" width="19" height="19"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.4 3.8A.6.6 0 0 1 4 19.3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><i>' + (readerData.comments || 0) + '</i></span>' +
+          '<span class="mcm-reader-act" id="mcmReaderShare"><svg viewBox="0 0 24 24" width="19" height="19"><path d="M14 5h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 5l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19 13v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18V7a1.5 1.5 0 0 1 1.5-1.5H11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><i>分享</i></span>' +
+        '</div>';
+      qs('#mcmReaderContent').appendChild(box);
+      var like = qs('#mcmReaderLike');
+      like.addEventListener('click', function () {
+        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        var nEl = like.querySelector('i');
+        like.classList.toggle('liked'); /* 乐观更新 */
+        nEl.textContent = (parseInt(nEl.textContent, 10) || 0) + (like.classList.contains('liked') ? 1 : -1);
+        toast(like.classList.contains('liked') ? '已点赞' : '已取消点赞');
+        /* 【API】like_post：服务端按用户元去重切换 like meta */
+        api(ACTIONS.like, { id: readerData.id }).then(function (res) {
+          if (res.code === 200) {
+            like.classList.toggle('liked', !!res.data.liked);
+            nEl.textContent = res.data.likes;
+          } else {
+            like.classList.toggle('liked');
+            nEl.textContent = (parseInt(nEl.textContent, 10) || 0) + (like.classList.contains('liked') ? 1 : -1);
+            toast(res.msg || '点赞失败');
+          }
+        }).catch(function () {
+          like.classList.toggle('liked');
+          nEl.textContent = (parseInt(nEl.textContent, 10) || 0) + (like.classList.contains('liked') ? 1 : -1);
+          toast('网络异常');
+        });
+      });
+      qs('.mcm-reader-meta').addEventListener('click', function (e) {
+        if (e.target.closest('.mcm-reader-avatar, .mcm-reader-user')) { openAuthorPage({ id: readerData.author_id }); }
+      });
+      qs('#mcmReaderCmt').addEventListener('click', function () { toggleReaderComments(); });
+      qs('#mcmReaderShare').addEventListener('click', function () { toast('分享功能对接中'); });
+      /* 正文为空才提供网页兜底 */
+      if (!String(readerData.content || '').replace(/<[^>]*>/g, '').trim()) {
+        qs('#mcmReaderContent').insertAdjacentHTML('beforeend',
+          '<div class="mcm-empty">正文为空，可能是付费或隐藏内容' +
+          (readerData.url ? '<button class="mcm-login-btn" id="mcmReaderRaw" style="margin-top:12px">在网页中查看全文</button>' : '') + '</div>');
+        var raw = qs('#mcmReaderRaw');
+        if (raw) raw.addEventListener('click', function () { window.location.href = withClean(readerData.url); });
+      }
+    }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
+  }
+  qs('#mcmReaderBack').addEventListener('click', function () { history.back(); });
+
+  /* 阅读器评论区：展开/收起 + 原生列表 + 登录后发表 */
+  var readerCmtOpen = false;
+  function toggleReaderComments() {
+    var sec = qs('#mcmReaderComments');
+    if (!sec) { renderReaderComments(); return; }
+    readerCmtOpen = !readerCmtOpen;
+    sec.hidden = !readerCmtOpen;
+    if (readerCmtOpen) sec.scrollIntoView({ behavior: 'smooth' });
+  }
+  function renderReaderComments() {
+    var host = qs('#mcmReaderContent');
+    var sec = document.createElement('div');
+    sec.id = 'mcmReaderComments';
+    sec.hidden = true;
+    sec.innerHTML = '<div class="mcm-cmt-title">评论区</div><div id="mcmCmtList" class="mcm-cmt-list"><span class="mcm-spinner"></span></div>' +
+      (userData && userData.logged
+        ? '<div class="mcm-cmt-write"><textarea class="mcm-publish-textarea" id="mcmCmtText" rows="3" placeholder="说点什么…"></textarea><button class="mcm-login-submit" id="mcmCmtGo">发表评论</button></div>'
+        : '<div class="mcm-cmt-write"><button class="mcm-login-btn" id="mcmCmtLogin">登录后参与评论</button></div>');
+    host.appendChild(sec);
+    readerCmtOpen = true;
+    sec.hidden = false;
+    api(ACTIONS.comments, { id: readerData.id }).then(function (res) {
+      var list = qs('#mcmCmtList');
+      if (res.code !== 200) { list.innerHTML = stateHtml('error', res.msg); return; }
+      var rows = (res.data && res.data.items) || [];
+      var nameById = {};
+      rows.forEach(function (c) { nameById[c.id] = c.user; });
+      list.innerHTML = rows.length ? rows.map(function (c) {
+        var parentName = c.parent && nameById[c.parent] ? '<span class="mcm-chip" style="margin-right:5px">回复 @' + esc(nameById[c.parent]) + '</span>' : '';
+        return '<div class="mcm-cmt-item" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">' +
+          (c.avatar ? '<img class="mcm-cmt-avatar" src="' + esc(c.avatar) + '" data-name="' + esc(c.user) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">' : '') +
+          '<div class="mcm-cmt-main"><div class="mcm-cmt-user">' + esc(c.user) + '</div>' +
+          '<div class="mcm-cmt-content">' + parentName + esc(c.content) + '</div>' +
+          '<div class="mcm-cmt-time">' + esc(c.time) + ' <span class="mcm-cmt-reply" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">回复</span></div></div></div>';
+      }).join('') : '<div class="mcm-empty">还没有评论，抢个沙发</div>';
+      qsa('.mcm-cmt-reply', list).forEach(function (r) {
+        r.addEventListener('click', function () {
+          var t = qs('#mcmCmtText');
+          if (!t) return;
+          t.value = '';
+          t.dataset.parent = r.getAttribute('data-cid');
+          t.placeholder = '回复 @' + r.getAttribute('data-cuser') + '：';
+          t.focus();
+        });
+      });
+    }).catch(function () { qs('#mcmCmtList').innerHTML = stateHtml('error', '网络异常'); });
+    var loginBtn = qs('#mcmCmtLogin');
+    if (loginBtn) loginBtn.addEventListener('click', openLoginModal);
+    var go = qs('#mcmCmtGo');
+    if (go) go.addEventListener('click', function () {
+      var text = qs('#mcmCmtText').value.trim();
+      var btn = qs('#mcmCmtGo');
+      if (!text) { toast('评论内容不能为空'); return; }
+      btn.textContent = '发表中…';
+      /* 【API】add_comment：登录用户 wp_new_comment（遵循站点审核设置） */
+      var parentId = parseInt((qs('#mcmCmtText').dataset.parent || '0'), 10) || 0;
+      api(ACTIONS.addComment, { id: readerData.id, content: text, parent: parentId }).then(function (res) {
+        if (res.code === 200) {
+          toast(res.data && res.data.posted ? '评论成功' : '已提交，待审核');
+          renderReaderComments();
+        } else {
+          toast(res.msg || '评论失败');
+          btn.textContent = '发表评论';
+        }
+      }).catch(function () { toast('网络异常'); btn.textContent = '发表评论'; });
+    });
+  }
+
+  /* ================= 页面：作者主页（他人公开资料） ================= */
+  function openAuthorPage(data) {
+    if (!data || !data.id) return;
+    var el = qs('#mcmPageAuthor');
+    el.innerHTML = stateHtml('loading');
+    showPage('author');
+    /* 【API】get_user&uid：他人公开主页 */
+    api(ACTIONS.user, { uid: data.id }).then(function (res) {
+      if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg); return; }
+      var u = res.data;
+      el.innerHTML =
+        (u.bg ? '<img class="mcm-profile-bg" src="' + esc(u.bg) + '" style="height:120px" alt="">'
+              : '<div class="mcm-profile-bg" style="height:120px;background:linear-gradient(120deg,#8fb5f0,#b78de0 55%,#e08fae)"></div>') +
+        '<div class="mcm-profile-head">' +
+          '<img class="mcm-profile-avatar" src="' + esc(u.avatar) + '" data-name="' + esc(u.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">' +
+          '<div class="mcm-profile-stats">' +
+            '<div class="mcm-stat"><div class="mcm-stat-num">' + esc(u.likes || 0) + '</div><div class="mcm-stat-label">获赞</div></div>' +
+            '<div class="mcm-stat"><div class="mcm-stat-num">' + esc(u.follow || 0) + '</div><div class="mcm-stat-label">关注</div></div>' +
+            '<div class="mcm-stat"><div class="mcm-stat-num">' + esc(u.fans || 0) + '</div><div class="mcm-stat-label">粉丝</div></div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="mcm-profile-name-row"><span class="mcm-profile-name">' + esc(u.name) + '</span>' + lvTag(u.lv) +
+          '<button class="mcm-secret-btn" id="mcmAuthorFollow">+ 关注</button></div>' +
+        '<div class="mcm-profile-tabs"><span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span></div>';
+      qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
+      ListController(el, {
+        emptyText: 'TA 还没有发布作品',
+        request: function (page) {
+          /* 【API】get_list：tax=user:<ID> 作者真过滤 */
+          return api(ACTIONS.list, { page: page, per_page: 10, type: 'post', tax: 'user:' + u.id });
+        },
+        render: function (items) { return waterfallHtml(items); },
+        onOpen: function (item) { openReader(item.id); }
+      });
+      qs('#mcmAuthorFollow').addEventListener('click', function () { toast('关注功能对接中'); });
+    }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
+  }
+
+  /* ================= 页面：原生搜索结果 ================= */
+  var searchCtrl = null;
+  function openSearchResults(kw) {
+    var el = qs('#mcmPageSearch');
+    qs('#mcmSearchTitle').textContent = '「' + kw + '」的搜索结果';
+    qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
+    el.innerHTML = '';
+    searchCtrl = ListController(el, {
+      emptyText: '没有找到相关内容',
+      request: function (page) {
+        /* 【API】get_list：s=关键词 原生搜索（文章+商城） */
+        return api(ACTIONS.list, { page: page, per_page: 10, type: 'all', tax: '', s: kw });
+      },
+      render: function (items) { return waterfallHtml(items); },
+      onOpen: function (item) { openReader(item.id); }
+    });
+    showPage('search');
+  }
+
+  /* ================= 页面：消息 ================= */
+  var msgIsLogin = false;
+  var msgNavDef = [
+    { key: 'like', label: '获赞', bg: '#fde3ec', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><path d="M12 20.5C7 17 3.5 14 3.5 10.5A4.2 4.2 0 0 1 7.7 6.2 4.6 4.6 0 0 1 12 8.8a4.6 4.6 0 0 1 4.3-2.6 4.2 4.2 0 0 1 4.2 4.3c0 3.5-3.5 6.5-8.5 10z" fill="#fb2c53"/></svg>' },
+    { key: 'comment', label: '评论', bg: '#e3effd', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.4 3.8A.6.6 0 0 1 4 19.3z" fill="#3d7eff"/><rect x="7" y="8" width="10" height="1.6" rx=".8" fill="#fff"/><rect x="7" y="11" width="7" height="1.6" rx=".8" fill="#fff"/></svg>' },
+    { key: 'fans', label: '粉丝', bg: '#fdeedd', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="9" cy="9" r="3.2" fill="#ff9c2e"/><path d="M3.5 18c.8-3 2.9-4.4 5.5-4.4s4.7 1.4 5.5 4.4z" fill="#ff9c2e"/><circle cx="16.5" cy="9.5" r="2.6" fill="#ffc37a"/><path d="M15.5 13.4c2.6.1 4.4 1.4 5 4.6h-4.3c-.2-1.9-.6-3.4-1.7-4.6z" fill="#ffc37a"/></svg>' },
+    { key: 'at', label: '提到我', bg: '#e3effd', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><text x="12" y="17.5" text-anchor="middle" font-size="17" font-weight="700" fill="#3d7eff" font-family="Arial">@</text></svg>' },
+    { key: 'notice', label: '通知', bg: '#fde3ec', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><path d="M12 3a6 6 0 0 1 6 6v4l1.5 3h-15L6 13V9a6 6 0 0 1 6-6z" fill="#fb2c53"/><path d="M10 18.5a2 2 0 0 0 4 0z" fill="#fb2c53"/></svg>' }
+  ];
+  function initMessage() {
+    var el = qs('#mcmPageMessage');
+    el.innerHTML = stateHtml('loading');
+    /* 【API】get_msg：chats=私聊会话（子比 zib_message 表）；游客 chats 为空 */
+    api(ACTIONS.msg, {}).catch(function () { return { code: 0, msg: '网络异常，请重试' }; }).then(function (res) {
+      if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg); return; }
+      var d = res.data || {};
+      msgIsLogin = !!d.isLogin;
+      var chats = d.chats || [];
+      el.innerHTML =
+        '<div class="mcm-msg-nav">' +
+          msgNavDef.map(function (n) {
+            return '<div class="mcm-msg-nav-item" data-nav="' + n.key + '">' +
+              '<span class="mcm-msg-nav-icon" style="background:' + n.bg + '">' + n.svg + '</span>' +
+              '<span class="mcm-msg-nav-label">' + n.label + '</span></div>';
+          }).join('') +
+        '</div>' +
+        '<div class="mcm-msg-divider"></div>' +
+        '<div style="font-size:13px;color:#9a9aa0;padding:8px 16px 2px">私聊</div>' +
+        (chats.length
+          ? chats.map(function (m) {
+              return '<div class="mcm-chat-item" data-user-id="' + esc(m.id) + '" data-name="' + esc(m.name) + '" data-avatar="' + esc(m.avatar) + '" data-lv="' + esc(m.lv) + '" data-online="' + (m.online ? 1 : 0) + '">' +
+                '<span class="mcm-chat-avatar-wrap">' +
+                  (m.avatar ? '<img class="mcm-chat-avatar" src="' + esc(m.avatar) + '" data-name="' + esc(m.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">' : '<span class="mcm-chat-avatar" style="background:#3d7eff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px">👤</span>') +
+                  (m.online ? '<span class="mcm-online-dot"></span>' : '') +
+                '</span>' +
+                '<span class="mcm-chat-main"><span class="mcm-chat-name-row">' +
+                  '<span class="mcm-chat-name">' + esc(m.name) + '</span>' + lvTag(m.lv) + optBadges(m) +
+                '</span><div class="mcm-chat-preview">' + esc(m.preview) + '</div></span>' +
+                '<span class="mcm-chat-time">' + esc(m.time) + '</span>' +
+              '</div>';
+            }).join('')
+          : (d.isLogin
+              ? stateHtml('empty', '暂无私聊消息')
+              : '<div class="mcm-empty"><div class="mcm-empty-icon">🔐</div>登录后查看私聊消息' +
+                '<button class="mcm-login-btn" id="mcmMsgLogin" style="margin-top:12px">立即登录</button></div>'));
+      bindLazy(el);
+    });
+    el.addEventListener('click', function (e) {
+      var nav = e.target.closest('.mcm-msg-nav-item');
+      if (nav) {
+        var label = nav.querySelector('.mcm-msg-nav-label').textContent;
+        var catMap = { like: 'like', comment: 'posts', fans: 'system', at: 'posts', notice: 'system' };
+        openMsgList(catMap[nav.getAttribute('data-nav')] || 'posts', label);
+        return;
+      }
+      if (e.target.closest('#mcmMsgLogin')) { openLoginModal(); return; }
+      var item = e.target.closest('.mcm-chat-item');
+      if (item) openChat({
+        id: item.getAttribute('data-user-id'),
+        name: item.getAttribute('data-name'),
+        avatar: item.getAttribute('data-avatar'),
+        lv: item.getAttribute('data-lv'),
+        online: item.getAttribute('data-online') === '1'
+      });
+    });
+  }
+
+  /* ================= 页面：私聊聊天窗口 ================= */
+  function openChat(peer) {
+    var el = qs('#mcmPageChat');
+    qs('#mcmChatPeer').innerHTML =
+      (peer.avatar
+        ? '<img class="mcm-chat-avatar" src="' + esc(peer.avatar) + '" data-name="' + esc(peer.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
+        : '<span class="mcm-chat-avatar" style="background:#3d7eff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px">👤</span>') +
+      '<span class="mcm-chat-peer-info"><span class="mcm-chat-peer-name-row">' +
+        '<span class="mcm-chat-peer-name">' + esc(peer.name) + '</span>' + lvTag(peer.lv) +
+      '</span>' +
+      '<div class="mcm-chat-peer-status' + (peer.online ? '' : ' off') + '">' + (peer.online ? '在线' : '离线') + '</div></span>';
+
+    /* 【API】聊天历史 + 发送：插件暂未提供历史接口，本地演示数据；发送走 TODO 标记 */
+    var msgs = [
+      { date: '11/25 00:15' },
+      { me: true, text: '你好', time: '00:15', read: true },
+      { me: false, text: '👌', time: '00:16' }
+    ];
+    el.innerHTML = '<div class="mcm-chat-msgs">' + msgs.map(function (m) {
+      if (m.date) return '<div class="mcm-msg-date">' + esc(m.date) + '</div>';
+      var myAv = (userData && userData.avatar) || '';
+      return '<div class="mcm-bubble-row' + (m.me ? ' me' : '') + '">' +
+        (m.me && myAv ? '<img class="mcm-bubble-avatar" src="' + esc(myAv) + '" alt="">' : (!m.me && peer.avatar ? '<img class="mcm-bubble-avatar" src="' + esc(peer.avatar) + '" alt="">' : '')) +
+        '<div class="mcm-bubble-wrap"><div class="mcm-bubble ' + (m.me ? 'me' : 'them') + '">' + esc(m.text) + '</div>' +
+        '<div class="mcm-bubble-meta">' + esc(m.time) + (m.me ? '<span class="mcm-read-mark">已读</span>' : '') + '</div></div>' +
+      '</div>';
+    }).join('') + '</div>' +
+    '<div class="mcm-chat-inputbar">' +
+      '<button class="mcm-round-btn" data-cmd="plus">＋</button>' +
+      '<button class="mcm-round-btn mcm-plain" data-cmd="voice"><svg viewBox="0 0 24 24" class="mcm-svg"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>' +
+      '<input class="mcm-chat-input" id="mcmChatInput" placeholder="发消息…">' +
+      '<button class="mcm-round-btn mcm-plain" data-cmd="emoji"><svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="10" r="1.2" fill="currentColor"/><circle cx="15" cy="10" r="1.2" fill="currentColor"/><path d="M8.5 14a4.5 4.5 0 0 0 7 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>' +
+      '<button class="mcm-send-btn" id="mcmChatSend">发送</button>' +
+    '</div>';
+    showPage('chat');
+
+    var input = qs('#mcmChatInput'), send = qs('#mcmChatSend');
+    input.addEventListener('input', function () { send.classList.toggle('mcm-send-active', !!input.value.trim()); });
+    send.addEventListener('click', function () {
+      if (!input.value.trim()) return;
+      var box = qs('.mcm-chat-msgs', el);
+      box.insertAdjacentHTML('beforeend',
+        '<div class="mcm-bubble-row me"><div class="mcm-bubble-wrap"><div class="mcm-bubble me">' + esc(input.value) +
+        '</div><div class="mcm-bubble-meta">刚刚<span class="mcm-read-mark">已读</span></div></div></div>');
+      /* 【API】发送私聊消息请求占位（子比私信发送接口由后端二期接入） */
+      toast('消息通道对接中，暂存本地');
+      input.value = '';
+      send.classList.remove('mcm-send-active');
+      qs('#mcmContent').scrollTop = qs('#mcmContent').scrollHeight;
+    });
+  }
+  qs('#mcmChatBack').addEventListener('click', function () { showPage('message'); });
+
+  /* ================= 页面：我的 ================= */
+  var profileTabs = ['作品', '私密', '收藏', '赞'];
+  var profileCtrl = null;
+  var userData = null;
+  function initProfile() {
+    var el = qs('#mcmPageProfile');
+    el.innerHTML = stateHtml('loading');
+    /* 【API】get_user：游客 logged=false → 登录引导 */
+    api(ACTIONS.user, {}).catch(function () { return { code: 0, msg: '网络异常，请重试' }; }).then(function (res) {
+      if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg); return; }
+      var u = res.data || {};
+      userData = u;
+      var stats = [
+        { n: u.likes, label: '获赞' }, { n: u.follow, label: '关注' }, { n: u.fans, label: '粉丝' }
+      ];
+      el.innerHTML =
+        '<div class="mcm-profile-hero">' +
+          (u.bg ? '<img class="mcm-profile-bg" src="' + esc(u.bg) + '" alt="">'
+                : '<div class="mcm-profile-bg" style="background:linear-gradient(120deg,#f7c873,#e8927c 55%,#7d5a8c)"></div>') +
+        '</div>' +
+        '<div class="mcm-profile-head">' +
+          (u.avatar ? '<img class="mcm-profile-avatar" src="' + esc(u.avatar) + '" data-name="' + esc(u.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
+                    : '<span class="mcm-profile-avatar" style="background:#3d7eff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:40px">👤</span>') +
+          '<div class="mcm-profile-stats">' +
+            stats.map(function (s) {
+              return '<div class="mcm-stat"><div class="mcm-stat-num">' + esc(s.n || 0) + '</div><div class="mcm-stat-label">' + s.label + '</div></div>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+        '<div class="mcm-profile-name-row"><span class="mcm-profile-name">' + esc(u.name || '未登录') + '</span>' + lvTag(u.lv) + '</div>' +
+        (u.logged
+          ? '<div class="mcm-profile-uid-row">落叶号: ' + esc(u.uid) +
+            '<svg class="mcm-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></div>'
+          : '<div class="mcm-profile-uid-row">登录后查看落叶号</div>') +
+        '<button class="mcm-secret-btn">保密</button>' +
+        '<div class="mcm-profile-tabs">' +
+          '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +
+          profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab">' + t + '</span>'; }).join('') +
+        '</div>';
+      if (u.logged) {
+        profileCtrl = ListController(el, {
+          emptyText: '还没有发布作品',
+          request: function (page) {
+            /* 【API】我的作品列表：tax=user:<数字ID> → 插件 author__in 真过滤 */
+            return api(ACTIONS.list, { page: page, per_page: 10, type: 'post', tax: 'user:' + (u.id || '') });
+          },
+          render: function (items) { return waterfallHtml(items, workHtml); },
+          cacheKey: 'profile-works',
+          onOpen: function (item) { openReader(item.id); }
+        });
+      } else {
+        /* 游客登录引导 */
+        var mask = document.createElement('div');
+        mask.className = 'mcm-guest-mask';
+        mask.style.position = 'relative';
+        mask.innerHTML = '<div>登录后查看你的作品</div><button class="mcm-login-btn">立即登录</button>';
+        el.appendChild(mask);
+        mask.addEventListener('click', function (e) {
+          if (e.target.closest('.mcm-login-btn')) openLoginModal(); // App 内弹窗登录，不跳转站点
+        });
+      }
+      el.addEventListener('click', function (e) {
+        var t = e.target.closest('.mcm-profile-tab');
+        if (t && !t.classList.contains('active')) {
+          qsa('.mcm-profile-tab', el).forEach(function (x) { x.classList.remove('active'); });
+          t.classList.add('active');
+          if (profileCtrl) profileCtrl.reload();
+        }
+        if (e.target.closest('.mcm-secret-btn')) { toast('资料保密设置对接中'); return; }
+        var uidRow = e.target.closest('.mcm-profile-uid-row');
+        if (uidRow && userData && userData.uid) {
+          var copyIt = function () { toast('已复制落叶号：' + userData.uid); };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(userData.uid).then(copyIt, copyIt);
+          } else {
+            var ta = document.createElement('textarea'); ta.value = userData.uid;
+            document.body.appendChild(ta); ta.select();
+            try { document.execCommand('copy'); } catch (err) { }
+            ta.remove(); copyIt();
+          }
+          return;
+        }
+        var stat = e.target.closest('.mcm-stat');
+        if (stat) { toast(stat.querySelector('.mcm-stat-label').textContent + '列表对接中'); return; }
+        if (e.target.closest('.mcm-profile-avatar')) { toast('头像设置请到站点个人中心'); return; }
+      });
+    });
+  }
+
+  /* ================= 页面：原生发布 ================= */
+  var publishCats = null;
+  function openPublish() {
+    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    var el = qs('#mcmPagePublish');
+    var catOpts = (publishCats || []).map(function (c) {
+      return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>';
+    }).join('');
+    el.innerHTML =
+      '<div class="mcm-publish-form">' +
+        '<input class="mcm-publish-input" id="mcmPubTitle" placeholder="标题（必填）" maxlength="80">' +
+        '<select class="mcm-publish-input" id="mcmPubCat">' + (catOpts || '<option value="">默认分类</option>') + '</select>' +
+        '<textarea class="mcm-publish-textarea" id="mcmPubContent" placeholder="正文内容（必填）" rows="10"></textarea>' +
+        '<div class="mcm-pub-cover-row">' +
+          '<input type="file" id="mcmPubCoverFile" accept="image/*" hidden>' +
+          '<button type="button" class="mcm-secret-btn" id="mcmPubCoverBtn">＋ 封面图片</button>' +
+          '<img id="mcmPubCoverPreview" class="mcm-pub-cover-preview" hidden alt="">' +
+          '<span class="mcm-login-err" id="mcmPubCoverErr" style="min-height:0"></span>' +
+        '</div>' +
+        '<button class="mcm-login-submit" id="mcmPubGo">发 布</button>' +
+        '<div class="mcm-login-err" id="mcmPubErr"></div>' +
+      '</div>';
+    showPage('publish');
+    if (!publishCats) {
+      api(ACTIONS.cats, {}).then(function (res) {
+        if (res.code === 200 && res.data && res.data.length) {
+          publishCats = res.data;
+          qs('#mcmPubCat').innerHTML = publishCats.map(function (c) {
+            return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>';
+          }).join('');
+        }
+      }).catch(function () { });
+    }
+    var attachId = 0;
+    qs('#mcmPubCoverBtn').addEventListener('click', function () { qs('#mcmPubCoverFile').click(); });
+    qs('#mcmPubCoverFile').addEventListener('change', function () {
+      var f = this.files[0];
+      if (!f) return;
+      var err = qs('#mcmPubCoverErr');
+      err.textContent = '上传中…';
+      var fd = new FormData();
+      fd.append('file', f);
+      fd.append('action', ACTIONS.upload);
+      fd.append('_mcp_nonce', window.MCM_NONCE || '');
+      /* 【API】upload_image：wp_handle_upload + 附件元数据，返回附件 ID 作为封面 */
+      fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (res.code === 200) {
+            attachId = res.data.id;
+            var pv = qs('#mcmPubCoverPreview');
+            pv.src = res.data.url; pv.hidden = false;
+            err.textContent = '';
+            qs('#mcmPubCoverBtn').textContent = '✓ 已选封面';
+          } else {
+            err.textContent = res.msg || '上传失败';
+          }
+        }).catch(function () { err.textContent = '网络异常'; });
+      this.value = '';
+    });
+    qs('#mcmPubGo').addEventListener('click', function () {
+      var title = qs('#mcmPubTitle').value.trim();
+      var content = qs('#mcmPubContent').value.trim();
+      var cat = qs('#mcmPubCat').value || '';
+      var err = qs('#mcmPubErr');
+      if (!title || !content) { err.textContent = '标题和正文不能为空'; return; }
+      var go = qs('#mcmPubGo');
+      if (go.disabled) return;
+      go.disabled = true; go.textContent = '发布中…';
+      err.textContent = '';
+      /* 【API】create_post：有发布权限直接发布，否则进待审 */
+      api(ACTIONS.createPost, { title: title, content: content, cat: cat, attach_id: attachId }).then(function (res) {
+        if (res.code === 200) {
+          toast(res.data.status === 'publish' ? '发布成功' : '已提交，待管理员审核');
+          if (homeCtrl) homeCtrl.reload();
+          setTimeout(function () { history.back(); }, 600);
+        } else {
+          err.textContent = res.msg || '发布失败';
+          go.disabled = false; go.textContent = '发 布';
+        }
+      }).catch(function () { err.textContent = '网络异常，请重试'; go.disabled = false; go.textContent = '发 布'; });
+    });
+  }
+
+  /* ================= 页面：消息分类列表（获赞/评论/粉丝/提到我/通知） ================= */
+  var msgListCtrl = null;
+  function openMsgList(cat, label) {
+    if (!(msgIsLogin)) { openLoginModal(); return; }
+    var el = qs('#mcmPageMsgList');
+    qs('#mcmMsgListTitle').textContent = label;
+    qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
+    el.innerHTML = stateHtml('loading');
+    msgListCtrl = ListController(el, {
+      emptyText: '暂无相关消息',
+      request: function (page) {
+        /* 【API】get_msg&cat：插件从 zib_message 按类型取行（v1 每页固定 30 条，不分页） */
+        return api(ACTIONS.msg, { cat: cat, page: page }).then(function (res) {
+          if (res.code !== 200) return res;
+          var rows = (res.data && res.data.items) || [];
+          if (page > 1) rows = [];
+          return { code: 200, msg: 'success', data: rows, has_more: false, total: rows.length };
+        });
+      },
+      render: function (rows) {
+        return '<div class="mcm-msglist">' + rows.map(function (r) {
+          return '<div class="mcm-msglist-item" data-msg-id="' + esc(r.id) + '"><div class="mcm-msglist-title">' + esc(r.title) + '</div>' +
+            '<div class="mcm-msglist-preview">' + esc(r.preview) + '</div>' +
+            '<div class="mcm-msglist-time">' + esc(r.time) + '</div></div>';
+        }).join('') + '</div>';
+      },
+      onOpen: function () { toast('消息详情对接中'); }
+    });
+    showPage('msglist');
+  }
+
+  /* ================= 路由：Tab 切换 ================= */
+  var pageMap = { home: 'mcmPageHome', circles: 'mcmPageCircles', board: 'mcmPageBoard',
+                  message: 'mcmPageMessage', chat: 'mcmPageChat', profile: 'mcmPageProfile',
+                  reader: 'mcmPageReader', search: 'mcmPageSearch',
+                  publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor' };
+  var tabPages = ['home', 'circles', 'message', 'profile'];
+  var currentPage = 'home';
+
+  function showPage(name, noPush) {
+    currentPage = name;
+    Object.keys(pageMap).forEach(function (k) { qs('#' + pageMap[k]).hidden = (k !== name); });
+    qsa('.mcm-header-page').forEach(function (h) { h.hidden = (h.getAttribute('data-header') !== name); });
+    qs('#mcmTabbar').style.visibility = tabPages.indexOf(name) > -1 ? 'visible' : 'hidden';
+    qsa('.mcm-tab-item').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-page') === name); });
+    qs('#mcmContent').scrollTop = 0;
+    /* 写入历史栈：Android 返回键走 popstate 逐级回退（聊天→消息、板块→圈子、其余→首页） */
+    if (!noPush) { try { history.pushState({ page: name }, '', location.href); } catch (e) { } }
+  }
+  window.addEventListener('popstate', function (ev) {
+    var st = ev.state && ev.state.page;
+    if (st && pageMap[st]) { showPage(st, true); return; }
+    var parent = currentPage === 'chat' ? 'message' : (currentPage === 'board' ? 'circles' : 'home'); /* reader 由历史栈状态精确恢复 */
+    if (parent !== currentPage) showPage(parent, true);
+  });
+
+  qs('#mcmTabbar').addEventListener('click', function (e) {
+    var t = e.target.closest('.mcm-tab-item');
+    if (t) showPage(t.getAttribute('data-page'));
+  });
+  qs('#mcmAddBtn').addEventListener('click', function () {
+    /* 【API】发布：get_circles 的 postUrl（子比投稿页）；游客先登录 */
+    if (userData && userData.logged) { openPublish(); return; }
+    openLoginModal(); /* 【API】postUrl 网页投稿已由原生发布页替代 */
+  });
+  /* 全局 data-jump 占位：搜索 / 菜单 / 更多等，全部给可见反馈 */
+  document.addEventListener('click', function (e) {
+    if (e.target.closest('[data-back]')) { history.back(); return; }
+    var rb = e.target.closest('.mcm-retry-btn');
+    if (rb && !rb.closest('.mcm-list-foot')) { location.reload(); return; } /* 消息/我的等页面的失败重试 */
+    var j = e.target.closest('[data-jump]');
+    if (e.target.closest('#mcmTabFollowLogin')) { openLoginModal(); return; }
+    if (j) {
+      var key = j.getAttribute('data-jump');
+      if (key === 'chat-more') toast('更多设置对接中');
+      else if (key === 'search') openSearchModal();
+    }
+  });
+  /* 站内搜索：弹窗输入 → /?s=关键词 净化视图（App 内打开） */
+  function openSearchModal() {
+    if (qs('#mcmSearchModal')) return;
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask'; m.id = 'mcmSearchModal';
+    m.innerHTML = '<div class="mcm-login-modal">' +
+      '<div class="mcm-login-title">搜索站内内容</div>' +
+      '<input class="mcm-login-input" id="mcmSearchKw" placeholder="输入关键词，如：进击的巨人">' +
+      '<button class="mcm-login-submit" id="mcmSearchGo">搜 索</button>' +
+      '<button class="mcm-login-cancel" id="mcmSearchCancel">取消</button>' +
+    '</div>';
+    document.body.appendChild(m);
+    qs('#mcmSearchCancel').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    var go = function () {
+      var kw = qs('#mcmSearchKw').value.trim();
+      if (!kw) return;
+      m.remove();
+      openSearchResults(kw); /* 原生搜索结果页，不再跳网页 */
+    };
+    qs('#mcmSearchGo').addEventListener('click', go);
+    qs('#mcmSearchKw').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    setTimeout(function () { qs('#mcmSearchKw').focus(); }, 150);
+  }
+  /* 回到顶部悬浮钮：列表滚过 1.5 屏出现 */
+  var backtop = document.createElement('button');
+  backtop.className = 'mcm-backtop';
+  backtop.id = 'mcmBackTop';
+  backtop.hidden = true;
+  backtop.setAttribute('aria-label', '回到顶部');
+  backtop.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20"><polyline points="6 14 12 8 18 14" fill="none" stroke="#fb2c53" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  qs('.mcm-app').appendChild(backtop);
+  backtop.addEventListener('click', function () {
+    qs('#mcmContent').scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  qs('#mcmContent').addEventListener('scroll', function () {
+    var show = this.scrollTop > 400;
+    if (backtop.hidden !== !show) backtop.hidden = !show;
+  }, { passive: true });
+
+  /* 正文图片点击全屏预览（lightbox） */
+  function openLightbox(src) {
+    var lb = document.createElement('div');
+    lb.className = 'mcm-lightbox';
+    lb.innerHTML = '<img src="' + src + '" alt="">';
+    document.body.appendChild(lb);
+    lb.addEventListener('click', function () { lb.remove(); });
+  }
+  document.addEventListener('click', function (e) {
+    var img = e.target.closest('.mcm-reader-content img');
+    if (img && img.src) openLightbox(img.src);
+  });
+
+  /* 脚本异常兜底提示（不静默死掉） */
+  var lastErrToast = 0;
+  window.addEventListener('error', function (ev) {
+    var now = Date.now();
+    if (now - lastErrToast > 3000) { lastErrToast = now; toast('页面异常，正在降级处理'); }
+    if (console && console.error) console.error('[mcm] error:', ev.message);
+  });
+
+  /* ================= 启动 ================= */
+  function safeInit(fn) { try { fn(); } catch (e) { if (console && console.error) console.error('[mcm] init failed:', e); } }
+  showPage('home');
+  safeInit(initHome);
+  safeInit(initCircles);
+  safeInit(initMessage);
+  safeInit(initProfile);
+  /* 调试钩子：?mcm_page=xxx 直开指定页；?mcm_login=1 直开登录弹窗 */
+  var startPage = qp('mcm_page');
+  if (startPage && pageMap[startPage]) showPage(startPage);
+  if (qp('mcm_login') === '1') openLoginModal();
+})();
