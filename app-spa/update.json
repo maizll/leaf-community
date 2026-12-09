@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.6.1",
+    "version": "2.6.2",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "视觉对齐参考设计（圈子/我的/消息页尺寸与间距）+ 卡片结构回归参考"
+    "changelog": "聊天输入栏固定底部（修大面积空白）、空态按钮不再与文字重叠"
   },
   "apk": {
-    "versionCode": 17,
-    "versionName": "1.6.1",
+    "versionCode": 18,
+    "versionName": "1.6.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "视觉对齐：网格对称、副标题单行、头像尺寸、我的页不再压封面"
+    "changelog": "聊天页底部输入栏固定、登录按钮布局修正"
   }
 }

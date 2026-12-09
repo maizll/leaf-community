@@ -124,13 +124,14 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 
 /* ---------- 聊天窗口 ---------- */
 .mcm-chat-peer { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; }
-.mcm-chat-peer .mcm-chat-avatar { width: 42px; height: 42px; }
+.mcm-chat-peer .mcm-chat-avatar { width: 34px; height: 34px; }
 .mcm-chat-peer-info { line-height: 1.35; min-width: 0; }
 .mcm-chat-peer-name-row { display: flex; align-items: center; gap: 6px; }
 .mcm-chat-peer-name { font-size: 17px; font-weight: 700; color: #111; }
 .mcm-chat-peer-status { font-size: 13px; color: #35d05e; margin-top: 2px; }
 .mcm-chat-peer-status.off { color: #b8b8bc; }
-.mcm-chat-msgs { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 16px; }
+#mcmPageChat { display: flex; flex-direction: column; min-height: 100%; }
+.mcm-chat-msgs { padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 16px; flex: 1 0 auto; }
 .mcm-msg-date { text-align: center; font-size: 13px; color: #b0b0b5; }
 .mcm-bubble-row { display: flex; gap: 9px; align-items: flex-start; max-width: 100%; }
 .mcm-bubble-row.me { flex-direction: row-reverse; }
@@ -142,7 +143,7 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 .mcm-bubble.me { background: #fb2c53; color: #fff; border-top-right-radius: 5px; }
 .mcm-bubble-meta { font-size: 12px; color: #b8b8bc; margin-top: 7px; display: flex; gap: 5px; align-items: center; }
 .mcm-read-mark { color: #b8b8bc; }
-.mcm-chat-inputbar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #f0f0f2; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; }
+.mcm-chat-inputbar { position: sticky; bottom: 0; z-index: 5; margin-top: auto; background: #fff; border-top: 1px solid #f0f0f2; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; }
 .mcm-round-btn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #8e8e93; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; flex: none; cursor: pointer; padding: 0; }
 /* 无底色的图标按钮（麦克风/表情）：灰图标直接露在白底上，避免灰底灰图标隐形 */
 .mcm-round-btn.mcm-plain { background: none; color: #8e8e93; }
@@ -180,7 +181,8 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 
 /* 游客登录引导 */
 .mcm-guest-mask { position: absolute; inset: 0; background: rgba(255,255,255,.75); backdrop-filter: blur(2px); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; z-index: 8; }
-.mcm-login-btn { border: 0; background: #fb2c53; color: #fff; border-radius: 20px; padding: 9px 30px; font-size: 15px; }
+.mcm-login-btn { border: 0; background: #fb2c53; color: #fff; border-radius: 20px; padding: 9px 30px; font-size: 15px; display: block; width: fit-content; margin: 12px auto 0; }
+.mcm-empty { display: flex; flex-direction: column; align-items: center; }
 
 /* ---------- 全局 Toast（占位交互反馈） ---------- */
 .mcm-toast { position: fixed; left: 50%; bottom: 130px; transform: translateX(-50%); background: rgba(17,17,17,.92); color: #fff; font-size: 13px; padding: 10px 18px; border-radius: 20px; z-index: 99; max-width: 72%; text-align: center; display: none; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
