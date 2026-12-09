@@ -196,12 +196,6 @@
       '<img class="mcm-card-cover mcm-lazy" decoding="async" data-src="' + esc(p.cover || p.thumb || '') + '" alt="">' +
       '<div class="mcm-card-body">' +
         '<p class="mcm-card-title">' + esc(p.title) + '</p>' +
-        '<div class="mcm-card-chips">' +
-          (p.cat ? '<span class="mcm-chip">' + esc(p.cat) + '</span>' : '') +
-          (p.pay && p.price ? '<span class="mcm-chip mcm-chip-price">' + (p.priceUnit === 'points' ? esc(p.price) + ' 积分' : '¥' + esc(p.price)) + '</span>'
-            : (p.pay ? '<span class="mcm-chip mcm-chip-free">免费</span>' : '')) +
-          '<span class="mcm-chip">' + (p.views || 0) + ' 阅读</span>' +
-        '</div>' +
         (p.desc ? '<p class="mcm-card-desc">' + esc(p.desc) + '</p>' : '') +
         '<div class="mcm-card-foot">' +
           (p.avatar ? '<img class="mcm-card-avatar mcm-lazy" decoding="async" data-src="' + esc(p.avatar) + '" data-name="' + esc(p.user) + '" alt="">' : '') +
@@ -1035,8 +1029,10 @@
           ? '<div class="mcm-profile-uid-row">落叶号: ' + esc(u.uid) +
             '<svg class="mcm-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></div>'
           : '<div class="mcm-profile-uid-row">登录后查看落叶号</div>') +
-        '<button class="mcm-secret-btn">保密</button>' +
-        '<button class="mcm-secret-btn" id="mcmCheckUpdateBtn">检查更新</button>' +
+        '<div class="mcm-profile-actions">' +
+          '<button class="mcm-secret-btn">保密</button>' +
+          '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmCheckUpdateBtn">检查更新</button>' +
+        '</div>' +
         '<div class="mcm-profile-tabs">' +
           '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +
           profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab">' + t + '</span>'; }).join('') +
