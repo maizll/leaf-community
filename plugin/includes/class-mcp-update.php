@@ -193,7 +193,8 @@ class MCP_Update {
 	public static function app_check() {
 		self::$t0 = 0;
 		$data = array('plugin' => MCP_VER, 'frontend' => get_option('mcp_frontend_ver') ?: MCP_VER, 'update' => null);
-		$paths = array(ABSPATH . 'app/update.json');
+		// 优先读本地 /app/update.json（插件发布前端时同步写入，最新、无 CDN 缓存延迟）
+		$paths = array(ABSPATH . 'app/update.json', MCP_DIR . 'assets/app/update.json');
 		$src = self::source_url();
 		if (!in_array($src, $paths, true)) $paths[] = $src;
 		foreach ($paths as $p) {

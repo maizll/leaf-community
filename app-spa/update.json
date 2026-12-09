@@ -1,0 +1,13 @@
+{
+  "plugin": {
+    "version": "2.5.0",
+    "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
+    "changelog": "插件标准化重构：安全层独立、函数归位、入口瘦身；一键升级 + 前端自动发布"
+  },
+  "apk": {
+    "versionCode": 15,
+    "versionName": "1.5.1",
+    "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
+    "changelog": "检查更新弹窗修复、APK 下载器接管"
+  }
+}
