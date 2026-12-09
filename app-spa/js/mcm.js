@@ -1053,8 +1053,8 @@
           t.classList.add('active');
           if (profileCtrl) profileCtrl.reload();
         }
+        if (e.target.closest('#mcmCheckUpdateBtn')) { checkAppUpdate(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
         if (e.target.closest('.mcm-secret-btn')) { toast('资料保密设置对接中'); return; }
-        if (e.target.closest('#mcmCheckUpdateBtn')) { checkAppUpdate(); return; }
         var uidRow = e.target.closest('.mcm-profile-uid-row');
         if (uidRow && userData && userData.uid) {
           var copyIt = function () { toast('已复制落叶号：' + userData.uid); };

@@ -353,3 +353,7 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 .mcm-reader-bar { box-shadow: 0 -4px 14px rgba(0,0,0,.04); }
 .mcm-reader-act { padding: 6px 12px; border-radius: 10px; }
 .mcm-reader-act:active { background: #f6f7f9; }
+
+/* 版本信息弹窗 */
+.mcm-update-rows { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #444; padding: 4px 2px 8px; }
+.mcm-update-rows b { color: #111; }

@@ -2,26 +2,37 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 2.4.0
+ * Version: 2.5.0
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
+ *
+ * 目录结构（标准化）：
+ *   mobile-community-panel.php        入口：常量 + 加载顺序 + 钩子（仅编排，不写业务）
+ *   includes/functions.php             公共函数（mcp_* 前缀）：主题检测/当前URL/前端发布
+ *   includes/class-mcp-security.php    安全层：写接口 nonce + 限流 + 缓存响应头
+ *   includes/class-mcp-ajax.php        接口层：全部 mobile_community_* action
+ *   includes/class-mcp-admin.php       后台设置页（CSF）
+ *   includes/class-mcp-frontend.php    前台输出：面板壳 + ?mcp_app=1 App 入口
+ *   includes/class-mcp-update.php      在线更新：版本源比对 + 一键升级 + APK 检查
+ *   includes/class-mcp-icons.php       SVG 图标库
+ *   assets/app/                        App 前端 SPA（随插件升级自动发布到 /app/）
  */
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '2.4.0');
+define('MCP_VER', '2.5.0');
 define('MCP_DIR', plugin_dir_path(__FILE__));
 define('MCP_URL', plugin_dir_url(__FILE__));
 
-/* 主题依赖检测（兼容子比父主题与子主题） */
-function mcp_is_zibll_theme() {
-	return get_template() === 'zibll' || get_stylesheet() === 'zibll';
-}
+/* 公共函数（必须最先加载：后续所有文件都可能调用 mcp_*） */
+require_once MCP_DIR . 'includes/functions.php';
 
+/* 在线更新（不依赖子比主题，任何环境都可用） */
 require_once MCP_DIR . 'includes/class-mcp-update.php';
 add_action('plugins_loaded', array('MCP_Update', 'init'), 11);
 
+/* 主题依赖检测（兼容父主题与子主题）：非 zibll 时停止加载后续模块 */
 add_action('plugins_loaded', function () {
 	if (mcp_is_zibll_theme()) return;
 	add_action('admin_notices', function () {
@@ -29,54 +40,12 @@ add_action('plugins_loaded', function () {
 	});
 }, 5);
 
+/* 子比相关模块（依赖主题加载顺序，必须挂在 after_setup_theme） */
 add_action('after_setup_theme', 'mcp_bootstrap', 1);
-
-/* ── 前端自动发布：把 assets/app 发布到站点根 /app/（App 静态入口） ── */
-function mcp_rcopy($src, $dst, &$n) {
-	@mkdir($dst, 0755, true);
-	foreach (scandir($src) as $f) {
-		if ($f === '.' || $f === '..') continue;
-		$s = $src . '/' . $f; $d = $dst . '/' . $f;
-		if (is_dir($s)) mcp_rcopy($s, $d, $n);
-		elseif (@copy($s, $d)) $n++;
-	}
-}
-function mcp_sync_frontend() {
-	$src = MCP_DIR . 'assets/app';
-	$dst = ABSPATH . 'app';
-	if (!is_dir($src)) return array('ok' => false, 'files' => 0, 'msg' => '插件内前端源目录缺失');
-	if (!is_dir($dst) && !wp_is_writable(ABSPATH)) return array('ok' => false, 'files' => 0, 'msg' => '站点根目录不可写，请在宝塔手动上传 app 文件夹（app-upload.zip）');
-	$n = 0;
-	mcp_rcopy($src, $dst, $n);
-	update_option('mcp_frontend_ver', MCP_VER);
-	return array('ok' => true, 'files' => $n, 'msg' => '已发布 ' . $n . ' 个文件到 /app/');
-}
-function mcp_maybe_sync_frontend() {
-	if (!current_user_can('manage_options') || wp_doing_ajax()) return;
-	if (get_option('mcp_sync_ver') === MCP_VER) return;
-	$r = mcp_sync_frontend();
-	update_option('mcp_sync_ver', MCP_VER);
-	if (empty($r['ok'])) set_transient('mcp_sync_notice', $r['msg'], 300);
-}
-add_action('upgrader_process_complete', function () {
-	if (get_option('mcp_sync_ver') !== MCP_VER) {
-		$r = mcp_sync_frontend();
-		update_option('mcp_sync_ver', MCP_VER);
-	}
-}, 10, 0);
-register_activation_hook(__FILE__, function () {
-	mcp_sync_frontend();
-	update_option('mcp_sync_ver', MCP_VER);
-});
-add_action('admin_notices', function () {
-	if (!current_user_can('manage_options')) return;
-	$msg = get_transient('mcp_sync_notice');
-	if (!$msg) return;
-	echo '<div class="notice notice-warning"><p><b>移动端社区面板</b>：前端未能自动发布到 /app/（' . esc_html($msg) . '）。App 仍可通过插件动态入口访问；也可在 <a href="' . esc_url(admin_url('admin.php?page=mcp-update')) . '">在线更新页</a> 重试。</p></div>';
-});
 function mcp_bootstrap() {
 	if (!mcp_is_zibll_theme()) return; // 双保险
 	require_once MCP_DIR . 'includes/class-mcp-icons.php';
+	require_once MCP_DIR . 'includes/class-mcp-security.php';
 	require_once MCP_DIR . 'includes/class-mcp-admin.php';
 	require_once MCP_DIR . 'includes/class-mcp-ajax.php';
 	require_once MCP_DIR . 'includes/class-mcp-frontend.php';
@@ -84,6 +53,11 @@ function mcp_bootstrap() {
 	MCP_Ajax::init();
 	MCP_Frontend::init();
 }
+
+/* 前端发布触发：版本变化自动发布 /app/（后台请求时自动执行） */
+add_action('admin_init', 'mcp_maybe_sync_frontend');
+add_action('upgrader_process_complete', function () { mcp_maybe_sync_frontend(); }, 10, 0);
+add_action('admin_notices', 'mcp_sync_admin_notice');
 
 /* ---------------------------------------------------------------------------
  * 默认配置（全部后台可视化配置，无硬编码 ID/链接/文字）
@@ -140,9 +114,11 @@ function mcp_current_url() {
 /* 激活/停用 */
 register_activation_hook(__FILE__, function () {
 	if (false === get_option('mcp_options', false)) add_option('mcp_options', mcp_defaults());
+	mcp_sync_frontend();                       // 激活即发布前端到 /app/
+	update_option('mcp_sync_ver', MCP_VER);
 });
 register_deactivation_hook(__FILE__, function () {
 	// 清理本插件全部 transient 缓存（不留无效数据）
 	global $wpdb;
-	$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_mcp_list_%' OR option_name LIKE '_transient_timeout_mcp_list_%'");
+	$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_mcp_%' OR option_name LIKE '_transient_timeout_mcp_%'");
 });

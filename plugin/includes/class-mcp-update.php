@@ -32,7 +32,7 @@ class MCP_Update {
 	/** 更新源地址：后台设置项 mcp_update_url，缺省用站点自身 /app/update.json */
 	public static function source_url() {
 		$u = trim((string)get_option('mcp_update_url'));
-		return $u !== '' ? $u : home_url('/app/update.json');
+		return $u !== '' ? $u : 'https://raw.githubusercontent.com/maizll/leaf-community/main/update.json';
 	}
 
 	public static function fetch_source() {

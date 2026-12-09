@@ -54,7 +54,7 @@ class MCP_Ajax {
 	private static function ok($data = array(), $has_more = false, $total = 0) {
 		$resp = array('code' => 200, 'msg' => 'success', 'data' => $data, 'has_more' => (bool)$has_more, 'total' => (int)$total);
 		if (mcp_get_opt('debug')) $resp['debug'] = self::debug_info();
-		self::browser_cache_headers();
+		MCP_Security::browser_cache_headers();
 		wp_send_json($resp);
 	}
 	private static function err($msg, $code = 400) {
@@ -76,6 +76,9 @@ class MCP_Ajax {
 	}
 	private static $cache_hit = false;
 
+	/** 缓存命中标记（供 MCP_Security 输出 X-MCP-Cache 头） */
+	public static function cache_hit() { return self::$cache_hit; }
+
 	/** 写接口 nonce：App 在线模式由 app_shell 注入 window.MCM_NONCE 并随请求携带 */
 	private static function verify_write_nonce() {
 		if (!isset($_REQUEST['_mcp_nonce']) || !wp_verify_nonce($_REQUEST['_mcp_nonce'], 'mcp_write')) {
@@ -95,6 +98,7 @@ class MCP_Ajax {
 	}
 
 	/** 游客读接口：下发浏览器缓存头（登录用户不缓存） */
+	/* 已迁至 MCP_Security::browser_cache_headers（保留兼容包装） */
 	public static function browser_cache_headers() {
 		if (headers_sent()) return;
 		if (!is_user_logged_in()) header('Cache-Control: public, max-age=60');
@@ -681,8 +685,8 @@ class MCP_Ajax {
 	public static function add_comment() {
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('请先登录', 401);
-		self::verify_write_nonce();
-		if (!self::rate_limit('comment', 5, 60)) self::err('评论太频繁，稍后再试', 429);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('comment', 5, 60)) self::err('评论太频繁，稍后再试', 429);
 		$pid = absint($_REQUEST['id'] ?? 0);
 		$text = trim((string)wp_kses($_REQUEST['content'] ?? '', array()));
 		if (!$pid || $text === '') self::err('评论内容不能为空', 400);
@@ -705,8 +709,8 @@ class MCP_Ajax {
 	public static function like_post() {
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('登录后才能点赞', 401);
-		self::verify_write_nonce();
-		if (!self::rate_limit('like', 30, 60)) self::err('操作太快，稍后再试', 429);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('like', 30, 60)) self::err('操作太快，稍后再试', 429);
 		$pid = absint($_REQUEST['id'] ?? 0);
 		$post = $pid ? get_post($pid) : null;
 		if (!$post || $post->post_status !== 'publish') self::err('帖子不存在', 404);
@@ -734,8 +738,8 @@ class MCP_Ajax {
 	public static function upload_image() {
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('请先登录', 401);
-		self::verify_write_nonce();
-		if (!self::rate_limit('upload', 20, 300)) self::err('上传过于频繁', 429);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('upload', 20, 300)) self::err('上传过于频繁', 429);
 		if (empty($_FILES['file'])) self::err('未选择文件', 400);
 
 		require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -763,8 +767,8 @@ class MCP_Ajax {
 	public static function create_post() {
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('请先登录', 401);
-		self::verify_write_nonce();
-		if (!self::rate_limit('post', 3, 3600)) self::err('发布过于频繁，每小时最多 3 篇', 429);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('post', 3, 3600)) self::err('发布过于频繁，每小时最多 3 篇', 429);
 		$title = sanitize_text_field(wp_unslash($_REQUEST['title'] ?? ''));
 		$content = trim((string)wp_kses_post(wp_unslash($_REQUEST['content'] ?? '')));
 		$cat = absint($_REQUEST['cat'] ?? 0);
@@ -898,7 +902,7 @@ class MCP_Ajax {
 			self::ok(self::user_payload(get_current_user_id()));
 		}
 
-		if (!self::rate_limit('login', 10, 600)) self::err('尝试过于频繁，请 10 分钟后再试', 429);
+		if (!MCP_Security::rate_limit('login', 10, 600)) self::err('尝试过于频繁，请 10 分钟后再试', 429);
 		$log = isset($_REQUEST['log']) ? wp_unslash($_REQUEST['log']) : '';
 		$pwd = isset($_REQUEST['pwd']) ? (string)$_REQUEST['pwd'] : '';
 		if ($log === '' || $pwd === '') self::err('请输入账号和密码', 400);

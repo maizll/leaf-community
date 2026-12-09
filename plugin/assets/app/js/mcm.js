@@ -38,6 +38,7 @@
     createPost: 'mobile_community_create_post',
     like: 'mobile_community_like_post',
     upload: 'mobile_community_upload_image',
+    update: 'mobile_community_check_update',
     appLogin: 'mobile_community_app_login',
     appLogout: 'mobile_community_app_logout'
   };
@@ -254,6 +255,50 @@
       if (lazyObs) lazyObs.observe(img);
       else { var s = img.getAttribute('data-src') || ''; if (s) img.src = s; else img.classList.add('mcm-cover-fail'); }
     });
+  }
+
+  /* ================= 检查更新（三件套版本一览 + APK 一键下载） ================= */
+  function localAppInfo() {
+    try {
+      if (window.MCM && window.MCM.getInfo) return JSON.parse(window.MCM.getInfo());
+    } catch (e) { }
+    return { code: 0, name: 'web', platform: 'browser' };
+  }
+  function checkAppUpdate() {
+    toast('检查更新中…');
+    /* 【API】check_update：插件读取 /app/update.json（或远程源）返回三端版本 */
+    api(ACTIONS.update, {}).then(function (res) {
+      if (res.code !== 200) { toast('更新服务不可用'); return; }
+      var d = res.data || {};
+      var apk = (d.update && d.update.apk) || null;
+      var local = localAppInfo();
+      var apkLine = apk
+        ? ('最新 v' + apk.versionName + '（' + (apk.versionCode > local.code ? '可更新' : '已是最新') + '）')
+        : '更新源未配置';
+      var m = document.createElement('div');
+      m.className = 'mcm-modal-mask';
+      m.id = 'mcmUpdateModal';
+      m.innerHTML = '<div class="mcm-login-modal">' +
+        '<div class="mcm-login-title">版本信息</div>' +
+        '<div class="mcm-update-rows">' +
+          '<div>插件：v' + esc(d.plugin) + '</div>' +
+          '<div>前端：v' + esc(d.frontend) + '</div>' +
+          '<div>本机 APK：v' + esc(local.name) + (local.code ? ' (' + local.code + ')' : '') + '</div>' +
+          '<div>APK ' + esc(apkLine) + '</div>' +
+        '</div>' +
+        (apk && apk.versionCode > local.code && apk.url ? '<button class="mcm-login-submit" id="mcmUpdateDl">下载新版 APK</button>' : '') +
+        '<button class="mcm-login-cancel" id="mcmUpdateClose">关闭</button>' +
+      '</div>';
+      document.body.appendChild(m);
+      qs('#mcmUpdateClose').addEventListener('click', function () { m.remove(); });
+      m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+      var dl = qs('#mcmUpdateDl');
+      if (dl) dl.addEventListener('click', function () {
+        toast('已加入下载任务');
+        m.remove();
+        setTimeout(function () { window.location.href = apk.url; }, 200); /* WebView DownloadListener 接管 */
+      });
+    }).catch(function () { toast('网络异常'); });
   }
 
   /* ================= App 内登录弹窗（不离开 App，wp_signon 静默种 Cookie） ================= */
@@ -974,6 +1019,7 @@
             '<svg class="mcm-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></div>'
           : '<div class="mcm-profile-uid-row">登录后查看落叶号</div>') +
         '<button class="mcm-secret-btn">保密</button>' +
+        '<button class="mcm-secret-btn" id="mcmCheckUpdateBtn">检查更新</button>' +
         '<div class="mcm-profile-tabs">' +
           '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +
           profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab">' + t + '</span>'; }).join('') +
@@ -1007,6 +1053,7 @@
           t.classList.add('active');
           if (profileCtrl) profileCtrl.reload();
         }
+        if (e.target.closest('#mcmCheckUpdateBtn')) { checkAppUpdate(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
         if (e.target.closest('.mcm-secret-btn')) { toast('资料保密设置对接中'); return; }
         var uidRow = e.target.closest('.mcm-profile-uid-row');
         if (uidRow && userData && userData.uid) {
