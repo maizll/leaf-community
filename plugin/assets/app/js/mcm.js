@@ -39,6 +39,7 @@
     like: 'mobile_community_like_post',
     upload: 'mobile_community_upload_image',
     update: 'mobile_community_check_update',
+    updatePost: 'mobile_community_update_post',
     appLogin: 'mobile_community_app_login',
     appLogout: 'mobile_community_app_logout'
   };
@@ -698,7 +699,17 @@
           '<span class="mcm-reader-act" id="mcmReaderCmt"><svg viewBox="0 0 24 24" width="19" height="19"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.4 3.8A.6.6 0 0 1 4 19.3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><i>' + (readerData.comments || 0) + '</i></span>' +
           '<span class="mcm-reader-act" id="mcmReaderShare"><svg viewBox="0 0 24 24" width="19" height="19"><path d="M14 5h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 5l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19 13v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18V7a1.5 1.5 0 0 1 1.5-1.5H11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><i>分享</i></span>' +
         '</div>';
-      qs('#mcmReaderContent').appendChild(box);
+      var contentHost = qs('#mcmReaderContent');
+      contentHost.appendChild(box);
+      /* 图片失败：不撑空白，改为紧凑占位（避免整块空白） */
+      qsa('img', box).forEach(function (im) {
+        im.onerror = function () {
+          im.classList.add('mcm-img-broken');
+          im.removeAttribute('src');
+        };
+      });
+      /* 视频：点击全屏播放（原生 video 标签） */
+      qsa('video', box).forEach(function (v) { v.addEventListener('click', function () { v.play(); }); });
       var like = qs('#mcmReaderLike');
       like.addEventListener('click', function () {
         if (!(userData && userData.logged)) { openLoginModal(); return; }
@@ -725,6 +736,12 @@
       qs('.mcm-reader-meta').addEventListener('click', function (e) {
         if (e.target.closest('.mcm-reader-avatar, .mcm-reader-user')) { openAuthorPage({ id: readerData.author_id }); }
       });
+      /* 可编辑 → 顶栏显示编辑入口（发布与编辑是两种操作，分开） */
+      var ed = qs('#mcmReaderEdit');
+      if (ed) {
+        if (readerData.can_edit) { ed.hidden = false; ed.addEventListener('click', function () { openPublish(readerData); }); }
+        else ed.hidden = true;
+      }
       qs('#mcmReaderCmt').addEventListener('click', function () { toggleReaderComments(); });
       qs('#mcmReaderShare').addEventListener('click', function () { toast('分享功能对接中'); });
       /* 正文为空才提供网页兜底 */
@@ -755,7 +772,7 @@
     sec.hidden = true;
     sec.innerHTML = '<div class="mcm-cmt-title">评论区</div><div id="mcmCmtList" class="mcm-cmt-list"><span class="mcm-spinner"></span></div>' +
       (userData && userData.logged
-        ? '<div class="mcm-cmt-write"><textarea class="mcm-publish-textarea" id="mcmCmtText" rows="3" placeholder="说点什么…"></textarea><button class="mcm-login-submit" id="mcmCmtGo">发表评论</button></div>'
+        ? '<div class="mcm-cmt-write"><textarea class="mcm-publish-textarea" id="mcmCmtText" rows="3" placeholder="说点什么…（支持回复楼上）"></textarea><button class="mcm-login-submit" id="mcmCmtGo">发表评论</button></div>'
         : '<div class="mcm-cmt-write"><button class="mcm-login-btn" id="mcmCmtLogin">登录后参与评论</button></div>');
     host.appendChild(sec);
     readerCmtOpen = true;
@@ -773,7 +790,7 @@
           '<div class="mcm-cmt-main"><div class="mcm-cmt-user">' + esc(c.user) + '</div>' +
           '<div class="mcm-cmt-content">' + parentName + esc(c.content) + '</div>' +
           '<div class="mcm-cmt-time">' + esc(c.time) + ' <span class="mcm-cmt-reply" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">回复</span></div></div></div>';
-      }).join('') : '<div class="mcm-empty">还没有评论，抢个沙发</div>';
+      }).join('') : '<div class="mcm-cmt-empty">还没有评论，抢个沙发 ↓</div>';
       qsa('.mcm-cmt-reply', list).forEach(function (r) {
         r.addEventListener('click', function () {
           var t = qs('#mcmCmtText');
@@ -1075,87 +1092,170 @@
     });
   }
 
-  /* ================= 页面：原生发布 ================= */
+  /* ================= 页面：发布 / 编辑（共用编辑器，两者为不同操作） ================= */
   var publishCats = null;
-  function openPublish() {
+  var editingPost = null;
+
+  /* 富文本编辑器：原生 contenteditable + 工具条（不引第三方库） */
+  function buildEditor(host, initialHtml) {
+    host.innerHTML =
+      '<div class="mcm-editor">' +
+        '<div class="mcm-editor-bar">' +
+          '<button type="button" data-cmd="bold" title="加粗"><b>B</b></button>' +
+          '<button type="button" data-cmd="h2" title="小标题">H2</button>' +
+          '<button type="button" data-cmd="italic" title="斜体"><i>I</i></button>' +
+          '<button type="button" data-cmd="quote" title="引用">❝</button>' +
+          '<button type="button" data-cmd="ul" title="列表">≡</button>' +
+          '<button type="button" data-cmd="link" title="链接">🔗</button>' +
+          '<button type="button" data-cmd="image" title="图片">🖼</button>' +
+          '<button type="button" data-cmd="clear" title="清除格式">✕</button>' +
+        '</div>' +
+        '<div class="mcm-editor-body" id="mcmEditorBody" contenteditable="true"></div>' +
+      '</div>';
+    var body = qs('#mcmEditorBody', host);
+    if (initialHtml) body.innerHTML = initialHtml;
+    qsa('.mcm-editor-bar button', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var cmd = b.getAttribute('data-cmd');
+        body.focus();
+        try {
+          if (cmd === 'bold') document.execCommand('bold');
+          else if (cmd === 'italic') document.execCommand('italic');
+          else if (cmd === 'h2') document.execCommand('formatBlock', false, 'h2');
+          else if (cmd === 'quote') document.execCommand('formatBlock', false, 'blockquote');
+          else if (cmd === 'ul') document.execCommand('insertUnorderedList');
+          else if (cmd === 'clear') document.execCommand('removeFormat');
+          else if (cmd === 'link') {
+            var u = prompt('输入链接地址', 'https://');
+            if (u) document.execCommand('createLink', false, u);
+          } else if (cmd === 'image') {
+            pickAndUploadImage(function (url) {
+              document.execCommand('insertHTML', false, '<img src="' + url + '" alt="">');
+            });
+          }
+        } catch (e) { }
+      });
+    });
+    return {
+      html: function () { return body.innerHTML.trim(); },
+      isEmpty: function () { return !body.textContent.trim() && !body.querySelector('img'); }
+    };
+  }
+
+  /* 选择图片 → 上传 → 回传 URL（发布/编辑/正文插图共用） */
+  function pickAndUploadImage(cb) {
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = function () {
+      var f = inp.files[0]; if (!f) return;
+      toast('图片上传中…');
+      var fd = new FormData();
+      fd.append('file', f);
+      fd.append('action', ACTIONS.upload);
+      fd.append('_mcp_nonce', window.MCM_NONCE || '');
+      fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (res.code === 200) cb(res.data.url);
+          else toast(res.msg || '上传失败');
+        }).catch(function () { toast('网络异常'); });
+    };
+    inp.click();
+  }
+
+  /* 发布（新建）或 编辑（改已有）—— editing 为空即新建 */
+  function openPublish(editing) {
     if (!(userData && userData.logged)) { openLoginModal(); return; }
+    editingPost = editing || null;
     var el = qs('#mcmPagePublish');
-    var catOpts = (publishCats || []).map(function (c) {
-      return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>';
-    }).join('');
+    var isEdit = !!editing;
+    qs('#mcmPublishTitle').textContent = isEdit ? '编辑帖子' : '发布帖子';
+    var catOpts = '<option value="">选择分类</option>';
     el.innerHTML =
       '<div class="mcm-publish-form">' +
-        '<input class="mcm-publish-input" id="mcmPubTitle" placeholder="标题（必填）" maxlength="80">' +
-        '<select class="mcm-publish-input" id="mcmPubCat">' + (catOpts || '<option value="">默认分类</option>') + '</select>' +
-        '<textarea class="mcm-publish-textarea" id="mcmPubContent" placeholder="正文内容（必填）" rows="10"></textarea>' +
+        '<input class="mcm-publish-input" id="mcmPubTitle" placeholder="标题（必填）" maxlength="80" value="' + esc(isEdit ? (editing.title || '') : '') + '">' +
+        '<select class="mcm-publish-input" id="mcmPubCat">' + catOpts + '</select>' +
+        '<div id="mcmPubEditorHost"></div>' +
         '<div class="mcm-pub-cover-row">' +
           '<input type="file" id="mcmPubCoverFile" accept="image/*" hidden>' +
           '<button type="button" class="mcm-secret-btn" id="mcmPubCoverBtn">＋ 封面图片</button>' +
           '<img id="mcmPubCoverPreview" class="mcm-pub-cover-preview" hidden alt="">' +
           '<span class="mcm-login-err" id="mcmPubCoverErr" style="min-height:0"></span>' +
         '</div>' +
-        '<button class="mcm-login-submit" id="mcmPubGo">发 布</button>' +
+        '<button class="mcm-login-submit" id="mcmPubGo">' + (isEdit ? '保存修改' : '发 布') + '</button>' +
         '<div class="mcm-login-err" id="mcmPubErr"></div>' +
       '</div>';
+    var editor = buildEditor(qs('#mcmPubEditorHost', el), isEdit ? (editing.content || '') : '');
     showPage('publish');
-    if (!publishCats) {
-      api(ACTIONS.cats, {}).then(function (res) {
-        if (res.code === 200 && res.data && res.data.length) {
-          publishCats = res.data;
-          qs('#mcmPubCat').innerHTML = publishCats.map(function (c) {
-            return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>';
-          }).join('');
-        }
-      }).catch(function () { });
+
+    /* 分类下拉（带文章数） */
+    function fillCats() {
+      var sel = qs('#mcmPubCat', el);
+      if (!publishCats) return;
+      sel.innerHTML = '<option value="">选择分类</option>' + publishCats.map(function (c) {
+        return '<option value="' + esc(c.id) + '">' + esc(c.name) + (c.count ? '（' + c.count + '）' : '') + '</option>';
+      }).join('');
+      if (isEdit && editing.cat_id) sel.value = editing.cat_id;
     }
+    if (publishCats) fillCats();
+    api(ACTIONS.cats, {}).then(function (res) {
+      if (res.code === 200 && res.data && res.data.length) { publishCats = res.data; fillCats(); }
+    }).catch(function () { });
+
+    /* 封面 */
     var attachId = 0;
-    qs('#mcmPubCoverBtn').addEventListener('click', function () { qs('#mcmPubCoverFile').click(); });
-    qs('#mcmPubCoverFile').addEventListener('change', function () {
-      var f = this.files[0];
-      if (!f) return;
-      var err = qs('#mcmPubCoverErr');
+    qs('#mcmPubCoverBtn', el).addEventListener('click', function () { qs('#mcmPubCoverFile', el).click(); });
+    qs('#mcmPubCoverFile', el).addEventListener('change', function () {
+      var f = this.files[0]; if (!f) return;
+      var err = qs('#mcmPubCoverErr', el);
       err.textContent = '上传中…';
       var fd = new FormData();
       fd.append('file', f);
       fd.append('action', ACTIONS.upload);
       fd.append('_mcp_nonce', window.MCM_NONCE || '');
-      /* 【API】upload_image：wp_handle_upload + 附件元数据，返回附件 ID 作为封面 */
       fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
         .then(function (r) { return r.json(); })
         .then(function (res) {
           if (res.code === 200) {
             attachId = res.data.id;
-            var pv = qs('#mcmPubCoverPreview');
+            var pv = qs('#mcmPubCoverPreview', el);
             pv.src = res.data.url; pv.hidden = false;
             err.textContent = '';
-            qs('#mcmPubCoverBtn').textContent = '✓ 已选封面';
-          } else {
-            err.textContent = res.msg || '上传失败';
-          }
+            qs('#mcmPubCoverBtn', el).textContent = '✓ 已选封面';
+          } else { err.textContent = res.msg || '上传失败'; }
         }).catch(function () { err.textContent = '网络异常'; });
       this.value = '';
     });
-    qs('#mcmPubGo').addEventListener('click', function () {
-      var title = qs('#mcmPubTitle').value.trim();
-      var content = qs('#mcmPubContent').value.trim();
-      var cat = qs('#mcmPubCat').value || '';
-      var err = qs('#mcmPubErr');
-      if (!title || !content) { err.textContent = '标题和正文不能为空'; return; }
-      var go = qs('#mcmPubGo');
+
+    /* 提交 */
+    qs('#mcmPubGo', el).addEventListener('click', function () {
+      var title = qs('#mcmPubTitle', el).value.trim();
+      var content = editor.html();
+      var cat = qs('#mcmPubCat', el).value || '';
+      var err = qs('#mcmPubErr', el);
+      var go = qs('#mcmPubGo', el);
+      if (!title) { err.textContent = '请填写标题'; return; }
+      if (editor.isEmpty()) { err.textContent = '请填写正文内容'; return; }
       if (go.disabled) return;
-      go.disabled = true; go.textContent = '发布中…';
+      go.disabled = true; go.textContent = isEdit ? '保存中…' : '发布中…';
       err.textContent = '';
-      /* 【API】create_post：有发布权限直接发布，否则进待审 */
-      api(ACTIONS.createPost, { title: title, content: content, cat: cat, attach_id: attachId }).then(function (res) {
+      var payload = { title: title, content: content, cat: cat, attach_id: attachId };
+      var call = isEdit
+        ? api(ACTIONS.updatePost, Object.assign({ id: editing.id }, payload))
+        : api(ACTIONS.createPost, payload);
+      call.then(function (res) {
         if (res.code === 200) {
-          toast(res.data.status === 'publish' ? '发布成功' : '已提交，待管理员审核');
+          toast(isEdit ? '已保存' : (res.data.status === 'publish' ? '发布成功' : '已提交，待审核'));
           if (homeCtrl) homeCtrl.reload();
-          setTimeout(function () { history.back(); }, 600);
+          setTimeout(function () { history.back(); }, 700);
         } else {
-          err.textContent = res.msg || '发布失败';
-          go.disabled = false; go.textContent = '发 布';
+          err.textContent = res.msg || (isEdit ? '保存失败' : '发布失败');
+          go.disabled = false; go.textContent = isEdit ? '保存修改' : '发 布';
         }
-      }).catch(function () { err.textContent = '网络异常，请重试'; go.disabled = false; go.textContent = '发 布'; });
+      }).catch(function () {
+        err.textContent = '网络异常，请重试';
+        go.disabled = false; go.textContent = isEdit ? '保存修改' : '发 布';
+      });
     });
   }
 
@@ -1221,7 +1321,7 @@
   });
   qs('#mcmAddBtn').addEventListener('click', function () {
     /* 【API】发布：get_circles 的 postUrl（子比投稿页）；游客先登录 */
-    if (userData && userData.logged) { openPublish(); return; }
+    if (userData && userData.logged) { openPublish(null); return; } /* 新建发布 */
     openLoginModal(); /* 【API】postUrl 网页投稿已由原生发布页替代 */
   });
   /* 全局 data-jump 占位：搜索 / 菜单 / 更多等，全部给可见反馈 */

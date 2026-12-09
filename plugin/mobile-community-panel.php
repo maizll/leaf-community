@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 2.5.0
+ * Version: 2.6.0
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
@@ -21,7 +21,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '2.5.0');
+define('MCP_VER', '2.6.0');
 define('MCP_DIR', plugin_dir_path(__FILE__));
 define('MCP_URL', plugin_dir_url(__FILE__));
 
@@ -46,6 +46,7 @@ function mcp_bootstrap() {
 	if (!mcp_is_zibll_theme()) return; // 双保险
 	require_once MCP_DIR . 'includes/class-mcp-icons.php';
 	require_once MCP_DIR . 'includes/class-mcp-security.php';
+	require_once MCP_DIR . 'includes/class-mcp-content.php';
 	require_once MCP_DIR . 'includes/class-mcp-admin.php';
 	require_once MCP_DIR . 'includes/class-mcp-ajax.php';
 	require_once MCP_DIR . 'includes/class-mcp-frontend.php';

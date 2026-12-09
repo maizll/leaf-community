@@ -44,6 +44,7 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_like_post', array(__CLASS__, 'like_post'));
 		add_action('wp_ajax_nopriv_mobile_community_like_post', array(__CLASS__, 'like_post'));
 		add_action('wp_ajax_mobile_community_upload_image', array(__CLASS__, 'upload_image'));
+		add_action('wp_ajax_mobile_community_update_post', array(__CLASS__, 'update_post'));
 		// App 内登录/登出：SPA 弹窗表单直连 wp_signon，不跳转 wp-login.php，不离开 App
 		add_action('wp_ajax_nopriv_mobile_community_app_login', array(__CLASS__, 'app_login'));
 		add_action('wp_ajax_mobile_community_app_login', array(__CLASS__, 'app_login'));
@@ -275,6 +276,7 @@ class MCP_Ajax {
 		$thumb = get_the_post_thumbnail_url($id, 'medium');
 
 		// ---- App 协议扩展字段：瀑布流卡片（作者 / 等级 / 点赞 / 摘要 / 大图）----
+		$cats = wp_get_post_categories($pid);
 		$author_id = (int)$post->post_author;
 		$author    = $author_id ? get_userdata($author_id) : null;
 		$lv        = $author_id ? (int)get_user_meta($author_id, 'level', true) : 1;
@@ -624,11 +626,13 @@ class MCP_Ajax {
 		setup_postdata($post);
 		$content = apply_filters('the_content', $post->post_content);
 		wp_reset_postdata();
+		$content = MCP_Content::normalize($content);
 		// 去脚本/样式，交给 App 端白名单化渲染
 		$content = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', (string)$content);
 		$content = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', (string)$content);
 		$content = preg_replace('/\son\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $content); // 清除事件属性
 
+		$cats = wp_get_post_categories($pid);
 		$author_id = (int)$post->post_author;
 		$author    = $author_id ? get_userdata($author_id) : null;
 		$lv        = $author_id ? (int)get_user_meta($author_id, 'level', true) : 1;
@@ -647,7 +651,38 @@ class MCP_Ajax {
 			'likes'    => intval(get_post_meta($pid, 'like', true)),
 			'comments' => intval(get_comments_number($pid)),
 			'content'  => $content,
+			'can_edit' => (int)(current_user_can('edit_post', $pid) || (is_user_logged_in() && get_current_user_id() === $author_id)),
+			'cat_id'   => (int)($cats[0] ?? 0),
 		));
+	}
+
+	/* ================================================================ App 功能：编辑自己的帖子 */
+	public static function update_post() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('update', 20, 300)) self::err('操作太频繁，稍后再试', 429);
+		$pid = absint($_REQUEST['id'] ?? 0);
+		$post = $pid ? get_post($pid) : null;
+		if (!$post || $post->post_status !== 'publish') self::err('帖子不存在', 404);
+		$uid = get_current_user_id();
+		if ((int)$post->post_author !== $uid && !current_user_can('edit_post', $pid)) self::err('无权编辑该帖子', 403);
+
+		$title = sanitize_text_field(wp_unslash($_REQUEST['title'] ?? ''));
+		$content = trim((string)wp_kses_post(wp_unslash($_REQUEST['content'] ?? '')));
+		$cat = absint($_REQUEST['cat'] ?? 0);
+		if ($title === '' || $content === '') self::err('标题和正文不能为空', 400);
+
+		$upd = wp_update_post(array(
+			'ID'           => $pid,
+			'post_title'   => $title,
+			'post_content' => $content,
+		), true);
+		if (is_wp_error($upd)) self::err($upd->get_error_message(), 400);
+		if ($cat) wp_set_post_categories($pid, array($cat));
+		$attach = absint($_REQUEST['attach_id'] ?? 0);
+		if ($attach && get_post($attach)) set_post_thumbnail($pid, $attach);
+		self::ok(array('id' => $pid, 'url' => get_permalink($pid), 'updated' => true));
 	}
 
 	/* ================================================================ App 原生化：文章分类 */

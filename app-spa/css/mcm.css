@@ -357,3 +357,47 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 /* 版本信息弹窗 */
 .mcm-update-rows { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #444; padding: 4px 2px 8px; }
 .mcm-update-rows b { color: #111; }
+
+/* ---------- v1.6.0 阅读器媒体 / 编辑器 / 我的页重做 ---------- */
+/* 画廊网格（服务端已转 mcm-gallery + mcm-cols-N） */
+.mcm-reader-content .mcm-gallery { display: grid; gap: 6px; margin: 14px 0; }
+.mcm-reader-content .mcm-gallery.mcm-cols-1 { grid-template-columns: 1fr; }
+.mcm-reader-content .mcm-gallery.mcm-cols-2 { grid-template-columns: repeat(2, 1fr); }
+.mcm-reader-content .mcm-gallery.mcm-cols-3 { grid-template-columns: repeat(3, 1fr); }
+.mcm-reader-content .mcm-gallery.mcm-cols-4 { grid-template-columns: repeat(2, 1fr); }
+.mcm-reader-content .mcm-gallery figure { margin: 0 !important; }
+.mcm-reader-content .mcm-gallery img { width: 100%; height: 110px; object-fit: cover; border-radius: 6px; margin: 0 !important; }
+/* 单图 figure */
+.mcm-reader-content .mcm-figure { margin: 14px 0; }
+.mcm-reader-content .mcm-figure img { width: 100%; height: auto; border-radius: 8px; }
+/* 视频 */
+.mcm-video-wrap { margin: 14px 0; }
+.mcm-video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 10px; display: block; }
+.mcm-media-tip { margin: 14px 0; padding: 14px; background: #f7f8fa; border-radius: 10px; color: #666; font-size: 14px; text-align: center; }
+/* 破图：紧凑占位，不留大片空白 */
+.mcm-reader-content img.mcm-img-broken { min-height: 56px; background: #f4f5f7 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Ctext x='20' y='26' font-size='22' text-anchor='middle'%3E%F0%9F%93%B7%3C/text%3E%3C/svg%3E") center no-repeat; border-radius: 8px; }
+/* 编辑器 */
+.mcm-editor { border: 1px solid #e8e8ec; border-radius: 10px; overflow: hidden; background: #fff; }
+.mcm-editor-bar { display: flex; gap: 2px; padding: 6px; background: #f7f8fa; border-bottom: 1px solid #eee; flex-wrap: wrap; }
+.mcm-editor-bar button { width: 34px; height: 32px; border: 0; background: none; border-radius: 6px; font-size: 14px; color: #555; cursor: pointer; }
+.mcm-editor-bar button:active { background: #e8eaee; }
+.mcm-editor-body { min-height: 200px; padding: 12px 14px; font-size: 15px; line-height: 1.75; color: #333; outline: none; overflow-y: auto; max-height: 46vh; }
+.mcm-editor-body:empty::before { content: attr(data-ph); color: #b8b8bc; }
+.mcm-editor-body img { max-width: 100%; border-radius: 8px; margin: 8px 0; }
+.mcm-editor-body blockquote { margin: 10px 0; padding: 8px 12px; border-left: 3px solid #fb2c53; background: #f7f8fa; color: #666; }
+/* 评论空态 */
+.mcm-cmt-empty { padding: 18px 0; text-align: center; color: #aaa; font-size: 14px; }
+/* 我的页重做：压缩留白 */
+.mcm-profile-hero { height: 108px; }
+.mcm-profile-head { padding: 0 16px; margin-top: -28px; align-items: flex-end; }
+.mcm-profile-avatar { width: 58px; height: 58px; border-width: 2.5px; }
+.mcm-profile-stats { padding: 0 0 4px 10px; gap: 0; }
+.mcm-stat + .mcm-stat { border-left: 1px solid #ececef; }
+.mcm-stat-num { font-size: 18px; }
+.mcm-stat-label { font-size: 12px; margin-top: 1px; }
+.mcm-profile-name-row { padding: 10px 16px 0; gap: 8px; }
+.mcm-profile-name { font-size: 18px; }
+.mcm-profile-uid-row { padding: 6px 16px 0; font-size: 13px; }
+.mcm-secret-btn { margin: 10px 16px 0; padding: 8px 16px; font-size: 13px; }
+.mcm-profile-tabs { margin-top: 12px; }
+.mcm-profile-tab { padding: 10px 0; font-size: 15px; }
