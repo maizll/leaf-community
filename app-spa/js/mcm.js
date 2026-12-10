@@ -530,6 +530,15 @@
   function ListController(pageEl, opts) {
     var state = { page: 1, hasMore: true, loading: false, items: [] };
     var destroyed = false;
+    /* 挂载前清掉容器里遗留的节点（尤其是调用方预先塞入的 stateHtml('loading')）。
+       否则列表渲染完成后，那个预置加载块会永久停留在顶部，看起来像「两个加载」。 */
+    if (pageEl) {
+      Array.prototype.slice.call(pageEl.children).forEach(function (n) {
+        if (!n.classList || (!n.classList.contains('mcm-list-host') && !n.classList.contains('mcm-list-foot'))) {
+          pageEl.removeChild(n);
+        }
+      });
+    }
     var listHost = document.createElement('div');
     listHost.className = 'mcm-list-host';
     pageEl.appendChild(listHost);
@@ -1319,13 +1328,12 @@
   /* ================= 页面：消息 ================= */
   var msgIsLogin = false;
   var msgUnread = {};
-  /* 消息分类 → 子比 zib_message 真实类型映射（like=赞和关注, posts=内容互动, system=系统通知） */
+  /* 消息分类：严格对应子比 zib_message 的真实 type，一个分类一份数据，不重复映射
+     posts=内容互动（评论/回复/投稿） | like=赞与关注 | system=系统与订单 */
   var msgNavDef = [
-    { key: 'like', label: '获赞', cat: 'like', bg: '#fde3ec', icon: 'heart', color: '#fb2c53' },
-    { key: 'comment', label: '评论', cat: 'posts', bg: '#e3effd', icon: 'comment', color: '#3d7eff' },
-    { key: 'fans', label: '粉丝', cat: 'like', bg: '#fdeedd', icon: 'users', color: '#ff9c2e' },
-    { key: 'at', label: '提到我', cat: 'posts', bg: '#e3effd', icon: 'at', color: '#3d7eff' },
-    { key: 'notice', label: '通知', cat: 'system', bg: '#fde3ec', icon: 'bell', color: '#fb2c53' }
+    { key: 'posts', label: '互动', cat: 'posts', bg: '#e3effd', icon: 'comment', color: '#3d7eff' },
+    { key: 'like', label: '赞与关注', cat: 'like', bg: '#fde3ec', icon: 'heart', color: '#fb2c53' },
+    { key: 'system', label: '通知', cat: 'system', bg: '#fdeedd', icon: 'bell', color: '#ff9c2e' }
   ];
   function initMessage() {
     var el = qs('#mcmPageMessage');

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.9.5",
+    "version": "2.9.6",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "登录加固：secure_cookie 自适应（反代/混合协议不再丢 Cookie）、记住我按前端传值、错误信息中文化"
+    "changelog": "消息分类改为真实类型（互动/赞与关注/通知），不再两个分类共用同一份数据"
   },
   "apk": {
-    "versionCode": 28,
-    "versionName": "1.9.5",
+    "versionCode": 29,
+    "versionName": "1.9.6",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "登录弹窗重做（品牌头/字段标签/记住我/忘记密码/访客入口）、修复错位与键盘遮挡、登录后局部刷新不再整页重载"
+    "changelog": "修复消息页残留「加载中」（ListController 挂载时清理遗留节点）、加载态统一为一行、消息分类与实际数据一致"
   }
 }
