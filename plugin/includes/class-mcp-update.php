@@ -85,9 +85,16 @@ class MCP_Update {
 		return $out;
 	}
 
-	/** jsDelivr 加时间戳破 CDN 缓存（其它源原样返回） */
+	/**
+	 * 破 CDN 缓存：对会发生缓存的源加时间戳。
+	 * 实测：GitHub 的 releases/latest/download 会被下载 CDN 缓存数分钟，
+	 * 加 ?t= 可立即拿到新版（no-cache 请求头无效）。
+	 */
 	private static function bust_cache($url) {
-		if (strpos($url, 'cdn.jsdelivr.net') === false) return $url;
+		$need = array('cdn.jsdelivr.net', 'github.com', 'ghproxy', 'gh-proxy', 'ghfast', 'gitmirror');
+		$hit = false;
+		foreach ($need as $k) { if (strpos($url, $k) !== false) { $hit = true; break; } }
+		if (!$hit) return $url;
 		return $url . (strpos($url, '?') === false ? '?' : '&') . 't=' . time();
 	}
 
@@ -114,17 +121,32 @@ class MCP_Update {
 			$c = get_transient(self::CACHE_KEY);
 			if (is_array($c)) return $c;
 		}
+		/* 逐个镜像取回，取「最高版本」而非「第一个成功」——
+		   任一镜像（尤其 GitHub 下载 CDN / jsDelivr）都可能短时缓存旧版本，
+		   只信第一个会导致明明有新版本却判定为已是最新。 */
+		$best = null;
+		$bestVer = '';
+		$bestCode = 0;
+		$found = false;
 		foreach (self::mirrors() as $u) {
-			$body = self::http_get(self::bust_cache($u), 8);
+			$body = self::http_get(self::bust_cache($u), 5);
 			if (is_wp_error($body) || !is_string($body)) continue;
 			$d = json_decode((string)$body, true);
-			if (is_array($d) && (isset($d['plugin']) || isset($d['apk']))) {
+			if (!is_array($d) || (!isset($d['plugin']) && !isset($d['apk']))) continue;
+			$found = true;
+			$ver = isset($d['plugin']['version']) ? (string)$d['plugin']['version'] : '';
+			$code = isset($d['apk']['versionCode']) ? intval($d['apk']['versionCode']) : 0;
+			if ($best === null
+				|| ($ver !== '' && ($bestVer === '' || version_compare($ver, $bestVer, '>')))
+				|| ($ver === $bestVer && $code > $bestCode)) {
 				$d['_source'] = $u;
-				set_transient(self::CACHE_KEY, $d, self::CACHE_TTL);
-				return $d;
+				$best = $d; $bestVer = $ver; $bestCode = $code;
 			}
+			// 已经拿到比本地新的版本就没必要继续探测
+			if ($ver !== '' && version_compare($ver, MCP_VER, '>')) break;
 		}
-		return null;
+		if ($best) set_transient(self::CACHE_KEY, $best, self::CACHE_TTL);
+		return $found ? $best : null;
 	}
 
 	/** 本地 update.json（插件自带/已发布到 /app/） */

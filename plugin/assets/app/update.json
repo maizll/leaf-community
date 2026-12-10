@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "2.9.7",
+    "version": "2.9.8",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "更新源重建：改用 GitHub Release 固定资产地址 + 三个国内加速镜像；后台新增镜像探测面板"
+    "changelog": "更新源探测改为取最高版本（任一镜像缓存旧版也不会误判为已是最新）"
   },
   "apk": {
     "versionCode": 30,
