@@ -44,7 +44,8 @@
     update: 'mobile_community_check_update',
     updatePost: 'mobile_community_update_post',
     appLogin: 'mobile_community_app_login',
-    appLogout: 'mobile_community_app_logout'
+    appLogout: 'mobile_community_app_logout',
+    getNonce: 'mobile_community_get_nonce'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -66,6 +67,74 @@
       }).then(function (r) { return r.json(); });
     }
     return mockApi(action, body);
+  }
+
+  /* ============================================================
+   * 写操作 nonce 自取（修 App 静态入口 403）
+   *  背景：Android WebView 首选加载静态 /app/index.html，该文件没有
+   *        window.MCM_NONCE（只有动态入口 ?mcp_app=1 才由 PHP 注入），
+   *        而后端 verify_write_nonce() 强制校验 → 评论/发帖/编辑/点赞/
+   *        上传在 App 里全部 403。
+   *  方案：启动时若 window.MCM_NONCE 缺失，先请求公开接口
+   *        action=mobile_community_get_nonce 取回 nonce 再放行写操作。
+   *        取不到时保留重试（不写空串），并在 toast 中明确提示。
+   * ============================================================ */
+  var nonceReady = null;          /* Promise：nonce 首次就绪 */
+  var nonceRetryTimer = null;
+  var nonceFailedNotified = false;
+
+  function rawPost(action, params) {
+    return fetch(ajaxUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: new URLSearchParams(params || {}).toString(),
+      credentials: 'include'
+    }).then(function (r) { return r.json(); });
+  }
+
+  /** 确保 window.MCM_NONCE 就绪；返回 Promise（失败 reject，供写接口提示） */
+  function ensureNonce() {
+    if (window.MCM_NONCE && String(window.MCM_NONCE).length) {
+      nonceReady = Promise.resolve(window.MCM_NONCE);
+      return nonceReady;
+    }
+    if (nonceReady) return nonceReady;
+    nonceReady = rawPost(ACTIONS.getNonce, { action: ACTIONS.getNonce })
+      .then(function (res) {
+        var n = res && res.code === 200 && res.data && res.data.nonce;
+        if (n) {
+          window.MCM_NONCE = n;
+          nonceFailedNotified = false;
+          return n;
+        }
+        throw new Error('nonce-empty');
+      })
+      .catch(function (err) {
+        /* 取不到：不写空串（避免静默 403），清掉缓存以便下次重试 */
+        nonceReady = null;
+        if (!nonceFailedNotified) {
+          nonceFailedNotified = true;
+          toast('登录态校验失败，请重新进入');
+        }
+        if (!nonceRetryTimer) {
+          nonceRetryTimer = setTimeout(function () {
+            nonceRetryTimer = null;
+            ensureNonce().catch(function () { });
+          }, 3000);
+        }
+        throw err;
+      });
+    return nonceReady;
+  }
+
+  /** 写接口专用：确保 nonce 就绪后再发请求 */
+  function apiWrite(action, params) {
+    return ensureNonce().then(function () { return api(action, params); });
+  }
+
+  /* 启动即自取 nonce（不阻塞首屏渲染） */
+  if (!window.MCM_NONCE) {
+    try { ensureNonce().catch(function () { }); } catch (e) { }
   }
 
   /* ================= 数据缓存（localStorage，SWR：先画缓存秒开，再静默刷新覆盖） ================= */
@@ -361,9 +430,54 @@
     qs('#mcmLoginUser').addEventListener('keydown', function (e) { if (e.key === 'Enter') qs('#mcmLoginPass').focus(); });
   }
 
-  /* ================= 列表页通用控制器（瀑布流 + 分页 + 下拉刷新） ================= */
+  /* ============================================================
+   * 列表页通用控制器（瀑布流 + 分页 + 下拉刷新）
+   * 修：#mcmContent 的 scroll/touch 监听收敛为【单例】，由下面的
+   *     listScrollHub 统一分发；每个控制器只注册/注销自己的回调，
+   *     页面反复进出不会再让请求翻倍（旧控制器继续往脱离 DOM 的容器写数据）。
+   * ============================================================ */
+  var listScrollHub = (function () {
+    var content = qs('#mcmContent');
+    var cbs = [];            /* 当前活跃控制器的回调集合 */
+    var hub = { content: content };
+    function register(fn) {
+      cbs.push(fn);
+      return function () { var i = cbs.indexOf(fn); if (i > -1) cbs.splice(i, 1); };
+    }
+    function each(method, arg) {
+      for (var i = 0; i < cbs.length; i++) {
+        try { cbs[i][method] && cbs[i][method](arg); } catch (e) { }
+      }
+    }
+    if (content) {
+      content.addEventListener('scroll', function () { each('onScroll'); }, { passive: true });
+      /* 下拉刷新：单例手势状态机 */
+      var pr = qs('#mcmPullRefresh');
+      var startY = 0, pulling = false;
+      content.addEventListener('touchstart', function (e) {
+        if (content.scrollTop > 0) { pulling = false; return; }
+        startY = e.touches[0].clientY; pulling = true;
+      }, { passive: true });
+      content.addEventListener('touchmove', function (e) {
+        if (!pulling) return;
+        var dy = e.touches[0].clientY - startY;
+        if (dy > 60) { pulling = false; each('onPull'); }
+      }, { passive: true });
+      content.addEventListener('touchend', function () {
+        pulling = false;
+        setTimeout(function () {
+          if (pr) { pr.classList.remove('mcm-refreshing'); var t = qs('.mcm-pull-text', pr); if (t) t.textContent = '下拉刷新'; }
+          each('onPullEnd');
+        }, 600);
+      }, { passive: true });
+    }
+    hub.register = register;
+    return hub;
+  })();
+
   function ListController(pageEl, opts) {
     var state = { page: 1, hasMore: true, loading: false, items: [] };
+    var destroyed = false;
     var listHost = document.createElement('div');
     listHost.className = 'mcm-list-host';
     pageEl.appendChild(listHost);
@@ -374,7 +488,7 @@
     function renderFoot(kind, text) { foot.innerHTML = stateHtml(kind, text); }
 
     function load(reset) {
-      if (state.loading) return;
+      if (destroyed || state.loading) return;
       state.loading = true;
       if (reset) {
         state.page = 1; state.hasMore = true; foot.innerHTML = '';
@@ -392,6 +506,7 @@
       }
       renderFoot('loading');
       opts.request(state.page).then(function (res) {
+        if (destroyed) return;
         if (!res || res.code !== 200) { renderFoot('error', res && res.msg); if (reset) listHost.innerHTML = ''; return; }
         var items = Array.isArray(res.data) ? res.data : (res.data && res.data.chats) || [];
         state.items = reset ? items : state.items.concat(items);
@@ -407,6 +522,7 @@
         }
         if (opts.onLoaded) opts.onLoaded(res);
       }).catch(function () {
+        if (destroyed) return;
         if (reset) listHost.innerHTML = '';
         renderFoot('error', '网络异常');
       }).then(function () { state.loading = false; });
@@ -414,36 +530,37 @@
 
     var content = qs('#mcmContent');
     function onScroll() {
-      if (pageEl.hidden) return;
+      if (destroyed || pageEl.hidden) return;
       if (content.scrollTop + content.clientHeight >= content.scrollHeight - 80) load(false);
     }
-    content.addEventListener('scroll', onScroll);
-
-    /* 下拉刷新 */
-    var pr = qs('#mcmPullRefresh');
-    var startY = 0, pulling = false, refreshing = false;
-    content.addEventListener('touchstart', function (e) {
-      if (pageEl.hidden || content.scrollTop > 0) return;
-      startY = e.touches[0].clientY; pulling = true;
-    }, { passive: true });
-    content.addEventListener('touchmove', function (e) {
-      if (!pulling || refreshing || state.loading) return;
-      var dy = e.touches[0].clientY - startY;
-      if (dy > 60) { pr.classList.add('mcm-refreshing'); qs('.mcm-pull-text', pr).textContent = '刷新中…'; refreshing = true; load(true); }
-    }, { passive: true });
-    content.addEventListener('touchend', function () {
-      pulling = false;
-      setTimeout(function () { pr.classList.remove('mcm-refreshing'); qs('.mcm-pull-text', pr).textContent = '下拉刷新'; refreshing = false; }, 600);
+    function onPull() {
+      if (destroyed || pageEl.hidden) return;
+      if (state.loading) return;
+      var pr = qs('#mcmPullRefresh');
+      if (pr) { pr.classList.add('mcm-refreshing'); var t = qs('.mcm-pull-text', pr); if (t) t.textContent = '刷新中…'; }
+      load(true);
+    }
+    function onPullEnd() {
+      if (destroyed) return;
+      var pr = qs('#mcmPullRefresh');
+      if (pr) { pr.classList.remove('mcm-refreshing'); var t = qs('.mcm-pull-text', pr); if (t) t.textContent = '下拉刷新'; }
+    }
+    /* 注册到单例 hub；destroy 时自动注销 */
+    var unregister = listScrollHub.register({
+      onScroll: onScroll,
+      onPull: onPull,
+      onPullEnd: onPullEnd
     });
 
-    pageEl.addEventListener('click', function (e) {
+    function onPageClick(e) {
+      if (destroyed) return;
       var like = e.target.closest('.mcm-card-like');
       if (like) {
         if (!(userData && userData.logged)) { openLoginModal(); return; }
         like.classList.toggle('liked');
         toast(like.classList.contains('liked') ? '已点赞' : '已取消点赞');
         /* 【API】like_post：失败回滚 */
-        api(ACTIONS.like, { id: like.getAttribute('data-pid') }).then(function (res) {
+        apiWrite(ACTIONS.like, { id: like.getAttribute('data-pid') }).then(function (res) {
           if (res.code !== 200) {
             like.classList.toggle('liked');
             toast(res.msg || '点赞失败');
@@ -467,10 +584,39 @@
         else toast('帖子地址待后端返回');
       }
       if (e.target.closest('.mcm-retry-btn')) load(!state.items.length);
-    });
+    }
+    pageEl.addEventListener('click', onPageClick);
 
     load(true);
-    return { reload: function () { load(true); } };
+    return {
+      reload: function () { load(true); },
+      /* 销毁：注销 hub 回调 + 移除页面点击监听 + 清空容器，避免旧控制器继续写数据 */
+      destroy: function () {
+        if (destroyed) return;
+        destroyed = true;
+        unregister && unregister();
+        pageEl.removeEventListener('click', onPageClick);
+        state.items = [];
+        if (listHost.parentNode) listHost.parentNode.removeChild(listHost);
+        if (foot.parentNode) foot.parentNode.removeChild(foot);
+      }
+    };
+  }
+
+  /* 统一的控制器登记处：同一页面重建前先销毁上一个 */
+  var ctrlRegistry = {};
+  function mountCtrl(key, factory) {
+    if (ctrlRegistry[key] && ctrlRegistry[key].destroy) {
+      try { ctrlRegistry[key].destroy(); } catch (e) { }
+    }
+    ctrlRegistry[key] = factory();
+    return ctrlRegistry[key];
+  }
+  function destroyCtrl(key) {
+    if (ctrlRegistry[key] && ctrlRegistry[key].destroy) {
+      try { ctrlRegistry[key].destroy(); } catch (e) { }
+    }
+    delete ctrlRegistry[key];
   }
 
   /* ================= 页面：首页 ================= */
@@ -485,7 +631,7 @@
     movie: { type: 'forum', tax: '' }
   };
   function initHome() {
-    homeCtrl = ListController(qs('#mcmPageHome'), {
+    homeCtrl = mountCtrl('home', function () { return ListController(qs('#mcmPageHome'), {
       emptyText: '暂无帖子',
       emptyHtml: function () {
         var tab = qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab');
@@ -507,7 +653,7 @@
       render: function (items) { return waterfallHtml(items); },
       cacheKey: function () { return 'home:' + qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab'); },
       onOpen: function (item) { openReader(item.id); }
-    });
+    }); });
     homeTabs.addEventListener('click', function (e) {
       var t = e.target.closest('.mcm-tabnav-item');
       if (!t || t.classList.contains('active')) return;
@@ -525,7 +671,7 @@
     var el = qs('#mcmPageCircles');
     qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
     qsa('.mcm-banner, .mcm-section-title, .mcm-circle-grid', el).forEach(function (n) { n.remove(); });
-    el.__circlesCtrl = ListController(el, {
+    el.__circlesCtrl = mountCtrl('circles', function () { return ListController(el, {
       emptyText: listType === 'shop' ? '商城暂无商品' : '暂无内容',
       request: function (page) {
         /* 【API】get_list：动态=文章流 商城=商品流（原生切换，无网页） */
@@ -533,7 +679,7 @@
       },
       render: function (items) { return waterfallHtml(items); },
       onOpen: function (item) { openReader(item.id); }
-    });
+    }); });
   }
   function renderCirclesHome() {
     var el = qs('#mcmPageCircles');
@@ -641,7 +787,7 @@
       '</div>';
     // 重建板块页：先移除上一任控制器的列表/页脚容器，防止反复进出累积 DOM
     qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
-    boardCtrl = ListController(el, {
+    boardCtrl = mountCtrl('board', function () { return ListController(el, {
       emptyText: '该板块暂无帖子',
       request: function (page) {
         var tab = qs('.mcm-board-tab.active', el).textContent;
@@ -651,23 +797,55 @@
       render: function (items) { return waterfallHtml(items); },
       cacheKey: 'board:' + circleId + ':' + (qs('.mcm-board-tab.active', el) ? qs('.mcm-board-tab.active', el).textContent : ''),
       onOpen: function (item) { openReader(item.id); }
-    });
-    el.addEventListener('click', function (e) {
-      var t = e.target.closest('.mcm-board-tab');
-      if (t && !t.classList.contains('active')) {
-        qsa('.mcm-board-tab', el).forEach(function (x) { x.classList.remove('active'); });
-        t.classList.add('active'); boardCtrl.reload();
-      }
-      if (e.target.closest('.mcm-signin-btn')) {
+    }); });
+    /* 事件委托 + 幂等标记：反复打开板块页不累积监听器 */
+    if (!el.__mcmBoardBound) {
+      el.__mcmBoardBound = true;
+      el.addEventListener('click', function (e) {
+        var t = e.target.closest('.mcm-board-tab');
+        if (t && !t.classList.contains('active')) {
+          qsa('.mcm-board-tab', el).forEach(function (x) { x.classList.remove('active'); });
+          t.classList.add('active');
+          if (boardCtrl) boardCtrl.reload();
+        }
         var b = e.target.closest('.mcm-signin-btn');
-        b.classList.add('done'); b.textContent = '已签到'; toast('签到成功'); /* 【API】签到请求占位 */
-      }
-    });
+        if (b) {
+          b.classList.add('done'); b.textContent = '已签到'; toast('签到成功'); /* 【API】签到请求占位 */
+        }
+      });
+    }
     showPage('board');
   }
 
   /* ================= 页面：帖子阅读器（App 内渲染正文，不跳网页） ================= */
   var readerData = null;
+
+  /* 顶栏一次性绑定（修「关注」状态反转）
+   * #mcmReaderFollow / #mcmReaderShare / #mcmReaderPeer / #mcmReaderEdit
+   * 都是模板里的静态 DOM；每次 openReader() 都 addEventListener 会让监听器
+   * 累积，偶数次打开后 classList.toggle('on') 相互抵消 → 关注按钮无反应。
+   * 方案：统一委托到顶栏容器 .mcm-header-reader，用 data-role 区分，打标记保证只绑一次。 */
+  function bindReaderTopbarOnce() {
+    var bar = qs('.mcm-header-reader');
+    if (!bar || bar.dataset.bound === '1') return;
+    bar.dataset.bound = '1';
+    bar.addEventListener('click', function (e) {
+      var followBtn = e.target.closest('#mcmReaderFollow');
+      if (followBtn) {
+        followBtn.classList.toggle('on');
+        followBtn.textContent = followBtn.classList.contains('on') ? '已关注' : '关注';
+        toast(followBtn.classList.contains('on') ? '关注成功' : '已取消关注');
+        return;
+      }
+      if (e.target.closest('#mcmReaderShare')) { toast('分享功能对接中'); return; }
+      var ed = e.target.closest('#mcmReaderEdit');
+      if (ed && !ed.hidden) { if (readerData) openPublish(readerData); return; }
+      if (e.target.closest('.mcm-reader-peer-avatar, .mcm-reader-peer-name')) {
+        if (readerData && readerData.author_id) openAuthorPage({ id: readerData.author_id });
+      }
+    });
+  }
+
   function openReader(postId) {
     var el = qs('#mcmPageReader');
     el.innerHTML = stateHtml('loading');
@@ -698,21 +876,17 @@
       if (readerData.avatar) { av.src = readerData.avatar; av.setAttribute('data-name', readerData.user || ''); av.onerror = function () { window.__mcmAvatarFallback && window.__mcmAvatarFallback(this); }; av.style.display = ''; }
       else av.style.display = 'none';
       qs('#mcmReaderName').textContent = readerData.user || '作者';
-      var followBtn = qs('#mcmReaderFollow');
-      if (followBtn) followBtn.addEventListener('click', function () {
-        followBtn.classList.toggle('on');
-        followBtn.textContent = followBtn.classList.contains('on') ? '已关注' : '关注';
-        toast(followBtn.classList.contains('on') ? '关注成功' : '已取消关注');
-      });
-      var topShare = qs('#mcmReaderShare');
-      if (topShare) topShare.addEventListener('click', function () { toast('分享功能对接中'); });
+      /* 顶栏按钮：只绑定一次（静态 DOM，重复 addEventListener 会让「关注」状态反转） */
+      bindReaderTopbarOnce();
 
       el.innerHTML =
         '<div class="mcm-reader">' +
           (readerData.cover ? '<img class="mcm-reader-cover" src="' + esc(readerData.cover) + '" alt="">' : '') +
-          '<h1 class="mcm-reader-title">' + esc(readerData.title) + '</h1>' +
-          '<div class="mcm-reader-meta">' +
-            '<span class="mcm-reader-time">' + esc(readerData.time) + ' · ' + esc(readerData.views || 0) + ' 阅读</span>' +
+          '<div class="mcm-reader-head">' +
+            '<h1 class="mcm-reader-title">' + esc(readerData.title) + '</h1>' +
+            '<div class="mcm-reader-meta">' +
+              '<span class="mcm-reader-time">' + esc(readerData.time) + ' · ' + esc(readerData.views || 0) + ' 阅读</span>' +
+            '</div>' +
           '</div>' +
           '<div class="mcm-reader-content" id="mcmReaderContent"></div>' +
         '</div>' +
@@ -746,7 +920,7 @@
         nEl.textContent = (parseInt(nEl.textContent, 10) || 0) + (like.classList.contains('liked') ? 1 : -1);
         toast(like.classList.contains('liked') ? '已点赞' : '已取消点赞');
         /* 【API】like_post：服务端按用户元去重切换 like meta */
-        api(ACTIONS.like, { id: readerData.id }).then(function (res) {
+        apiWrite(ACTIONS.like, { id: readerData.id }).then(function (res) {
           if (res.code === 200) {
             like.classList.toggle('liked', !!res.data.liked);
             nEl.textContent = res.data.likes;
@@ -761,15 +935,10 @@
           toast('网络异常');
         });
       });
-      qs('#mcmReaderPeer').addEventListener('click', function (e) {
-        if (e.target.closest('.mcm-reader-peer-avatar, .mcm-reader-peer-name')) { openAuthorPage({ id: readerData.author_id }); }
-      });
+      /* 顶栏「作者头像/昵称」与「编辑」入口统一由 bindReaderTopbarOnce() 委托处理 */
       /* 可编辑 → 顶栏显示编辑入口（发布与编辑是两种操作，分开） */
       var ed = qs('#mcmReaderEdit');
-      if (ed) {
-        if (readerData.can_edit) { ed.hidden = false; ed.addEventListener('click', function () { openPublish(readerData); }); }
-        else ed.hidden = true;
-      }
+      if (ed) { ed.hidden = !readerData.can_edit; }
       qs('#mcmReaderCmt').addEventListener('click', function () { toggleReaderComments(); });
       /* 分享按钮在顶栏（见上方绑定） */
       /* 底部评论输入行：点击展开输入框，发送走 add_comment */
@@ -796,10 +965,11 @@
         if (!real || !real.value.trim()) return;
         var text = real.value.trim();
         sendBtn.disabled = true;
-        api(ACTIONS.addComment, { id: readerData.id, content: text, parent: 0 }).then(function (res) {
+        apiWrite(ACTIONS.addComment, { id: readerData.id, content: text, parent: replyTo ? replyTo.id : 0 }).then(function (res) {
           if (res.code === 200) {
             toast('评论成功');
             real.value = ''; sendBtn.hidden = true; ph.style.display = '';
+            replyTo = null;
             renderReaderComments();
           } else { toast(res.msg || '评论失败'); }
         }).catch(function () { toast('网络异常'); }).then(function () { sendBtn.disabled = false; });
@@ -811,6 +981,7 @@
         fav.classList.toggle('liked');
         toast(fav.classList.contains('liked') ? '已收藏' : '已取消收藏');
       });
+      renderReaderComments();   // 评论区常驻，打开即加载
       /* 正文为空才提供网页兜底 */
       if (!String(readerData.content || '').replace(/<[^>]*>/g, '').trim()) {
         qs('#mcmReaderContent').insertAdjacentHTML('beforeend',
@@ -823,72 +994,60 @@
   }
   qs('#mcmReaderBack').addEventListener('click', function () { history.back(); });
 
-  /* 阅读器评论区：展开/收起 + 原生列表 + 登录后发表 */
-  var readerCmtOpen = false;
+  var replyTo = null;
+  /* 阅读器评论区：常驻内联在正文下方（无需点击展开） */
   function toggleReaderComments() {
     var sec = qs('#mcmReaderComments');
-    if (!sec) { renderReaderComments(); return; }
-    readerCmtOpen = !readerCmtOpen;
-    sec.hidden = !readerCmtOpen;
-    if (readerCmtOpen) sec.scrollIntoView({ behavior: 'smooth' });
+    if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else renderReaderComments();
   }
   function renderReaderComments() {
     var host = qs('#mcmReaderContent');
+    if (!host) return;
+    var old = qs('#mcmReaderComments');
+    if (old) old.parentNode.removeChild(old);   /* 去重：重复调用不叠加 */
     var sec = document.createElement('div');
     sec.id = 'mcmReaderComments';
-    sec.hidden = true;
-    sec.innerHTML = '<div class="mcm-cmt-title">评论区</div><div id="mcmCmtList" class="mcm-cmt-list"><span class="mcm-spinner"></span></div>' +
-      (userData && userData.logged
-        ? '<div class="mcm-cmt-write"><textarea class="mcm-publish-textarea" id="mcmCmtText" rows="3" placeholder="说点什么…（支持回复楼上）"></textarea><button class="mcm-login-submit" id="mcmCmtGo">发表评论</button></div>'
-        : '<div class="mcm-cmt-write"><button class="mcm-login-btn" id="mcmCmtLogin">登录后参与评论</button></div>');
-    host.appendChild(sec);
-    readerCmtOpen = true;
-    sec.hidden = false;
+    sec.className = 'mcm-cmtsec';
+    sec.innerHTML = '<div class="mcm-cmt-title">共 <b id="mcmCmtCount">0</b> 条评论</div>' +
+      '<div id="mcmCmtList" class="mcm-cmt-list"><span class="mcm-spinner"></span></div>';
+    host.appendChild(sec);   /* 常驻内联：紧接正文下方 */
     api(ACTIONS.comments, { id: readerData.id }).then(function (res) {
       var list = qs('#mcmCmtList');
       if (res.code !== 200) { list.innerHTML = stateHtml('error', res.msg); return; }
       var rows = (res.data && res.data.items) || [];
+      var cntEl = qs('#mcmCmtCount');
+      if (cntEl) cntEl.textContent = rows.length;
       var nameById = {};
       rows.forEach(function (c) { nameById[c.id] = c.user; });
       list.innerHTML = rows.length ? rows.map(function (c) {
-        var parentName = c.parent && nameById[c.parent] ? '<span class="mcm-chip" style="margin-right:5px">回复 @' + esc(nameById[c.parent]) + '</span>' : '';
+        var parentName = c.parent && nameById[c.parent] ? '<span class="mcm-chip mcm-cmt-chip">回复 @' + esc(nameById[c.parent]) + '</span>' : '';
+        /* 小红书式：底部一行「时间 · 地点 回复」，点赞数右对齐 */
+        var metaBits = [];
+        if (c.time) metaBits.push('<span class="mcm-cmt-time">' + esc(c.time) + '</span>');
+        if (c.location) metaBits.push('<span class="mcm-cmt-loc">' + esc(c.location) + '</span>');
+        metaBits.push('<span class="reply" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">回复</span>');
         return '<div class="mcm-cmt-item" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">' +
-          (c.avatar ? '<img class="mcm-cmt-avatar" src="' + esc(c.avatar) + '" data-name="' + esc(c.user) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">' : '') +
-          '<div class="mcm-cmt-main"><div class="mcm-cmt-user">' + esc(c.user) + '</div>' +
-          '<div class="mcm-cmt-content">' + parentName + esc(c.content) + '</div>' +
-          '<div class="mcm-cmt-time">' + esc(c.time) + ' <span class="mcm-cmt-reply" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">回复</span></div></div></div>';
-      }).join('') : '<div class="mcm-cmt-empty">还没有评论，抢个沙发 ↓</div>';
-      qsa('.mcm-cmt-reply', list).forEach(function (r) {
+          (c.avatar
+            ? '<img class="mcm-cmt-avatar" src="' + esc(c.avatar) + '" data-name="' + esc(c.user) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
+            : '<span class="mcm-cmt-avatar mcm-avatar-fallback">' + MCM_ICON.user(16) + '</span>') +
+          '<div class="mcm-cmt-main">' +
+            '<div class="mcm-cmt-user">' + esc(c.user) + '</div>' +
+            '<div class="mcm-cmt-content">' + parentName + esc(c.content) + '</div>' +
+            '<div class="mcm-cmt-meta">' + metaBits.join('') + '</div>' +
+          '</div>' +
+          '<span class="mcm-cmt-like">' + MCM_ICON.heart(15) + '<i>' + (c.likes || 0) + '</i></span>' +
+        '</div>';
+      }).join('') : '<div class="mcm-cmt-empty">还没有评论，抢个沙发</div>';
+      qsa('.mcm-cmt-meta .reply', list).forEach(function (r) {
         r.addEventListener('click', function () {
-          var t = qs('#mcmCmtText');
-          if (!t) return;
-          t.value = '';
-          t.dataset.parent = r.getAttribute('data-cid');
-          t.placeholder = '回复 @' + r.getAttribute('data-cuser') + '：';
-          t.focus();
+          var bar = qs('.mcm-reader-input');
+          replyTo = { id: r.getAttribute('data-cid'), user: r.getAttribute('data-cuser') };
+          if (bar) bar.click();
+          toast('回复 @' + r.getAttribute('data-cuser'));
         });
       });
     }).catch(function () { qs('#mcmCmtList').innerHTML = stateHtml('error', '网络异常'); });
-    var loginBtn = qs('#mcmCmtLogin');
-    if (loginBtn) loginBtn.addEventListener('click', openLoginModal);
-    var go = qs('#mcmCmtGo');
-    if (go) go.addEventListener('click', function () {
-      var text = qs('#mcmCmtText').value.trim();
-      var btn = qs('#mcmCmtGo');
-      if (!text) { toast('评论内容不能为空'); return; }
-      btn.textContent = '发表中…';
-      /* 【API】add_comment：登录用户 wp_new_comment（遵循站点审核设置） */
-      var parentId = parseInt((qs('#mcmCmtText').dataset.parent || '0'), 10) || 0;
-      api(ACTIONS.addComment, { id: readerData.id, content: text, parent: parentId }).then(function (res) {
-        if (res.code === 200) {
-          toast(res.data && res.data.posted ? '评论成功' : '已提交，待审核');
-          renderReaderComments();
-        } else {
-          toast(res.msg || '评论失败');
-          btn.textContent = '发表评论';
-        }
-      }).catch(function () { toast('网络异常'); btn.textContent = '发表评论'; });
-    });
   }
 
   /* ================= 页面：设置 ================= */
@@ -935,13 +1094,19 @@
         }).join('') +
       '</div>';
     showPage('settings');
-    el.addEventListener('click', function (e) {
-      var item = e.target.closest('.mcm-set-item');
-      if (!item) return;
-      var g = groups[parseInt(item.getAttribute('data-gi'), 10)];
-      var it = g && g.items[parseInt(item.getAttribute('data-ii'), 10)];
-      if (it && it.act) it.act();
-    });
+    /* 事件委托 + 幂等标记：反复打开设置页不累积监听器 */
+    el.__mcmSettingsGroups = groups;
+    if (!el.__mcmSettingsBound) {
+      el.__mcmSettingsBound = true;
+      el.addEventListener('click', function (e) {
+        var item = e.target.closest('.mcm-set-item');
+        if (!item) return;
+        var gs = el.__mcmSettingsGroups || [];
+        var g = gs[parseInt(item.getAttribute('data-gi'), 10)];
+        var it = g && g.items[parseInt(item.getAttribute('data-ii'), 10)];
+        if (it && it.act) it.act();
+      });
+    }
   }
 
   function localVer() {
@@ -990,7 +1155,7 @@
       var url = qs('#mcmCoverUrl').value.trim();
       var err = qs('#mcmCoverErr');
       /* 【API】set_cover：存 user meta，登录用户可自由设置 */
-      api(ACTIONS.setCover, { url: url }).then(function (res) {
+      apiWrite(ACTIONS.setCover, { url: url }).then(function (res) {
         if (res.code === 200) {
           userData.bg = res.data.cover;
           m.remove();
@@ -1043,7 +1208,7 @@
           '<button class="mcm-secret-btn" id="mcmAuthorFollow">+ 关注</button></div>' +
         '<div class="mcm-profile-tabs"><span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span></div>';
       qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
-      ListController(el, {
+      mountCtrl('author', function () { return ListController(el, {
         emptyText: 'TA 还没有发布作品',
         request: function (page) {
           /* 【API】get_list：tax=user:<ID> 作者真过滤 */
@@ -1051,7 +1216,7 @@
         },
         render: function (items) { return waterfallHtml(items); },
         onOpen: function (item) { openReader(item.id); }
-      });
+      }); });
       qs('#mcmAuthorFollow').addEventListener('click', function () { toast('关注功能对接中'); });
     }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
   }
@@ -1063,7 +1228,7 @@
     qs('#mcmSearchTitle').textContent = '「' + kw + '」的搜索结果';
     qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
     el.innerHTML = '';
-    searchCtrl = ListController(el, {
+    searchCtrl = mountCtrl('search', function () { return ListController(el, {
       emptyText: '没有找到相关内容',
       request: function (page) {
         /* 【API】get_list：s=关键词 原生搜索（文章+商城） */
@@ -1071,7 +1236,7 @@
       },
       render: function (items) { return waterfallHtml(items); },
       onOpen: function (item) { openReader(item.id); }
-    });
+    }); });
     showPage('search');
   }
 
@@ -1166,7 +1331,7 @@
       '</span>' +
       '<div class="mcm-chat-peer-status' + (peer.online ? '' : ' off') + '">' + (peer.online ? '在线' : '离线') + '</div></span>';
 
-    /* 【API】聊天历史 + 发送：插件暂未提供历史接口，本地演示数据；发送走 TODO 标记 */
+    /* 【API】聊天历史 + 发送：历史走 get_msg_history（后端已实现），发送走 send_msg */
     /* 【API】get_msg_history：拉真实私信历史；失败显示空态 */
     var renderMsgs = function (items) {
       var box = qs('.mcm-chat-msgs', el);
@@ -1208,7 +1373,7 @@
       if (!(userData && userData.logged)) { openLoginModal(); return; }
       send.disabled = true;
       /* 【API】send_msg：写入子比私信表（ZibMsg::add） */
-      api(ACTIONS.sendMsg, { to: peer.id, content: text }).then(function (res) {
+      apiWrite(ACTIONS.sendMsg, { to: peer.id, content: text }).then(function (res) {
         if (res.code === 200) {
           var box = qs('.mcm-chat-msgs', el);
           box.insertAdjacentHTML('beforeend',
@@ -1268,7 +1433,7 @@
           profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab">' + t + '</span>'; }).join('') +
         '</div>';
       if (u.logged) {
-        profileCtrl = ListController(el, {
+        profileCtrl = mountCtrl('profile', function () { return ListController(el, {
           emptyText: '还没有发布作品',
           request: function (page) {
             /* 【API】我的作品列表：tax=user:<数字ID> → 插件 author__in 真过滤 */
@@ -1277,7 +1442,7 @@
           render: function (items) { return waterfallHtml(items, workHtml); },
           cacheKey: 'profile-works',
           onOpen: function (item) { openReader(item.id); }
-        });
+        }); });
       } else {
         /* 游客登录引导 */
         var mask = document.createElement('div');
@@ -1289,32 +1454,36 @@
           if (e.target.closest('.mcm-login-btn')) openLoginModal(); // App 内弹窗登录，不跳转站点
         });
       }
-      el.addEventListener('click', function (e) {
-        var t = e.target.closest('.mcm-profile-tab');
-        if (t && !t.classList.contains('active')) {
-          qsa('.mcm-profile-tab', el).forEach(function (x) { x.classList.remove('active'); });
-          t.classList.add('active');
-          if (profileCtrl) profileCtrl.reload();
-        }
-        if (e.target.closest('#mcmSettingsBtn')) { openSettings(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
-        if (e.target.closest('.mcm-secret-btn')) { toast('资料保密设置对接中'); return; }
-        var uidRow = e.target.closest('.mcm-profile-uid-row');
-        if (uidRow && userData && userData.uid) {
-          var copyIt = function () { toast('已复制落叶号：' + userData.uid); };
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(userData.uid).then(copyIt, copyIt);
-          } else {
-            var ta = document.createElement('textarea'); ta.value = userData.uid;
-            document.body.appendChild(ta); ta.select();
-            try { document.execCommand('copy'); } catch (err) { }
-            ta.remove(); copyIt();
+      /* 事件委托 + 幂等标记：反复进入我的页不累积监听器 */
+      if (!el.__mcmProfileBound) {
+        el.__mcmProfileBound = true;
+        el.addEventListener('click', function (e) {
+          var t = e.target.closest('.mcm-profile-tab');
+          if (t && !t.classList.contains('active')) {
+            qsa('.mcm-profile-tab', el).forEach(function (x) { x.classList.remove('active'); });
+            t.classList.add('active');
+            if (profileCtrl) profileCtrl.reload();
           }
-          return;
-        }
-        var stat = e.target.closest('.mcm-stat');
-        if (stat) { toast(stat.querySelector('.mcm-stat-label').textContent + '列表对接中'); return; }
-        if (e.target.closest('.mcm-profile-avatar')) { toast('头像设置请到站点个人中心'); return; }
-      });
+          if (e.target.closest('#mcmSettingsBtn')) { openSettings(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
+          if (e.target.closest('.mcm-secret-btn')) { toast('资料保密设置对接中'); return; }
+          var uidRow = e.target.closest('.mcm-profile-uid-row');
+          if (uidRow && userData && userData.uid) {
+            var copyIt = function () { toast('已复制落叶号：' + userData.uid); };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(userData.uid).then(copyIt, copyIt);
+            } else {
+              var ta = document.createElement('textarea'); ta.value = userData.uid;
+              document.body.appendChild(ta); ta.select();
+              try { document.execCommand('copy'); } catch (err) { }
+              ta.remove(); copyIt();
+            }
+            return;
+          }
+          var stat = e.target.closest('.mcm-stat');
+          if (stat) { toast(stat.querySelector('.mcm-stat-label').textContent + '列表对接中'); return; }
+          if (e.target.closest('.mcm-profile-avatar')) { toast('头像设置请到站点个人中心'); return; }
+        });
+      }
     });
   }
 
@@ -1385,22 +1554,23 @@
     };
   }
 
-  /* 选择图片 → 上传 → 回传 URL */
+  /* 选择图片 → 上传 → 回传 URL（写接口：先确保 nonce 就绪） */
   function pickAndUploadImage(cb) {
     var inp = document.createElement('input');
     inp.type = 'file'; inp.accept = 'image/*';
     inp.onchange = function () {
       var f = inp.files[0]; if (!f) return;
       toast('图片上传中…');
-      var fd = new FormData();
-      fd.append('file', f);
-      fd.append('action', ACTIONS.upload);
-      fd.append('_mcp_nonce', window.MCM_NONCE || '');
-      fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
-        .then(function (r) { return r.json(); })
-        .then(function (res) {
-          if (res.code === 200) cb(res.data.url);
-          else toast(res.msg || '上传失败');
+      ensureNonce().then(function () {
+        var fd = new FormData();
+        fd.append('file', f);
+        fd.append('action', ACTIONS.upload);
+        fd.append('_mcp_nonce', window.MCM_NONCE || '');
+        return fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
+          .then(function (r) { return r.json(); });
+      }).then(function (res) {
+          if (res && res.code === 200) cb(res.data.url);
+          else toast((res && res.msg) || '上传失败');
         }).catch(function () { toast('网络异常'); });
     };
     inp.click();
@@ -1500,18 +1670,20 @@
     delBtn.addEventListener('click', function () { attachId = 0; setCoverPreview(''); scheduleDraft(); });
     qs('#mcmPubCoverFile', el).addEventListener('change', function () {
       var f = this.files[0]; if (!f) return;
+      var self = this;
       toast('封面上传中…');
-      var fd = new FormData();
-      fd.append('file', f);
-      fd.append('action', ACTIONS.upload);
-      fd.append('_mcp_nonce', window.MCM_NONCE || '');
-      fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
-        .then(function (r) { return r.json(); })
-        .then(function (res) {
-          if (res.code === 200) { attachId = res.data.id; setCoverPreview(res.data.url); toast('封面已添加'); }
-          else toast(res.msg || '上传失败');
-        }).catch(function () { toast('网络异常'); });
-      this.value = '';
+      ensureNonce().then(function () {
+        var fd = new FormData();
+        fd.append('file', f);
+        fd.append('action', ACTIONS.upload);
+        fd.append('_mcp_nonce', window.MCM_NONCE || '');
+        return fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
+          .then(function (r) { return r.json(); });
+      }).then(function (res) {
+          if (res && res.code === 200) { attachId = res.data.id; setCoverPreview(res.data.url); toast('封面已添加'); }
+          else toast((res && res.msg) || '上传失败');
+        }).catch(function () { toast('网络异常'); })
+        .then(function () { self.value = ''; });
     });
 
     /* 存草稿 */
@@ -1531,8 +1703,8 @@
       err.textContent = '';
       var payload = { title: title, content: content, cat: cat, attach_id: attachId };
       var call = isEdit
-        ? api(ACTIONS.updatePost, Object.assign({ id: editing.id }, payload))
-        : api(ACTIONS.createPost, payload);
+        ? apiWrite(ACTIONS.updatePost, Object.assign({ id: editing.id }, payload))
+        : apiWrite(ACTIONS.createPost, payload);
       call.then(function (res) {
         if (res.code === 200) {
           toast(isEdit ? '已保存' : (res.data.status === 'publish' ? '发布成功' : '已提交，待审核'));
@@ -1558,7 +1730,7 @@
     qs('#mcmMsgListTitle').textContent = label;
     qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
     el.innerHTML = stateHtml('loading');
-    msgListCtrl = ListController(el, {
+    msgListCtrl = mountCtrl('msglist', function () { return ListController(el, {
       emptyText: '暂无相关消息',
       request: function (page) {
         /* 【API】get_msg&cat：插件从 zib_message 按类型取行（v1 每页固定 30 条，不分页） */
@@ -1585,7 +1757,7 @@
         if (item && item.link) window.location.href = withClean(item.link);
         else toast('该消息无跳转链接');
       }
-    });
+    }); });
     showPage('msglist');
   }
 
@@ -1602,6 +1774,11 @@
     currentPage = name;
     Object.keys(pageMap).forEach(function (k) { qs('#' + pageMap[k]).hidden = (k !== name); });
     qsa('.mcm-header-page').forEach(function (h) { h.hidden = (h.getAttribute('data-header') !== name); });
+    /* 无顶栏的页面：折叠整个 header 容器，避免空占 54px 造成顶部空白 */
+    var HEADERLESS = ['profile'];
+    var hasHeader = HEADERLESS.indexOf(name) === -1 &&
+      !!qs('.mcm-header-page[data-header="' + name + '"]:not([hidden])');
+    qs('.mcm-app').classList.toggle('mcm-no-header', !hasHeader);
     qs('#mcmTabbar').style.visibility = tabPages.indexOf(name) > -1 ? 'visible' : 'hidden';
     qsa('.mcm-tab-item').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-page') === name); });
     qs('#mcmContent').scrollTop = 0;

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.8.2",
+    "version": "2.9.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复\"界面不更新\"根因：资源 URL 加版本戳、压缩版过期自动回退源文件、发布时同步 update.json"
+    "changelog": "修复写操作 403（静态入口自取 nonce）、发布失败不再记成功、一键升级改用 upgrade()、PHP8 未定义变量、背景图 meta 统一"
   },
   "apk": {
-    "versionCode": 24,
-    "versionName": "1.8.2",
+    "versionCode": 25,
+    "versionName": "1.9.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复前端资源缓存导致的界面不更新"
+    "changelog": "UI 重构（对标小红书帖子页、评论内联、底栏压矮、我的页去空白）、对比度 AA、焦点态、WebView 只清 HTTP 缓存不再丢草稿"
   }
 }

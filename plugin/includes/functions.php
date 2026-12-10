@@ -50,16 +50,29 @@ function mcp_sync_frontend() {
 			}
 		}
 	}
-	if ($notice) $msg .= $notice;
+	if ($notice && isset($msg)) { $msg .= $notice; }
 	return array('ok' => true, 'files' => $n, 'msg' => '已发布 ' . $n . ' 个文件到 /app/' . $notice);
 }
 
 /* 版本变化时（后台请求）自动发布一次；失败 5 分钟内不重试，走后台提示 */
 function mcp_maybe_sync_frontend() {
 	if (!current_user_can('manage_options') || wp_doing_ajax()) return;
-	if (get_option('mcp_sync_ver') === MCP_VER) return;
+	// 只有在「上次确实发布成功」时才跳过；失败过的必须重试（否则站点永久停在旧前端）
+	if (get_option('mcp_sync_ver') === MCP_VER && get_option('mcp_sync_ok') === MCP_VER) return;
 	$r = mcp_sync_frontend();
 	update_option('mcp_sync_ver', MCP_VER);
+	// 落地校验：关键文件必须存在且非空，否则视为失败（不写成功标记，下次请求会重试）
+	$okFiles = array('index.html', 'js/mcm.min.js', 'css/mcm.min.css');
+	$miss = array();
+	foreach ($okFiles as $f) {
+		$fp = $dst . '/' . $f;
+		if (!is_readable($fp) || filesize($fp) < 100) $miss[] = $f;
+	}
+	if ($miss) {
+		delete_option('mcp_sync_ok');
+		return array('ok' => false, 'files' => $n, 'msg' => '发布不完整，缺失或为空：' . implode(', ', $miss) . '（下次访问会自动重试）');
+	}
+	update_option('mcp_sync_ok', MCP_VER);
 	if (empty($r['ok'])) set_transient('mcp_sync_notice', $r['msg'], 300);
 }
 

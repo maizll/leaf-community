@@ -53,6 +53,9 @@ class MCP_Ajax {
 		add_action('wp_ajax_nopriv_mobile_community_app_login', array(__CLASS__, 'app_login'));
 		add_action('wp_ajax_mobile_community_app_login', array(__CLASS__, 'app_login'));
 		add_action('wp_ajax_mobile_community_app_logout', array(__CLASS__, 'app_logout'));
+		// 写操作 CSRF 令牌：静态 /app/ 入口无 PHP 注入，由前端启动时自取（nonce 非机密，标准 WP 做法）
+		add_action('wp_ajax_mobile_community_get_nonce', array(__CLASS__, 'get_nonce'));
+		add_action('wp_ajax_nopriv_mobile_community_get_nonce', array(__CLASS__, 'get_nonce'));
 	}
 
 	/* ---------------------------------------------------------------- 输出 */
@@ -280,7 +283,6 @@ class MCP_Ajax {
 		$thumb = get_the_post_thumbnail_url($id, 'medium');
 
 		// ---- App 协议扩展字段：瀑布流卡片（作者 / 等级 / 点赞 / 摘要 / 大图）----
-		$cats = wp_get_post_categories($pid);
 		$author_id = (int)$post->post_author;
 		$author    = $author_id ? get_userdata($author_id) : null;
 		$lv        = $author_id ? (int)get_user_meta($author_id, 'level', true) : 1;
@@ -626,6 +628,13 @@ class MCP_Ajax {
 			return esc_url_raw(trim($m[0]));
 		}
 		return '';
+	}
+
+	/* ================================================================ 写操作 nonce（静态入口自取） */
+	public static function get_nonce() {
+		$data = array('nonce' => wp_create_nonce('mcp_write'));
+		if (class_exists('MCP_Security')) MCP_Security::browser_cache_headers();
+		wp_send_json(array('code' => 200, 'msg' => 'success', 'data' => $data, 'has_more' => false, 'total' => 0));
 	}
 
 	/* ================================================================ App 消息：发送私信（接子比 ZibMsg） */
@@ -981,7 +990,8 @@ class MCP_Ajax {
 		if ($lv < 1 || $lv > 6) $lv = 1;
 		$follow = (int)get_user_meta($target, 'follow_count', true);
 		$fans   = (int)get_user_meta($target, 'fans_count', true);
-		$bg     = get_user_meta($target, 'cover', true);
+		$bg     = get_user_meta($target, 'mcp_cover', true);      // App 内用户自定义背景（set_cover 写入）
+		if (!$bg) $bg = get_user_meta($target, 'cover', true);    // 兼容站点已有封面 meta
 		$works  = (int)$wpdb->get_var($wpdb->prepare(
 			"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_author = %d AND post_status = 'publish' AND post_type IN ('post','forum_post')",
 			$target

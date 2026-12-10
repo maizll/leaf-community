@@ -5,7 +5,8 @@
    ============================================================ */
 .mcm-app {
   /* ── 色板 ── */
-  --mcm-brand: #fb2c53;            /* 品牌红（下划线/主按钮） */
+  --mcm-brand: #e11d48;            /* 品牌红（4.70:1 AA，可作文字与背景） */
+  --mcm-brand-vivid: #fb2c53;      /* 高饱和品牌红（仅用于背景/描边，不作小字） */
   --mcm-brand-press: #e51f45;
   --mcm-brand-soft: #ffd6de;       /* 选中胶囊/气泡 */
   --mcm-accent-blue: #3d7eff;
@@ -16,8 +17,8 @@
   /* ── 中性 ── */
   --mcm-text: #16181c;             /* 主文字 */
   --mcm-text-2: #4a4f58;           /* 次级 */
-  --mcm-text-3: #8e939c;           /* 辅助/说明 */
-  --mcm-text-4: #b6bac2;           /* 占位/时间 */
+  --mcm-text-3: #6e747c;           /* 辅助/说明（4.72:1 AA） */
+  --mcm-text-4: #8d939b;           /* 占位/弱提示（3.10:1，仅用于占位与装饰） */
   --mcm-bg: #ffffff;
   --mcm-bg-2: #f5f6f8;             /* 卡片底 */
   --mcm-bg-3: #f0f1f4;             /* 输入框/底栏 */
@@ -111,3 +112,55 @@
 .mcm-app .mcm-retry-btn { border-color: var(--mcm-brand); color: var(--mcm-brand); border-radius: var(--mcm-r-full); }
 .mcm-app .mcm-login-btn { background: var(--mcm-brand); border-radius: var(--mcm-r-full); }
 .mcm-app .mcm-toast { background: rgba(16, 24, 40, .92); border-radius: var(--mcm-r-full); }
+
+/* ============================================================
+   可访问性 / 动效令牌
+   ============================================================ */
+.mcm-app {
+  --mcm-focus-ring: 0 0 0 2px #fff, 0 0 0 4px rgba(37, 99, 235, .55);
+  --mcm-danger: #d01b42;
+  --mcm-success: #0a7a3f;
+  --mcm-warning: #a35a00;
+  --mcm-info: #1d4ed8;
+  --mcm-dur-fast: .12s;
+  --mcm-dur-base: .2s;
+  --mcm-dur-slow: .32s;
+}
+
+/* 键盘可达：所有可交互元素统一焦点环 */
+.mcm-app a:focus-visible,
+.mcm-app button:focus-visible,
+.mcm-app input:focus-visible,
+.mcm-app textarea:focus-visible,
+.mcm-app select:focus-visible,
+.mcm-app [tabindex]:focus-visible,
+.mcm-app .mcm-card:focus-visible,
+.mcm-app .mcm-set-item:focus-visible,
+.mcm-app .mcm-chat-item:focus-visible,
+.mcm-app .mcm-circle-card:focus-visible {
+  outline: none;
+  box-shadow: var(--mcm-focus-ring);
+  border-radius: var(--mcm-r-sm);
+}
+
+/* 点击态统一（移动端用 active 代替 hover） */
+.mcm-app button, .mcm-app [role=button], .mcm-app .mcm-card,
+.mcm-app .mcm-chat-item, .mcm-app .mcm-set-item, .mcm-app .mcm-circle-card,
+.mcm-app .mcm-tab-item, .mcm-app .mcm-msg-nav-item { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mcm-app button:disabled, .mcm-app [aria-disabled=true] { cursor: not-allowed; opacity: .45; }
+
+/* 尊重系统「减弱动态效果」 */
+@media (prefers-reduced-motion: reduce) {
+  .mcm-app *, .mcm-app *::before, .mcm-app *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 屏幕阅读器专用文本 */
+.mcm-sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}

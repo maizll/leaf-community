@@ -290,7 +290,11 @@ class MCP_Update {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$skin   = new Automatic_Upgrader_Skin();
 		$upgrader = new Plugin_Upgrader($skin);
-		$result = $upgrader->install($tmp);
+		// 已安装插件必须用 upgrade()（覆盖式升级）；install() 对新装语义，对已存在目录不保证覆盖
+		$result = $upgrader->upgrade($tmp);
+		if (is_wp_error($result) || $result === false) {
+			$result = $upgrader->install($tmp);   // 兜底：目录确实不存在时走新装
+		}
 		@unlink($tmp);
 		if (is_wp_error($result)) return array('ok' => false, 'msg' => $result->get_error_message());
 		// 升级后刷新缓存并发布前端
