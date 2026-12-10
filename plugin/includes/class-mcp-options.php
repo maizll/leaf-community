@@ -13,9 +13,34 @@ if (!defined('ABSPATH')) exit;
 class MCP_Options {
 
 	const KEY = 'mcp_options';
+	/** CSF 是否成功注册；false 时由入口回退旧设置页，保证后台永远有入口 */
+	public static $csf_ready = false;
 
 	public static function init() {
 		add_action('after_setup_theme', array(__CLASS__, 'register'), 1);
+		// 旧地址兼容：mcp-panel → mcp_options（避免旧书签/旧链接报「无权访问此页面」）
+		add_action('admin_init', array(__CLASS__, 'legacy_redirect'));
+	}
+
+	/** 旧菜单 slug 自动跳转到新 slug */
+	public static function legacy_redirect() {
+		if (empty($_GET['page'])) return;
+		if ($_GET['page'] !== 'mcp-panel') return;
+		if (!current_user_can('manage_options')) return;
+		wp_safe_redirect(admin_url('admin.php?page=' . self::KEY));
+		exit;
+	}
+
+	/** 诊断：CSF 可用但菜单未注册时给出明确提示（而不是让用户看到"无权访问"） */
+	public static function diagnose_notice() {
+		if (!current_user_can('manage_options')) return;
+		if (!function_exists('mcp_is_zibll_theme') || !mcp_is_zibll_theme()) {
+			echo '<div class="notice notice-error"><p><b>移动端社区</b>：当前未启用子比(zibll)主题，后台设置不可用。</p></div>';
+			return;
+		}
+		if (!class_exists('CSF')) {
+			echo '<div class="notice notice-error"><p><b>移动端社区</b>：未检测到子比内置 CSF 框架，已回退到简易设置页。</p></div>';
+		}
 	}
 
 	/** 是否处于需要构建字段的上下文（照抄子比 admin-options.php 的 $no_create 守卫） */
@@ -27,9 +52,11 @@ class MCP_Options {
 	}
 
 	public static function register() {
-		if (!mcp_is_zibll_theme()) return;
+		self::$csf_ready = false;
+		if (!function_exists('mcp_is_zibll_theme') || !mcp_is_zibll_theme()) return;
 		if (!class_exists('CSF')) return;
 		if (!is_admin() && !wp_doing_ajax()) return;
+		self::$csf_ready = true;
 
 		CSF::createOptions(self::KEY, array(
 			'menu_title'         => '移动端社区',

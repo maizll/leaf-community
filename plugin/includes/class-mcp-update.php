@@ -39,7 +39,9 @@ class MCP_Update {
 	}
 
 	public static function menu() {
-		add_submenu_page('mcp-panel', '在线更新', '在线更新', 'manage_options', 'mcp-update', array(__CLASS__, 'page'));
+		// 父菜单跟随 CSF（mcp_options）；若 CSF 不可用则回退旧父级 mcp-panel
+		$parent = class_exists('CSF') ? 'mcp_options' : 'mcp-panel';
+		add_submenu_page($parent, '在线更新', '在线更新', 'manage_options', 'mcp-update', array(__CLASS__, 'page'));
 	}
 
 	/* ------------------------------------------------------------ 镜像链 */
