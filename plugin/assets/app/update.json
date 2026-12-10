@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "2.8.0",
+    "version": "2.8.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "消息体系真接通：ZibMsg 发送私信、真实会话历史、各类型未读数"
+    "changelog": "更新源：raw 优先+jsDelivr 破缓存；远程不可达时明确提示；发布前端同步 update.json"
   },
   "apk": {
     "versionCode": 23,

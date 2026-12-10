@@ -117,11 +117,22 @@ class MCP_Update {
 		$apk    = isset($info['apk']) ? $info['apk'] : array('versionCode' => 0, 'versionName' => '', 'changelog' => '');
 		$has_new = !empty($plugin['version']) && version_compare($plugin['version'], MCP_VER, '>');
 		$src    = isset($info['_source']) ? $info['_source'] : '不可达';
+		$remote = self::remote_info(true);   // 单独探测远程（不回落到本地副本）
 		?>
 		<div class="wrap mcp-update-wrap">
 			<h1 class="wp-heading-inline">在线更新</h1>
 			<a href="<?php echo esc_url(admin_url('admin.php?page=mcp-panel')); ?>" class="page-title-action">返回设置</a>
 			<hr class="wp-header-end">
+
+			<?php if (!$remote): ?>
+				<div class="notice notice-warning inline" style="margin:16px 0 0;padding:10px 14px;">
+					<p style="margin:0"><b>远程更新源不可达</b>：服务器无法访问 GitHub，当前显示的是本地副本（<code>/app/update.json</code>）。请上传新插件 zip，或在下方「自定义源」填写可访问的地址。</p>
+				</div>
+			<?php elseif (strpos((string)$src, 'cdn.jsdelivr.net') !== false): ?>
+				<div class="notice notice-info inline" style="margin:16px 0 0;padding:10px 14px;">
+					<p style="margin:0">当前取数源为 jsDelivr 镜像（可能存在 CDN 缓存延迟）。</p>
+				</div>
+			<?php endif; ?>
 
 			<div class="mcm-update-cards">
 				<div class="mcm-update-card">
@@ -329,6 +340,7 @@ class MCP_Update {
 	 */
 	public static function app_check() {
 		$info = self::merged_info(false);
+		// 远程不可达时仍返回本地副本，并在 source 字段标明来源，前端可提示用户
 		$data = array(
 			'plugin'   => MCP_VER,
 			'frontend' => get_option('mcp_frontend_ver') ?: MCP_VER,

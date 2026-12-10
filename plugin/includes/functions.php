@@ -29,6 +29,10 @@ function mcp_sync_frontend() {
 	$n = 0;
 	mcp_rcopy($src, $dst, $n);
 	update_option('mcp_frontend_ver', MCP_VER);
+	// 同步发布版本清单：让站点本地副本始终与插件版本一致（远程更新源不可达时的兜底）
+	if (is_readable($src . '/update.json') && is_writable($dst)) {
+		@copy($src . '/update.json', $dst . '/update.json');
+	}
 	return array('ok' => true, 'files' => $n, 'msg' => '已发布 ' . $n . ' 个文件到 /app/');
 }
 
