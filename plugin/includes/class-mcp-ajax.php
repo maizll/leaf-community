@@ -39,6 +39,7 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_get_comments', array(__CLASS__, 'get_comments'));
 		add_action('wp_ajax_nopriv_mobile_community_get_comments', array(__CLASS__, 'get_comments'));
 		add_action('wp_ajax_mobile_community_add_comment', array(__CLASS__, 'add_comment'));
+		add_action('wp_ajax_mobile_community_get_publish_meta', array(__CLASS__, 'get_publish_meta'));
 		add_action('wp_ajax_mobile_community_create_post', array(__CLASS__, 'create_post'));
 		// 功能加强：点赞落库 / 图片上传 / 评论回复（get_comments 已含 parent）
 		add_action('wp_ajax_mobile_community_like_post', array(__CLASS__, 'like_post'));
@@ -816,6 +817,57 @@ class MCP_Ajax {
 		self::ok(apply_filters('mcp_cats', $cats));
 	}
 
+	/* ================================================================ 发布类型与分类（对齐子比原生能力） */
+	public static function get_publish_meta() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		$types = array();
+
+		$cats = array();
+		if (taxonomy_exists('category')) {
+			foreach (get_terms(array('taxonomy' => 'category', 'hide_empty' => false, 'number' => 100)) as $t) {
+				if (is_wp_error($t)) continue;
+				$cats[] = array('id' => intval($t->term_id), 'name' => $t->name);
+			}
+		}
+		$types[] = array(
+			'key' => 'post', 'label' => '文章', 'post_type' => 'post',
+			'can' => current_user_can('publish_posts') ? 'publish' : 'pending',
+			'taxonomy' => 'category', 'terms' => $cats, 'need_price' => false,
+		);
+
+		if (post_type_exists('forum_post')) {
+			$plates = array();
+			foreach (get_posts(array('post_type' => 'plate', 'posts_per_page' => 200, 'post_status' => 'publish', 'orderby' => 'menu_order')) as $pl) {
+				$plates[] = array('id' => intval($pl->ID), 'name' => $pl->post_title);
+			}
+			$types[] = array(
+				'key' => 'forum', 'label' => '论坛帖', 'post_type' => 'forum_post',
+				'can' => 'publish', 'taxonomy' => 'plate', 'terms' => $plates, 'need_price' => false,
+			);
+		}
+
+		if (post_type_exists('shop_product')) {
+			$sc = array();
+			if (taxonomy_exists('shop_cat')) {
+				foreach (get_terms(array('taxonomy' => 'shop_cat', 'hide_empty' => false, 'number' => 100)) as $t) {
+					if (is_wp_error($t)) continue;
+					$sc[] = array('id' => intval($t->term_id), 'name' => $t->name);
+				}
+			}
+			$types[] = array(
+				'key' => 'shop', 'label' => '商品', 'post_type' => 'shop_product',
+				'can' => 'publish', 'taxonomy' => 'shop_cat', 'terms' => $sc, 'need_price' => true,
+			);
+		}
+
+		self::ok(apply_filters('mcp_publish_meta', array(
+			'types' => $types,
+			'user'  => array('id' => get_current_user_id(), 'name' => wp_get_current_user()->display_name),
+			'limits' => array('title_max' => 80, 'rate' => '每小时 3 篇'),
+		)));
+	}
+
 	/* ================================================================ App 原生化：评论列表 / 发表评论 */
 	public static function get_comments() {
 		self::$t0 = microtime(true);
@@ -953,16 +1005,54 @@ class MCP_Ajax {
 		$content = trim((string)wp_kses_post(wp_unslash($_REQUEST['content'] ?? '')));
 		$cat = absint($_REQUEST['cat'] ?? 0);
 		if ($title === '' || $content === '') self::err('标题和正文不能为空', 400);
-		$status = current_user_can('publish_posts') ? 'publish' : 'pending';
-		$pid = wp_insert_post(array(
-			'post_title' => $title,
+		// 发布类型：post=文章 / forum=论坛帖(forum_post) / shop=商品(shop_product)
+		$ptype = sanitize_key($_REQUEST['type'] ?? 'post');
+		if (!in_array($ptype, array('post', 'forum', 'shop'), true)) $ptype = 'post';
+		$postType = 'post';
+		if ($ptype === 'forum') {
+			if (!post_type_exists('forum_post')) self::err('本站未启用子比论坛模块', 400);
+			$postType = 'forum_post';
+		} elseif ($ptype === 'shop') {
+			if (!post_type_exists('shop_product')) self::err('本站未启用子比商城模块', 400);
+			$postType = 'shop_product';
+		}
+		// 文章按权限决定发布/待审；论坛帖与商品要求具备对应权限
+		if ($ptype === 'post') {
+			$status = current_user_can('publish_posts') ? 'publish' : 'pending';
+		} else {
+			$status = current_user_can('publish_posts') ? 'publish' : 'pending';
+		}
+
+		$ins = array(
+			'post_title'   => $title,
 			'post_content' => $content,
-			'post_status' => $status,
-			'post_author' => get_current_user_id(),
-			'post_type' => 'post',
-		), true);
+			'post_status'  => $status,
+			'post_author'  => get_current_user_id(),
+			'post_type'    => $postType,
+		);
+		// 商品：子比价格存 product_config；最少给一个起始价，避免商品页空白
+		if ($ptype === 'shop') {
+			$price = isset($_REQUEST['price']) ? (float)$_REQUEST['price'] : 0;
+			if ($price < 0) $price = 0;
+			$ins['meta_input'] = array(
+				'product_config' => array('start_price' => $price, 'stock_all' => 999),
+			);
+		}
+		$pid = wp_insert_post($ins, true);
 		if (is_wp_error($pid)) self::err($pid->get_error_message(), 400);
-		if ($cat) wp_set_post_categories($pid, array($cat));
+
+		// 分类/版块归属
+		if ($cat) {
+			if ($ptype === 'post') {
+				wp_set_post_categories($pid, array($cat));
+			} elseif ($ptype === 'shop' && taxonomy_exists('shop_cat')) {
+				wp_set_object_terms($pid, array($cat), 'shop_cat');
+			}
+		}
+		// 论坛帖：子比用 meta plate_id 记录所属版块
+		if ($ptype === 'forum' && $cat) {
+			update_post_meta($pid, 'plate_id', $cat);
+		}
 		$attach = absint($_REQUEST['attach_id'] ?? 0);
 		if ($attach && get_post($attach) && get_post_meta($attach, '_wp_attachment_metadata', true)) {
 			set_post_thumbnail($pid, $attach); // App 上传的封面图

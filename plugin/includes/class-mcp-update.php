@@ -48,9 +48,41 @@ class MCP_Update {
 		$custom = trim((string)get_option(self::OPT_URL));
 		$list = array();
 		if ($custom !== '') $list[] = $custom;
+		$gh  = 'https://github.com/maizll/leaf-community/releases/latest/download/update.json';
+		$raw = 'https://raw.githubusercontent.com/maizll/leaf-community/main/update.json';
+		// ① Release 固定资产（每次发版自动指向最新，不吃 CDN 缓存）
+		$list[] = $gh;
+		// ② 国内可达的 GitHub 代理（多个，任一通即可）
+		$list[] = 'https://ghproxy.net/' . $gh;
+		$list[] = 'https://gh-proxy.com/' . $gh;
+		$list[] = 'https://ghfast.top/' . $gh;
+		// ③ raw 与免缓存镜像
+		$list[] = 'https://raw.gitmirror.com/maizll/leaf-community/main/update.json';
+		$list[] = $raw;
+		$list[] = 'https://ghproxy.net/' . $raw;
+		// ④ jsDelivr 最后兜底：@main 会被 CDN 缓存到旧版本
 		$list[] = 'https://cdn.jsdelivr.net/gh/maizll/leaf-community@main/update.json';
-		$list[] = 'https://raw.githubusercontent.com/maizll/leaf-community/main/update.json';
 		return array_values(array_unique($list));
+	}
+
+	/** 逐镜像探测（后台可见，解决"到底哪个源能用、返回什么版本"的黑箱） */
+	public static function probe_mirrors() {
+		$out = array();
+		foreach (self::mirrors() as $u) {
+			$body = self::http_get(self::bust_cache($u), 6);
+			if (is_wp_error($body) || !is_string($body) || strlen($body) < 10) {
+				$out[] = array('url' => $u, 'ok' => false, 'ver' => '', 'apk' => '',
+					'err' => is_wp_error($body) ? $body->get_error_message() : '空响应');
+				continue;
+			}
+			$d = json_decode((string)$body, true);
+			if (!is_array($d)) { $out[] = array('url' => $u, 'ok' => false, 'ver' => '', 'apk' => '', 'err' => '非 JSON'); continue; }
+			$out[] = array('url' => $u, 'ok' => true,
+				'ver' => isset($d['plugin']['version']) ? (string)$d['plugin']['version'] : '',
+				'apk' => isset($d['apk']['versionName']) ? (string)$d['apk']['versionName'] : '',
+				'err' => '');
+		}
+		return $out;
 	}
 
 	/** jsDelivr 加时间戳破 CDN 缓存（其它源原样返回） */
@@ -244,6 +276,23 @@ class MCP_Update {
 					<?php if ($detail): ?><p><code><?php echo esc_html($detail); ?></code></p><?php endif; ?>
 				</div>
 			<?php endif; ?>
+
+			<h2>更新源探测</h2>
+			<p class="description" style="max-width:820px;margin-bottom:8px;">
+				逐个测试各镜像可达性与返回版本。<b>哪个是绿色就用哪个</b>；若全部失败，说明服务器完全无法访问 GitHub，请用「手动上传升级」。
+			</p>
+			<table class="widefat striped" style="max-width:1000px;">
+				<thead><tr><th style="width:70px">状态</th><th style="width:130px">返回版本</th><th>镜像地址</th></tr></thead>
+				<tbody>
+				<?php foreach (self::probe_mirrors() as $mi): ?>
+					<tr>
+						<td><?php echo $mi['ok'] ? '<span style="color:#0a7a3f;font-weight:600;">可达</span>' : '<span style="color:#d01b42;font-weight:600;">失败</span>'; ?></td>
+						<td><?php echo $mi['ok'] ? esc_html(($mi['ver'] ?: '-') . ' / ' . ($mi['apk'] ?: '-')) : '<span style="color:#8d939b">' . esc_html($mi['err']) . '</span>'; ?></td>
+						<td style="word-break:break-all;"><code style="font-size:11.5px;"><?php echo esc_html($mi['url']); ?></code></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
 
 			<h2>环境自检</h2>
 			<table class="widefat striped" style="max-width:820px;">
@@ -552,10 +601,12 @@ class MCP_Update {
 		}
 		// 远程不可达时仍返回本地副本，并在 source 字段标明来源，前端可提示用户
 		$data = array(
-			'plugin'   => MCP_VER,
-			'frontend' => get_option('mcp_frontend_ver') ?: MCP_VER,
-			'update'   => $info,
-			'source'   => $info ? (isset($info['_source']) ? $info['_source'] : '') : '',
+			'plugin'       => MCP_VER,
+			'frontend'     => get_option('mcp_frontend_ver') ?: MCP_VER,
+			'pluginLatest' => ($info && isset($info['plugin']['version'])) ? (string)$info['plugin']['version'] : MCP_VER,
+			'apkVer'       => ($info && isset($info['apk']['versionName'])) ? (string)$info['apk']['versionName'] : '',
+			'update'       => $info,
+			'source'       => $info ? (isset($info['_source']) ? $info['_source'] : '') : '',
 		);
 		if (class_exists('MCP_Security')) MCP_Security::browser_cache_headers();
 		wp_send_json(array('code' => 200, 'msg' => 'success', 'data' => $data, 'has_more' => false, 'total' => 0));

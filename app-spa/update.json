@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.9.6",
+    "version": "2.9.7",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "消息分类改为真实类型（互动/赞与关注/通知），不再两个分类共用同一份数据"
+    "changelog": "更新源重建：改用 GitHub Release 固定资产地址 + 三个国内加速镜像；后台新增镜像探测面板"
   },
   "apk": {
-    "versionCode": 29,
-    "versionName": "1.9.6",
+    "versionCode": 30,
+    "versionName": "1.9.7",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复消息页残留「加载中」（ListController 挂载时清理遗留节点）、加载态统一为一行、消息分类与实际数据一致"
+    "changelog": "发布页支持文章/论坛帖/商品三种类型；编辑器工具条修复（保住选区、高亮生效）；更新弹窗版本对照更清晰"
   }
 }

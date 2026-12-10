@@ -863,3 +863,10 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 .mcm-app .mcm-chat-loading { gap: 8px; padding: 32px 0; font-size: 13.5px; color: var(--mcm-text-3, #6e747c); }
 /* 消息页顶部单次加载：占满内容区并居中，不与其它状态并存 */
 .mcm-app #mcmPageMessage > .mcm-load-state { padding-top: 120px; }
+
+/* 发布类型/价格区 */
+.mcm-app #mcmPubPriceSec { display: block; }
+.mcm-app #mcmPubPriceSec[hidden] { display: none !important; }
+/* 编辑器工具条按下态（让用户看到格式确实生效） */
+.mcm-app .mcm-editor-bar button.on { background: var(--mcm-brand-soft, #ffd6de); color: var(--mcm-brand, #e11d48); }
+.mcm-app .mcm-editor-bar button { border-radius: 8px; transition: background var(--mcm-dur-fast, .12s); }

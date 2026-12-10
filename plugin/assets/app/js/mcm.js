@@ -39,6 +39,7 @@
     setCover: 'mobile_community_set_cover',
     sendMsg: 'mobile_community_send_msg',
     msgHistory: 'mobile_community_get_msg_history',
+    publishMeta: 'mobile_community_get_publish_meta',
     like: 'mobile_community_like_post',
     upload: 'mobile_community_upload_image',
     update: 'mobile_community_check_update',
@@ -343,6 +344,7 @@
         ? ('最新 v' + apk.versionName + '（' + (apk.versionCode > local.code ? '可更新' : '已是最新') + '）')
         : '更新源未配置';
       var canUpdate = apk && apk.url && (local.code ? apk.versionCode > local.code : true);
+      var pluginNew = !!(d.pluginLatest && d.plugin && d.pluginLatest !== d.plugin);
       var m = document.createElement('div');
       m.className = 'mcm-modal-mask';
       m.id = 'mcmUpdateModal';
@@ -358,10 +360,11 @@
         '</div>' +
         (canUpdate && apk.changelog ? '<div class="mcm-update-log">' + esc(apk.changelog) + '</div>' : '') +
         '<div class="mcm-update-meta">' +
-          '<div><span>插件后端</span><b>v' + esc(d.plugin) + '</b></div>' +
-          '<div><span>前端资源</span><b>v' + esc(d.frontend) + '</b></div>' +
-          '<div><span>当前构建</span><b>' + esc(window.MCM_BUILD || '未知') + '</b></div>' +
-          (d.source ? '<div><span>更新源</span><b>' + esc(String(d.source).replace(/^https?:\/\//, '').slice(0, 28)) + '</b></div>' : '') +
+          '<div><span>客户端</span><b>v' + esc(local.name || '—') + '</b></div>' +
+          '<div><span>最新客户端</span><b class="' + (canUpdate ? 'is-new' : '') + '">v' + esc(apk.versionName || d.apkVer || '—') + '</b></div>' +
+          '<div><span>插件 / 前端</span><b>v' + esc(d.plugin) + '</b></div>' +
+          '<div><span>最新插件</span><b class="' + (pluginNew ? 'is-new' : '') + '">v' + esc(d.pluginLatest || d.plugin) + '</b></div>' +
+          (d.source ? '<div class="mcm-update-src"><span>更新源</span><b>' + esc(shortHost(d.source)) + '</b></div>' : '') +
         '</div>' +
         (canUpdate
           ? '<button class="mcm-update-btn mcm-update-btn-primary" id="mcmUpdateDl">下载新版 v' + esc(apk.versionName) + '</button>'
@@ -1194,6 +1197,19 @@
     }
   }
 
+  /* 更新源显示：只保留主机名，避免长 URL 被裁切看不懂 */
+  function shortHost(u) {
+    var s = String(u || '');
+    if (!s) return '';
+    var m = s.match(/^https?:\/\/([^\/]+)/i);
+    var host = m ? m[1] : s.split('/')[0];
+    if (/jsdelivr/.test(host)) return 'jsDelivr 镜像';
+    if (/github\.com/.test(host)) return 'GitHub Release';
+    if (/ghproxy|gh-proxy|ghfast|gitmirror/.test(host)) return 'GitHub 加速';
+    if (/^本地/.test(host) || host.indexOf('本地') === 0) return '站点本地';
+    return host;
+  }
+
   function localVer() {
     try { if (window.MCM && window.MCM.getInfo) return JSON.parse(window.MCM.getInfo()); } catch (e) { }
     return { code: 0, name: 'web' };
@@ -1608,24 +1624,54 @@
       '</div>';
     var body = qs('#mcmEditorBody', host);
     if (initialHtml) body.innerHTML = initialHtml;
+    /* 工具条：mousedown 阻止默认，保住 contenteditable 的选区（否则点按钮就丢焦点，命令无效） */
+    var bar = qs('.mcm-editor-bar', host);
+    bar.addEventListener('mousedown', function (e) {
+      if (e.target.closest('button')) e.preventDefault();
+    });
+    var exec = function (cmd, val) {
+      body.focus();
+      try {
+        if (cmd === 'h2') { document.execCommand('formatBlock', false, 'h2'); }
+        else if (cmd === 'quote') { document.execCommand('formatBlock', false, 'blockquote'); }
+        else if (cmd === 'p') { document.execCommand('formatBlock', false, 'p'); }
+        else if (cmd === 'ul') { document.execCommand('insertUnorderedList'); }
+        else if (cmd === 'ol') { document.execCommand('insertOrderedList'); }
+        else if (cmd === 'clear') { document.execCommand('removeFormat'); }
+        else { document.execCommand(cmd, false, val || null); }
+      } catch (e) { }
+      updateCount();
+      syncActive();
+    };
     qsa('.mcm-editor-bar button', host).forEach(function (b) {
-      b.addEventListener('click', function () {
+      b.addEventListener('click', function (ev) {
+        ev.preventDefault();
         var cmd = b.getAttribute('data-cmd');
-        body.focus();
-        try {
-          if (cmd === 'bold') document.execCommand('bold');
-          else if (cmd === 'italic') document.execCommand('italic');
-          else if (cmd === 'h2') document.execCommand('formatBlock', false, 'h2');
-          else if (cmd === 'quote') document.execCommand('formatBlock', false, 'blockquote');
-          else if (cmd === 'ul') document.execCommand('insertUnorderedList');
-          else if (cmd === 'clear') document.execCommand('removeFormat');
-          else if (cmd === 'link') {
-            var u = prompt('输入链接地址', 'https://');
-            if (u) document.execCommand('createLink', false, u);
-          }
-        } catch (e) { }
+        if (cmd === 'link') {
+          var u = prompt('输入链接地址', 'https://');
+          if (u && /^https?:\/\//i.test(u)) exec('createLink', u);
+          else if (u) toast('链接需以 http(s):// 开头');
+          return;
+        }
+        if (cmd === 'image') { qs('#mcmEditorImage', host).click(); return; }
+        exec(cmd);
       });
     });
+    /* 工具条高亮当前格式（让用户知道生效了） */
+    var syncActive = function () {
+      qsa('.mcm-editor-bar button', host).forEach(function (b) {
+        var c = b.getAttribute('data-cmd');
+        var on = false;
+        try {
+          if (c === 'bold') on = document.queryCommandState('bold');
+          else if (c === 'italic') on = document.queryCommandState('italic');
+          else if (c === 'ul') on = document.queryCommandState('insertUnorderedList');
+        } catch (e) { }
+        b.classList.toggle('on', !!on);
+      });
+    };
+    body.addEventListener('keyup', syncActive);
+    body.addEventListener('mouseup', syncActive);
     var count = qs('#mcmEditorCount', host);
     var updateCount = function () {
       var n = body.textContent.replace(/\s/g, '').length;
@@ -1699,15 +1745,25 @@
     var draft = isEdit ? null : readDraft();
     qs('#mcmPublishTitle').textContent = isEdit ? '编辑帖子' : '发布帖子';
 
+    var pubMeta = null;
     el.innerHTML =
       '<div class="mcm-publish">' +
+        '<div class="mcm-pub-section" id="mcmPubTypeSec" hidden>' +
+          '<div class="mcm-pub-label">发布类型</div>' +
+          '<div class="mcm-pub-cat-list" id="mcmPubTypeList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
+          '<input type="hidden" id="mcmPubType" value="post">' +
+        '</div>' +
         '<div class="mcm-pub-section">' +
           '<input class="mcm-pub-title" id="mcmPubTitle" placeholder="标题（必填）" maxlength="80" value="' + esc(isEdit ? (editing.title || '') : (draft ? draft.title : '')) + '">' +
         '</div>' +
         '<div class="mcm-pub-section mcm-pub-cats">' +
-          '<div class="mcm-pub-label">选择分类</div>' +
+          '<div class="mcm-pub-label mcm-pub-cat-label">选择分类</div>' +
           '<div class="mcm-pub-cat-list" id="mcmPubCatList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
           '<input type="hidden" id="mcmPubCat" value="' + esc(isEdit ? (editing.cat_id || '') : (draft ? draft.cat : '')) + '">' +
+        '</div>' +
+        '<div class="mcm-pub-section" id="mcmPubPriceSec" hidden>' +
+          '<div class="mcm-pub-label">商品价格（元）</div>' +
+          '<input class="mcm-pub-title" style="font-size:16px;font-weight:500" id="mcmPubPrice" type="number" min="0" step="0.01" placeholder="0.00" value="">' +
         '</div>' +
         '<div class="mcm-pub-section mcm-pub-cover">' +
           '<div class="mcm-pub-label">封面图片<span class="mcm-pub-label-sub">（选填，展示在列表首图）</span></div>' +
@@ -1730,19 +1786,61 @@
     var editor = buildEditor(qs('#mcmPubEditorHost', el), isEdit ? (editing.content || '') : (draft ? draft.content : ''));
     showPage('publish');
 
-    /* 分类 chip 列表 */
+    /* 发布类型 + 分类（对齐子比：文章=category / 论坛帖=版块 / 商品=shop_cat） */
     var catList = qs('#mcmPubCatList', el);
+    var typeList = qs('#mcmPubTypeList', el);
+    var typeSec = qs('#mcmPubTypeSec', el);
+    var curType = function () { return qs('#mcmPubType', el).value || 'post'; };
+    var metaOf = function (k) {
+      if (!pubMeta || !pubMeta.types) return null;
+      for (var i = 0; i < pubMeta.types.length; i++) if (pubMeta.types[i].key === k) return pubMeta.types[i];
+      return null;
+    };
     var fillCats = function () {
-      if (!publishCats || !publishCats.length) { catList.innerHTML = '<span class="mcm-pub-cat-empty">暂无分类，可直接发布</span>'; return; }
+      var t = metaOf(curType());
+      var terms = (t && t.terms) ? t.terms : [];
+      qs('.mcm-pub-cat-label', el) && (qs('.mcm-pub-cat-label', el).textContent = (t && t.taxonomy === 'plate') ? '选择版块' : '选择分类');
+      if (!terms.length) { catList.innerHTML = '<span class="mcm-pub-cat-empty">暂无可用项，可直接发布</span>'; return; }
       var cur = qs('#mcmPubCat', el).value;
-      catList.innerHTML = publishCats.map(function (c) {
+      catList.innerHTML = terms.map(function (c) {
         return '<button type="button" class="mcm-pub-cat' + (String(c.id) === String(cur) ? ' on' : '') + '" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>';
       }).join('');
     };
-    fillCats();
-    api(ACTIONS.cats, {}).then(function (res) {
-      if (res.code === 200 && res.data && res.data.length) { publishCats = res.data; fillCats(); }
-    }).catch(function () { });
+    var fillTypes = function () {
+      if (!pubMeta || !pubMeta.types || pubMeta.types.length <= 1) { typeSec.hidden = true; return; }
+      typeSec.hidden = false;
+      var cur = curType();
+      typeList.innerHTML = pubMeta.types.map(function (t) {
+        return '<button type="button" class="mcm-pub-cat' + (t.key === cur ? ' on' : '') + '" data-type="' + esc(t.key) + '">' + esc(t.label) + '</button>';
+      }).join('');
+    };
+    api(ACTIONS.publishMeta, {}).then(function (res) {
+      if (res.code === 200 && res.data) {
+        pubMeta = res.data;
+        fillTypes();
+        fillCats();
+        /* 商品类型才显示价格 */
+        var needPrice = metaOf(curType()) && metaOf(curType()).need_price;
+        if (needPrice) qs('#mcmPubPriceSec', el) && (qs('#mcmPubPriceSec', el).hidden = false);
+      }
+    }).catch(function () {
+      /* 退化到只看分类 */
+      api(ACTIONS.cats, {}).then(function (res) {
+        if (res.code === 200 && res.data) { publishCats = res.data; pubMeta = { types: [{ key: 'post', terms: publishCats, taxonomy: 'category' }] }; fillCats(); }
+      }).catch(function () { });
+    });
+    typeList.addEventListener('click', function (e) {
+      var b = e.target.closest('.mcm-pub-cat');
+      if (!b) return;
+      qsa('.mcm-pub-cat', typeList).forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      qs('#mcmPubType', el).value = b.getAttribute('data-type');
+      qs('#mcmPubCat', el).value = '';
+      fillCats();
+      var t = metaOf(curType());
+      if (qs('#mcmPubPriceSec', el)) qs('#mcmPubPriceSec', el).hidden = !(t && t.need_price);
+      scheduleDraft();
+    });
     catList.addEventListener('click', function (e) {
       var b = e.target.closest('.mcm-pub-cat');
       if (!b) return;
@@ -1796,7 +1894,11 @@
       if (go.disabled) return;
       go.disabled = true; go.textContent = isEdit ? '保存中…' : '发布中…';
       err.textContent = '';
-      var payload = { title: title, content: content, cat: cat, attach_id: attachId };
+      var payload = {
+        title: title, content: content, cat: cat, attach_id: attachId,
+        type: (qs('#mcmPubType', el) ? qs('#mcmPubType', el).value : 'post')
+      };
+      if (qs('#mcmPubPrice', el) && payload.type === 'shop') payload.price = qs('#mcmPubPrice', el).value || 0;
       var call = isEdit
         ? apiWrite(ACTIONS.updatePost, Object.assign({ id: editing.id }, payload))
         : apiWrite(ACTIONS.createPost, payload);
