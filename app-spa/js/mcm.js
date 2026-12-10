@@ -270,19 +270,30 @@
       var apkLine = apk
         ? ('最新 v' + apk.versionName + '（' + (apk.versionCode > local.code ? '可更新' : '已是最新') + '）')
         : '更新源未配置';
+      var canUpdate = apk && apk.url && (local.code ? apk.versionCode > local.code : true);
       var m = document.createElement('div');
       m.className = 'mcm-modal-mask';
       m.id = 'mcmUpdateModal';
-      m.innerHTML = '<div class="mcm-login-modal">' +
-        '<div class="mcm-login-title">版本信息</div>' +
-        '<div class="mcm-update-rows">' +
-          '<div>插件：v' + esc(d.plugin) + '</div>' +
-          '<div>前端：v' + esc(d.frontend) + '</div>' +
-          '<div>本机 APK：v' + esc(local.name) + (local.code ? ' (' + local.code + ')' : '') + '</div>' +
-          '<div>APK ' + esc(apkLine) + '</div>' +
+      m.innerHTML = '<div class="mcm-update-modal">' +
+        '<div class="mcm-update-head">' +
+          '<div class="mcm-update-logo">' + MCM_ICON.leaf(26) + '</div>' +
+          '<div class="mcm-update-title">落叶社区</div>' +
         '</div>' +
-        (apk && apk.versionCode > local.code && apk.url ? '<button class="mcm-login-submit" id="mcmUpdateDl">下载新版 APK</button>' : '') +
-        '<button class="mcm-login-cancel" id="mcmUpdateClose">关闭</button>' +
+        '<div class="mcm-update-ver-row">' +
+          '<span class="mcm-update-ver">v' + esc(local.name || '—') + '</span>' +
+          (canUpdate ? '<span class="mcm-update-chip mcm-update-chip-new">发现新版本 v' + esc(apk.versionName) + '</span>'
+                     : '<span class="mcm-update-chip">已是最新</span>') +
+        '</div>' +
+        (canUpdate && apk.changelog ? '<div class="mcm-update-log">' + esc(apk.changelog) + '</div>' : '') +
+        '<div class="mcm-update-meta">' +
+          '<div><span>插件后端</span><b>v' + esc(d.plugin) + '</b></div>' +
+          '<div><span>前端资源</span><b>v' + esc(d.frontend) + '</b></div>' +
+          (d.source ? '<div><span>更新源</span><b>' + esc(String(d.source).replace(/^https?:\/\//, '').slice(0, 28)) + '</b></div>' : '') +
+        '</div>' +
+        (canUpdate
+          ? '<button class="mcm-update-btn mcm-update-btn-primary" id="mcmUpdateDl">下载新版 v' + esc(apk.versionName) + '</button>'
+          : '<button class="mcm-update-btn" id="mcmUpdateClose">关闭</button>') +
+        (canUpdate ? '<button class="mcm-update-link" id="mcmUpdateClose">稍后再说</button>' : '') +
       '</div>';
       document.body.appendChild(m);
       qs('#mcmUpdateClose').addEventListener('click', function () { m.remove(); });
@@ -818,6 +829,89 @@
     });
   }
 
+  /* ================= 页面：设置 ================= */
+  var settingsCache = {};
+  function openSettings() {
+    var el = qs('#mcmPageSettings');
+    var u = userData || {};
+    var groups = [
+      {
+        title: '账号与安全',
+        items: [
+          { icon: 'user', label: '账号资料', desc: u.name ? u.name : '未登录', act: function () { toast('账号资料请到站点个人中心修改'); } },
+          { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
+          { icon: 'bell', label: '消息通知', desc: '互动消息、评论提醒', act: function () { toggleSwitch('notify', '消息通知'); } }
+        ]
+      },
+      {
+        title: '通用',
+        items: [
+          { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
+          { icon: 'grid', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
+          { icon: 'share', label: '检查更新', desc: '当前 v' + (u.name ? '' : '') + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
+          { icon: 'inbox', label: '关于落叶社区', desc: '版本与备案信息', act: function () { showAbout(); } }
+        ]
+      }
+    ];
+    el.innerHTML =
+      '<div class="mcm-settings">' +
+        groups.map(function (g) {
+          return '<div class="mcm-set-group">' +
+            '<div class="mcm-set-title">' + esc(g.title) + '</div>' +
+            '<div class="mcm-set-list">' +
+              g.items.map(function (it, i) {
+                return '<div class="mcm-set-item" data-gi="' + groups.indexOf(g) + '" data-ii="' + i + '">' +
+                  '<span class="mcm-set-icon">' + MCM_ICON.resolve(it.icon, 18) + '</span>' +
+                  '<span class="mcm-set-main"><span class="mcm-set-label">' + esc(it.label) + '</span>' +
+                  (it.desc ? '<span class="mcm-set-desc">' + esc(it.desc) + '</span>' : '') + '</span>' +
+                  '<span class="mcm-set-arrow">›</span>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>';
+        }).join('') +
+      '</div>';
+    showPage('settings');
+    el.addEventListener('click', function (e) {
+      var item = e.target.closest('.mcm-set-item');
+      if (!item) return;
+      var g = groups[parseInt(item.getAttribute('data-gi'), 10)];
+      var it = g && g.items[parseInt(item.getAttribute('data-ii'), 10)];
+      if (it && it.act) it.act();
+    });
+  }
+
+  function localVer() {
+    try { if (window.MCM && window.MCM.getInfo) return JSON.parse(window.MCM.getInfo()); } catch (e) { }
+    return { code: 0, name: 'web' };
+  }
+  function togglePrivacy() {
+    var on = settingsCache.privacy !== false;
+    settingsCache.privacy = !on;
+    try { localStorage.setItem('mcm_privacy', settingsCache.privacy ? '1' : '0'); } catch (e) { }
+    toast(settingsCache.privacy ? '落叶号已设为可见' : '落叶号已设为隐藏');
+  }
+  function toggleSwitch(key, label) {
+    var cur = settingsCache[key] !== false;
+    settingsCache[key] = !cur;
+    try { localStorage.setItem('mcm_' + key, settingsCache[key] ? '1' : '0'); } catch (e) { }
+    toast(label + (settingsCache[key] ? '已开启' : '已关闭'));
+  }
+  function clearCache() {
+    try {
+      var n = 0;
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('mcm_cache:') === 0) { localStorage.removeItem(k); n++; }
+      }
+      toast(n ? '已清除 ' + n + ' 项缓存' : '暂无缓存');
+    } catch (e) { toast('清除失败'); }
+  }
+  function showAbout() {
+    var v = localVer();
+    toast('落叶社区 v' + (v.name || '—') + ' · 落叶社区出品');
+  }
+
   /* ================= 页面：作者主页（他人公开资料） ================= */
   function openAuthorPage(data) {
     if (!data || !data.id) return;
@@ -1031,7 +1125,7 @@
           : '<div class="mcm-profile-uid-row">登录后查看落叶号</div>') +
         '<div class="mcm-profile-actions">' +
           '<button class="mcm-secret-btn">保密</button>' +
-          '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmCheckUpdateBtn">检查更新</button>' +
+          '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmSettingsBtn">设置</button>' +
         '</div>' +
         '<div class="mcm-profile-tabs">' +
           '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +
@@ -1066,7 +1160,7 @@
           t.classList.add('active');
           if (profileCtrl) profileCtrl.reload();
         }
-        if (e.target.closest('#mcmCheckUpdateBtn')) { checkAppUpdate(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
+        if (e.target.closest('#mcmSettingsBtn')) { openSettings(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
         if (e.target.closest('.mcm-secret-btn')) { toast('资料保密设置对接中'); return; }
         var uidRow = e.target.closest('.mcm-profile-uid-row');
         if (uidRow && userData && userData.uid) {
@@ -1290,7 +1384,8 @@
   var pageMap = { home: 'mcmPageHome', circles: 'mcmPageCircles', board: 'mcmPageBoard',
                   message: 'mcmPageMessage', chat: 'mcmPageChat', profile: 'mcmPageProfile',
                   reader: 'mcmPageReader', search: 'mcmPageSearch',
-                  publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor' };
+                  publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor',
+                  settings: 'mcmPageSettings' };
   var tabPages = ['home', 'circles', 'message', 'profile'];
   var currentPage = 'home';
 

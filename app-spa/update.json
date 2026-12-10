@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.7.0",
+    "version": "2.7.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "设计系统：令牌层 + 统一 SVG 图标库；全部 emoji 与文字符号图标下线"
+    "changelog": "在线更新重做：镜像链（jsDelivr→raw→自定义）、远程优先版本合并、WP 原生卡片式后台页"
   },
   "apk": {
-    "versionCode": 19,
-    "versionName": "1.7.0",
+    "versionCode": 20,
+    "versionName": "1.7.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "设计系统重构：令牌化样式 + 全新线性图标体系"
+    "changelog": "新增设置页（账号与安全/通用）、检查更新弹窗正规化"
   }
 }
