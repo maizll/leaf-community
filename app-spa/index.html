@@ -110,17 +110,21 @@
       <h1 class="mcm-header-title">设置</h1>
     </div>
 
-    <!-- 阅读器顶栏：返回 + 更多 -->
+    <!-- 阅读器顶栏：返回 + 作者头像/昵称 + 关注 + 分享（对齐真实 App） -->
     <div class="mcm-header-page mcm-header-reader" data-header="reader" hidden>
       <button class="mcm-icon-btn" id="mcmReaderBack" aria-label="返回">
-        <svg viewBox="0 0 24 24" class="mcm-svg"><polyline points="15 5 8 12 15 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <svg viewBox="0 0 24 24" class="mcm-svg"><polyline points="15 5 8 12 15 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <h1 class="mcm-header-title">帖子详情</h1>
+      <span class="mcm-reader-peer" id="mcmReaderPeer">
+        <img class="mcm-reader-peer-avatar" id="mcmReaderAvatar" alt="">
+        <span class="mcm-reader-peer-name" id="mcmReaderName">作者</span>
+      </span>
+      <button class="mcm-follow-btn" id="mcmReaderFollow">关注</button>
       <button class="mcm-icon-btn" id="mcmReaderEdit" hidden aria-label="编辑">
         <svg viewBox="0 0 24 24" class="mcm-svg"><path d="M4 20h4l10-10-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.9"/></svg>
       </button>
-      <button class="mcm-icon-btn" data-jump="chat-more" aria-label="更多">
-        <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg>
+      <button class="mcm-icon-btn" id="mcmReaderShare" aria-label="分享">
+        <svg viewBox="0 0 24 24" class="mcm-svg"><path d="M14 4h6v6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 4l-9 9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M19 13v6a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
       </button>
     </div>
   </header>

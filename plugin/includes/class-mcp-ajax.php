@@ -45,6 +45,7 @@ class MCP_Ajax {
 		add_action('wp_ajax_nopriv_mobile_community_like_post', array(__CLASS__, 'like_post'));
 		add_action('wp_ajax_mobile_community_upload_image', array(__CLASS__, 'upload_image'));
 		add_action('wp_ajax_mobile_community_update_post', array(__CLASS__, 'update_post'));
+		add_action('wp_ajax_mobile_community_set_cover', array(__CLASS__, 'set_cover'));
 		// App 内登录/登出：SPA 弹窗表单直连 wp_signon，不跳转 wp-login.php，不离开 App
 		add_action('wp_ajax_nopriv_mobile_community_app_login', array(__CLASS__, 'app_login'));
 		add_action('wp_ajax_mobile_community_app_login', array(__CLASS__, 'app_login'));
@@ -649,6 +650,8 @@ class MCP_Ajax {
 			'time'     => get_the_time('Y-m-d H:i', $post),
 			'views'    => intval(get_post_meta($pid, 'views', true)),
 			'likes'    => intval(get_post_meta($pid, 'like', true)),
+			'fav'      => self::fav_count($pid),
+			'cover'    => get_the_post_thumbnail_url($pid, 'large') ?: '',
 			'comments' => intval(get_comments_number($pid)),
 			'content'  => $content,
 			'can_edit' => (int)(current_user_can('edit_post', $pid) || (is_user_logged_in() && get_current_user_id() === $author_id)),
@@ -738,6 +741,31 @@ class MCP_Ajax {
 		), true);
 		if (is_wp_error($cid)) self::err($cid->get_error_message(), 400);
 		self::ok(array('posted' => true, 'comments' => intval(get_comments_number($pid))));
+	}
+
+	/** 收藏数：子比收藏 meta（zib_collect / favorite），兼容多键名 */
+	private static function fav_count($pid) {
+		foreach (array('zib_collect', 'favorite', 'favorites', 'collect') as $k) {
+			$v = get_post_meta($pid, $k, true);
+			if ($v !== '' && $v !== false) return intval(is_array($v) ? count($v) : $v);
+		}
+		return 0;
+	}
+
+	/* ================================================================ App 功能：设置个人页背景图（用户自由设置） */
+	public static function set_cover() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		MCP_Security::verify_write_nonce();
+		$url = trim((string)($_REQUEST['url'] ?? ''));
+		if ($url === '') {
+			delete_user_meta(get_current_user_id(), 'mcp_cover');
+			self::ok(array('cover' => ''));
+		}
+		$url = esc_url_raw($url);
+		if (!wp_http_validate_url($url)) self::err('背景图地址无效', 400);
+		update_user_meta(get_current_user_id(), 'mcp_cover', $url);
+		self::ok(array('cover' => $url));
 	}
 
 	/* ================================================================ App 功能：点赞落库（切换式，与子比 like meta 同源） */
@@ -906,7 +934,9 @@ class MCP_Ajax {
 		// 关注/粉丝：子比无标准 meta，预留 filter 扩展（mcp_user_stats）
 		$follow = (int)get_user_meta($uid, 'follow_count', true);
 		$fans   = (int)get_user_meta($uid, 'fans_count', true);
-		$bg     = get_user_meta($uid, 'cover', true); // 子比个人封面，无则空（App 用渐变兜底）
+		$bg     = get_user_meta($uid, 'mcp_cover', true);   // App 内用户自定义背景
+		if (!$bg) $bg = get_user_meta($uid, 'cover', true);    // 兼容站点已有封面 meta
+		if (!$bg) $bg = mcp_get_opt('default_cover');          // 后台全局默认背景 // 子比个人封面，无则空（App 用渐变兜底）
 
 		$works = (int)$wpdb->get_var($wpdb->prepare(
 			"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_author = %d AND post_status = 'publish' AND post_type IN ('post','forum_post')",

@@ -49,7 +49,10 @@ window.MCM_ICON = (function () {
     at: function (s) { return wrap('<circle cx="12" cy="12" r="3.2"/><path d="M15.2 8.8v4.7a2.6 2.6 0 0 0 5.2 0V12a8.4 8.4 0 1 0-3.4 6.7"/>', s); },
     share: function (s) { return wrap('<path d="M14 5h5v5"/><path d="M19 5l-8 8"/><path d="M19 13v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18V7a1.5 1.5 0 0 1 1.5-1.5H11"/>', s); },
     doc: function (s) { return wrap('<path d="M6 3.5h7l5 5V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M13 3.5V9h5"/>', s); },
-    clock: function (s) { return wrap('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', s); }
+    clock: function (s) { return wrap('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', s); },
+    bookmark: function (s) { return wrap('<path d="M6.5 4.5h11a1 1 0 0 1 1 1v14l-6.5-4-6.5 4v-14a1 1 0 0 1 1-1z"/>', s); },
+    star: function (s) { return wrap('<path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>', s); },
+    edit: function (s) { return wrap('<path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M14 6l4 4"/>', s); }
   };
 
   /* 后台板块图标键 → 图标函数；兼容历史 emoji 配置 */

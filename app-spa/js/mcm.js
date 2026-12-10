@@ -36,6 +36,7 @@
     comments: 'mobile_community_get_comments',
     addComment: 'mobile_community_add_comment',
     createPost: 'mobile_community_create_post',
+    setCover: 'mobile_community_set_cover',
     like: 'mobile_community_like_post',
     upload: 'mobile_community_upload_image',
     update: 'mobile_community_check_update',
@@ -689,20 +690,39 @@
         t.parentNode.insertBefore(w, t);
         w.appendChild(t);
       });
+      /* 顶栏作者信息（对齐真实 App） */
+      var av = qs('#mcmReaderAvatar');
+      if (readerData.avatar) { av.src = readerData.avatar; av.setAttribute('data-name', readerData.user || ''); av.onerror = function () { window.__mcmAvatarFallback && window.__mcmAvatarFallback(this); }; av.style.display = ''; }
+      else av.style.display = 'none';
+      qs('#mcmReaderName').textContent = readerData.user || '作者';
+      var followBtn = qs('#mcmReaderFollow');
+      if (followBtn) followBtn.addEventListener('click', function () {
+        followBtn.classList.toggle('on');
+        followBtn.textContent = followBtn.classList.contains('on') ? '已关注' : '关注';
+        toast(followBtn.classList.contains('on') ? '关注成功' : '已取消关注');
+      });
+      var topShare = qs('#mcmReaderShare');
+      if (topShare) topShare.addEventListener('click', function () { toast('分享功能对接中'); });
+
       el.innerHTML =
         '<div class="mcm-reader">' +
+          (readerData.cover ? '<img class="mcm-reader-cover" src="' + esc(readerData.cover) + '" alt="">' : '') +
           '<h1 class="mcm-reader-title">' + esc(readerData.title) + '</h1>' +
           '<div class="mcm-reader-meta">' +
-            (readerData.avatar ? '<img class="mcm-reader-avatar" src="' + esc(readerData.avatar) + '" data-name="' + esc(readerData.user) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">' : '') +
-            '<span class="mcm-reader-user">' + esc(readerData.user) + '</span>' + lvTag(readerData.lv) +
             '<span class="mcm-reader-time">' + esc(readerData.time) + ' · ' + esc(readerData.views || 0) + ' 阅读</span>' +
           '</div>' +
           '<div class="mcm-reader-content" id="mcmReaderContent"></div>' +
         '</div>' +
         '<div class="mcm-reader-bar">' +
-          '<span class="mcm-reader-act" id="mcmReaderLike">' + heartSvg + '<i>' + (readerData.likes || 0) + '</i></span>' +
-          '<span class="mcm-reader-act" id="mcmReaderCmt"><svg viewBox="0 0 24 24" width="19" height="19"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.4 3.8A.6.6 0 0 1 4 19.3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><i>' + (readerData.comments || 0) + '</i></span>' +
-          '<span class="mcm-reader-act" id="mcmReaderShare"><svg viewBox="0 0 24 24" width="19" height="19"><path d="M14 5h5v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 5l-8 8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M19 13v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18V7a1.5 1.5 0 0 1 1.5-1.5H11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><i>分享</i></span>' +
+          '<div class="mcm-reader-input">' +
+            '<span class="mcm-reader-input-ph" id="mcmReaderInputPh">' + MCM_ICON.edit(16) + ' 说点什么…</span>' +
+            '<button class="mcm-reader-send" id="mcmReaderSend" hidden>发送</button>' +
+          '</div>' +
+          '<div class="mcm-reader-actions">' +
+            '<button class="mcm-reader-act" id="mcmReaderLike">' + MCM_ICON.heart(22) + '<i>' + (readerData.likes || 0) + '</i></button>' +
+            '<button class="mcm-reader-act" id="mcmReaderFav">' + MCM_ICON.star(22) + '<i>' + (readerData.fav || 0) + '</i></button>' +
+            '<button class="mcm-reader-act" id="mcmReaderCmt">' + MCM_ICON.comment(22) + '<i>' + (readerData.comments || 0) + '</i></button>' +
+          '</div>' +
         '</div>';
       var contentHost = qs('#mcmReaderContent');
       contentHost.appendChild(box);
@@ -738,8 +758,8 @@
           toast('网络异常');
         });
       });
-      qs('.mcm-reader-meta').addEventListener('click', function (e) {
-        if (e.target.closest('.mcm-reader-avatar, .mcm-reader-user')) { openAuthorPage({ id: readerData.author_id }); }
+      qs('#mcmReaderPeer').addEventListener('click', function (e) {
+        if (e.target.closest('.mcm-reader-peer-avatar, .mcm-reader-peer-name')) { openAuthorPage({ id: readerData.author_id }); }
       });
       /* 可编辑 → 顶栏显示编辑入口（发布与编辑是两种操作，分开） */
       var ed = qs('#mcmReaderEdit');
@@ -748,7 +768,46 @@
         else ed.hidden = true;
       }
       qs('#mcmReaderCmt').addEventListener('click', function () { toggleReaderComments(); });
-      qs('#mcmReaderShare').addEventListener('click', function () { toast('分享功能对接中'); });
+      /* 分享按钮在顶栏（见上方绑定） */
+      /* 底部评论输入行：点击展开输入框，发送走 add_comment */
+      var inputBar = qs('.mcm-reader-input');
+      var ph = qs('#mcmReaderInputPh');
+      var sendBtn = qs('#mcmReaderSend');
+      var real = null;
+      inputBar.addEventListener('click', function () {
+        if (real) { real.focus(); return; }
+        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        real = document.createElement('input');
+        real.className = 'mcm-reader-input-real';
+        real.placeholder = '说点什么…';
+        ph.style.display = 'none';
+        inputBar.insertBefore(real, sendBtn);
+        sendBtn.hidden = false;
+        real.addEventListener('input', function () { sendBtn.disabled = !real.value.trim(); });
+        real.addEventListener('keydown', function (ev) {
+          if (ev.key === 'Enter') { ev.preventDefault(); doSend(); }
+        });
+        real.focus();
+      });
+      var doSend = function () {
+        if (!real || !real.value.trim()) return;
+        var text = real.value.trim();
+        sendBtn.disabled = true;
+        api(ACTIONS.addComment, { id: readerData.id, content: text, parent: 0 }).then(function (res) {
+          if (res.code === 200) {
+            toast('评论成功');
+            real.value = ''; sendBtn.hidden = true; ph.style.display = '';
+            renderReaderComments();
+          } else { toast(res.msg || '评论失败'); }
+        }).catch(function () { toast('网络异常'); }).then(function () { sendBtn.disabled = false; });
+      };
+      sendBtn.addEventListener('click', doSend);
+
+      var fav = qs('#mcmReaderFav');
+      if (fav) fav.addEventListener('click', function () {
+        fav.classList.toggle('liked');
+        toast(fav.classList.contains('liked') ? '已收藏' : '已取消收藏');
+      });
       /* 正文为空才提供网页兜底 */
       if (!String(readerData.content || '').replace(/<[^>]*>/g, '').trim()) {
         qs('#mcmReaderContent').insertAdjacentHTML('beforeend',
@@ -846,6 +905,7 @@
       {
         title: '通用',
         items: [
+          { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
           { icon: 'grid', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
           { icon: 'share', label: '检查更新', desc: '当前 v' + (u.name ? '' : '') + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
@@ -906,6 +966,36 @@
       }
       toast(n ? '已清除 ' + n + ' 项缓存' : '暂无缓存');
     } catch (e) { toast('清除失败'); }
+  }
+  /** 设置个人页背景图：上传或填链接，存 user meta */
+  function setCover() {
+    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask';
+    m.id = 'mcmCoverModal';
+    m.innerHTML = '<div class="mcm-login-modal">' +
+      '<div class="mcm-login-title">个人页背景图</div>' +
+      '<input class="mcm-login-input" id="mcmCoverUrl" placeholder="图片链接（留空则恢复默认）" value="' + esc((userData && userData.bg) || '') + '">' +
+      '<div class="mcm-login-err" id="mcmCoverErr"></div>' +
+      '<button class="mcm-login-submit" id="mcmCoverSave">保存</button>' +
+      '<button class="mcm-login-cancel" id="mcmCoverCancel">取消</button>' +
+    '</div>';
+    document.body.appendChild(m);
+    qs('#mcmCoverCancel').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    qs('#mcmCoverSave').addEventListener('click', function () {
+      var url = qs('#mcmCoverUrl').value.trim();
+      var err = qs('#mcmCoverErr');
+      /* 【API】set_cover：存 user meta，登录用户可自由设置 */
+      api(ACTIONS.setCover, { url: url }).then(function (res) {
+        if (res.code === 200) {
+          userData.bg = res.data.cover;
+          m.remove();
+          toast(url ? '背景图已更新' : '已恢复默认背景');
+          initProfile();
+        } else { err.textContent = res.msg || '保存失败'; }
+      }).catch(function () { err.textContent = '网络异常'; });
+    });
   }
   function showAbout() {
     var v = localVer();
@@ -1105,13 +1195,10 @@
         { n: u.likes, label: '获赞' }, { n: u.follow, label: '关注' }, { n: u.fans, label: '粉丝' }
       ];
       el.innerHTML =
-        '<div class="mcm-profile-hero">' +
-          (u.bg ? '<img class="mcm-profile-bg" src="' + esc(u.bg) + '" alt="">'
-                : '<div class="mcm-profile-bg" style="background:linear-gradient(120deg,#f7c873,#e8927c 55%,#7d5a8c)"></div>') +
-        '</div>' +
+        '<div class="mcm-profile-card">' +
         '<div class="mcm-profile-head">' +
           (u.avatar ? '<img class="mcm-profile-avatar" src="' + esc(u.avatar) + '" data-name="' + esc(u.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
-                    : '<span class="mcm-profile-avatar mcm-avatar-fallback">' + MCM_ICON.user(34) + '</span>') +
+                    : '<span class="mcm-profile-avatar mcm-avatar-fallback">' + MCM_ICON.user(30) + '</span>') +
           '<div class="mcm-profile-stats">' +
             stats.map(function (s) {
               return '<div class="mcm-stat"><div class="mcm-stat-num">' + esc(s.n || 0) + '</div><div class="mcm-stat-label">' + s.label + '</div></div>';
@@ -1126,6 +1213,7 @@
         '<div class="mcm-profile-actions">' +
           '<button class="mcm-secret-btn">保密</button>' +
           '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmSettingsBtn">设置</button>' +
+        '</div>' +
         '</div>' +
         '<div class="mcm-profile-tabs">' +
           '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +

@@ -226,7 +226,7 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 .mcm-copy-icon { flex: none; }
 
 /* ---------- 帖子阅读器 ---------- */
-.mcm-reader { padding: 4px 18px 90px; }
+.mcm-reader { padding: 4px 18px 20px; }
 .mcm-reader-title { font-size: 21px; font-weight: 800; color: #111; line-height: 1.45; margin: 8px 0 14px; }
 .mcm-reader-meta { display: flex; align-items: center; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid #f0f0f2; }
 .mcm-reader-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #eee; flex: none; }
@@ -248,9 +248,23 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 .mcm-reader-content table { border-collapse: collapse; width: 100%; margin: 12px 0; }
 .mcm-reader-content td, .mcm-reader-content th { border: 1px solid #eee; padding: 6px 10px; font-size: 14px; }
 /* 底部互动栏 */
-.mcm-reader-bar { position: sticky; bottom: 0; background: #fff; border-top: 1px solid #f0f0f2; display: flex; align-items: center; justify-content: space-around; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
-.mcm-reader-act { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #8e8e93; cursor: pointer; padding: 4px 10px; }
-.mcm-reader-act .mcm-heart { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+#mcmPageReader { display: flex; flex-direction: column; min-height: 100%; }
+.mcm-reader { flex: 1 0 auto; }
+.mcm-reader-bar { position: sticky; bottom: 0; z-index: 5; margin-top: auto; background: rgba(255,255,255,.96); backdrop-filter: blur(14px); border-top: 1px solid #f0f0f2; display: flex; flex-direction: column; padding: 0 0 calc(4px + env(safe-area-inset-bottom)); }
+.mcm-reader-input { display: flex; align-items: center; gap: 8px; margin: 10px 12px 2px; padding: 0 4px 0 14px; height: 38px; border-radius: 999px; background: #f3f4f6; }
+.mcm-reader-input-ph { flex: 1; font-size: 14px; color: #a8adb5; }
+.mcm-reader-input-real { flex: 1; min-width: 0; border: 0; outline: none; background: none; font-size: 14px; color: #16181c; }
+.mcm-reader-send { border: 0; background: #fb2c53; color: #fff; font-size: 13px; font-weight: 600; padding: 0 14px; height: 30px; border-radius: 999px; margin-right: 4px; }
+.mcm-reader-send:disabled { opacity: .45; }
+.mcm-reader-actions { display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; padding: 6px 4px 2px; }
+.mcm-reader-act { -webkit-appearance: none; appearance: none; border: 0; background: none; font-family: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; color: #6b7280; cursor: pointer; padding: 4px 0; border-radius: 12px; transition: color .15s; }
+.mcm-reader-act .mcm-ic, .mcm-reader-act .mcm-heart { width: 25px; height: 25px; }
+.mcm-reader-act i, .mcm-reader-act span { font-style: normal; font-size: 12px; line-height: 1; color: #9aa0a6; font-variant-numeric: tabular-nums; }
+.mcm-reader-act:active { background: #f5f6f8; }
+.mcm-reader-act .mcm-heart { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.mcm-reader-act.liked { color: #fb2c53; }
+.mcm-reader-act.liked .mcm-heart { fill: #fb2c53; stroke: #fb2c53; }
+.mcm-reader-act.liked i { color: #fb2c53; }
 .mcm-reader-act.liked { color: #fb2c53; }
 .mcm-reader-act.liked .mcm-heart { fill: #fb2c53; stroke: #fb2c53; }
 
@@ -352,9 +366,7 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 /* iframe 视频容器 16:9 */
 .mcm-reader-content iframe { width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 10px; }
 /* 底栏触感 */
-.mcm-reader-bar { box-shadow: 0 -4px 14px rgba(0,0,0,.04); }
-.mcm-reader-act { padding: 6px 12px; border-radius: 10px; }
-.mcm-reader-act:active { background: #f6f7f9; }
+.mcm-reader-bar { box-shadow: 0 -2px 12px rgba(16,24,40,.05); }
 
 /* 版本信息弹窗 */
 .mcm-update-rows { display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #444; padding: 4px 2px 8px; }
@@ -390,11 +402,17 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 /* 评论空态 */
 .mcm-cmt-empty { padding: 18px 0; text-align: center; color: #aaa; font-size: 14px; }
 /* 我的页重做：压缩留白 */
-.mcm-profile-hero { height: 155px; z-index: 1; }
-.mcm-profile-head { position: relative; z-index: 3; padding: 16px 16px 0; margin-top: 0; align-items: center; }
-.mcm-profile-avatar { width: 64px; height: 64px; border-width: 3px; position: relative; z-index: 4; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
-.mcm-profile-stats { position: relative; z-index: 4; padding: 0 0 6px 10px; gap: 0; }
-.mcm-profile-name-row { position: relative; z-index: 3; }
+/* 封面：压缩为顶部装饰条（不再是大片空白图片） */
+.mcm-profile-hero { height: 96px; z-index: 1; position: relative; overflow: hidden; }
+.mcm-profile-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 40px; background: linear-gradient(180deg, rgba(255,255,255,0), #fff); }
+/* 资料卡：与封面融合的白色圆角卡片 */
+.mcm-profile-card { position: relative; z-index: 3; margin: -26px 12px 0; background: #fff; border-radius: 16px; padding: 14px 16px 16px; box-shadow: 0 2px 12px rgba(16,24,40,.07); }
+.mcm-profile-head { padding: 0; margin-top: 0; align-items: center; }
+.mcm-profile-avatar { width: 60px; height: 60px; border-width: 3px; border-color: #fff; position: relative; z-index: 4; box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+.mcm-profile-stats { padding: 0 0 0 8px; gap: 0; }
+.mcm-profile-name-row { position: relative; z-index: 3; padding: 12px 16px 0; }
+.mcm-profile-uid-row { position: relative; z-index: 3; padding: 6px 16px 0; }
+.mcm-profile-actions { position: relative; z-index: 3; }
 .mcm-profile-uid-row { position: relative; z-index: 3; }
 .mcm-stat + .mcm-stat { border-left: 1px solid #ececef; }
 .mcm-stat-num { font-size: 18px; }
@@ -468,3 +486,30 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 .mcm-update-btn-primary { background: var(--mcm-brand, #fb2c53); color: #fff; }
 .mcm-update-btn:active { opacity: .88; }
 .mcm-update-link { width: 100%; border: 0; background: none; color: var(--mcm-text-4, #b6bac2); font-size: 13px; padding: 12px 0 0; }
+
+/* ---------- v1.7.2 阅读器（对齐真实 App 版式） ---------- */
+/* 顶栏：返回 + 作者头像/昵称 + 关注 + 分享 */
+.mcm-header-reader { gap: 10px; }
+.mcm-reader-peer { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.mcm-reader-peer-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #eee; flex: none; }
+.mcm-reader-peer-name { font-size: 16px; font-weight: 600; color: var(--mcm-text, #16181c); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcm-follow-btn { border: 1.2px solid #fb2c53; color: #fb2c53; background: #fff; border-radius: 999px; font-size: 14px; padding: 6px 18px; flex: none; cursor: pointer; }
+.mcm-follow-btn.on { border-color: #d8dbe0; color: #9aa0a6; }
+/* 封面图在上 */
+.mcm-reader-cover { width: 100%; max-height: 60vh; object-fit: cover; display: block; background: #f2f3f5; }
+.mcm-reader-title { font-size: 20px; font-weight: 800; line-height: 1.45; margin: 14px 0 8px; }
+.mcm-reader-meta { padding: 0 0 12px; border-bottom: 1px solid #f0f0f2; }
+/* 底栏：左输入 + 右三键 */
+.mcm-reader-bar { flex-direction: row; align-items: center; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+.mcm-reader-input { flex: 1; min-width: 0; margin: 0; height: 38px; }
+.mcm-reader-input-ph { display: flex; align-items: center; gap: 6px; }
+.mcm-reader-input-ph .mcm-ic { color: #a8adb5; }
+.mcm-reader-actions { display: flex; align-items: center; gap: 12px; flex: none; }
+.mcm-reader-act { flex-direction: row; gap: 5px; padding: 6px 2px; }
+.mcm-reader-act .mcm-ic, .mcm-reader-act .mcm-heart { width: 23px; height: 23px; }
+.mcm-reader-act i { font-size: 15px; font-weight: 700; color: #16181c; }
+.mcm-reader-act.liked i { color: #fb2c53; }
+
+/* ---------- 我的页方案 B：无封面块，资料直接置顶 ---------- */
+.mcm-profile-hero { display: none; }
+.mcm-profile-card { margin: 0 0 0; border-radius: 0 0 16px 16px; box-shadow: none; padding-top: 18px; border-bottom: 1px solid var(--mcm-line, #ebedf0); }
