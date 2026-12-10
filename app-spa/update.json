@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.7.2",
+    "version": "2.7.3",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "帖子详情对齐真实 App 版式（作者顶栏/关注/单行底栏）、背景图用户可自设"
+    "changelog": "前端构建号注入（页面可见当前版本），App 禁用 WebView 缓存并强制拉新版前端"
   },
   "apk": {
-    "versionCode": 21,
-    "versionName": "1.7.2",
+    "versionCode": 22,
+    "versionName": "1.7.3",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "帖子页重设计（顶栏作者+关注+♡☆💬单行底栏）、我的页去封面块、背景图可自定义"
+    "changelog": "修复界面不更新：禁用 WebView 缓存 + URL 时间戳 + 显示当前构建号"
   }
 }

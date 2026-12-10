@@ -32,6 +32,18 @@ css = css.replace(/ {2,}/g, ' ');
 fs.writeFileSync('css/mcm-tokens.min.css', css);
 "
 
+# 2c) 注入构建号（前端可见，便于确认线上跑的是哪一版）
+BUILD_VER=$(grep -oE "MCP_VER', '[0-9.]+'" /root/app/mobile-community-panel/mobile-community-panel.php | grep -oE "[0-9.]+" | head -1)
+BUILD_VER=${BUILD_VER:-dev}
+node -e "
+const fs=require('fs');
+const p='index.html';
+let h=fs.readFileSync(p,'utf8');
+h=h.replace(/<script src=\"js\/mcm-icons.js\"><\/script>/, '<script>window.MCM_BUILD=\"$BUILD_VER\";</script><script src=\"js/mcm-icons.js\"><\/script>');
+fs.writeFileSync(p,h);
+console.log('build stamp:', '$BUILD_VER');
+"
+
 # 3) 同步到插件 assets/app 与 app-upload
 for DEST in /root/app/mobile-community-panel/assets/app /root/app/app-upload/app; do
   rm -rf "$DEST"

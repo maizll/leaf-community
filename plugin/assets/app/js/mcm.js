@@ -289,6 +289,7 @@
         '<div class="mcm-update-meta">' +
           '<div><span>插件后端</span><b>v' + esc(d.plugin) + '</b></div>' +
           '<div><span>前端资源</span><b>v' + esc(d.frontend) + '</b></div>' +
+          '<div><span>当前构建</span><b>' + esc(window.MCM_BUILD || '未知') + '</b></div>' +
           (d.source ? '<div><span>更新源</span><b>' + esc(String(d.source).replace(/^https?:\/\//, '').slice(0, 28)) + '</b></div>' : '') +
         '</div>' +
         (canUpdate
@@ -999,7 +1000,20 @@
   }
   function showAbout() {
     var v = localVer();
-    toast('落叶社区 v' + (v.name || '—') + ' · 落叶社区出品');
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask'; m.id = 'mcmAboutModal';
+    m.innerHTML = '<div class="mcm-login-modal">' +
+      '<div class="mcm-login-title">关于落叶社区</div>' +
+      '<div class="mcm-update-meta">' +
+        '<div><span>客户端版本</span><b>v' + esc(v.name || '—') + ' (' + (v.code || 0) + ')</b></div>' +
+        '<div><span>前端构建</span><b>' + esc(window.MCM_BUILD || '未知') + '</b></div>' +
+        '<div><span>页面来源</span><b>' + esc(location.host) + '</b></div>' +
+      '</div>' +
+      '<button class="mcm-login-cancel" id="mcmAboutClose">关闭</button>' +
+    '</div>';
+    document.body.appendChild(m);
+    qs('#mcmAboutClose').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
   }
 
   /* ================= 页面：作者主页（他人公开资料） ================= */
