@@ -63,6 +63,11 @@ document.addEventListener('click',function(e){
 		}
 	}
 
+	/** 是否处于 ajax 保存上下文（此时不构建任何会联网的 content 字段） */
+	private static function is_ajax_save() {
+		return wp_doing_ajax() && !empty($_POST['action']) && strpos((string)$_POST['action'], 'csf_' . self::KEY) !== false;
+	}
+
 	/** 是否处于需要构建字段的上下文（照抄子比 admin-options.php 的 $no_create 守卫） */
 	private static function need_fields() {
 		if (wp_doing_ajax()) {
@@ -350,7 +355,10 @@ document.addEventListener('click',function(e){
 
 	/* ---------------------------------------------------------- 在线更新（并入 CSF，无独立页面） */
 	private static function section_update() {
-		$panel = class_exists('MCP_Update') ? MCP_Update::render_panel() : '<p>更新模块未加载</p>';
+		/* 保存时绝不能跑网络探测：CSF 的 ajax_save 会重建 section，
+		   如果这里同步请求 9 个镜像，保存按钮会「卡住」几十秒。 */
+		$ajax = self::is_ajax_save();
+		$panel = $ajax ? '<p>保存中…</p>' : (class_exists('MCP_Update') ? MCP_Update::render_panel() : '<p>更新模块未加载</p>');
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_tools',
 			'title'  => '在线更新',
@@ -361,7 +369,7 @@ document.addEventListener('click',function(e){
 					'desc' => '留空则自动使用 GitHub Release 固定资产 + 国内加速镜像', 'default' => '',
 					'sanitize' => 'esc_url_raw',
 				),
-				array('type' => 'content', 'content' => self::mirror_table()),
+				array('type' => 'content', 'content' => $ajax ? '' : self::mirror_table()),
 			),
 		));
 	}

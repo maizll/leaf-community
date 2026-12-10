@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.0.4",
+    "version": "3.0.5",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "在线更新并入 CSF：不再有独立旧页面、全程 AJAX 不刷新不白屏；移除失效镜像 raw.gitmirror.com"
+    "changelog": "修复后台保存卡死：CSF 保存时不再执行镜像网络探测（探测结果加 5 分钟缓存）；补齐 28 个新字段默认值，避免功能被误判关闭"
   },
   "apk": {
     "versionCode": 32,

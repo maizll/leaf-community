@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.0.4
+ * Version: 3.0.5
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
@@ -21,7 +21,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.0.4');
+define('MCP_VER', '3.0.5');
 define('MCP_DIR', plugin_dir_path(__FILE__));
 define('MCP_URL', plugin_dir_url(__FILE__));
 
@@ -121,6 +121,33 @@ function mcp_defaults() {
 		'custom_tabs'        => array(),  // {on,name,icon,page_id,url,sort}
 		'boards'             => array(),  // {on,name,icon,src(cat/shop/forum/page/url),tid,url,sort}
 		'home_page_tabs'     => array('all'=>1,'post'=>1,'pay'=>1,'shop'=>1,'forum'=>1),
+		// ---- v3.0 CSF 新增字段默认值（缺失会导致 mcp_get_opt 返回 null → 功能被误判关闭）----
+		'theme_mode'          => 'auto',
+		'font_scale'          => 100,
+		'empty_text_home'     => '还没有内容',
+		'empty_text_msg'      => '暂无私聊消息',
+		'feat_publish'        => 1,
+		'publish_types'       => array('post' => 1),
+		'rate_post'           => 3,
+		'min_lv_publish'      => 0,
+		'audit_post'          => 'auto',
+		'upload_max_mb'       => 5,
+		'feat_comment'        => 1,
+		'feat_like'           => 1,
+		'feat_fav'            => 1,
+		'feat_follow'         => 1,
+		'feat_dm'             => 1,
+		'feat_search'         => 1,
+		'rate_comment'        => 20,
+		'rate_dm'             => 30,
+		'audit_comment'       => 0,
+		'min_lv_comment'      => 0,
+		'word_filter'         => '',
+		'word_filter_action'  => 'pending',
+		'maintain_on'         => 0,
+		'maintain_text'       => '系统维护中，请稍后再来',
+		'cache_ttl'           => 300,
+		'update_url'          => '',
 	);
 }
 

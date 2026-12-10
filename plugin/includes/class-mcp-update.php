@@ -72,7 +72,12 @@ class MCP_Update {
 	}
 
 	/** 逐镜像探测（后台可见，解决"到底哪个源能用、返回什么版本"的黑箱） */
-	public static function probe_mirrors() {
+	public static function probe_mirrors($force = false) {
+		$ck = 'mcp_probe_mirrors';
+		if (!$force) {
+			$c = get_transient($ck);
+			if (is_array($c)) return $c;
+		}
 		$out = array();
 		foreach (self::mirrors() as $u) {
 			$body = self::http_get(self::bust_cache($u), 6);
@@ -88,6 +93,7 @@ class MCP_Update {
 				'apk' => isset($d['apk']['versionName']) ? (string)$d['apk']['versionName'] : '',
 				'err' => '');
 		}
+		set_transient($ck, $out, 300);
 		return $out;
 	}
 
@@ -207,7 +213,7 @@ class MCP_Update {
 	/** CSF 内嵌面板（不注册独立页面；不使用 form，避免嵌在 CSF form 内） */
 	public static function render_panel() {
 		if (!current_user_can('manage_options')) return '';
-		$info   = self::merged_info(true);
+		$info   = self::merged_info(false);   // 用瞬态缓存，避免每次渲染都联网（否则保存会卡死）
 		$plugin = isset($info['plugin']) ? $info['plugin'] : array('version' => '', 'changelog' => '');
 		$apk    = isset($info['apk']) ? $info['apk'] : array('versionCode' => 0, 'versionName' => '');
 		$hasNew = !empty($plugin['version']) && version_compare($plugin['version'], MCP_VER, '>');
