@@ -34,14 +34,18 @@ class MCP_Update {
 		add_action('wp_ajax_nopriv_mobile_community_download_apk', array(__CLASS__, 'proxy_apk'));
 		add_action('wp_ajax_mcp_admin_check', array(__CLASS__, 'ajax_check'));
 		add_action('wp_ajax_mcp_admin_upgrade', array(__CLASS__, 'ajax_upgrade'));
+		add_action('wp_ajax_mcp_admin_sync', array(__CLASS__, 'ajax_sync'));
+		add_action('wp_ajax_mcp_admin_upload', array(__CLASS__, 'ajax_upload'));
+		add_action('wp_ajax_mcp_admin_cache_flush', array(__CLASS__, 'ajax_cache_flush'));
 		add_action('wp_ajax_mobile_community_check_update', array(__CLASS__, 'app_check'));
 		add_action('wp_ajax_nopriv_mobile_community_check_update', array(__CLASS__, 'app_check'));
 	}
 
 	public static function menu() {
 		// 父菜单跟随 CSF（mcp_options）；若 CSF 不可用则回退旧父级 mcp-panel
-		$parent = class_exists('CSF') ? 'mcp_options' : 'mcp-panel';
-		add_submenu_page($parent, '在线更新', '在线更新', 'manage_options', 'mcp-update', array(__CLASS__, 'page'));
+		// CSF 可用时，更新界面并进 CSF 的「维护 → 在线更新」分组，不再单独注册页面
+		if (class_exists('CSF')) return;
+		add_submenu_page('mcp-panel', '在线更新', '在线更新', 'manage_options', 'mcp-update', array(__CLASS__, 'page'));
 	}
 
 	/* ------------------------------------------------------------ 镜像链 */
@@ -58,8 +62,8 @@ class MCP_Update {
 		$list[] = 'https://ghproxy.net/' . $gh;
 		$list[] = 'https://gh-proxy.com/' . $gh;
 		$list[] = 'https://ghfast.top/' . $gh;
+		$list[] = 'https://gh.llkk.cc/' . $gh;
 		// ③ raw 与免缓存镜像
-		$list[] = 'https://raw.gitmirror.com/maizll/leaf-community/main/update.json';
 		$list[] = $raw;
 		$list[] = 'https://ghproxy.net/' . $raw;
 		// ④ jsDelivr 最后兜底：@main 会被 CDN 缓存到旧版本
@@ -200,6 +204,53 @@ class MCP_Update {
 	}
 
 	/* ------------------------------------------------------------ 后台页 */
+	/** CSF 内嵌面板（不注册独立页面；不使用 form，避免嵌在 CSF form 内） */
+	public static function render_panel() {
+		if (!current_user_can('manage_options')) return '';
+		$info   = self::merged_info(true);
+		$plugin = isset($info['plugin']) ? $info['plugin'] : array('version' => '', 'changelog' => '');
+		$apk    = isset($info['apk']) ? $info['apk'] : array('versionCode' => 0, 'versionName' => '');
+		$hasNew = !empty($plugin['version']) && version_compare($plugin['version'], MCP_VER, '>');
+		$onDisk = self::plugin_version_on_disk();
+		$src    = isset($info['_source']) ? $info['_source'] : '不可达';
+
+		ob_start(); ?>
+		<div class="mcp-upd">
+			<div class="mcp-upd-row">
+				<div class="mcp-upd-k">已安装插件</div>
+				<div class="mcp-upd-v"><b>v<?php echo esc_html($onDisk ?: MCP_VER); ?></b>
+					<?php if (!empty($plugin['version'])): ?>
+						<?php if ($hasNew): ?><span class="mcp-tag mcp-tag-new">可升级 v<?php echo esc_html($plugin['version']); ?></span>
+						<?php else: ?><span class="mcp-tag mcp-tag-ok">已是最新</span><?php endif; ?>
+					<?php endif; ?>
+				</div>
+			</div>
+			<div class="mcp-upd-row">
+				<div class="mcp-upd-k">安卓客户端</div>
+				<div class="mcp-upd-v"><b>v<?php echo esc_html($apk['versionName'] ?: '-'); ?></b>
+					<span class="mcp-tag">code <?php echo intval($apk['versionCode']); ?></span></div>
+			</div>
+			<div class="mcp-upd-row">
+				<div class="mcp-upd-k">取数来源</div>
+				<div class="mcp-upd-v"><code><?php echo esc_html($src); ?></code></div>
+			</div>
+			<div class="mcp-upd-btns">
+				<button type="button" class="button button-primary" id="mcpUpdGo" <?php echo $hasNew ? '' : 'disabled'; ?>>
+					<?php echo $hasNew ? '一键升级到 v' . esc_html($plugin['version']) : '无需升级'; ?>
+				</button>
+				<button type="button" class="button" id="mcpUpdCheck">重新检查</button>
+				<button type="button" class="button" id="mcpUpdSync">重新发布前端</button>
+			</div>
+			<div class="mcp-upd-msg" id="mcpUpdMsg"></div>
+			<hr>
+			<p><b>手动上传升级</b>（远程不可达时用这个，不受网络影响）</p>
+			<p><input type="file" id="mcpUpdFile" accept=".zip">
+				<button type="button" class="button" id="mcpUpdUpload">上传并升级</button></p>
+			<div class="mcp-upd-msg" id="mcpUpdUpMsg"></div>
+		</div>
+		<?php return ob_get_clean();
+	}
+
 	public static function page() {
 		if (!current_user_can('manage_options')) wp_die('权限不足');
 		$info   = self::merged_info(true);
@@ -719,6 +770,43 @@ class MCP_Update {
 			'changelog' => isset($info['plugin']['changelog']) ? (string)$info['plugin']['changelog'] : '',
 			'source'    => isset($info['_source']) ? (string)$info['_source'] : '',
 		));
+	}
+
+	/** 重新发布前端（AJAX，无页面跳转） */
+	public static function ajax_sync() {
+		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
+		check_ajax_referer('mcp_admin_upd', 'nonce');
+		$r = function_exists('mcp_sync_frontend') ? mcp_sync_frontend() : array('ok' => false, 'msg' => '同步函数缺失');
+		if (empty($r['ok'])) wp_send_json_error($r['msg']);
+		wp_send_json_success(array('msg' => $r['msg']));
+	}
+
+	/** 清空列表缓存 */
+	public static function ajax_cache_flush() {
+		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
+		check_ajax_referer('mcp_admin_upd', 'nonce');
+		global $wpdb;
+		$n = (int)$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '_transient_mcp_list_%' OR option_name LIKE '_transient_timeout_mcp_list_%'");
+		delete_transient(self::CACHE_KEY);
+		wp_send_json_success(array('msg' => '已清理 ' . $n . ' 条缓存'));
+	}
+
+	/** 上传插件 zip 并升级（AJAX） */
+	public static function ajax_upload() {
+		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
+		check_ajax_referer('mcp_admin_upd', 'nonce');
+		if (empty($_FILES['file']['tmp_name'])) wp_send_json_error('没有收到文件');
+		$f = $_FILES['file'];
+		if (!preg_match('#\.zip$#i', (string)$f['name'])) wp_send_json_error('只接受 .zip');
+		$tmp = get_temp_dir() . 'mcp-up-' . time() . '.zip';
+		if (!@move_uploaded_file($f['tmp_name'], $tmp)) wp_send_json_error('写入临时文件失败');
+		$expect = '';
+		if (preg_match('#-v?([0-9]+\.[0-9]+\.[0-9]+)\.zip$#i', (string)$f['name'], $mm)) $expect = $mm[1];
+		$r = self::unzip_over_plugin($tmp, $expect);
+		@unlink($tmp);
+		delete_transient(self::CACHE_KEY);
+		if (empty($r['ok'])) wp_send_json_error($r['msg']);
+		wp_send_json_success(array('msg' => $r['msg'] . '，请刷新页面'));
 	}
 
 	public static function ajax_upgrade() {

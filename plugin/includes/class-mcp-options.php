@@ -21,6 +21,27 @@ class MCP_Options {
 		add_action('admin_init', array(__CLASS__, 'legacy_redirect'));
 	}
 
+	/** CSF 页面上的更新面板脚本（AJAX，无整页刷新） */
+	public static function admin_scripts($hook) {
+		if (strpos((string)$hook, self::KEY) === false) return;
+		$nonce = wp_create_nonce('mcp_admin_upd');
+		$js = "(function(){var N=" . json_encode($nonce) . ",A=" . json_encode(admin_url('admin-ajax.php')) . ";
+function post(act,i){var d=new FormData();d.append('action',act);d.append('nonce',N);if(i){for(var k in i)d.append(k,i[k]);}
+return fetch(A,{method:'POST',body:d,credentials:'include'}).then(function(r){return r.json();});}
+function say(el,t,ok){var n=document.getElementById(el);if(!n)return;n.textContent=t;n.style.color=ok?'#0a7a3f':'#b32d2e';}
+document.addEventListener('click',function(e){
+ var t=e.target;
+ if(t.id==='mcpUpdCheck'){say('mcpUpdMsg','检查中…',true);post('mcp_admin_check').then(function(r){say('mcpUpdMsg',r.success?('最新版本 '+(r.data&&r.data.latest||'')+(r.data&&r.data.has?'（有新版）':'（已是最新）')):(r.data||'失败'),r.success);}).catch(function(){say('mcpUpdMsg','网络异常',false);});}
+ if(t.id==='mcpUpdSync'){say('mcpUpdMsg','发布中…',true);post('mcp_admin_sync').then(function(r){say('mcpUpdMsg',r.success?((r.data&&r.data.msg)||'已发布'):(r.data||'失败'),r.success);}).catch(function(){say('mcpUpdMsg','网络异常',false);});}
+ if(t.id==='mcpUpdGo'){t.disabled=true;say('mcpUpdMsg','升级中，请稍候…',true);post('mcp_admin_upgrade').then(function(r){say('mcpUpdMsg',r.success?'升级完成，请刷新页面':(r.data||'升级失败'),r.success);if(!r.success)t.disabled=false;}).catch(function(){say('mcpUpdMsg','网络异常',false);t.disabled=false;});}
+ if(t.id==='mcpUpdUpload'){var f=document.getElementById('mcpUpdFile');if(!f||!f.files[0]){say('mcpUpdUpMsg','请先选择 zip 文件',false);return;}
+  say('mcpUpdUpMsg','上传升级中…',true);var d=new FormData();d.append('action','mcp_admin_upload');d.append('nonce',N);d.append('file',f.files[0]);
+  fetch(A,{method:'POST',body:d,credentials:'include'}).then(function(r){return r.json();}).then(function(r){say('mcpUpdUpMsg',r.success?((r.data&&r.data.msg)||'已升级'):(r.data||'失败'),r.success);}).catch(function(){say('mcpUpdUpMsg','网络异常',false);});}
+});
+})();";
+		wp_add_inline_script('jquery', $js);
+	}
+
 	/** 旧菜单 slug 自动跳转到新 slug */
 	public static function legacy_redirect() {
 		if (empty($_GET['page'])) return;
@@ -88,6 +109,7 @@ class MCP_Options {
 		self::section_publish();
 		self::section_control();
 		self::section_tools();
+		self::section_update();
 	}
 
 	/* ---------------------------------------------------------- 基础 */
@@ -324,6 +346,39 @@ class MCP_Options {
 				),
 			),
 		));
+	}
+
+	/* ---------------------------------------------------------- 在线更新（并入 CSF，无独立页面） */
+	private static function section_update() {
+		$panel = class_exists('MCP_Update') ? MCP_Update::render_panel() : '<p>更新模块未加载</p>';
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_tools',
+			'title'  => '在线更新',
+			'fields' => array(
+				array('type' => 'content', 'content' => $panel),
+				array(
+					'id' => 'update_url', 'type' => 'text', 'title' => '自定义更新源',
+					'desc' => '留空则自动使用 GitHub Release 固定资产 + 国内加速镜像', 'default' => '',
+					'sanitize' => 'esc_url_raw',
+				),
+				array('type' => 'content', 'content' => self::mirror_table()),
+			),
+		));
+	}
+
+	private static function mirror_table() {
+		if (!class_exists('MCP_Update')) return '';
+		$rows = '';
+		foreach (MCP_Update::probe_mirrors() as $m) {
+			$st = $m['ok']
+				? '<span style="color:#0a7a3f;font-weight:600">可达</span>'
+				: '<span style="color:#b32d2e">失败</span>';
+			$ver = $m['ok'] ? esc_html(($m['ver'] ?: '-') . ' / ' . ($m['apk'] ?: '-')) : '<span style="color:#8d939b">' . esc_html($m['err']) . '</span>';
+			$rows .= '<tr><td style="width:60px">' . $st . '</td><td style="width:110px">' . $ver . '</td><td><code style="font-size:11px;word-break:break-all">' . esc_html($m['url']) . '</code></td></tr>';
+		}
+		return '<h4 style="margin:16px 0 6px">更新源探测</h4>'
+			. '<p style="color:#646970;margin:0 0 8px">只要有一行「可达」即可正常更新；全部失败时请用上方「手动上传」。</p>'
+			. '<table class="widefat striped" style="max-width:900px"><tbody>' . $rows . '</tbody></table>';
 	}
 
 	/** 迁移：把旧散装 option 归入 mcp_options（升级后自动执行一次） */
