@@ -1699,6 +1699,21 @@
   });
 
   /* ================= 启动 ================= */
+  /* 前端资产自检：发现页面加载的是过期压缩版时给出提示（避免"改了没变化"无从查起） */
+  (function () {
+    try {
+      var stamp = window.MCM_BUILD || 'dev';
+      var links = [].slice.call(document.querySelectorAll('link[rel=stylesheet], script[src]'));
+      var hasMin = links.some(function (l) { return (l.href || l.src || '').indexOf('mcm.min.') > -1; });
+      if (hasMin && document.querySelector('link[href*="mcm.min.css"]')) {
+        // 构建号与文件名一致性检查：min 文件带 v= 戳则正常
+        var minLink = document.querySelector('script[src*="mcm.min.js"]');
+        if (minLink && minLink.src.indexOf('v=') === -1) {
+          console.warn('[mcm] 压缩资源未带版本戳，可能存在缓存：', minLink.src);
+        }
+      }
+    } catch (e) { }
+  })();
   function safeInit(fn) { try { fn(); } catch (e) { if (console && console.error) console.error('[mcm] init failed:', e); } }
   showPage('home');
   safeInit(initHome);

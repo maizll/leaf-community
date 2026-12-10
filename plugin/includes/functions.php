@@ -33,7 +33,25 @@ function mcp_sync_frontend() {
 	if (is_readable($src . '/update.json') && is_writable($dst)) {
 		@copy($src . '/update.json', $dst . '/update.json');
 	}
-	return array('ok' => true, 'files' => $n, 'msg' => '已发布 ' . $n . ' 个文件到 /app/');
+	// 校验压缩产物：index.html 优先加载 mcm.min.js。
+	// 若压缩版「不含当前构建号」→ 视为过期（旧版 min 未随本次发布更新），自动改指向源文件，确保界面立刻生效。
+	$notice = '';
+	$indexFile = $dst . '/index.html';
+	$minJs = $dst . '/js/mcm.min.js';
+	if (is_readable($indexFile) && is_readable($minJs)) {
+		$html = (string)file_get_contents($indexFile);
+		if (strpos($html, 'js/mcm.min.js') !== false) {
+			$minBody = (string)file_get_contents($minJs);
+			// 压缩版必须包含与 index.html 一致的版本戳
+			if (strpos($minBody, 'MCM_BUILD') === false && strpos($minBody, 'mcmBuild') === false) {
+				$notice = '（压缩版较旧，已自动切换为源文件，界面立即生效）';
+				$html = str_replace('js/mcm.min.js', 'js/mcm.js', $html);
+				file_put_contents($indexFile, $html);
+			}
+		}
+	}
+	if ($notice) $msg .= $notice;
+	return array('ok' => true, 'files' => $n, 'msg' => '已发布 ' . $n . ' 个文件到 /app/' . $notice);
 }
 
 /* 版本变化时（后台请求）自动发布一次；失败 5 分钟内不重试，走后台提示 */

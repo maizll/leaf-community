@@ -32,16 +32,16 @@ css = css.replace(/ {2,}/g, ' ');
 fs.writeFileSync('css/mcm-tokens.min.css', css);
 "
 
-# 2c) 注入构建号（前端可见，便于确认线上跑的是哪一版）
+# 2c) 由模板生成 index.html（每次覆盖重写，杜绝重复注入与版本戳残留）
 BUILD_VER=$(grep -oE "MCP_VER', '[0-9.]+'" /root/app/mobile-community-panel/mobile-community-panel.php | grep -oE "[0-9.]+" | head -1)
 BUILD_VER=${BUILD_VER:-dev}
 node -e "
-const fs=require('fs');
-const p='index.html';
-let h=fs.readFileSync(p,'utf8');
-h=h.replace(/<script src=\"js\/mcm-icons.js\"><\/script>/, '<script>window.MCM_BUILD=\"$BUILD_VER\";</script><script src=\"js/mcm-icons.js\"><\/script>');
-fs.writeFileSync(p,h);
-console.log('build stamp:', '$BUILD_VER');
+const fs = require('fs');
+let h = fs.readFileSync('index.template.html', 'utf8');
+h = h.split('__BUILD__').join('$BUILD_VER');
+fs.writeFileSync('index.html', h);
+const n = (h.match(/MCM_BUILD/g) || []).length;
+console.log('index.html 已按模板生成 · 构建号 ' + '$BUILD_VER' + ' · MCM_BUILD 出现 ' + n + ' 次');
 "
 
 # 3) 同步到插件 assets/app 与 app-upload
