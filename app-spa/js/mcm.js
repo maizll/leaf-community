@@ -633,14 +633,35 @@
   var homeTabs = qs('#mcmHomeTabs');
   var homeCtrl = null;
   /* 顶栏标签 → 插件能力映射：推荐=文章 发现=全站 精选=付费 影视=论坛；关注=登录后按作者过滤 */
-  var HOME_TAB_TYPES = {
-    follow: { type: 'post', tax: 'follow' },
-    recommend: { type: 'post', tax: '' },
-    find: { type: 'all', tax: '' },
-    best: { type: 'pay', tax: '' },
-    movie: { type: 'forum', tax: '' }
-  };
+  /* 首页顶部 Tab：不再写死，改为「关注(登录可见) + 网站真实分类」 */
+  var homeTabsData = [{ key: 'recommend', label: '推荐', type: 'post', tax: '' }];
+  function renderHomeTabs() {
+    var host = qs('#mcmHomeTabs');
+    if (!host) return;
+    var list = [];
+    if (userData && userData.logged) list.push({ key: 'follow', label: '关注', type: 'post', tax: 'follow' });
+    list = list.concat(homeTabsData);
+    var cur = (qs('.mcm-tabnav-item.active', host) || {}).getAttribute
+      ? qs('.mcm-tabnav-item.active', host).getAttribute('data-tab') : 'recommend';
+    host.innerHTML = list.map(function (t) {
+      return '<span class="mcm-tabnav-item' + (t.key === cur ? ' active' : '') + '" data-tab="' + esc(t.key) + '">' + esc(t.label) + '</span>';
+    }).join('');
+  }
+  function loadHomeTabs() {
+    /* 【API】get_cats：网站真实分类（不再用写死的 影视/精选/发现） */
+    return api(ACTIONS.cats, {}).then(function (res) {
+      var cats = (res.code === 200 && res.data) ? res.data : [];
+      homeTabsData = [{ key: 'recommend', label: '推荐', type: 'post', tax: '' }].concat(
+        cats.slice(0, 8).map(function (c) {
+          return { key: 'cat_' + c.id, label: c.name, type: 'post', tax: String(c.id) };
+        })
+      );
+      renderHomeTabs();
+      return homeTabsData;
+    }).catch(function () { renderHomeTabs(); return homeTabsData; });
+  }
   function initHome() {
+    loadHomeTabs().then(function () {
     homeCtrl = mountCtrl('home', function () { return ListController(qs('#mcmPageHome'), {
       emptyText: '暂无帖子',
       emptyHtml: function () {
@@ -653,7 +674,9 @@
       },
       request: function (page) {
         var tab = qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab');
-        var cfg = HOME_TAB_TYPES[tab] || HOME_TAB_TYPES.recommend;
+        var cfg = null;
+        homeTabsData.forEach(function (t) { if (t.key === tab) cfg = t; });
+        if (!cfg) cfg = { type: 'post', tax: '' };
         if (tab === 'follow' && !(userData && userData.logged)) {
           return Promise.resolve({ code: 200, msg: 'success', data: [], has_more: false, total: 0 });
         }
@@ -671,6 +694,7 @@
       t.classList.add('active');
       homeCtrl.reload();
     });
+    });   /* end loadHomeTabs().then */
   }
 
   /* ================= 页面：圈子 ================= */
@@ -1403,8 +1427,14 @@
   qs('#mcmChatBack').addEventListener('click', function () { showPage('message'); });
 
   /* ================= 页面：我的 ================= */
-  var profileTabs = ['作品', '私密', '收藏', '赞'];
+  /* 我的页 Tab：全部对应后端真实数据（作品=mine=all、收藏=favorite-posts、赞=like-posts） */
+  var profileTabs = [
+    { label: '作品', mine: '' },
+    { label: '收藏', mine: 'fav' },
+    { label: '赞', mine: 'liked' }
+  ];
   var profileCtrl = null;
+  var profileMine = '';
   var userData = null;
   function initProfile() {
     var el = qs('#mcmPageProfile');
@@ -1440,13 +1470,16 @@
         '</div>' +
         '<div class="mcm-profile-tabs">' +
           '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +
-          profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab">' + t + '</span>'; }).join('') +
+          profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab" data-idx="' + profileTabs.indexOf(t) + '">' + t.label + '</span>'; }).join('') +
         '</div>';
       if (u.logged) {
         profileCtrl = mountCtrl('profile', function () { return ListController(el, {
           emptyText: '还没有发布作品',
           request: function (page) {
-            /* 【API】我的作品列表：tax=user:<数字ID> → 插件 author__in 真过滤 */
+            /* 【API】get_list：作品=tax=user:<id>；收藏=mine=fav；赞=mine=liked（后端按子比 user meta 真过滤） */
+            if (profileMine === 'fav' || profileMine === 'liked') {
+              return api(ACTIONS.list, { page: page, per_page: 10, type: 'post', mine: profileMine });
+            }
             return api(ACTIONS.list, { page: page, per_page: 10, type: 'post', tax: 'user:' + (u.id || '') });
           },
           render: function (items) { return waterfallHtml(items, workHtml); },
@@ -1472,6 +1505,8 @@
           if (t && !t.classList.contains('active')) {
             qsa('.mcm-profile-tab', el).forEach(function (x) { x.classList.remove('active'); });
             t.classList.add('active');
+            var idx = parseInt(t.getAttribute('data-idx'), 10);
+            profileMine = (!isNaN(idx) && profileTabs[idx]) ? profileTabs[idx].mine : '';
             if (profileCtrl) profileCtrl.reload();
           }
           if (e.target.closest('#mcmSettingsBtn')) { openSettings(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
@@ -1789,7 +1824,11 @@
     var hasHeader = HEADERLESS.indexOf(name) === -1 &&
       !!qs('.mcm-header-page[data-header="' + name + '"]:not([hidden])');
     qs('.mcm-app').classList.toggle('mcm-no-header', !hasHeader);
-    qs('#mcmTabbar').style.visibility = tabPages.indexOf(name) > -1 ? 'visible' : 'hidden';
+    /* 非 Tab 页面必须真正不占位：visibility:hidden 仍会占 56px，导致底栏下方出现空白 */
+    var showTabbar = tabPages.indexOf(name) > -1;
+    var tabbar = qs('#mcmTabbar');
+    tabbar.style.visibility = showTabbar ? 'visible' : 'hidden';
+    tabbar.style.display = showTabbar ? '' : 'none';
     qsa('.mcm-tab-item').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-page') === name); });
     qs('#mcmContent').scrollTop = 0;
     /* 写入历史栈：Android 返回键走 popstate 逐级回退（聊天→消息、板块→圈子、其余→首页） */

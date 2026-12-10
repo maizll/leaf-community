@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>落叶社区</title>
 <!-- 子比主题 jQuery 已自带，无需重复引入；本 SPA 为原生 JS -->
-<link rel="stylesheet" href="css/mcm-tokens.min.css?v=2.9.2">
-<link rel="stylesheet" href="css/mcm.min.css?v=2.9.2" onerror="this.onerror=null;this.href='css/mcm.css?v=2.9.2'">
+<link rel="stylesheet" href="css/mcm-tokens.min.css?v=2.9.3">
+<link rel="stylesheet" href="css/mcm.min.css?v=2.9.3" onerror="this.onerror=null;this.href='css/mcm.css?v=2.9.3'">
 </head>
 <body class="mcm-body">
 <div class="mcm-app" id="mcmApp">
@@ -18,13 +18,7 @@
       <button class="mcm-icon-btn" id="mcmMenuBtn" aria-label="菜单">
         <span class="mcm-hamburger"></span>
       </button>
-      <nav class="mcm-tabnav" id="mcmHomeTabs">
-        <span class="mcm-tabnav-item" data-tab="follow">关注</span>
-        <span class="mcm-tabnav-item active" data-tab="recommend">推荐</span>
-        <span class="mcm-tabnav-item" data-tab="find">发现</span>
-        <span class="mcm-tabnav-item" data-tab="best">精选</span>
-        <span class="mcm-tabnav-item" data-tab="movie">影视</span>
-      </nav>
+      <nav class="mcm-tabnav" id="mcmHomeTabs"><!-- JS 渲染：关注(登录可见) + 网站真实分类 --></nav>
       <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
         <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
@@ -172,9 +166,9 @@
   </nav>
 
 </div>
-<script>window.MCM_BUILD="2.9.2";</script>
+<script>window.MCM_BUILD="2.9.3";</script>
 <script src="js/mcm-icons.js"></script>
-<script src="js/mcm.min.js?v=2.9.2" onerror="var s=document.createElement('script');s.src='js/mcm.js?v=2.9.2';document.head.appendChild(s);"></script>
+<script src="js/mcm.min.js?v=2.9.3" onerror="var s=document.createElement('script');s.src='js/mcm.js?v=2.9.3';document.head.appendChild(s);"></script>
 <!-- min 失败已由上方 onerror 异步兜底；此处不再用 document.write 二次加载（否则 mcm.js 会执行两遍，事件重复绑定） -->
 </body>
 </html>

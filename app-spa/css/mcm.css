@@ -755,3 +755,6 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 
 /* 无顶栏页面：header 容器高度归零（我的页等），彻底消除顶部空白 */
 .mcm-app.mcm-no-header .mcm-header { height: 0; min-height: 0; border: 0; overflow: hidden; }
+
+/* 非 Tab 页隐藏底栏时不占位（兜底，防止 display 未生效） */
+.mcm-app .mcm-tabbar[style*="visibility: hidden"] { display: none !important; }

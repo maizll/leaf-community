@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.9.2",
+    "version": "2.9.3",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复：前端发布校验引用了跨函数变量 $dst/$n，导致每个后台页面输出 PHP Warning 且发布恒判失败"
+    "changelog": "首页顶栏改为网站真实分类、我的页 Tab 去掉假的「私密」并对接收藏/赞真实数据；get_list 支持 mine=fav|liked"
   },
   "apk": {
-    "versionCode": 26,
-    "versionName": "1.9.1",
+    "versionCode": 27,
+    "versionName": "1.9.3",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 内更新改走本站代理下载，新增 MCM.download 桥可反馈失败原因"
+    "changelog": "修复非 Tab 页底栏下方空白（tabbar 不再占位）、首页分类改用真实数据、我的页收藏/赞真实联动"
   }
 }

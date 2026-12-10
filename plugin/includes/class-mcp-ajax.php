@@ -157,6 +157,20 @@ class MCP_Ajax {
 			'ignore_sticky_posts' => true, 'no_found_rows' => false,
 		);
 		if ($kw !== '') $args['s'] = $kw; // App 原生搜索
+		// 我的页：按子比真实 user meta 过滤（收藏 favorite-posts / 点赞 like-posts）
+		$mine = isset($_REQUEST['mine']) ? sanitize_key($_REQUEST['mine']) : '';
+		if ($mine === 'fav' || $mine === 'liked') {
+			$uid = get_current_user_id();
+			if (!$uid) self::err('请先登录', 401);
+			$key = ($mine === 'fav') ? 'favorite-posts' : 'like-posts';
+			$ids = (array)get_user_meta($uid, $key, true);
+			$ids = array_values(array_filter(array_map('intval', $ids)));
+			if (!$ids) self::ok(array(), false, 0);   // 空列表直接返回，避免 post__in 空数组退化为全量
+			$args['post__in'] = $ids;
+			$args['orderby'] = 'post__in';
+			$args['ignore_sticky_posts'] = true;
+			$args['post_status'] = 'any';
+		}
 		if ($sort === 'comment') $args['orderby'] = 'comment_count'; // App 板块「最热」
 		if ($sort === 'views') { $args['meta_key'] = 'views'; $args['orderby'] = 'meta_value_num'; } // 按浏览量
 		switch ($type) {
