@@ -53,6 +53,12 @@ class MCP_Update {
 		return array_values(array_unique($list));
 	}
 
+	/** jsDelivr 加时间戳破 CDN 缓存（其它源原样返回） */
+	private static function bust_cache($url) {
+		if (strpos($url, 'cdn.jsdelivr.net') === false) return $url;
+		return $url . (strpos($url, '?') === false ? '?' : '&') . 't=' . time();
+	}
+
 	/** 带超时与 UA 的 GET（返回 body 或 WP_Error） */
 	private static function http_get($url, $timeout = 10) {
 		$r = wp_remote_get($url, array(
@@ -77,9 +83,9 @@ class MCP_Update {
 			if (is_array($c)) return $c;
 		}
 		foreach (self::mirrors() as $u) {
-			$body = self::http_get($u, 8);
-			if (is_wp_error($body)) continue;
-			$d = json_decode($body, true);
+			$body = self::http_get(self::bust_cache($u), 8);
+			if (is_wp_error($body) || !is_string($body)) continue;
+			$d = json_decode((string)$body, true);
 			if (is_array($d) && (isset($d['plugin']) || isset($d['apk']))) {
 				$d['_source'] = $u;
 				set_transient(self::CACHE_KEY, $d, self::CACHE_TTL);
@@ -208,9 +214,39 @@ class MCP_Update {
 					'synced' => array('notice-success', '前端已重新发布到 /app/。'),
 					'sync_fail' => array('notice-error', '前端发布失败，请检查站点根目录是否可写。'),
 				);
+				$detail = isset($_GET['mcp_detail']) ? sanitize_text_field(rawurldecode(wp_unslash($_GET['mcp_detail']))) : '';
 				if (isset($msgMap[$msg])): ?>
-				<div class="notice <?php echo esc_attr($msgMap[$msg][0]); ?> is-dismissible" style="margin:12px 0;"><p><?php echo esc_html($msgMap[$msg][1]); ?></p></div>
+				<div class="notice <?php echo esc_attr($msgMap[$msg][0]); ?> is-dismissible" style="margin:12px 0;">
+					<p><?php echo esc_html($msgMap[$msg][1]); ?></p>
+					<?php if ($detail): ?><p><code><?php echo esc_html($detail); ?></code></p><?php endif; ?>
+				</div>
 			<?php endif; ?>
+
+			<h2>环境自检</h2>
+			<table class="widefat striped" style="max-width:820px;">
+				<tbody>
+				<?php
+				$pluginDir = defined('MCP_DIR') ? MCP_DIR : WP_PLUGIN_DIR . '/mobile-community-panel';
+				$checks = array(
+					array('插件目录', $pluginDir, is_dir($pluginDir)),
+					array('插件目录可写（升级必需）', $pluginDir, is_writable($pluginDir)),
+					array('站点根目录可写（发布前端必需）', ABSPATH, is_writable(ABSPATH)),
+					array('ZipArchive 可用（解包必需）', 'PHP 扩展', class_exists('ZipArchive')),
+					array('临时目录可写', get_temp_dir(), is_writable(get_temp_dir())),
+					array('文件上传上限', ini_get('upload_max_filesize') . ' / post_max_size ' . ini_get('post_max_size'), true),
+				);
+				foreach ($checks as $c): ?>
+					<tr>
+						<td style="width:280px;"><b><?php echo esc_html($c[0]); ?></b></td>
+						<td style="width:60px;"><?php echo $c[2] ? '<span style="color:#0a7a3f;font-weight:600;">正常</span>' : '<span style="color:#d01b42;font-weight:600;">异常</span>'; ?></td>
+						<td><code style="word-break:break-all;"><?php echo esc_html($c[1]); ?></code></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+			<p class="description" style="max-width:820px;margin-top:8px;">
+				若「插件目录可写」为异常，一键升级必然失败（会显示失败原因，但无法写入）。此时请用服务器面板改权限，或用下方手动上传（同一目录仍需可写）。
+			</p>
 
 			<h2>手动上传升级</h2>
 			<p class="description" style="max-width:680px;margin-bottom:10px;">
@@ -301,7 +337,9 @@ class MCP_Update {
 		if (!current_user_can('manage_options')) wp_die('权限不足');
 		check_admin_referer('mcp_update_upgrade');
 		$r = self::upgrade_plugin();
-		wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => $r['ok'] ? 'upgraded' : 'upgrade_fail'), admin_url('admin.php')));
+		$args = array('page' => 'mcp-update', 'mcp_msg' => $r['ok'] ? 'upgraded' : 'upgrade_fail');
+		if (empty($r['ok']) && !empty($r['msg'])) $args['mcp_detail'] = rawurlencode((string)$r['msg']);
+		wp_safe_redirect(add_query_arg($args, admin_url('admin.php')));
 		exit;
 	}
 
@@ -328,7 +366,7 @@ class MCP_Update {
 			file_put_contents($tmp, $body);
 			break;
 		}
-		if (!$tmp || !file_exists($tmp)) return array('ok' => false, 'msg' => '所有镜像均下载失败（服务器可能无法访问 GitHub，请改用自定义源）');
+		if (!$tmp || !file_exists($tmp)) return array('ok' => false, 'msg' => '所有镜像下载失败（服务器无法访问 GitHub）。请用下方「手动上传升级」直接上传 zip。');
 
 		WP_Filesystem();
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
@@ -391,9 +429,15 @@ class MCP_Update {
 		}
 		@unlink($tmp);
 		$ok = !is_wp_error($result) && $result !== false;
+		$detail = '';
+		if (!$ok) {
+			$detail = is_wp_error($result) ? $result->get_error_message() : '升级器未返回成功（压缩包结构可能不是插件根目录）';
+		}
 		delete_transient(self::CACHE_KEY);
 		if ($ok && function_exists('mcp_sync_frontend')) mcp_sync_frontend();
-		wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => $ok ? 'upload_ok' : 'upload_fail'), admin_url('admin.php')));
+		$args = array('page' => 'mcp-update', 'mcp_msg' => $ok ? 'upload_ok' : 'upload_fail');
+		if ($detail) $args['mcp_detail'] = rawurlencode($detail);
+		wp_safe_redirect(add_query_arg($args, admin_url('admin.php')));
 		exit;
 	}
 
