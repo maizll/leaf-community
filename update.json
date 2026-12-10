@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "2.9.1",
+    "version": "2.9.2",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "在线更新加入「手动上传插件 zip」破死锁；新增 APK 站点代理下载（不依赖 GitHub 可达）"
+    "changelog": "修复：前端发布校验引用了跨函数变量 $dst/$n，导致每个后台页面输出 PHP Warning 且发布恒判失败"
   },
   "apk": {
     "versionCode": 26,

@@ -26,15 +26,28 @@ function mcp_sync_frontend() {
 	$dst = ABSPATH . 'app';
 	if (!is_dir($src)) return array('ok' => false, 'files' => 0, 'msg' => '插件内前端源目录缺失');
 	if (!is_dir($dst) && !wp_is_writable(ABSPATH)) return array('ok' => false, 'files' => 0, 'msg' => '站点根目录不可写，请在宝塔手动上传 app 文件夹（app-upload.zip）');
+
 	$n = 0;
 	mcp_rcopy($src, $dst, $n);
 	update_option('mcp_frontend_ver', MCP_VER);
-	// 同步发布版本清单：让站点本地副本始终与插件版本一致（远程更新源不可达时的兜底）
+
+	// 同步版本清单：让站点本地副本与插件版本一致（远程更新源不可达时的兜底）
 	if (is_readable($src . '/update.json') && is_writable($dst)) {
 		@copy($src . '/update.json', $dst . '/update.json');
 	}
-	// 校验压缩产物：index.html 优先加载 mcm.min.js。
-	// 若压缩版「不含当前构建号」→ 视为过期（旧版 min 未随本次发布更新），自动改指向源文件，确保界面立刻生效。
+
+	// 落地校验：关键文件必须存在且非空（在 $dst 作用域内执行，避免路径退化为根路径）
+	$okFiles = array('index.html', 'js/mcm.min.js', 'css/mcm.min.css');
+	$miss = array();
+	foreach ($okFiles as $f) {
+		$fp = $dst . '/' . $f;
+		if (!is_readable($fp) || (int)@filesize($fp) < 100) $miss[] = $f;
+	}
+	if ($miss) {
+		return array('ok' => false, 'files' => $n, 'msg' => '发布不完整，缺失或为空：' . implode(', ', $miss));
+	}
+
+	// 压缩版过期检测：min 内不含构建号标记 → 认为未随本次发布更新，自动改指向源文件
 	$notice = '';
 	$indexFile = $dst . '/index.html';
 	$minJs = $dst . '/js/mcm.min.js';
@@ -42,38 +55,32 @@ function mcp_sync_frontend() {
 		$html = (string)file_get_contents($indexFile);
 		if (strpos($html, 'js/mcm.min.js') !== false) {
 			$minBody = (string)file_get_contents($minJs);
-			// 压缩版必须包含与 index.html 一致的版本戳
-			if (strpos($minBody, 'MCM_BUILD') === false && strpos($minBody, 'mcmBuild') === false) {
-				$notice = '（压缩版较旧，已自动切换为源文件，界面立即生效）';
+			if (strpos($minBody, 'MCM_BUILD') === false) {
 				$html = str_replace('js/mcm.min.js', 'js/mcm.js', $html);
-				file_put_contents($indexFile, $html);
+				@file_put_contents($indexFile, $html);
+				$notice = '（压缩版较旧，已自动切换为源文件，界面立即生效）';
 			}
 		}
 	}
-	if ($notice && isset($msg)) { $msg .= $notice; }
 	return array('ok' => true, 'files' => $n, 'msg' => '已发布 ' . $n . ' 个文件到 /app/' . $notice);
 }
 
-/* 版本变化时（后台请求）自动发布一次；失败 5 分钟内不重试，走后台提示 */
+/* 版本变化时（后台请求）自动发布一次；仅在真正成功时记录，失败下次重试 */
 function mcp_maybe_sync_frontend() {
 	if (!current_user_can('manage_options') || wp_doing_ajax()) return;
-	// 只有在「上次确实发布成功」时才跳过；失败过的必须重试（否则站点永久停在旧前端）
+	// 上次已成功同步到当前版本 → 跳过
 	if (get_option('mcp_sync_ver') === MCP_VER && get_option('mcp_sync_ok') === MCP_VER) return;
+
 	$r = mcp_sync_frontend();
 	update_option('mcp_sync_ver', MCP_VER);
-	// 落地校验：关键文件必须存在且非空，否则视为失败（不写成功标记，下次请求会重试）
-	$okFiles = array('index.html', 'js/mcm.min.js', 'css/mcm.min.css');
-	$miss = array();
-	foreach ($okFiles as $f) {
-		$fp = $dst . '/' . $f;
-		if (!is_readable($fp) || filesize($fp) < 100) $miss[] = $f;
-	}
-	if ($miss) {
+	if (!empty($r['ok'])) {
+		update_option('mcp_sync_ok', MCP_VER);
+		delete_transient('mcp_sync_notice');
+	} else {
 		delete_option('mcp_sync_ok');
-		return array('ok' => false, 'files' => $n, 'msg' => '发布不完整，缺失或为空：' . implode(', ', $miss) . '（下次访问会自动重试）');
+		set_transient('mcp_sync_notice', isset($r['msg']) ? $r['msg'] : '未知错误', 300);
 	}
-	update_option('mcp_sync_ok', MCP_VER);
-	if (empty($r['ok'])) set_transient('mcp_sync_notice', $r['msg'], 300);
+	return $r;
 }
 
 /* 同步失败后台提示 */
