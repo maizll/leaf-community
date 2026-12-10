@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "2.9.3",
+    "version": "2.9.4",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "首页顶栏改为网站真实分类、我的页 Tab 去掉假的「私密」并对接收藏/赞真实数据；get_list 支持 mine=fav|liked"
+    "changelog": "修复「有新版本却显示已是最新」：合并更新源改为取新不取旧（远程镜像缓存旧版时不再覆盖本地新版本）"
   },
   "apk": {
     "versionCode": 27,

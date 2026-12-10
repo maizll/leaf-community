@@ -107,17 +107,40 @@ class MCP_Update {
 		return null;
 	}
 
-	/** 合并：远程优先，缺失字段用本地补 */
+	/**
+	 * 合并：取新不取旧。
+	 * 远程镜像（尤其 jsDelivr）可能缓存旧版本；若远程版本低于本地副本，
+	 * 必须沿用本地，否则会出现「明明有新版本却显示已是最新」。
+	 */
 	public static function merged_info($force = false) {
 		$remote = self::remote_info($force);
 		$local  = self::local_info();
-		if ($remote && $local) {
-			foreach (array('plugin', 'apk') as $k) {
-				if (!isset($remote[$k]) && isset($local[$k])) $remote[$k] = $local[$k];
-			}
-			return $remote;
+		if (!$remote) return $local;
+		if (!$local)  return $remote;
+
+		$out = $remote;
+
+		// 插件：version_compare 取较大者
+		$rv = isset($remote['plugin']['version']) ? (string)$remote['plugin']['version'] : '';
+		$lv = isset($local['plugin']['version'])  ? (string)$local['plugin']['version']  : '';
+		if ($lv !== '' && ($rv === '' || version_compare($lv, $rv, '>'))) {
+			$out['plugin'] = $local['plugin'];
+			$out['_source'] = '本地（远程版本较旧）';
 		}
-		return $remote ?: $local;
+
+		// APK：versionCode 取较大者
+		$rc = isset($remote['apk']['versionCode']) ? intval($remote['apk']['versionCode']) : 0;
+		$lc = isset($local['apk']['versionCode'])  ? intval($local['apk']['versionCode'])  : 0;
+		if ($lc > $rc) {
+			$out['apk'] = $local['apk'];
+			$out['_source'] = '本地（远程版本较旧）';
+		}
+
+		// 补齐缺失字段
+		foreach (array('plugin', 'apk') as $k) {
+			if (!isset($out[$k]) && isset($local[$k])) $out[$k] = $local[$k];
+		}
+		return $out;
 	}
 
 	/* ------------------------------------------------------------ 后台页 */
