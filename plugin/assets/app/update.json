@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.9.9",
+    "version": "3.0.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "点赞/收藏/关注改为子比原生对接（复用 like-posts / favorite-posts / follow-user meta 与 do_action 钩子，积分等级通知全部生效）"
+    "changelog": "架构调整：App 改用插件动态路由加载前端（不再依赖把文件复制到 /app/），前端发布降级为可选；更新页说明清楚"
   },
   "apk": {
-    "versionCode": 30,
-    "versionName": "1.9.7",
+    "versionCode": 31,
+    "versionName": "2.0.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "发布页支持文章/论坛帖/商品三种类型；编辑器工具条修复（保住选区、高亮生效）；更新弹窗版本对照更清晰"
+    "changelog": "前端加载改为插件动态路由（永远最新、无需发布）；在线更新显示真实下载进度百分比与大小；多类型发布；子比原生点赞/收藏/关注"
   }
 }

@@ -378,19 +378,52 @@
       m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
       var dl = qs('#mcmUpdateDl');
       if (dl) dl.addEventListener('click', function () {
-        /* 地址优先级：站点代理（本域名，最稳）→ 原始地址 */
         var urls = (apk.urls && apk.urls.length) ? apk.urls : [apk.url];
         var target = urls[0] || apk.url;
         if (!target) { toast('下载地址缺失'); return; }
         dl.disabled = true;
-        dl.textContent = '正在下载…';
-        toast('开始下载，请留意通知栏');
-        m.remove();
-        /* 有原生桥则走桥（可显示进度/失败原因），否则交给 WebView DownloadListener */
-        try {
-          if (window.MCM && typeof window.MCM.download === 'function') { window.MCM.download(target); return; }
-        } catch (e) { }
-        setTimeout(function () { window.location.href = target; }, 200);
+        dl.textContent = '准备下载…';
+        var hasBridge = !!(window.MCM && typeof window.MCM.download === 'function');
+        if (!hasBridge) {
+          toast('开始下载，请留意通知栏');
+          m.remove();
+          setTimeout(function () { window.location.href = target; }, 200);
+          return;
+        }
+        /* 有原生桥：就地显示真实进度，不再盲等 */
+        var box = m.querySelector('.mcm-update-meta');
+        if (box) {
+          var prog = document.createElement('div');
+          prog.className = 'mcm-dl-progress';
+          prog.innerHTML = '<div class="mcm-dl-bar"><i id="mcmDlBar" style="width:0%"></i></div>' +
+                           '<div class="mcm-dl-pct" id="mcmDlPct">0%</div>';
+          box.parentNode.insertBefore(prog, box.nextSibling);
+        }
+        window.MCM.download(target);
+        var tries = 0;
+        var timer = setInterval(function () {
+          tries++;
+          var raw = null;
+          try { raw = window.MCM.getDownloadProgress(); } catch (e) { }
+          var st = null;
+          try { st = raw ? JSON.parse(raw) : null; } catch (e) { }
+          if (st && st.pct >= 0) {
+            var bar = qs('#mcmDlBar'), pct = qs('#mcmDlPct');
+            if (bar) bar.style.width = st.pct + '%';
+            if (pct) pct.textContent = st.pct + '%' + (st.total > 0 ? '（' + Math.round(st.bytes / 1048576 * 10) / 10 + ' / ' + Math.round(st.total / 1048576 * 10) / 10 + ' MB）' : '');
+            dl.textContent = '下载中 ' + st.pct + '%';
+            if (st.status === 'done') {
+              clearInterval(timer);
+              dl.textContent = '下载完成，正在安装…';
+              if (pct) pct.textContent = '完成，请点击通知栏安装';
+            } else if (st.status === 'fail') {
+              clearInterval(timer);
+              dl.disabled = false; dl.textContent = '下载失败，重试';
+              if (pct) pct.textContent = '下载失败，请重试';
+            }
+          }
+          if (tries > 1200) clearInterval(timer); // 最长约 10 分钟
+        }, 500);
       });
     }).catch(function () { toast('网络异常'); });
   }

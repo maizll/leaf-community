@@ -367,6 +367,12 @@ class MCP_Update {
 				<code><?php echo esc_html(admin_url('admin-ajax.php?action=mobile_community_download_apk')); ?></code>
 			</p>
 
+			<h2>前端发布（可选）</h2>
+			<div class="notice notice-info inline" style="margin:8px 0 12px;padding:10px 14px;max-width:900px;">
+				<p style="margin:0 0 6px;"><b>App 已经不依赖这里了。</b>新版客户端直接读取插件目录里的前端（<code>?mcp_app=1</code>），永远是最新版本，不需要复制文件。</p>
+				<p style="margin:0;">仅在「用浏览器 / PC 访问 <code>/app/</code>」这一场景下才需要发布。之前的「界面不更新」问题正是由这里复制半更新引起，现已不再影响 App。</p>
+			</div>
+
 			<h2>更新源</h2>
 			<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
 				<input type="hidden" name="action" value="mcp_update_check">

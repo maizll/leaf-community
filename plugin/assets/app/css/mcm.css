@@ -870,3 +870,9 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 /* 编辑器工具条按下态（让用户看到格式确实生效） */
 .mcm-app .mcm-editor-bar button.on { background: var(--mcm-brand-soft, #ffd6de); color: var(--mcm-brand, #e11d48); }
 .mcm-app .mcm-editor-bar button { border-radius: 8px; transition: background var(--mcm-dur-fast, .12s); }
+
+/* 更新下载进度 */
+.mcm-app .mcm-dl-progress { margin: 10px 0 4px; }
+.mcm-app .mcm-dl-bar { height: 6px; border-radius: 999px; background: var(--mcm-bg-3, #f0f1f4); overflow: hidden; }
+.mcm-app .mcm-dl-bar > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--mcm-brand, #e11d48); transition: width .3s var(--mcm-ease, ease); }
+.mcm-app .mcm-dl-pct { font-size: 12px; color: var(--mcm-text-3, #6e747c); margin-top: 6px; text-align: center; font-variant-numeric: tabular-nums; }
