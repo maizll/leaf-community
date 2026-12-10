@@ -472,6 +472,18 @@ class MCP_Update {
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$skin   = new Automatic_Upgrader_Skin();
+		// 优先直接解包覆盖（确定性最高，不受升级器隐性条件影响）
+		$direct = self::unzip_over_plugin($tmp, $latest);
+		if (!empty($direct['ok'])) {
+			@unlink($tmp);
+			delete_transient(self::CACHE_KEY);
+			if (function_exists('mcp_sync_frontend')) { mcp_sync_frontend(); update_option('mcp_sync_ver', MCP_VER); }
+			return array('ok' => true, 'msg' => $direct['msg'] . '，请刷新页面');
+		}
+		// 直接覆盖失败 → 再试 WordPress 升级器
+		WP_Filesystem();
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$upgrader = new Plugin_Upgrader($skin);
 		// 已安装插件必须用 upgrade()（覆盖式升级）；install() 对新装语义，对已存在目录不保证覆盖
 		$result = $upgrader->upgrade($tmp);
@@ -480,6 +492,16 @@ class MCP_Update {
 		}
 		@unlink($tmp);
 		if (is_wp_error($result)) return array('ok' => false, 'msg' => $result->get_error_message());
+
+		// 落地校验：升级器说成功不代表文件真的换了，必须读磁盘上的插件头版本号
+		clearstatcache(true);
+		$onDisk = self::plugin_version_on_disk();
+		if ($onDisk === '' ) {
+			return array('ok' => false, 'msg' => '升级后读不到插件版本，可能目录结构不符（压缩包内需为 mobile-community-panel/）');
+		}
+		if (version_compare($onDisk, $latest, '<')) {
+			return array('ok' => false, 'msg' => '升级未生效：磁盘版本仍是 v' . $onDisk . '，目标 v' . $latest . '。请检查插件目录写权限，或改用「手动上传升级」');
+		}
 		// 升级后刷新缓存并发布前端
 		delete_transient(self::CACHE_KEY);
 		if (function_exists('mcp_sync_frontend')) { mcp_sync_frontend(); update_option('mcp_sync_ver', MCP_VER); }
@@ -495,6 +517,79 @@ class MCP_Update {
 			$out[] = 'https://gh-proxy.com/' . $url;
 		}
 		return $out;
+	}
+
+	/**
+	 * 直接解包覆盖（绕过 Plugin_Upgrader 的隐性条件，结果确定）
+	 * @return array ok/msg
+	 */
+	private static function unzip_over_plugin($zipPath, $expectVer = '') {
+		if (!class_exists('ZipArchive')) return array('ok' => false, 'msg' => '服务器缺少 ZipArchive 扩展');
+		$dest = WP_PLUGIN_DIR . '/mobile-community-panel';
+		if (!is_dir($dest)) return array('ok' => false, 'msg' => '插件目录不存在：' . $dest);
+		if (!is_writable($dest)) return array('ok' => false, 'msg' => '插件目录不可写，请先修正权限：' . $dest);
+
+		$zip = new ZipArchive();
+		if ($zip->open($zipPath) !== true) return array('ok' => false, 'msg' => '压缩包无法打开（可能下载不完整）');
+
+		// 校验包内结构：必须包含 mobile-community-panel/mobile-community-panel.php
+		$hasMain = false;
+		for ($i = 0; $i < $zip->numFiles; $i++) {
+			$n = $zip->getNameIndex($i);
+			if ($n === 'mobile-community-panel/mobile-community-panel.php') { $hasMain = true; break; }
+		}
+		if (!$hasMain) { $zip->close(); return array('ok' => false, 'msg' => '压缩包结构不符：需包含 mobile-community-panel/mobile-community-panel.php'); }
+
+		// 解到临时目录，再整目录覆盖（避免半覆盖）
+		$tmpDir = trailingslashit(get_temp_dir()) . 'mcp-up-' . wp_generate_password(8, false);
+		if (!@mkdir($tmpDir, 0755, true)) { $zip->close(); return array('ok' => false, 'msg' => '无法创建临时目录'); }
+		$zip->extractTo($tmpDir);
+		$zip->close();
+		$src = $tmpDir . '/mobile-community-panel';
+		if (!is_dir($src)) { self::rmdir($tmpDir); return array('ok' => false, 'msg' => '解包后未找到插件目录'); }
+
+		$n = 0;
+		self::copy_tree($src, $dest, $n);
+		self::rmdir($tmpDir);
+		clearstatcache(true);
+
+		$onDisk = self::plugin_version_on_disk();
+		if ($onDisk === '') return array('ok' => false, 'msg' => '覆盖完成但读不到版本号，请检查目录内容');
+		if ($expectVer !== '' && version_compare($onDisk, $expectVer, '<')) {
+			return array('ok' => false, 'msg' => '覆盖后磁盘版本仍为 v' . $onDisk . '（期望 v' . $expectVer . '），共覆盖 ' . $n . ' 个文件');
+		}
+		return array('ok' => true, 'msg' => '已覆盖 ' . $n . ' 个文件，磁盘版本 v' . $onDisk);
+	}
+
+	private static function copy_tree($src, $dst, &$n) {
+		@mkdir($dst, 0755, true);
+		foreach ((array)scandir($src) as $f) {
+			if ($f === '.' || $f === '..') continue;
+			$s = $src . '/' . $f; $d = $dst . '/' . $f;
+			if (is_dir($s)) self::copy_tree($s, $d, $n);
+			elseif (@copy($s, $d)) $n++;
+		}
+	}
+
+	private static function rmdir($dir) {
+		if (!is_dir($dir)) return;
+		foreach ((array)scandir($dir) as $f) {
+			if ($f === '.' || $f === '..') continue;
+			$p = $dir . '/' . $f;
+			if (is_dir($p)) self::rmdir($p); else @unlink($p);
+		}
+		@rmdir($dir);
+	}
+
+	/** 读取磁盘上插件文件的头部版本号（判断升级是否真的落地） */
+	public static function plugin_version_on_disk() {
+		$file = WP_PLUGIN_DIR . '/mobile-community-panel/mobile-community-panel.php';
+		if (!is_readable($file)) return '';
+		$head = (string)file_get_contents($file, false, null, 0, 8192);
+		if (preg_match('/^[\s\/*#]*Version:\s*([0-9.]+)/mi', $head, $m)) return trim($m[1]);
+		// 兜底读常量定义
+		if (preg_match("#define\('MCP_VER',\s*'([0-9.]+)'\)#", $head, $m2)) return trim($m2[1]);
+		return '';
 	}
 
 	/* ------------------------------------------------------------ 手动上传插件 zip */
@@ -522,6 +617,21 @@ class MCP_Update {
 		WP_Filesystem();
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		$expect = '';
+		if (preg_match('#-v?([0-9]+\.[0-9]+\.[0-9]+)\.zip$#i', (string)$f['name'], $mm)) $expect = $mm[1];
+		$direct = self::unzip_over_plugin($tmp, $expect);
+		if (!empty($direct['ok'])) {
+			@unlink($tmp);
+			delete_transient(self::CACHE_KEY);
+			if (function_exists('mcp_sync_frontend')) mcp_sync_frontend();
+			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_ok',
+				'mcp_detail' => rawurlencode($direct['msg'] . '，请刷新页面')), admin_url('admin.php')));
+			exit;
+		}
+		$directMsg = isset($direct['msg']) ? $direct['msg'] : '';
+		WP_Filesystem();
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		$upgrader = new Plugin_Upgrader(new Automatic_Upgrader_Skin());
 		$result = $upgrader->upgrade($tmp);
 		if (is_wp_error($result) || $result === false) {
@@ -532,6 +642,14 @@ class MCP_Update {
 		$detail = '';
 		if (!$ok) {
 			$detail = is_wp_error($result) ? $result->get_error_message() : '升级器未返回成功（压缩包结构可能不是插件根目录）';
+		} else {
+			clearstatcache(true);
+			$onDisk = self::plugin_version_on_disk();
+			$expect = '';
+			if (preg_match('#-v?([0-9]+\.[0-9]+\.[0-9]+)\.zip$#i', (string)$f['name'], $mm)) $expect = $mm[1];
+			if ($onDisk === '') { $ok = false; $detail = '上传成功但读不到插件版本，压缩包内需为 mobile-community-panel/ 目录'; }
+			elseif ($expect && version_compare($onDisk, $expect, '<')) { $ok = false; $detail = '未生效：磁盘版本仍是 v' . $onDisk . '，期望 v' . $expect; }
+			else { $detail = ''; }
 		}
 		delete_transient(self::CACHE_KEY);
 		if ($ok && function_exists('mcp_sync_frontend')) mcp_sync_frontend();

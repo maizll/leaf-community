@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.0.0",
+    "version": "3.0.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "架构调整：App 改用插件动态路由加载前端（不再依赖把文件复制到 /app/），前端发布降级为可选；更新页说明清楚"
+    "changelog": "修复\"虚假在线更新\"：升级改为直接解包覆盖并校验磁盘真实版本，不再出现\"提示成功但版本未变\"；后台设置统一到子比内置 CSF"
   },
   "apk": {
     "versionCode": 31,

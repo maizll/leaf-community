@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.0.0
+ * Version: 3.0.1
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
@@ -21,7 +21,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.0.0');
+define('MCP_VER', '3.0.1');
 define('MCP_DIR', plugin_dir_path(__FILE__));
 define('MCP_URL', plugin_dir_url(__FILE__));
 
@@ -50,9 +50,13 @@ function mcp_bootstrap() {
 	require_once MCP_DIR . 'includes/class-mcp-admin.php';
 	require_once MCP_DIR . 'includes/class-mcp-ajax.php';
 	require_once MCP_DIR . 'includes/class-mcp-frontend.php';
-	MCP_Admin::init();
+	require_once MCP_DIR . 'includes/class-mcp-options.php';   // CSF 后台设置（唯一入口）
 	MCP_Ajax::init();
 	MCP_Frontend::init();
+	MCP_Options::init();
+	MCP_Options::migrate();          // 旧散装 option 一次性归并
+	// 旧的手写设置页只在 CSF 不可用时兜底（保持功能不丢）
+	if (!class_exists('CSF')) { MCP_Admin::init(); }
 }
 
 /* 前端发布触发：版本变化自动发布 /app/（后台请求时自动执行） */

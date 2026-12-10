@@ -1,0 +1,321 @@
+<?php
+/**
+ * 移动端社区面板 · 后台设置（基于子比内置 CSF / Codestar Framework v2.2.0）
+ *
+ * 设计要点（对齐子比规范）：
+ *  1. 必须挂在 after_setup_theme（插件先于主题加载，顶层调用会 class CSF not found）
+ *  2. $options_key 全局唯一：mcp_options（与 mcp_get_opt() 读取的键一致，存量数据零迁移）
+ *  3. 只在「本插件设置页」或「本插件自己的 CSF ajax 保存」时构建 section，避免每个后台请求都构建上千行数组
+ *  4. 子比把这个版本的 wp_kses 自动清洗注释掉了，所以每个字段都显式提供 sanitize
+ */
+if (!defined('ABSPATH')) exit;
+
+class MCP_Options {
+
+	const KEY = 'mcp_options';
+
+	public static function init() {
+		add_action('after_setup_theme', array(__CLASS__, 'register'), 1);
+	}
+
+	/** 是否处于需要构建字段的上下文（照抄子比 admin-options.php 的 $no_create 守卫） */
+	private static function need_fields() {
+		if (wp_doing_ajax()) {
+			return !empty($_POST['action']) && strpos((string)$_POST['action'], 'csf_' . self::KEY) !== false;
+		}
+		return !empty($_GET['page']) && $_GET['page'] === self::KEY;
+	}
+
+	public static function register() {
+		if (!mcp_is_zibll_theme()) return;
+		if (!class_exists('CSF')) return;
+		if (!is_admin() && !wp_doing_ajax()) return;
+
+		CSF::createOptions(self::KEY, array(
+			'menu_title'         => '移动端社区',
+			'menu_slug'          => self::KEY,
+			'menu_icon'          => 'dashicons-smartphone',
+			'menu_position'      => 59,
+			'menu_type'          => 'menu',
+			'menu_capability'    => 'manage_options',
+			'framework_title'    => '移动端社区面板 <small>v' . MCP_VER . '</small>',
+			'framework_class'    => 'mcp-csf',
+			'show_in_customizer' => false,
+			'ajax_save'          => true,
+			'save_defaults'      => true,
+			'footer_text'        => '落叶社区 · 移动端社区面板',
+			'theme'              => 'light',
+		));
+
+		// 父级 tab 必须先建（只放 id/title/icon，不能放 fields，否则子 section 会覆盖它）
+		CSF::createSection(self::KEY, array('id' => 'mcp_basic',    'title' => '基础',   'icon' => 'fas fa-fw fa-sliders-h'));
+		CSF::createSection(self::KEY, array('id' => 'mcp_front',    'title' => '前端',   'icon' => 'fas fa-fw fa-mobile-alt'));
+		CSF::createSection(self::KEY, array('id' => 'mcp_publish',  'title' => '发布',   'icon' => 'fas fa-fw fa-pen-nib'));
+		CSF::createSection(self::KEY, array('id' => 'mcp_control',  'title' => '控制',   'icon' => 'fas fa-fw fa-shield-alt'));
+		CSF::createSection(self::KEY, array('id' => 'mcp_tools',    'title' => '维护',   'icon' => 'fas fa-fw fa-tools'));
+
+		if (!self::need_fields()) return;
+
+		self::section_basic();
+		self::section_front();
+		self::section_publish();
+		self::section_control();
+		self::section_tools();
+	}
+
+	/* ---------------------------------------------------------- 基础 */
+	private static function section_basic() {
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_basic',
+			'title'  => '开关与外观',
+			'fields' => array(
+				array(
+					'id' => 'enabled', 'type' => 'switcher', 'title' => '启用移动端面板',
+					'desc' => '关闭后 App 与 ?mcp_app=1 入口均停用', 'default' => 1,
+					'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'accent', 'type' => 'color', 'title' => '强调色',
+					'desc' => '留空则跟随子比主题主色（推荐）', 'default' => '',
+					'sanitize' => function ($v) { return $v === '' ? '' : sanitize_hex_color($v); },
+				),
+				array(
+					'id' => 'radius', 'type' => 'number', 'title' => '卡片圆角(px)',
+					'desc' => '0 = 跟随子比 --main-radius', 'default' => 0, 'min' => 0, 'max' => 30,
+					'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'gap', 'type' => 'number', 'title' => '卡片间距(px)',
+					'default' => 10, 'min' => 4, 'max' => 30,
+					'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'theme_mode', 'type' => 'select', 'title' => '深色模式',
+					'default' => 'auto',
+					'options' => array('auto' => '跟随系统', 'light' => '强制亮色', 'dark' => '强制深色'),
+					'sanitize' => function ($v) { return in_array($v, array('auto', 'light', 'dark'), true) ? $v : 'auto'; },
+				),
+				array(
+					'id' => 'font_scale', 'type' => 'number', 'title' => '字号缩放(%)',
+					'desc' => '100 = 标准；影响全站文字大小', 'default' => 100, 'min' => 85, 'max' => 125,
+					'sanitize' => 'absint',
+				),
+			),
+		));
+	}
+
+	/* ---------------------------------------------------------- 前端 */
+	private static function section_front() {
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_front',
+			'title'  => '列表与交互',
+			'fields' => array(
+				array(
+					'id' => 'per_page', 'type' => 'number', 'title' => '每页条数',
+					'default' => 10, 'min' => 5, 'max' => 30,
+					'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'lazy', 'type' => 'switcher', 'title' => '图片懒加载', 'default' => 1,
+					'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'pull_refresh', 'type' => 'switcher', 'title' => '下拉刷新', 'default' => 1,
+					'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'home_tabs', 'type' => 'switcher', 'title' => '首页显示顶部分类',
+					'desc' => '关闭后首页只显示「推荐」一个 Tab', 'default' => 1,
+					'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'empty_text_home', 'type' => 'text', 'title' => '首页空态文案',
+					'default' => '还没有内容', 'sanitize' => 'sanitize_text_field',
+				),
+				array(
+					'id' => 'empty_text_msg', 'type' => 'text', 'title' => '消息空态文案',
+					'default' => '暂无私聊消息', 'sanitize' => 'sanitize_text_field',
+				),
+			),
+		));
+
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_front',
+			'title'  => '公告',
+			'fields' => array(
+				array(
+					'id' => 'notice_on', 'type' => 'switcher', 'title' => '显示公告横幅',
+					'desc' => '显示在圈子页顶部', 'default' => 0, 'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'notice_content', 'type' => 'text', 'title' => '公告文字',
+					'default' => '', 'sanitize' => 'sanitize_text_field',
+				),
+				array(
+					'id' => 'notice_url', 'type' => 'text', 'title' => '公告跳转链接',
+					'desc' => '可留空', 'default' => '', 'sanitize' => 'esc_url_raw',
+				),
+			),
+		));
+
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_front',
+			'title'  => '接口地址',
+			'fields' => array(
+				array(
+					'id' => 'api_mode', 'type' => 'select', 'title' => '地址模式',
+					'default' => 'local',
+					'options' => array(
+						'local'  => '本站 admin-ajax（推荐）',
+						'proxy'  => 'Nginx 代理路径',
+						'custom' => '自定义完整地址',
+					),
+					'sanitize' => function ($v) { return in_array($v, array('local', 'proxy', 'custom'), true) ? $v : 'local'; },
+				),
+				array(
+					'id' => 'api_base', 'type' => 'text', 'title' => '自定义接口地址',
+					'desc' => '仅「自定义完整地址」模式生效', 'default' => '',
+					'dependency' => array('api_mode', '==', 'custom'),
+					'sanitize' => 'esc_url_raw',
+				),
+			),
+		));
+	}
+
+	/* ---------------------------------------------------------- 发布 */
+	private static function section_publish() {
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_publish',
+			'title'  => '发布能力',
+			'fields' => array(
+				array(
+					'id' => 'feat_publish', 'type' => 'switcher', 'title' => '允许 App 内发布',
+					'default' => 1, 'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'publish_types', 'type' => 'checkbox', 'title' => '开放哪些类型',
+					'desc' => '仅当站点启用了对应模块时才生效（论坛需子比论坛、商品需子比商城）',
+					'default' => array('post' => 1),
+					'options' => array('post' => '文章', 'forum' => '论坛帖', 'shop' => '商品'),
+					'sanitize' => function ($v) {
+						$allow = array('post', 'forum', 'shop');
+						$out = array();
+						foreach ((array)$v as $k => $on) if ($on && in_array($k, $allow, true)) $out[$k] = 1;
+						return $out ? $out : array('post' => 1);
+					},
+				),
+				array(
+					'id' => 'rate_post', 'type' => 'number', 'title' => '发帖频率上限（次/小时）',
+					'default' => 3, 'min' => 1, 'max' => 60, 'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'min_lv_publish', 'type' => 'number', 'title' => '发帖最低等级',
+					'desc' => '0 = 不限制', 'default' => 0, 'min' => 0, 'max' => 6, 'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'audit_post', 'type' => 'select', 'title' => '新帖状态',
+					'default' => 'auto',
+					'options' => array('auto' => '按用户权限自动判定', 'pending' => '一律待审核'),
+					'sanitize' => function ($v) { return in_array($v, array('auto', 'pending'), true) ? $v : 'auto'; },
+				),
+				array(
+					'id' => 'upload_max_mb', 'type' => 'number', 'title' => '单图大小上限(MB)',
+					'default' => 5, 'min' => 1, 'max' => 50, 'sanitize' => 'absint',
+				),
+			),
+		));
+	}
+
+	/* ---------------------------------------------------------- 控制 */
+	private static function section_control() {
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_control',
+			'title'  => '功能开关',
+			'fields' => array(
+				array('id' => 'feat_comment', 'type' => 'switcher', 'title' => '允许评论', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'feat_like',    'type' => 'switcher', 'title' => '允许点赞', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'feat_fav',     'type' => 'switcher', 'title' => '允许收藏', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'feat_follow',  'type' => 'switcher', 'title' => '允许关注', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'feat_dm',      'type' => 'switcher', 'title' => '允许私信', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'feat_search',  'type' => 'switcher', 'title' => '允许搜索', 'default' => 1, 'sanitize' => 'absint'),
+			),
+		));
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_control',
+			'title'  => '频率与审核',
+			'fields' => array(
+				array('id' => 'rate_comment', 'type' => 'number', 'title' => '评论频率（次/分钟）', 'default' => 20, 'min' => 1, 'max' => 120, 'sanitize' => 'absint'),
+				array('id' => 'rate_dm',      'type' => 'number', 'title' => '私信频率（次/分钟）', 'default' => 30, 'min' => 1, 'max' => 120, 'sanitize' => 'absint'),
+				array('id' => 'audit_comment', 'type' => 'switcher', 'title' => '评论需审核', 'default' => 0, 'sanitize' => 'absint'),
+				array('id' => 'min_lv_comment', 'type' => 'number', 'title' => '评论最低等级', 'default' => 0, 'min' => 0, 'max' => 6, 'sanitize' => 'absint'),
+				array(
+					'id' => 'word_filter', 'type' => 'textarea', 'title' => '敏感词（每行一个）',
+					'default' => '',
+					'sanitize' => function ($v) {
+						$lines = preg_split('/\\r\\n|\\r|\\n/', (string)$v);
+						$out = array();
+						foreach ($lines as $l) { $l = sanitize_text_field($l); if ($l !== '') $out[] = $l; }
+						return implode("\n", array_slice($out, 0, 500));
+					},
+				),
+				array(
+					'id' => 'word_filter_action', 'type' => 'select', 'title' => '命中敏感词时',
+					'default' => 'pending',
+					'options' => array('pending' => '转为待审核', 'reject' => '直接拒绝'),
+					'sanitize' => function ($v) { return in_array($v, array('pending', 'reject'), true) ? $v : 'pending'; },
+				),
+			),
+		));
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_control',
+			'title'  => '维护模式',
+			'fields' => array(
+				array('id' => 'maintain_on', 'type' => 'switcher', 'title' => '开启维护模式', 'default' => 0, 'sanitize' => 'absint'),
+				array('id' => 'maintain_text', 'type' => 'textarea', 'title' => '维护提示文案', 'default' => '系统维护中，请稍后再来', 'sanitize' => 'sanitize_textarea_field'),
+				array('id' => 'cache_on', 'type' => 'switcher', 'title' => '列表缓存', 'desc' => '仅对未登录访客生效', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'cache_ttl', 'type' => 'number', 'title' => '缓存时长(秒)', 'default' => 300, 'min' => 0, 'max' => 3600, 'sanitize' => 'absint'),
+				array('id' => 'debug', 'type' => 'switcher', 'title' => '调试模式', 'desc' => '正式环境请关闭', 'default' => 0, 'sanitize' => 'absint'),
+			),
+		));
+	}
+
+	/* ---------------------------------------------------------- 维护 */
+	private static function section_tools() {
+		$cacheSize = '—';
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_tools',
+			'title'  => '缓存与诊断',
+			'fields' => array(
+				array(
+					'type' => 'content',
+					'content' => '<div class="mcp-tools-box">'
+						. '<p><b>当前版本</b>：v' . esc_html(MCP_VER) . '</p>'
+						. '<p><b>接口均值</b>：见下方诊断</p>'
+						. '<p><button type="button" class="button" id="mcp-clear-cache">清空列表缓存</button>'
+						. '<a class="button" style="margin-left:8px" href="' . esc_url(admin_url('admin.php?page=mcp-update')) . '">在线更新</a></p>'
+						. '</div>',
+				),
+			),
+		));
+	}
+
+	/** 迁移：把旧散装 option 归入 mcp_options（升级后自动执行一次） */
+	public static function migrate() {
+		$done = get_option('mcp_migrated_v3');
+		if ($done) return;
+		$o = get_option(self::KEY, array());
+		$o = is_array($o) ? $o : array();
+		$legacy = array(
+			'mcp_update_url'    => 'update_url',
+			'mcp_frontend_ver'  => 'frontend_ver',
+		);
+		foreach ($legacy as $old => $new) {
+			if (!isset($o[$new])) {
+				$v = get_option($old);
+				if ($v !== false && $v !== '') $o[$new] = $v;
+			}
+		}
+		update_option(self::KEY, $o);
+		update_option('mcp_migrated_v3', 1);
+	}
+}
