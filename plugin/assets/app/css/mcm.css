@@ -758,3 +758,88 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 
 /* 非 Tab 页隐藏底栏时不占位（兜底，防止 display 未生效） */
 .mcm-app .mcm-tabbar[style*="visibility: hidden"] { display: none !important; }
+
+/* ===== v1.9.5 登录弹窗重做 ===== */
+/* 遮罩：可滚动，键盘弹出时不裁切 */
+.mcm-login-mask {
+  align-items: flex-start !important;
+  justify-content: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: calc(24px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+}
+.mcm-app .mcm-login-modal,
+.mcm-login-modal {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  margin: auto 0;
+  background: #fff;
+  border-radius: var(--mcm-r-xl, 20px);
+  padding: 28px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: var(--mcm-sh-3, 0 6px 20px rgba(16,24,40,.12));
+  box-sizing: border-box;
+}
+.mcm-login-close {
+  position: absolute; top: 10px; right: 10px;
+  width: 30px; height: 30px; border: 0; background: none;
+  color: var(--mcm-text-4, #8d939b); display: flex; align-items: center; justify-content: center;
+  cursor: pointer; border-radius: 50%;
+}
+.mcm-login-close:active { background: #f2f3f5; }
+.mcm-login-brand {
+  width: 52px; height: 52px; margin: 0 auto 2px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--mcm-brand, #e11d48), #ff8a3d);
+  color: #fff; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 14px rgba(225,29,72,.28);
+}
+.mcm-login-title { font-size: 19px; font-weight: 700; text-align: center; margin: 0; color: var(--mcm-text, #16181c); }
+.mcm-login-sub { font-size: 12.5px; color: var(--mcm-text-3, #6e747c); text-align: center; margin: -6px 0 2px; }
+/* 字段：标签在上，输入框满宽，杜绝错位 */
+.mcm-field { display: flex; flex-direction: column; gap: 6px; width: 100%; box-sizing: border-box; }
+.mcm-field-label { font-size: 12.5px; color: var(--mcm-text-3, #6e747c); }
+.mcm-app .mcm-login-input,
+.mcm-login-input {
+  width: 100%; box-sizing: border-box; height: 44px; line-height: 44px;
+  border: 1px solid var(--mcm-line-2, #e2e5ea); border-radius: var(--mcm-r-md, 12px);
+  padding: 0 14px; font-size: 15px; outline: none; background: var(--mcm-bg-3, #f7f8fa);
+  color: var(--mcm-text, #16181c); font-family: inherit;
+}
+.mcm-login-input::placeholder { color: var(--mcm-text-4, #8d939b); }
+.mcm-login-input:focus { border-color: var(--mcm-brand, #e11d48); background: #fff; box-shadow: 0 0 0 3px rgba(225,29,72,.10); }
+/* 密码框：右侧留出眼睛按钮位置，不遮挡文字 */
+.mcm-pwd-wrap { position: relative; }
+.mcm-pwd-wrap .mcm-login-input { padding-right: 46px; }
+.mcm-pwd-eye {
+  position: absolute; right: 6px; bottom: 5px;
+  width: 34px; height: 34px; border: 0; background: none;
+  color: var(--mcm-text-4, #8d939b); display: flex; align-items: center; justify-content: center;
+  cursor: pointer; border-radius: 8px; padding: 0;
+}
+.mcm-pwd-eye:active { background: #eceef1; }
+.mcm-login-row { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.mcm-check { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--mcm-text-2, #4a4f58); cursor: pointer; }
+.mcm-check input { width: 16px; height: 16px; accent-color: var(--mcm-brand, #e11d48); }
+.mcm-text-btn { border: 0; background: none; color: var(--mcm-text-3, #6e747c); font-size: 13px; cursor: pointer; padding: 4px; }
+/* 错误提示：有内容才占位，无内容不占空间（原来常驻 16px 造成错位） */
+.mcm-app .mcm-login-err,
+.mcm-login-err {
+  font-size: 13px; color: var(--mcm-danger, #d01b42); text-align: center; line-height: 1.4;
+  background: #fdecef; border-radius: 8px; padding: 8px 10px; margin: -4px 0 0;
+}
+.mcm-login-err[hidden] { display: none !important; }
+.mcm-app .mcm-login-submit,
+.mcm-login-submit {
+  width: 100%; height: 46px; border: 0; border-radius: 999px;
+  background: var(--mcm-brand, #e11d48); color: #fff;
+  font-size: 16px; font-weight: 600; cursor: pointer; font-family: inherit;
+  letter-spacing: 1px;
+}
+.mcm-login-submit:active { opacity: .9; }
+.mcm-login-submit:disabled { opacity: .6; }
+.mcm-app .mcm-login-cancel,
+.mcm-login-cancel { border: 0; background: none; color: var(--mcm-text-3, #6e747c); font-size: 13.5px; padding: 4px 0 0; cursor: pointer; }

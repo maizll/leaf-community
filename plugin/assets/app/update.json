@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.9.4",
+    "version": "2.9.5",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复「有新版本却显示已是最新」：合并更新源改为取新不取旧（远程镜像缓存旧版时不再覆盖本地新版本）"
+    "changelog": "登录加固：secure_cookie 自适应（反代/混合协议不再丢 Cookie）、记住我按前端传值、错误信息中文化"
   },
   "apk": {
-    "versionCode": 27,
-    "versionName": "1.9.3",
+    "versionCode": 28,
+    "versionName": "1.9.5",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复非 Tab 页底栏下方空白（tabbar 不再占位）、首页分类改用真实数据、我的页收藏/赞真实联动"
+    "changelog": "登录弹窗重做（品牌头/字段标签/记住我/忘记密码/访客入口）、修复错位与键盘遮挡、登录后局部刷新不再整页重载"
   }
 }

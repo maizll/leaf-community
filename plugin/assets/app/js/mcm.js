@@ -391,53 +391,95 @@
   }
 
   /* ================= App 内登录弹窗（不离开 App，wp_signon 静默种 Cookie） ================= */
-  function openLoginModal() {
+  function openLoginModal(opts) {
+    opts = opts || {};
     if (qs('#mcmLoginModal')) return;
     var m = document.createElement('div');
-    m.className = 'mcm-modal-mask';
+    m.className = 'mcm-modal-mask mcm-login-mask';
     m.id = 'mcmLoginModal';
     m.innerHTML =
-      '<div class="mcm-login-modal">' +
-        '<div class="mcm-login-title">登录落叶社区</div>' +
-        '<input class="mcm-login-input" id="mcmLoginUser" placeholder="用户名 / 邮箱">' +
-        '<div class="mcm-pwd-wrap"><input class="mcm-login-input" id="mcmLoginPass" type="password" placeholder="密码">' +
-        '<button type="button" class="mcm-pwd-eye" id="mcmPwdEye" aria-label="显示密码"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" fill="none" stroke="#9a9aa0" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="#9a9aa0"/></svg></button></div>' +
-        '<div class="mcm-login-err" id="mcmLoginErr"></div>' +
+      '<div class="mcm-login-modal" role="dialog" aria-modal="true" aria-labelledby="mcmLoginTitle">' +
+        '<button type="button" class="mcm-login-close" id="mcmLoginClose" aria-label="关闭">' +
+          MCM_ICON.clear(18) +
+        '</button>' +
+        '<div class="mcm-login-brand">' + MCM_ICON.leaf(30) + '</div>' +
+        '<h2 class="mcm-login-title" id="mcmLoginTitle">登录落叶社区</h2>' +
+        '<p class="mcm-login-sub">登录后可发帖、评论、私信</p>' +
+        '<label class="mcm-field">' +
+          '<span class="mcm-field-label">账号</span>' +
+          '<input class="mcm-login-input" id="mcmLoginUser" type="text" autocomplete="username" ' +
+            'inputmode="email" placeholder="用户名或邮箱" value="' + esc(opts.log || '') + '">' +
+        '</label>' +
+        '<label class="mcm-field mcm-pwd-wrap">' +
+          '<span class="mcm-field-label">密码</span>' +
+          '<input class="mcm-login-input" id="mcmLoginPass" type="password" autocomplete="current-password" placeholder="请输入密码">' +
+          '<button type="button" class="mcm-pwd-eye" id="mcmPwdEye" aria-label="显示密码">' +
+            '<svg viewBox="0 0 24 24" width="19" height="19"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/></svg>' +
+          '</button>' +
+        '</label>' +
+        '<div class="mcm-login-row">' +
+          '<label class="mcm-check"><input type="checkbox" id="mcmRemember" checked><span>记住我</span></label>' +
+          '<button type="button" class="mcm-text-btn" id="mcmForgot">忘记密码？</button>' +
+        '</div>' +
+        '<div class="mcm-login-err" id="mcmLoginErr" role="alert" hidden></div>' +
         '<button class="mcm-login-submit" id="mcmLoginGo">登 录</button>' +
-        '<button class="mcm-login-cancel" id="mcmLoginCancel">取消</button>' +
+        '<button class="mcm-login-cancel" id="mcmLoginCancel">暂不登录，先逛逛</button>' +
       '</div>';
     document.body.appendChild(m);
-    qs('#mcmLoginCancel').addEventListener('click', function () { m.remove(); });
-    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
-    /* 密码显隐 */
+    var elUser = qs('#mcmLoginUser'), elPass = qs('#mcmLoginPass');
+    var err = qs('#mcmLoginErr'), go = qs('#mcmLoginGo');
+    var showErr = function (t) { err.textContent = t; err.hidden = !t; };
+    var close = function () { m.remove(); };
+    qs('#mcmLoginClose').addEventListener('click', close);
+    qs('#mcmLoginCancel').addEventListener('click', close);
+    m.addEventListener('click', function (e) { if (e.target === m) close(); });
     qs('#mcmPwdEye').addEventListener('click', function () {
-      var i = qs('#mcmLoginPass');
-      i.type = i.type === 'password' ? 'text' : 'password';
+      elPass.type = elPass.type === 'password' ? 'text' : 'password';
+      this.setAttribute('aria-label', elPass.type === 'password' ? '显示密码' : '隐藏密码');
+    });
+    qs('#mcmForgot').addEventListener('click', function () {
+      toast('请到网站「找回密码」页面重置');
     });
     var submit = function () {
-      var go = qs('#mcmLoginGo');
       if (go.disabled) return;
-      var log = qs('#mcmLoginUser').value.trim();
-      var pwd = qs('#mcmLoginPass').value;
-      var err = qs('#mcmLoginErr');
-      if (!log || !pwd) { err.textContent = '请输入账号和密码'; return; }
+      var log = elUser.value.trim(), pwd = elPass.value;
+      if (!log) { showErr('请输入用户名或邮箱'); elUser.focus(); return; }
+      if (!pwd) { showErr('请输入密码'); elPass.focus(); return; }
+      showErr('');
       go.disabled = true; go.textContent = '登录中…';
-      err.textContent = '';
-      /* 【API】mobile_community_app_login：插件 wp_signon 后 Set-Cookie，成功后原地刷新 */
-      api(ACTIONS.appLogin, { log: log, pwd: pwd, remember: 1 }).then(function (res) {
+      /* 【API】mobile_community_app_login：wp_signon 后 Set-Cookie，成功后局部刷新资料而非整页 reload */
+      api(ACTIONS.appLogin, { log: log, pwd: pwd, remember: qs('#mcmRemember').checked ? 1 : 0 }).then(function (res) {
         if (res && res.code === 200 && res.data && res.data.logged) {
+          userData = res.data;
           toast('登录成功');
-          m.remove();
-          setTimeout(function () { location.reload(); }, 400);
+          close();
+          try { localStorage.removeItem('mcm_login_fail'); } catch (e) { }
+          refreshAfterLogin();
         } else {
-          err.textContent = (res && res.msg) || '登录失败，请检查账号密码';
+          showErr((res && res.msg) || '账号或密码不正确');
           go.disabled = false; go.textContent = '登 录';
         }
-      }).catch(function () { err.textContent = '网络异常，请重试'; go.disabled = false; go.textContent = '登 录'; });
+      }).catch(function () {
+        showErr('网络异常，请检查网络后重试');
+        go.disabled = false; go.textContent = '登 录';
+      });
     };
-    qs('#mcmLoginGo').addEventListener('click', submit);
-    qs('#mcmLoginPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
-    qs('#mcmLoginUser').addEventListener('keydown', function (e) { if (e.key === 'Enter') qs('#mcmLoginPass').focus(); });
+    go.addEventListener('click', submit);
+    elPass.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    elUser.addEventListener('keydown', function (e) { if (e.key === 'Enter') elPass.focus(); });
+    if (opts.log) setTimeout(function () { elPass.focus(); }, 120);
+    else setTimeout(function () { elUser.focus(); }, 120);
+  }
+
+  /* 登录成功后：刷新当前页数据（不再整页 reload，避免丢状态与重复请求） */
+  function refreshAfterLogin() {
+    try {
+      initProfile();
+      if (currentPage === 'home' && homeCtrl) homeCtrl.reload();
+      if (currentPage === 'message') initMessage();
+      if (currentPage === 'circles') initCircles();
+      renderHomeTabs();
+    } catch (e) { }
   }
 
   /* ============================================================

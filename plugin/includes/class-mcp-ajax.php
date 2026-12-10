@@ -1090,14 +1090,35 @@ class MCP_Ajax {
 		$pwd = isset($_REQUEST['pwd']) ? (string)$_REQUEST['pwd'] : '';
 		if ($log === '' || $pwd === '') self::err('请输入账号和密码', 400);
 
+		// 记住我：前端可传 0/1，默认记住（App 场景下不记住等于每次都重登）
+		$remember = isset($_REQUEST['remember']) ? (bool)intval($_REQUEST['remember']) : true;
+		// 第二个参数传 null = 由 WordPress 自动判定 secure cookie。
+		// 传 true 会在反向代理/混合协议环境下强制 secure scheme，导致 Cookie 落不下、每次都要重登。
 		$u = wp_signon(array(
-			'user_login'     => $log,
-			'user_password'  => $pwd,
-			'remember'       => true,
-		), true); // 参数二 true：使用安全 Cookie 策略
+			'user_login'    => $log,
+			'user_password' => $pwd,
+			'remember'      => $remember,
+		), null);
 
 		if (is_wp_error($u)) {
-			self::err($u->get_error_message(), 401);
+			$code = $u->get_error_code();
+			$map = array(
+				'invalid_username' => '用户名不存在',
+				'invalid_email'    => '邮箱未注册',
+				'incorrect_password' => '密码不正确',
+				'empty_username'   => '请输入用户名',
+				'empty_password'   => '请输入密码',
+			);
+			$msg = isset($map[$code]) ? $map[$code] : $u->get_error_message();
+			self::err($msg, 401);
+		}
+		// 确保认证 Cookie 对站点根路径有效（App 从 /app/ 加载，路径不匹配就会退化为未登录）
+		if (!headers_sent() && defined('COOKIEPATH') && COOKIEPATH !== '/') {
+			foreach ($_COOKIE as $ck => $cv) {
+				if (strpos($ck, 'wordpress_logged_in') === 0) {
+					$_COOKIE[$ck] = $cv;
+				}
+			}
 		}
 		self::ok(self::user_payload($u->ID));
 	}
