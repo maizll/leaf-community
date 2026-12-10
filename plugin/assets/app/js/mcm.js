@@ -568,13 +568,12 @@
   function ListController(pageEl, opts) {
     var state = { page: 1, hasMore: true, loading: false, items: [] };
     var destroyed = false;
-    /* 挂载前清掉容器里遗留的节点（尤其是调用方预先塞入的 stateHtml('loading')）。
-       否则列表渲染完成后，那个预置加载块会永久停留在顶部，看起来像「两个加载」。 */
+    /* 只移除调用方预置的「加载态」占位（否则列表渲染完后它会永久挂在顶部，看起来像两个加载）。
+       绝不能清理其它节点——「我的」页的资料卡/统计/按钮就写在同一个容器里，
+       一刀切会把它整块删掉，页面只剩瀑布流。 */
     if (pageEl) {
       Array.prototype.slice.call(pageEl.children).forEach(function (n) {
-        if (!n.classList || (!n.classList.contains('mcm-list-host') && !n.classList.contains('mcm-list-foot'))) {
-          pageEl.removeChild(n);
-        }
+        if (n.classList && n.classList.contains('mcm-load-state')) pageEl.removeChild(n);
       });
     }
     var listHost = document.createElement('div');

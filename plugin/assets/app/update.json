@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.0.5",
+    "version": "3.0.6",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
     "changelog": "修复后台保存卡死：CSF 保存时不再执行镜像网络探测（探测结果加 5 分钟缓存）；补齐 28 个新字段默认值，避免功能被误判关闭"
   },
   "apk": {
-    "versionCode": 32,
-    "versionName": "2.0.1",
+    "versionCode": 33,
+    "versionName": "2.0.6",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "前端加载改为插件动态路由（永远最新、无需发布）；在线更新显示真实下载进度百分比与大小；多类型发布；子比原生点赞/收藏/关注"
+    "changelog": "修复「我的」页资料卡消失：ListController 挂载时误清容器全部节点，现只清预置加载态"
   }
 }
