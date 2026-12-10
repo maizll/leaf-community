@@ -16,9 +16,8 @@ class MCP_Options {
 	/** CSF 是否成功注册；false 时由入口回退旧设置页，保证后台永远有入口 */
 	public static $csf_ready = false;
 
+	/** 兼容保留：注册已移到入口文件顶层，这里只做旧地址跳转 */
 	public static function init() {
-		add_action('after_setup_theme', array(__CLASS__, 'register'), 1);
-		// 旧地址兼容：mcp-panel → mcp_options（避免旧书签/旧链接报「无权访问此页面」）
 		add_action('admin_init', array(__CLASS__, 'legacy_redirect'));
 	}
 
@@ -53,9 +52,10 @@ class MCP_Options {
 
 	public static function register() {
 		self::$csf_ready = false;
+		// 规范：回调内第一件事是 if (!is_admin()) return;
+		if (!is_admin() && !wp_doing_ajax()) return;
 		if (!function_exists('mcp_is_zibll_theme') || !mcp_is_zibll_theme()) return;
 		if (!class_exists('CSF')) return;
-		if (!is_admin() && !wp_doing_ajax()) return;
 		self::$csf_ready = true;
 
 		CSF::createOptions(self::KEY, array(

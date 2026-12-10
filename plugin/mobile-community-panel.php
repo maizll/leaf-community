@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.0.2
+ * Version: 3.0.3
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
@@ -21,7 +21,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.0.2');
+define('MCP_VER', '3.0.3');
 define('MCP_DIR', plugin_dir_path(__FILE__));
 define('MCP_URL', plugin_dir_url(__FILE__));
 
@@ -32,36 +32,51 @@ require_once MCP_DIR . 'includes/functions.php';
 require_once MCP_DIR . 'includes/class-mcp-update.php';
 add_action('plugins_loaded', array('MCP_Update', 'init'), 11);
 
-/* 主题依赖检测（兼容父主题与子主题）：非 zibll 时停止加载后续模块 */
-add_action('plugins_loaded', function () {
-	if (mcp_is_zibll_theme()) return;
+/* ---------------------------------------------------------------------------
+ * 主题依赖检测（按子比附加插件规范）
+ *   非 zibll 时：仅 admin_notices 提示，并终止后续所有模块加载。
+ * ------------------------------------------------------------------------- */
+if (!mcp_is_zibll_theme()) {
 	add_action('admin_notices', function () {
-		echo '<div class="notice notice-error"><p><b>移动端社区面板</b>：本插件依赖子比（Zibll）主题，当前主题不是 zibll，插件已停止加载。</p></div>';
+		echo '<div class="notice notice-error"><p><b>移动端社区面板</b>：本插件依赖子比（Zibll）主题。'
+			. '当前主题 <code>' . esc_html(get_stylesheet()) . '</code> 不是 zibll，插件已停止加载。</p></div>';
 	});
-}, 5);
+	return;   // 规范要求：直接终止，不留半加载状态
+}
 
-/* 子比相关模块（依赖主题加载顺序，必须挂在 after_setup_theme） */
+/* ---------------------------------------------------------------------------
+ * 文件作用域注册 after_setup_theme 回调（规范要求）
+ *   绝不能在 after_setup_theme 的回调里再往 after_setup_theme 加回调——
+ *   此时 WP_Hook 迭代可能已越过该优先级，新回调不会执行（这正是 CSF 菜单注册不上、'
+ *   后台报「抱歉，您无权访问此页面」的根因）。
+ * ------------------------------------------------------------------------- */
 add_action('after_setup_theme', 'mcp_bootstrap', 1);
+
 function mcp_bootstrap() {
-	if (!mcp_is_zibll_theme()) return; // 双保险
 	require_once MCP_DIR . 'includes/class-mcp-icons.php';
 	require_once MCP_DIR . 'includes/class-mcp-security.php';
 	require_once MCP_DIR . 'includes/class-mcp-content.php';
 	require_once MCP_DIR . 'includes/class-mcp-admin.php';
 	require_once MCP_DIR . 'includes/class-mcp-ajax.php';
 	require_once MCP_DIR . 'includes/class-mcp-frontend.php';
-	require_once MCP_DIR . 'includes/class-mcp-options.php';   // CSF 后台设置（唯一入口）
 	MCP_Ajax::init();
 	MCP_Frontend::init();
-	MCP_Options::init();
-	add_action('admin_notices', array('MCP_Options', 'diagnose_notice'));
-	MCP_Options::migrate();          // 旧散装 option 一次性归并
-	// 兜底：CSF 不可用（或非子比主题）时，用旧设置页保证后台始终有入口，
-	// 绝不会出现「菜单不存在 → 抱歉，您无权访问此页面」。
-	add_action('admin_menu', function () {
-		if (!MCP_Options::$csf_ready) { MCP_Admin::init(); }
-	}, 5);
 }
+
+/* ---------------------------------------------------------------------------
+ * CSF 后台设置（唯一入口）
+ *   规范：在文件顶层 require + 顶层 add_action('after_setup_theme', cb)
+ *   回调内第一件事是 if (!is_admin()) return;
+ * ------------------------------------------------------------------------- */
+require_once MCP_DIR . 'includes/class-mcp-options.php';
+add_action('after_setup_theme', array('MCP_Options', 'register'), 10);
+add_action('admin_init', array('MCP_Options', 'migrate'));
+add_action('admin_init', array('MCP_Options', 'legacy_redirect'));
+add_action('admin_notices', array('MCP_Options', 'diagnose_notice'));
+/* 兜底：CSF 不可用时回退旧设置页，保证后台永远有入口 */
+add_action('admin_menu', function () {
+	if (!MCP_Options::$csf_ready) { MCP_Admin::init(); }
+}, 5);
 
 /* 前端发布触发：版本变化自动发布 /app/（后台请求时自动执行） */
 add_action('admin_init', 'mcp_maybe_sync_frontend');
@@ -108,10 +123,18 @@ function mcp_defaults() {
 	);
 }
 
-function mcp_get_opt($key = null) {
-	$o = get_option('mcp_options', array());
-	$o = wp_parse_args(is_array($o) ? $o : array(), mcp_defaults());
-	return $key === null ? $o : (isset($o[$key]) ? $o[$key] : null);
+/**
+ * 读取选项（规范：static 缓存，只 get_option 一次）
+ * $options_key 与 MCP_Options::KEY 必须一致。
+ */
+function mcp_get_opt($key = null, $default = null) {
+	static $opts = null;
+	if ($opts === null) {
+		$o = get_option('mcp_options', array());
+		$opts = wp_parse_args(is_array($o) ? $o : array(), mcp_defaults());
+	}
+	if ($key === null) return $opts;
+	return array_key_exists($key, $opts) ? $opts[$key] : $default;
 }
 
 function mcp_current_url() {

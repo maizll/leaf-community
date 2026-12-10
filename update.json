@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.0.2",
+    "version": "3.0.3",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复后台「抱歉，您无权访问此页面」：CSF 菜单改名后旧父级 mcp-panel 失效导致在线更新页连带打不开；现父级跟随 CSF、旧地址自动重定向、CSF 不可用时回退旧设置页"
+    "changelog": "按子比附加插件规范修正 CSF 接入：文件顶层注册 after_setup_theme 回调（原先在钩子回调内再注册，导致 CSF 菜单不生效）、非 zibll 时 admin_notices + return、mcp_get_opt 加静态缓存"
   },
   "apk": {
     "versionCode": 32,
