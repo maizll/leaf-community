@@ -46,6 +46,9 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_upload_image', array(__CLASS__, 'upload_image'));
 		add_action('wp_ajax_mobile_community_update_post', array(__CLASS__, 'update_post'));
 		add_action('wp_ajax_mobile_community_set_cover', array(__CLASS__, 'set_cover'));
+		// 消息体系：真实发送私信 + 私信历史 + 未读数
+		add_action('wp_ajax_mobile_community_send_msg', array(__CLASS__, 'send_msg'));
+		add_action('wp_ajax_mobile_community_get_msg_history', array(__CLASS__, 'msg_history'));
 		// App 内登录/登出：SPA 弹窗表单直连 wp_signon，不跳转 wp-login.php，不离开 App
 		add_action('wp_ajax_nopriv_mobile_community_app_login', array(__CLASS__, 'app_login'));
 		add_action('wp_ajax_mobile_community_app_login', array(__CLASS__, 'app_login'));
@@ -513,10 +516,16 @@ class MCP_Ajax {
 		$cats[] = array('name' => '评论互动', 'count' => 0, 'url' => admin_url('edit-comments.php'));
 		$cats = apply_filters('mcp_msg_cats', $cats, $uid);
 
-		// App 原生消息分类列表：cat=posts|like|system|private → 该类型消息行
+		// App 原生消息分类列表：cat=posts|like|system|private → 子比 zib_message 对应类型
 		$msgCat = trim((string)($_REQUEST['cat'] ?? ''));
 		if ($msgCat !== '' && in_array($msgCat, array('posts', 'like', 'system', 'private'), true)) {
-			self::ok(array('cat' => $msgCat, 'items' => self::msg_rows($uid, $msgCat), 'isLogin' => true, 'total' => 0));
+			self::ok(array(
+				'cat'       => $msgCat,
+				'items'     => self::msg_rows($uid, $msgCat),
+				'unread'    => self::msg_unread($uid, $msgCat),
+				'isLogin'   => true,
+				'total'     => 0,
+			));
 		}
 
 		// App 协议：私聊会话列表（读子比 zib_message 表 type=private）
@@ -590,14 +599,99 @@ class MCP_Ajax {
 		));
 		$items = array();
 		foreach ((array)$rows as $r) {
+			$title = wp_strip_all_tags($r->title);
+			$content = wp_strip_all_tags($r->content);
 			$items[] = array(
-				'id' => intval($r->id),
-				'title' => wp_strip_all_tags(wp_trim_words($r->title, 30, '…')),
-				'preview' => wp_strip_all_tags(wp_trim_words($r->content, 50, '…')),
-				'time' => $r->create_time ? mysql2date('m/d H:i', $r->create_time) : '',
+				'id'      => intval($r->id),
+				'title'   => $title ? wp_trim_words($title, 30, '…') : '新消息',
+				'preview' => wp_trim_words($content, 50, '…'),
+				'time'    => $r->create_time ? mysql2date('m/d H:i', $r->create_time) : '',
+				'link'    => self::msg_link($r),
 			);
 		}
 		return apply_filters('mcp_msg_rows', $items, $uid, $cat);
+	}
+
+	/** 未读消息数（子比 zibmsg_get_user_msg_count） */
+	private static function msg_unread($uid, $cat) {
+		if (function_exists('zibmsg_get_user_msg_count')) {
+			return intval(zibmsg_get_user_msg_count($uid, $cat));
+		}
+		return 0;
+	}
+
+	/** 消息跳转链接：从内容里的 URL 提取首个链接 */
+	private static function msg_link($row) {
+		if (!empty($row->content) && preg_match('#https?://[^\s"\'<>]+#', wp_strip_all_tags($row->content, true), $m)) {
+			return esc_url_raw(trim($m[0]));
+		}
+		return '';
+	}
+
+	/* ================================================================ App 消息：发送私信（接子比 ZibMsg） */
+	public static function send_msg() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('msg', 30, 60)) self::err('发送太频繁，请稍后再试', 429);
+		$to   = absint($_REQUEST['to'] ?? 0);
+		$text = trim((string)wp_kses($_REQUEST['content'] ?? '', array()));
+		if (!$to || $text === '') self::err('消息内容不能为空', 400);
+		if ($to === get_current_user_id()) self::err('不能给自己发私信', 400);
+		if (!get_userdata($to)) self::err('接收用户不存在', 404);
+
+		// 子比原生消息类（写入 wp_zib_message，type=private）
+		if (class_exists('ZibMsg')) {
+			$ok = ZibMsg::add(array(
+				'send_user'    => get_current_user_id(),
+				'receive_user' => $to,
+				'type'         => 'private',
+				'title'        => '',
+				'content'      => $text,
+			));
+			if (is_wp_error($ok)) self::err($ok->get_error_message(), 400);
+		} else {
+			self::err('站点未启用子比私信模块', 500);
+		}
+		self::ok(array('sent' => true, 'time' => current_time('mysql')));
+	}
+
+	/* ================================================================ App 消息：与某人的私信历史 */
+	public static function msg_history() {
+		self::$t0 = microtime(true);
+		$uid = get_current_user_id();
+		if (!$uid) self::err('请先登录', 401);
+		$peer = absint($_REQUEST['peer'] ?? 0);
+		if (!$peer) self::err('缺少会话对象', 400);
+		global $wpdb;
+		$table = $wpdb->prefix . 'zib_message';
+		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+			self::ok(array('items' => array()));
+		}
+		$rows = $wpdb->get_results($wpdb->prepare(
+			"SELECT id, send_user, content, create_time, readed_user FROM {$table}
+			  WHERE type = 'private' AND (send_user = %d OR receive_user LIKE %s)
+			  ORDER BY create_time ASC, id ASC LIMIT 200",
+			$uid, '%"' . $uid . '"%'
+		));
+		$items = array();
+		foreach ((array)$rows as $r) {
+			$sender = intval($r->send_user);
+			$is_me = ($sender === $uid);
+			$peer_id = $is_me ? $peer : $sender;
+			// 只保留双方之间的会话
+			if (!$is_me && $peer_id !== $peer) continue;
+			$readed = (string)$r->readed_user;
+			$items[] = array(
+				'id'      => intval($r->id),
+				'me'      => $is_me,
+				'peer'    => $peer_id,
+				'content' => wp_strip_all_tags($r->content),
+				'time'    => $r->create_time ? mysql2date('Y-m-d H:i', $r->create_time) : '',
+				'read'    => $is_me ? (strpos($readed, '"' . $peer . '"') !== false) : true,
+			);
+		}
+		self::ok(array('items' => $items, 'peer' => $peer));
 	}
 
 	/** receive_user 为序列化数组/纯 ID，提取第一个非本人用户 ID */

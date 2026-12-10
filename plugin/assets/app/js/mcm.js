@@ -37,6 +37,8 @@
     addComment: 'mobile_community_add_comment',
     createPost: 'mobile_community_create_post',
     setCover: 'mobile_community_set_cover',
+    sendMsg: 'mobile_community_send_msg',
+    msgHistory: 'mobile_community_get_msg_history',
     like: 'mobile_community_like_post',
     upload: 'mobile_community_upload_image',
     update: 'mobile_community_check_update',
@@ -1075,12 +1077,14 @@
 
   /* ================= 页面：消息 ================= */
   var msgIsLogin = false;
+  var msgUnread = {};
+  /* 消息分类 → 子比 zib_message 真实类型映射（like=赞和关注, posts=内容互动, system=系统通知） */
   var msgNavDef = [
-    { key: 'like', label: '获赞', bg: '#fde3ec', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><path d="M12 20.5C7 17 3.5 14 3.5 10.5A4.2 4.2 0 0 1 7.7 6.2 4.6 4.6 0 0 1 12 8.8a4.6 4.6 0 0 1 4.3-2.6 4.2 4.2 0 0 1 4.2 4.3c0 3.5-3.5 6.5-8.5 10z" fill="#fb2c53"/></svg>' },
-    { key: 'comment', label: '评论', bg: '#e3effd', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.4 3.8A.6.6 0 0 1 4 19.3z" fill="#3d7eff"/><rect x="7" y="8" width="10" height="1.6" rx=".8" fill="#fff"/><rect x="7" y="11" width="7" height="1.6" rx=".8" fill="#fff"/></svg>' },
-    { key: 'fans', label: '粉丝', bg: '#fdeedd', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="9" cy="9" r="3.2" fill="#ff9c2e"/><path d="M3.5 18c.8-3 2.9-4.4 5.5-4.4s4.7 1.4 5.5 4.4z" fill="#ff9c2e"/><circle cx="16.5" cy="9.5" r="2.6" fill="#ffc37a"/><path d="M15.5 13.4c2.6.1 4.4 1.4 5 4.6h-4.3c-.2-1.9-.6-3.4-1.7-4.6z" fill="#ffc37a"/></svg>' },
-    { key: 'at', label: '提到我', bg: '#e3effd', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><text x="12" y="17.5" text-anchor="middle" font-size="17" font-weight="700" fill="#3d7eff" font-family="Arial">@</text></svg>' },
-    { key: 'notice', label: '通知', bg: '#fde3ec', svg: '<svg viewBox="0 0 24 24" class="mcm-svg"><path d="M12 3a6 6 0 0 1 6 6v4l1.5 3h-15L6 13V9a6 6 0 0 1 6-6z" fill="#fb2c53"/><path d="M10 18.5a2 2 0 0 0 4 0z" fill="#fb2c53"/></svg>' }
+    { key: 'like', label: '获赞', cat: 'like', bg: '#fde3ec', icon: 'heart', color: '#fb2c53' },
+    { key: 'comment', label: '评论', cat: 'posts', bg: '#e3effd', icon: 'comment', color: '#3d7eff' },
+    { key: 'fans', label: '粉丝', cat: 'like', bg: '#fdeedd', icon: 'users', color: '#ff9c2e' },
+    { key: 'at', label: '提到我', cat: 'posts', bg: '#e3effd', icon: 'at', color: '#3d7eff' },
+    { key: 'notice', label: '通知', cat: 'system', bg: '#fde3ec', icon: 'bell', color: '#fb2c53' }
   ];
   function initMessage() {
     var el = qs('#mcmPageMessage');
@@ -1094,8 +1098,11 @@
       el.innerHTML =
         '<div class="mcm-msg-nav">' +
           msgNavDef.map(function (n) {
+            var unread = msgUnread[n.cat] || 0;
             return '<div class="mcm-msg-nav-item" data-nav="' + n.key + '">' +
-              '<span class="mcm-msg-nav-icon" style="background:' + n.bg + '">' + n.svg + '</span>' +
+              '<span class="mcm-msg-nav-icon" style="background:' + n.bg + ';color:' + n.color + '">' + MCM_ICON.resolve(n.icon, 24) +
+                (unread ? '<i class="mcm-msg-badge">' + (unread > 99 ? '99+' : unread) + '</i>' : '') +
+              '</span>' +
               '<span class="mcm-msg-nav-label">' + n.label + '</span></div>';
           }).join('') +
         '</div>' +
@@ -1119,13 +1126,20 @@
               : '<div class="mcm-empty"><div class="mcm-empty-icon">' + MCM_ICON.lock(40) + '</div>登录后查看私聊消息' +
                 '<button class="mcm-login-btn" id="mcmMsgLogin" style="margin-top:12px">立即登录</button></div>'));
       bindLazy(el);
+      /* 各类型未读数（子比原生统计） */
+      ['like', 'posts', 'system', 'private'].forEach(function (c) {
+        api(ACTIONS.msg, { cat: c }).then(function (r) {
+          if (r.code === 200 && r.data && typeof r.data.unread === 'number') msgUnread[c] = r.data.unread;
+        }).catch(function () { });
+      });
     });
     el.addEventListener('click', function (e) {
       var nav = e.target.closest('.mcm-msg-nav-item');
       if (nav) {
         var label = nav.querySelector('.mcm-msg-nav-label').textContent;
-        var catMap = { like: 'like', comment: 'posts', fans: 'system', at: 'posts', notice: 'system' };
-        openMsgList(catMap[nav.getAttribute('data-nav')] || 'posts', label);
+        var def = null;
+        msgNavDef.forEach(function (d) { if (d.key === nav.getAttribute('data-nav')) def = d; });
+        openMsgList(def ? def.cat : 'posts', label);
         return;
       }
       if (e.target.closest('#mcmMsgLogin')) { openLoginModal(); return; }
@@ -1153,20 +1167,25 @@
       '<div class="mcm-chat-peer-status' + (peer.online ? '' : ' off') + '">' + (peer.online ? '在线' : '离线') + '</div></span>';
 
     /* 【API】聊天历史 + 发送：插件暂未提供历史接口，本地演示数据；发送走 TODO 标记 */
-    var msgs = [
-      { date: '11/25 00:15' },
-      { me: true, text: '你好', time: '00:15', read: true },
-      { me: false, text: '👌', time: '00:16' }
-    ];
-    el.innerHTML = '<div class="mcm-chat-msgs">' + msgs.map(function (m) {
-      if (m.date) return '<div class="mcm-msg-date">' + esc(m.date) + '</div>';
-      var myAv = (userData && userData.avatar) || '';
-      return '<div class="mcm-bubble-row' + (m.me ? ' me' : '') + '">' +
-        (m.me && myAv ? '<img class="mcm-bubble-avatar" src="' + esc(myAv) + '" alt="">' : (!m.me && peer.avatar ? '<img class="mcm-bubble-avatar" src="' + esc(peer.avatar) + '" alt="">' : '')) +
-        '<div class="mcm-bubble-wrap"><div class="mcm-bubble ' + (m.me ? 'me' : 'them') + '">' + esc(m.text) + '</div>' +
-        '<div class="mcm-bubble-meta">' + esc(m.time) + (m.me ? '<span class="mcm-read-mark">已读</span>' : '') + '</div></div>' +
-      '</div>';
-    }).join('') + '</div>' +
+    /* 【API】get_msg_history：拉真实私信历史；失败显示空态 */
+    var renderMsgs = function (items) {
+      var box = qs('.mcm-chat-msgs', el);
+      if (!box) return;
+      if (!items || !items.length) {
+        box.innerHTML = '<div class="mcm-empty" style="padding:40px 20px"><div class="mcm-empty-icon">' + MCM_ICON.chat(40) + '</div>还没有聊天记录，发条消息吧</div>';
+        return;
+      }
+      box.innerHTML = items.map(function (m) {
+        return '<div class="mcm-bubble-row' + (m.me ? ' me' : '') + '">' +
+          (m.me
+            ? (userData && userData.avatar ? '<img class="mcm-bubble-avatar" src="' + esc(userData.avatar) + '" alt="">' : '')
+            : (peer.avatar ? '<img class="mcm-bubble-avatar" src="' + esc(peer.avatar) + '" alt="">' : '')) +
+          '<div class="mcm-bubble-wrap"><div class="mcm-bubble ' + (m.me ? 'me' : 'them') + '">' + esc(m.content) + '</div>' +
+          '<div class="mcm-bubble-meta">' + esc(m.time) + (m.me ? '<span class="mcm-read-mark">' + (m.read ? '已读' : '已送达') + '</span>' : '') + '</div></div>' +
+        '</div>';
+      }).join('');
+    };
+    el.innerHTML = '<div class="mcm-chat-msgs"><div class="mcm-chat-loading"><span class="mcm-spinner"></span>加载消息…</div></div>' +
     '<div class="mcm-chat-inputbar">' +
       '<button class="mcm-round-btn" data-cmd="plus">＋</button>' +
       '<button class="mcm-round-btn mcm-plain" data-cmd="voice"><svg viewBox="0 0 24 24" class="mcm-svg"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>' +
@@ -1175,20 +1194,35 @@
       '<button class="mcm-send-btn" id="mcmChatSend">发送</button>' +
     '</div>';
     showPage('chat');
+    /* 【API】get_msg_history：拉真实私信会话记录 */
+    api(ACTIONS.msgHistory, { peer: peer.id }).then(function (res) {
+      if (res.code === 200) renderMsgs((res.data && res.data.items) || []);
+      else renderMsgs([]);
+    }).catch(function () { renderMsgs([]); });
 
     var input = qs('#mcmChatInput'), send = qs('#mcmChatSend');
     input.addEventListener('input', function () { send.classList.toggle('mcm-send-active', !!input.value.trim()); });
     send.addEventListener('click', function () {
-      if (!input.value.trim()) return;
-      var box = qs('.mcm-chat-msgs', el);
-      box.insertAdjacentHTML('beforeend',
-        '<div class="mcm-bubble-row me"><div class="mcm-bubble-wrap"><div class="mcm-bubble me">' + esc(input.value) +
-        '</div><div class="mcm-bubble-meta">刚刚<span class="mcm-read-mark">已读</span></div></div></div>');
-      /* 【API】发送私聊消息请求占位（子比私信发送接口由后端二期接入） */
-      toast('消息通道对接中，暂存本地');
-      input.value = '';
-      send.classList.remove('mcm-send-active');
-      qs('#mcmContent').scrollTop = qs('#mcmContent').scrollHeight;
+      var text = input.value.trim();
+      if (!text) return;
+      if (!(userData && userData.logged)) { openLoginModal(); return; }
+      send.disabled = true;
+      /* 【API】send_msg：写入子比私信表（ZibMsg::add） */
+      api(ACTIONS.sendMsg, { to: peer.id, content: text }).then(function (res) {
+        if (res.code === 200) {
+          var box = qs('.mcm-chat-msgs', el);
+          box.insertAdjacentHTML('beforeend',
+            '<div class="mcm-bubble-row me">' +
+            (userData.avatar ? '<img class="mcm-bubble-avatar" src="' + esc(userData.avatar) + '" alt="">' : '') +
+            '<div class="mcm-bubble-wrap"><div class="mcm-bubble me">' + esc(text) +
+            '</div><div class="mcm-bubble-meta">刚刚</div></div></div>');
+          input.value = '';
+          send.classList.remove('mcm-send-active');
+          qs('#mcmContent').scrollTop = qs('#mcmContent').scrollHeight;
+        } else {
+          toast(res.msg || '发送失败');
+        }
+      }).catch(function () { toast('网络异常'); }).then(function () { send.disabled = false; });
     });
   }
   qs('#mcmChatBack').addEventListener('click', function () { showPage('message'); });
@@ -1284,25 +1318,29 @@
     });
   }
 
-  /* ================= 页面：发布 / 编辑（共用编辑器，两者为不同操作） ================= */
+  /* ================= 页面：发布 / 编辑（重构版：分区表单 + 工具条 + 草稿） ================= */
   var publishCats = null;
   var editingPost = null;
+  var draftTimer = null;
 
-  /* 富文本编辑器：原生 contenteditable + 工具条（不引第三方库） */
+  /* 富文本编辑器：工具条 + 正文区 + 底部插入栏 */
   function buildEditor(host, initialHtml) {
     host.innerHTML =
       '<div class="mcm-editor">' +
         '<div class="mcm-editor-bar">' +
-          '<button type="button" data-cmd="bold" title="加粗"><b>B</b></button>' +
-          '<button type="button" data-cmd="h2" title="小标题">H2</button>' +
-          '<button type="button" data-cmd="italic" title="斜体"><i>I</i></button>' +
+          '<button type="button" data-cmd="bold" title="加粗">' + MCM_ICON.bold(17) + '</button>' +
+          '<button type="button" data-cmd="h2" title="小标题">' + MCM_ICON.h2(17) + '</button>' +
+          '<button type="button" data-cmd="italic" title="斜体">' + MCM_ICON.italic(17) + '</button>' +
           '<button type="button" data-cmd="quote" title="引用">' + MCM_ICON.quote(17) + '</button>' +
-          '<button type="button" data-cmd="ul" title="列表">≡</button>' +
+          '<button type="button" data-cmd="ul" title="列表">' + MCM_ICON.list(17) + '</button>' +
           '<button type="button" data-cmd="link" title="链接">' + MCM_ICON.link(17) + '</button>' +
-          '<button type="button" data-cmd="image" title="图片">' + MCM_ICON.image(17) + '</button>' +
           '<button type="button" data-cmd="clear" title="清除格式">' + MCM_ICON.clear(17) + '</button>' +
         '</div>' +
-        '<div class="mcm-editor-body" id="mcmEditorBody" contenteditable="true"></div>' +
+        '<div class="mcm-editor-body" id="mcmEditorBody" contenteditable="true" data-ph="分享你的想法…"></div>' +
+        '<div class="mcm-editor-foot">' +
+          '<button type="button" class="mcm-editor-tool" id="mcmEditorImage">' + MCM_ICON.image(18) + '<span>图片</span></button>' +
+          '<span class="mcm-editor-count" id="mcmEditorCount">0 字</span>' +
+        '</div>' +
       '</div>';
     var body = qs('#mcmEditorBody', host);
     if (initialHtml) body.innerHTML = initialHtml;
@@ -1320,21 +1358,34 @@
           else if (cmd === 'link') {
             var u = prompt('输入链接地址', 'https://');
             if (u) document.execCommand('createLink', false, u);
-          } else if (cmd === 'image') {
-            pickAndUploadImage(function (url) {
-              document.execCommand('insertHTML', false, '<img src="' + url + '" alt="">');
-            });
           }
         } catch (e) { }
       });
     });
+    var count = qs('#mcmEditorCount', host);
+    var updateCount = function () {
+      var n = body.textContent.replace(/\s/g, '').length;
+      count.textContent = n + ' 字';
+      return n;
+    };
+    body.addEventListener('input', function () { updateCount(); scheduleDraft(); });
+    updateCount();
+    qs('#mcmEditorImage', host).addEventListener('click', function () {
+      body.focus();
+      pickAndUploadImage(function (url) {
+        document.execCommand('insertHTML', false, '<img src="' + url + '" alt="">');
+        updateCount();
+      });
+    });
     return {
       html: function () { return body.innerHTML.trim(); },
-      isEmpty: function () { return !body.textContent.trim() && !body.querySelector('img'); }
+      text: function () { return body.textContent.trim(); },
+      isEmpty: function () { return !body.textContent.trim() && !body.querySelector('img'); },
+      count: updateCount
     };
   }
 
-  /* 选择图片 → 上传 → 回传 URL（发布/编辑/正文插图共用） */
+  /* 选择图片 → 上传 → 回传 URL */
   function pickAndUploadImage(cb) {
     var inp = document.createElement('input');
     inp.type = 'file'; inp.accept = 'image/*';
@@ -1355,52 +1406,101 @@
     inp.click();
   }
 
-  /* 发布（新建）或 编辑（改已有）—— editing 为空即新建 */
+  /* 草稿：自动保存标题/正文/分类/封面到 localStorage */
+  function scheduleDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(saveDraft, 1200);
+  }
+  function saveDraft() {
+    try {
+      var t = qs('#mcmPubTitle'), b = qs('#mcmEditorBody'), c = qs('#mcmPubCat');
+      if (!t || !b) return;
+      localStorage.setItem('mcm_draft', JSON.stringify({
+        title: t.value, content: b.innerHTML, cat: c ? c.value : '', ts: Date.now()
+      }));
+    } catch (e) { }
+  }
+  function clearDraft() { try { localStorage.removeItem('mcm_draft'); } catch (e) { } }
+  function readDraft() {
+    try { var d = JSON.parse(localStorage.getItem('mcm_draft') || 'null'); return (d && Date.now() - d.ts < 86400000) ? d : null; } catch (e) { return null; }
+  }
+
+  /* 发布（新建）或 编辑（改已有） */
   function openPublish(editing) {
     if (!(userData && userData.logged)) { openLoginModal(); return; }
     editingPost = editing || null;
     var el = qs('#mcmPagePublish');
     var isEdit = !!editing;
+    var draft = isEdit ? null : readDraft();
     qs('#mcmPublishTitle').textContent = isEdit ? '编辑帖子' : '发布帖子';
-    var catOpts = '<option value="">选择分类</option>';
+
     el.innerHTML =
-      '<div class="mcm-publish-form">' +
-        '<input class="mcm-publish-input" id="mcmPubTitle" placeholder="标题（必填）" maxlength="80" value="' + esc(isEdit ? (editing.title || '') : '') + '">' +
-        '<select class="mcm-publish-input" id="mcmPubCat">' + catOpts + '</select>' +
-        '<div id="mcmPubEditorHost"></div>' +
-        '<div class="mcm-pub-cover-row">' +
-          '<input type="file" id="mcmPubCoverFile" accept="image/*" hidden>' +
-          '<button type="button" class="mcm-secret-btn mcm-cover-btn" id="mcmPubCoverBtn">' + MCM_ICON.image(15) + '<span>封面图片</span></button>' +
-          '<img id="mcmPubCoverPreview" class="mcm-pub-cover-preview" hidden alt="">' +
-          '<span class="mcm-login-err" id="mcmPubCoverErr" style="min-height:0"></span>' +
+      '<div class="mcm-publish">' +
+        '<div class="mcm-pub-section">' +
+          '<input class="mcm-pub-title" id="mcmPubTitle" placeholder="标题（必填）" maxlength="80" value="' + esc(isEdit ? (editing.title || '') : (draft ? draft.title : '')) + '">' +
         '</div>' +
-        '<button class="mcm-login-submit" id="mcmPubGo">' + (isEdit ? '保存修改' : '发 布') + '</button>' +
+        '<div class="mcm-pub-section mcm-pub-cats">' +
+          '<div class="mcm-pub-label">选择分类</div>' +
+          '<div class="mcm-pub-cat-list" id="mcmPubCatList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
+          '<input type="hidden" id="mcmPubCat" value="' + esc(isEdit ? (editing.cat_id || '') : (draft ? draft.cat : '')) + '">' +
+        '</div>' +
+        '<div class="mcm-pub-section mcm-pub-cover">' +
+          '<div class="mcm-pub-label">封面图片<span class="mcm-pub-label-sub">（选填，展示在列表首图）</span></div>' +
+          '<div class="mcm-pub-cover-box" id="mcmPubCoverBox">' +
+            '<button type="button" class="mcm-pub-cover-add" id="mcmPubCoverBtn">' + MCM_ICON.image(20) + '<span>添加封面</span></button>' +
+            '<img id="mcmPubCoverPreview" class="mcm-pub-cover-preview" hidden alt="">' +
+            '<button type="button" class="mcm-pub-cover-del" id="mcmPubCoverDel" hidden>' + MCM_ICON.clear(16) + '</button>' +
+          '</div>' +
+          '<input type="file" id="mcmPubCoverFile" accept="image/*" hidden>' +
+        '</div>' +
+        '<div class="mcm-pub-section">' +
+          '<div id="mcmPubEditorHost"></div>' +
+        '</div>' +
+        '<div class="mcm-pub-foot">' +
+          '<button class="mcm-pub-draft" id="mcmPubDraft">存草稿</button>' +
+          '<button class="mcm-pub-submit" id="mcmPubGo">' + (isEdit ? '保存修改' : '发布') + '</button>' +
+        '</div>' +
         '<div class="mcm-login-err" id="mcmPubErr"></div>' +
       '</div>';
-    var editor = buildEditor(qs('#mcmPubEditorHost', el), isEdit ? (editing.content || '') : '');
+    var editor = buildEditor(qs('#mcmPubEditorHost', el), isEdit ? (editing.content || '') : (draft ? draft.content : ''));
     showPage('publish');
 
-    /* 分类下拉（带文章数） */
-    function fillCats() {
-      var sel = qs('#mcmPubCat', el);
-      if (!publishCats) return;
-      sel.innerHTML = '<option value="">选择分类</option>' + publishCats.map(function (c) {
-        return '<option value="' + esc(c.id) + '">' + esc(c.name) + (c.count ? '（' + c.count + '）' : '') + '</option>';
+    /* 分类 chip 列表 */
+    var catList = qs('#mcmPubCatList', el);
+    var fillCats = function () {
+      if (!publishCats || !publishCats.length) { catList.innerHTML = '<span class="mcm-pub-cat-empty">暂无分类，可直接发布</span>'; return; }
+      var cur = qs('#mcmPubCat', el).value;
+      catList.innerHTML = publishCats.map(function (c) {
+        return '<button type="button" class="mcm-pub-cat' + (String(c.id) === String(cur) ? ' on' : '') + '" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>';
       }).join('');
-      if (isEdit && editing.cat_id) sel.value = editing.cat_id;
-    }
-    if (publishCats) fillCats();
+    };
+    fillCats();
     api(ACTIONS.cats, {}).then(function (res) {
       if (res.code === 200 && res.data && res.data.length) { publishCats = res.data; fillCats(); }
     }).catch(function () { });
+    catList.addEventListener('click', function (e) {
+      var b = e.target.closest('.mcm-pub-cat');
+      if (!b) return;
+      qsa('.mcm-pub-cat', catList).forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      qs('#mcmPubCat', el).value = b.getAttribute('data-id');
+      scheduleDraft();
+    });
 
     /* 封面 */
     var attachId = 0;
-    qs('#mcmPubCoverBtn', el).addEventListener('click', function () { qs('#mcmPubCoverFile', el).click(); });
+    var pv = qs('#mcmPubCoverPreview', el);
+    var addBtn = qs('#mcmPubCoverBtn', el);
+    var delBtn = qs('#mcmPubCoverDel', el);
+    var setCoverPreview = function (url) {
+      if (url) { pv.src = url; pv.hidden = false; addBtn.hidden = true; delBtn.hidden = false; }
+      else { pv.removeAttribute('src'); pv.hidden = true; addBtn.hidden = false; delBtn.hidden = true; }
+    };
+    addBtn.addEventListener('click', function () { qs('#mcmPubCoverFile', el).click(); });
+    delBtn.addEventListener('click', function () { attachId = 0; setCoverPreview(''); scheduleDraft(); });
     qs('#mcmPubCoverFile', el).addEventListener('change', function () {
       var f = this.files[0]; if (!f) return;
-      var err = qs('#mcmPubCoverErr', el);
-      err.textContent = '上传中…';
+      toast('封面上传中…');
       var fd = new FormData();
       fd.append('file', f);
       fd.append('action', ACTIONS.upload);
@@ -1408,16 +1508,14 @@
       fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
         .then(function (r) { return r.json(); })
         .then(function (res) {
-          if (res.code === 200) {
-            attachId = res.data.id;
-            var pv = qs('#mcmPubCoverPreview', el);
-            pv.src = res.data.url; pv.hidden = false;
-            err.textContent = '';
-            var cb = qs('#mcmPubCoverBtn', el); cb.classList.add('done'); cb.querySelector('span').textContent = '已选封面';
-          } else { err.textContent = res.msg || '上传失败'; }
-        }).catch(function () { err.textContent = '网络异常'; });
+          if (res.code === 200) { attachId = res.data.id; setCoverPreview(res.data.url); toast('封面已添加'); }
+          else toast(res.msg || '上传失败');
+        }).catch(function () { toast('网络异常'); });
       this.value = '';
     });
+
+    /* 存草稿 */
+    qs('#mcmPubDraft', el).addEventListener('click', function () { saveDraft(); toast('草稿已保存'); });
 
     /* 提交 */
     qs('#mcmPubGo', el).addEventListener('click', function () {
@@ -1438,15 +1536,16 @@
       call.then(function (res) {
         if (res.code === 200) {
           toast(isEdit ? '已保存' : (res.data.status === 'publish' ? '发布成功' : '已提交，待审核'));
+          clearDraft();
           if (homeCtrl) homeCtrl.reload();
           setTimeout(function () { history.back(); }, 700);
         } else {
           err.textContent = res.msg || (isEdit ? '保存失败' : '发布失败');
-          go.disabled = false; go.textContent = isEdit ? '保存修改' : '发 布';
+          go.disabled = false; go.textContent = isEdit ? '保存修改' : '发布';
         }
       }).catch(function () {
         err.textContent = '网络异常，请重试';
-        go.disabled = false; go.textContent = isEdit ? '保存修改' : '发 布';
+        go.disabled = false; go.textContent = isEdit ? '保存修改' : '发布';
       });
     });
   }
@@ -1471,13 +1570,21 @@
         });
       },
       render: function (rows) {
+        if (!rows.length) return '<div class="mcm-empty"><div class="mcm-empty-icon">' + MCM_ICON.inbox(40) + '</div>暂无相关消息</div>';
         return '<div class="mcm-msglist">' + rows.map(function (r) {
-          return '<div class="mcm-msglist-item" data-msg-id="' + esc(r.id) + '"><div class="mcm-msglist-title">' + esc(r.title) + '</div>' +
-            '<div class="mcm-msglist-preview">' + esc(r.preview) + '</div>' +
-            '<div class="mcm-msglist-time">' + esc(r.time) + '</div></div>';
+          return '<div class="mcm-msglist-item" data-msg-id="' + esc(r.id) + '" data-link="' + esc(r.link || '') + '">' +
+            '<div class="mcm-msglist-main">' +
+              '<div class="mcm-msglist-title">' + esc(r.title) + '</div>' +
+              '<div class="mcm-msglist-preview">' + esc(r.preview) + '</div>' +
+            '</div>' +
+            '<div class="mcm-msglist-time">' + esc(r.time) + '</div>' +
+          '</div>';
         }).join('') + '</div>';
       },
-      onOpen: function () { toast('消息详情对接中'); }
+      onOpen: function (item) {
+        if (item && item.link) window.location.href = withClean(item.link);
+        else toast('该消息无跳转链接');
+      }
     });
     showPage('msglist');
   }

@@ -513,3 +513,39 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 /* ---------- 我的页方案 B：无封面块，资料直接置顶 ---------- */
 .mcm-profile-hero { display: none; }
 .mcm-profile-card { margin: 0 0 0; border-radius: 0 0 16px 16px; box-shadow: none; padding-top: 18px; border-bottom: 1px solid var(--mcm-line, #ebedf0); }
+
+/* ---------- v1.8.0 发布页重构 ---------- */
+.mcm-publish { padding: 0 0 40px; }
+.mcm-pub-section { padding: 14px 16px; border-bottom: 1px solid var(--mcm-line, #ebedf0); }
+.mcm-pub-title { width: 100%; border: 0; outline: none; font-size: 19px; font-weight: 700; color: var(--mcm-text, #16181c); background: none; font-family: inherit; }
+.mcm-pub-title::placeholder { color: #c3c7ce; font-weight: 600; }
+.mcm-pub-label { font-size: 13px; color: var(--mcm-text-3, #8e939c); margin-bottom: 10px; }
+.mcm-pub-label-sub { color: #b8bcc3; font-size: 12px; }
+.mcm-pub-cat-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.mcm-pub-cat { border: 1px solid var(--mcm-line-2, #e2e5ea); background: #fff; color: var(--mcm-text-2, #4a4f58); font-size: 13.5px; padding: 7px 14px; border-radius: 999px; cursor: pointer; font-family: inherit; }
+.mcm-pub-cat.on { border-color: var(--mcm-brand, #fb2c53); color: var(--mcm-brand, #fb2c53); background: #fff5f7; font-weight: 600; }
+.mcm-pub-cat-empty { font-size: 13px; color: var(--mcm-text-4, #b6bac2); }
+.mcm-pub-cover-box { position: relative; display: flex; align-items: center; gap: 10px; }
+.mcm-pub-cover-add { display: flex; align-items: center; gap: 8px; border: 1px dashed var(--mcm-line-2, #e2e5ea); background: #fafbfc; color: var(--mcm-text-3, #8e939c); font-size: 13.5px; padding: 12px 16px; border-radius: 12px; cursor: pointer; font-family: inherit; }
+.mcm-pub-cover-preview { width: 108px; height: 70px; object-fit: cover; border-radius: 10px; }
+.mcm-pub-cover-del { position: absolute; left: 84px; top: -6px; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(17,17,17,.72); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.mcm-pub-foot { display: flex; gap: 10px; padding: 16px; }
+.mcm-pub-draft { flex: none; border: 1px solid var(--mcm-line-2, #e2e5ea); background: #fff; color: var(--mcm-text-2, #4a4f58); font-size: 15px; padding: 0 20px; height: 46px; border-radius: 999px; }
+.mcm-pub-submit { flex: 1; border: 0; background: var(--mcm-brand, #fb2c53); color: #fff; font-size: 16px; font-weight: 600; height: 46px; border-radius: 999px; }
+.mcm-pub-submit:disabled { opacity: .5; }
+.mcm-editor-body::before { content: attr(data-ph); color: #b8bcc3; }
+.mcm-editor-foot { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; border-top: 1px solid #f2f3f5; background: #fafbfc; }
+.mcm-editor-tool { display: flex; align-items: center; gap: 5px; border: 0; background: none; color: var(--mcm-text-3, #8e939c); font-size: 13px; cursor: pointer; padding: 4px 2px; }
+.mcm-editor-count { font-size: 12px; color: var(--mcm-text-4, #b6bac2); }
+
+/* ---------- v1.8.0 消息页 ---------- */
+.mcm-msg-nav-icon { position: relative; }
+.mcm-msg-badge { position: absolute; top: -4px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #fb2c53; color: #fff; font-size: 10px; font-style: normal; line-height: 17px; text-align: center; font-weight: 600; border: 1.5px solid #fff; }
+.mcm-msglist-item { display: flex; align-items: flex-start; gap: 10px; padding: 14px 16px; border-bottom: 1px solid #f4f5f7; }
+.mcm-msglist-main { flex: 1; min-width: 0; }
+.mcm-msglist-title { font-size: 15px; font-weight: 600; color: var(--mcm-text, #16181c); }
+.mcm-msglist-preview { font-size: 13.5px; color: var(--mcm-text-3, #8e939c); margin-top: 4px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mcm-msglist-time { font-size: 12px; color: var(--mcm-text-4, #b6bac2); flex: none; }
+
+/* 聊天加载态 */
+.mcm-chat-loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 40px 0; color: var(--mcm-text-4, #b6bac2); font-size: 13px; }

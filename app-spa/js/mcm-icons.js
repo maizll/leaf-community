@@ -52,7 +52,8 @@ window.MCM_ICON = (function () {
     clock: function (s) { return wrap('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', s); },
     bookmark: function (s) { return wrap('<path d="M6.5 4.5h11a1 1 0 0 1 1 1v14l-6.5-4-6.5 4v-14a1 1 0 0 1 1-1z"/>', s); },
     star: function (s) { return wrap('<path d="m12 4 2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>', s); },
-    edit: function (s) { return wrap('<path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M14 6l4 4"/>', s); }
+    edit: function (s) { return wrap('<path d="M4 20h4l10-10-4-4L4 16v4z"/><path d="M14 6l4 4"/>', s); },
+    chat: function (s) { return wrap('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.4 3.8A.6.6 0 0 1 4 19.3z"/>', s); }
   };
 
   /* 后台板块图标键 → 图标函数；兼容历史 emoji 配置 */
