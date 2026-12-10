@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.9.0",
+    "version": "2.9.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复写操作 403（静态入口自取 nonce）、发布失败不再记成功、一键升级改用 upgrade()、PHP8 未定义变量、背景图 meta 统一"
+    "changelog": "在线更新加入「手动上传插件 zip」破死锁；新增 APK 站点代理下载（不依赖 GitHub 可达）"
   },
   "apk": {
-    "versionCode": 25,
-    "versionName": "1.9.0",
+    "versionCode": 26,
+    "versionName": "1.9.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "UI 重构（对标小红书帖子页、评论内联、底栏压矮、我的页去空白）、对比度 AA、焦点态、WebView 只清 HTTP 缓存不再丢草稿"
+    "changelog": "App 内更新改走本站代理下载，新增 MCM.download 桥可反馈失败原因"
   }
 }

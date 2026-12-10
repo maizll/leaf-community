@@ -373,9 +373,19 @@
       m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
       var dl = qs('#mcmUpdateDl');
       if (dl) dl.addEventListener('click', function () {
-        toast('已加入下载任务');
+        /* 地址优先级：站点代理（本域名，最稳）→ 原始地址 */
+        var urls = (apk.urls && apk.urls.length) ? apk.urls : [apk.url];
+        var target = urls[0] || apk.url;
+        if (!target) { toast('下载地址缺失'); return; }
+        dl.disabled = true;
+        dl.textContent = '正在下载…';
+        toast('开始下载，请留意通知栏');
         m.remove();
-        setTimeout(function () { window.location.href = apk.url; }, 200); /* WebView DownloadListener 接管 */
+        /* 有原生桥则走桥（可显示进度/失败原因），否则交给 WebView DownloadListener */
+        try {
+          if (window.MCM && typeof window.MCM.download === 'function') { window.MCM.download(target); return; }
+        } catch (e) { }
+        setTimeout(function () { window.location.href = target; }, 200);
       });
     }).catch(function () { toast('网络异常'); });
   }

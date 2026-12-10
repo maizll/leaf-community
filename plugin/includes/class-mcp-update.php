@@ -27,6 +27,11 @@ class MCP_Update {
 		add_action('admin_post_mcp_update_sync', array(__CLASS__, 'do_sync'));   // 表单提交（无 JS 也能用）
 		add_action('admin_post_mcp_update_check', array(__CLASS__, 'do_check'));
 		add_action('admin_post_mcp_update_upgrade', array(__CLASS__, 'do_upgrade'));
+		// 手动上传插件 zip：彻底绕开"远程不可达 → 显示已是最新 → 无法升级"的死锁
+		add_action('admin_post_mcp_update_upload', array(__CLASS__, 'do_upload'));
+		// APK 下载代理：手机从本站域名下载，不依赖 GitHub 是否可达
+		add_action('wp_ajax_mobile_community_download_apk', array(__CLASS__, 'proxy_apk'));
+		add_action('wp_ajax_nopriv_mobile_community_download_apk', array(__CLASS__, 'proxy_apk'));
 		add_action('wp_ajax_mcp_admin_check', array(__CLASS__, 'ajax_check'));
 		add_action('wp_ajax_mcp_admin_upgrade', array(__CLASS__, 'ajax_upgrade'));
 		add_action('wp_ajax_mobile_community_check_update', array(__CLASS__, 'app_check'));
@@ -192,6 +197,46 @@ class MCP_Update {
 				</div>
 			</div>
 
+			<?php $msg = isset($_GET['mcp_msg']) ? sanitize_key($_GET['mcp_msg']) : '';
+				$msgMap = array(
+					'upload_ok' => array('notice-success', '手动上传升级成功，前端已重新发布。'),
+					'upload_fail' => array('notice-error', '上传升级失败：请确认压缩包是标准插件包（含 mobile-community-panel/ 目录）。'),
+					'upload_empty' => array('notice-error', '没有选择文件。'),
+					'upload_notzip' => array('notice-error', '只接受 .zip 文件。'),
+					'upgraded' => array('notice-success', '一键升级完成。'),
+					'upgrade_fail' => array('notice-error', '一键升级失败，请改用下方「手动上传」。'),
+					'synced' => array('notice-success', '前端已重新发布到 /app/。'),
+					'sync_fail' => array('notice-error', '前端发布失败，请检查站点根目录是否可写。'),
+				);
+				if (isset($msgMap[$msg])): ?>
+				<div class="notice <?php echo esc_attr($msgMap[$msg][0]); ?> is-dismissible" style="margin:12px 0;"><p><?php echo esc_html($msgMap[$msg][1]); ?></p></div>
+			<?php endif; ?>
+
+			<h2>手动上传升级</h2>
+			<p class="description" style="max-width:680px;margin-bottom:10px;">
+				当服务器无法访问 GitHub（更新源显示「已是最新」但实际有新版本）时，用这里直接上传插件压缩包即可完成升级，绕开远程检测。
+			</p>
+			<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" enctype="multipart/form-data">
+				<input type="hidden" name="action" value="mcp_update_upload">
+				<?php wp_nonce_field('mcp_update_upload'); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="plugin_zip">插件压缩包</label></th>
+						<td>
+							<input type="file" id="plugin_zip" name="plugin_zip" accept=".zip">
+							<p class="description">选择 <code>mobile-community-panel-vX.Y.Z.zip</code>（不要解压）。</p>
+						</td>
+					</tr>
+				</table>
+				<p class="submit"><button class="button button-primary">上传并升级</button></p>
+			</form>
+
+			<h2>安卓客户端直链</h2>
+			<p class="description" style="max-width:680px;">
+				本站代理下载（手机访问本站域名即可，不依赖 GitHub）：
+				<code><?php echo esc_html(admin_url('admin-ajax.php?action=mobile_community_download_apk')); ?></code>
+			</p>
+
 			<h2>更新源</h2>
 			<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
 				<input type="hidden" name="action" value="mcp_update_check">
@@ -314,6 +359,89 @@ class MCP_Update {
 		return $out;
 	}
 
+	/* ------------------------------------------------------------ 手动上传插件 zip */
+	public static function do_upload() {
+		if (!current_user_can('manage_options')) wp_die('权限不足');
+		check_admin_referer('mcp_update_upload');
+		if (empty($_FILES['plugin_zip']['tmp_name'])) {
+			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_empty'), admin_url('admin.php')));
+			exit;
+		}
+		$f = $_FILES['plugin_zip'];
+		if (!preg_match('#\.zip$#i', (string)$f['name'])) {
+			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_notzip'), admin_url('admin.php')));
+			exit;
+		}
+		if (!empty($f['error'])) {
+			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_fail'), admin_url('admin.php')));
+			exit;
+		}
+		$tmp = get_temp_dir() . 'mcp-upload-' . time() . '.zip';
+		if (!@move_uploaded_file($f['tmp_name'], $tmp)) {
+			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_fail'), admin_url('admin.php')));
+			exit;
+		}
+		WP_Filesystem();
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		$upgrader = new Plugin_Upgrader(new Automatic_Upgrader_Skin());
+		$result = $upgrader->upgrade($tmp);
+		if (is_wp_error($result) || $result === false) {
+			$result = $upgrader->install($tmp);
+		}
+		@unlink($tmp);
+		$ok = !is_wp_error($result) && $result !== false;
+		delete_transient(self::CACHE_KEY);
+		if ($ok && function_exists('mcp_sync_frontend')) mcp_sync_frontend();
+		wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => $ok ? 'upload_ok' : 'upload_fail'), admin_url('admin.php')));
+		exit;
+	}
+
+	/* ------------------------------------------------------------ APK 下载代理（手机从本站下载） */
+	public static function proxy_apk() {
+		$cacheDir = WP_CONTENT_DIR . '/uploads/mcp-apk';
+		$cacheFile = $cacheDir . '/leaf-community.apk';
+		// 命中缓存直接吐出
+		if (is_readable($cacheFile) && filesize($cacheFile) > 1024 * 100) {
+			self::stream_file($cacheFile);
+		}
+		$info = self::merged_info(false);
+		$urls = array();
+		if (!empty($info['apk']['url'])) $urls[] = (string)$info['apk']['url'];
+		foreach ($urls as $u) $urls = array_merge($urls, self::zip_mirrors($u));
+		$urls[] = 'https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk';
+		$urls[] = 'https://ghproxy.net/https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk';
+		$urls[] = 'https://gh-proxy.com/https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk';
+		foreach (array_unique($urls) as $u) {
+			$r = wp_remote_get($u, array('timeout' => 60, 'redirection' => 5, 'sslverify' => false,
+				'user-agent' => 'Mozilla/5.0 (compatible; MCPanel/' . MCP_VER . ')'));
+			if (is_wp_error($r)) continue;
+			if (wp_remote_retrieve_response_code($r) !== 200) continue;
+			$body = wp_remote_retrieve_body($r);
+			if (strlen($body) < 1024 * 100) continue;
+			// 落盘缓存，后续秒开
+			if (!is_dir($cacheDir)) @wp_mkdir_p($cacheDir);
+			@file_put_contents($cacheFile, $body);
+			self::stream_file($cacheFile, $body);
+		}
+		status_header(502);
+		header('Content-Type: text/plain; charset=utf-8');
+		echo 'APK 暂时无法获取，请稍后重试或到站点下载。';
+		exit;
+	}
+
+	private static function stream_file($path, $body = null) {
+		$size = $body !== null ? strlen($body) : filesize($path);
+		nocache_headers();
+		header('Content-Type: application/vnd.android.package-archive');
+		header('Content-Disposition: attachment; filename="leaf-community.apk"');
+		header('Content-Length: ' . $size);
+		header('X-Content-Type-Options: nosniff');
+		if ($body !== null) { echo $body; }
+		else { readfile($path); }
+		exit;
+	}
+
 	/* ------------------------------------------------------------ AJAX */
 	public static function ajax_check() {
 		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
@@ -344,6 +472,17 @@ class MCP_Update {
 	 */
 	public static function app_check() {
 		$info = self::merged_info(false);
+		// APK 下载地址改走本站代理：手机只需能访问站点域名，不依赖 GitHub 可达性
+		if (is_array($info)) {
+			$proxy = admin_url('admin-ajax.php?action=mobile_community_download_apk');
+			if (!isset($info['apk']) || !is_array($info['apk'])) $info['apk'] = array();
+			$info['apk']['origin_url'] = isset($info['apk']['url']) ? $info['apk']['url'] : '';
+			$info['apk']['urls'] = array_values(array_unique(array_filter(array(
+				$proxy,
+				isset($info['apk']['url']) ? $info['apk']['url'] : '',
+			))));
+			$info['apk']['url'] = $proxy;
+		}
 		// 远程不可达时仍返回本地副本，并在 source 字段标明来源，前端可提示用户
 		$data = array(
 			'plugin'   => MCP_VER,
