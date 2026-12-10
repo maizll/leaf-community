@@ -41,6 +41,8 @@
     msgHistory: 'mobile_community_get_msg_history',
     publishMeta: 'mobile_community_get_publish_meta',
     like: 'mobile_community_like_post',
+    favorite: 'mobile_community_favorite_post',
+    follow: 'mobile_community_follow_user',
     upload: 'mobile_community_upload_image',
     update: 'mobile_community_check_update',
     updatePost: 'mobile_community_update_post',
@@ -920,9 +922,17 @@
     bar.addEventListener('click', function (e) {
       var followBtn = e.target.closest('#mcmReaderFollow');
       if (followBtn) {
-        followBtn.classList.toggle('on');
-        followBtn.textContent = followBtn.classList.contains('on') ? '已关注' : '关注';
-        toast(followBtn.classList.contains('on') ? '关注成功' : '已取消关注');
+        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (followBtn.dataset.busy) return;
+        followBtn.dataset.busy = '1';
+        /* 【API】follow_user：写子比 follow-user/followed-user + 触发 do_action('follow-user') */
+        apiWrite(ACTIONS.follow, { id: readerData.author_id }).then(function (res) {
+          if (res.code === 200 && res.data) {
+            followBtn.classList.toggle('on', !!res.data.following);
+            followBtn.textContent = res.data.following ? '已关注' : '关注';
+            toast(res.data.following ? '关注成功' : '已取消关注');
+          } else { toast(res.msg || '操作失败'); }
+        }).catch(function () { toast('网络异常'); }).then(function () { delete followBtn.dataset.busy; });
         return;
       }
       if (e.target.closest('#mcmReaderShare')) { toast('分享功能对接中'); return; }
@@ -1066,8 +1076,18 @@
 
       var fav = qs('#mcmReaderFav');
       if (fav) fav.addEventListener('click', function () {
-        fav.classList.toggle('liked');
-        toast(fav.classList.contains('liked') ? '已收藏' : '已取消收藏');
+        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (fav.dataset.busy) return;
+        fav.dataset.busy = '1';
+        /* 【API】favorite_post：写子比 favorite-posts + 触发 do_action('favorite-posts') */
+        apiWrite(ACTIONS.favorite, { id: readerData.id }).then(function (res) {
+          if (res.code === 200 && res.data) {
+            fav.classList.toggle('liked', !!res.data.faved);
+            var n = fav.querySelector('i');
+            if (n) n.textContent = res.data.count;
+            toast(res.data.faved ? '已收藏' : '已取消收藏');
+          } else { toast(res.msg || '操作失败'); }
+        }).catch(function () { toast('网络异常'); }).then(function () { delete fav.dataset.busy; });
       });
       renderReaderComments();   // 评论区常驻，打开即加载
       /* 正文为空才提供网页兜底 */

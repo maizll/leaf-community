@@ -43,6 +43,8 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_create_post', array(__CLASS__, 'create_post'));
 		// 功能加强：点赞落库 / 图片上传 / 评论回复（get_comments 已含 parent）
 		add_action('wp_ajax_mobile_community_like_post', array(__CLASS__, 'like_post'));
+		add_action('wp_ajax_mobile_community_favorite_post', array(__CLASS__, 'favorite_post'));
+		add_action('wp_ajax_mobile_community_follow_user', array(__CLASS__, 'follow_user'));
 		add_action('wp_ajax_nopriv_mobile_community_like_post', array(__CLASS__, 'like_post'));
 		add_action('wp_ajax_mobile_community_upload_image', array(__CLASS__, 'upload_image'));
 		add_action('wp_ajax_mobile_community_update_post', array(__CLASS__, 'update_post'));
@@ -947,23 +949,89 @@ class MCP_Ajax {
 		$post = $pid ? get_post($pid) : null;
 		if (!$post || $post->post_status !== 'publish') self::err('帖子不存在', 404);
 
+		// 复用子比原生：user meta = like-posts，计数 meta = like，并触发 do_action('like-posts')
+		$r = self::zibll_toggle('like-posts', 'like', $pid);
+		self::ok(array('liked' => $r['active'], 'count' => $r['count']));
+	}
+
+	/* ================================================================ 子比原生点赞/收藏切换（可直接复用其 meta 与钩子） */
+	private static function zibll_toggle($userMeta, $countKey, $pid) {
 		$uid  = get_current_user_id();
-		$list = get_user_meta($uid, 'mcp_liked', true);
-		$list = is_array($list) ? array_map('intval', $list) : array();
-		$liked = in_array($pid, $list, true);
-		if ($liked) {
-			$list = array_values(array_diff($list, array($pid)));
-			$delta = -1;
+		$list = (array)get_user_meta($uid, $userMeta, true);
+		$list = array_values(array_filter(array_map('intval', $list)));
+		$has  = in_array($pid, $list, true);
+		$g    = intval(get_post_meta($pid, $countKey, true));
+
+		if ($has) {
+			$list  = array_values(array_diff($list, array($pid)));
+			$count = max(0, $g - 1);
+			update_user_meta($uid, $userMeta, $list);
+			update_post_meta($pid, $countKey, $count);
 		} else {
 			$list[] = $pid;
-			$delta = 1;
+			$count  = $g + 1;
+			update_user_meta($uid, $userMeta, $list);
+			update_post_meta($pid, $countKey, $count);
+			// 关键：触发子比钩子 → 积分/等级/消息通知/第三方扩展全部生效
+			do_action($userMeta, $pid, $count, $uid);
 		}
-		update_user_meta($uid, 'mcp_liked', $list);
+		return array('active' => !$has, 'count' => $count);
+	}
 
-		$n = intval(get_post_meta($pid, 'like', true)) + $delta;
-		if ($n < 0) $n = 0;
-		update_post_meta($pid, 'like', $n);
-		self::ok(array('liked' => !$liked, 'likes' => $n));
+	/* ================================================================ 收藏（子比 favorite-posts） */
+	public static function favorite_post() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('登录后才能收藏', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('fav', 30, 60)) self::err('操作太快，稍后再试', 429);
+		$pid = absint($_REQUEST['id'] ?? 0);
+		$post = $pid ? get_post($pid) : null;
+		if (!$post) self::err('内容不存在', 404);
+		$r = self::zibll_toggle('favorite-posts', 'favorite', $pid);
+		self::ok(array('faved' => $r['active'], 'count' => $r['count']));
+	}
+
+	/* ================================================================ 关注用户（子比 follow-user / followed-user） */
+	public static function follow_user() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('登录后才能关注', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('follow', 30, 60)) self::err('操作太快，稍后再试', 429);
+		$uid    = get_current_user_id();
+		$target = absint($_REQUEST['id'] ?? 0);
+		if (!$target || $target === $uid) self::err('不能关注自己', 400);
+		if (!get_userdata($target)) self::err('用户不存在', 404);
+
+		$mine   = (array)get_user_meta($uid, 'follow-user', true);
+		$theirs = (array)get_user_meta($target, 'followed-user', true);
+		$mine   = array_values(array_filter(array_map('intval', $mine)));
+		$theirs = array_values(array_filter(array_map('intval', $theirs)));
+		$has    = in_array($target, $mine, true);
+
+		if ($has) {
+			$mine   = array_values(array_diff($mine, array($target)));
+			$theirs = array_values(array_diff($theirs, array($uid)));
+			$active = false;
+		} else {
+			$mine[]   = $target;
+			$theirs[] = $uid;
+			$active   = true;
+		}
+		update_user_meta($uid, 'follow-user', array_unique($mine));
+		update_user_meta($target, 'followed-user', array_unique($theirs));
+		// 计数缓存与子比保持一致
+		if (function_exists('zib_get_user_follow_count')) {
+			update_user_meta($uid, 'follow-user-count', zib_get_user_follow_count($uid, 'follow'));
+			update_user_meta($target, 'followed-user-count', zib_get_user_follow_count($target, 'followed'));
+		} else {
+			update_user_meta($uid, 'follow-user-count', count(array_unique($mine)));
+			update_user_meta($target, 'followed-user-count', count(array_unique($theirs)));
+		}
+		if ($active) {
+			// 触发子比钩子 → 新粉丝消息、积分、等级
+			do_action('follow-user', $uid, $target, count(array_unique($mine)), count(array_unique($theirs)));
+		}
+		self::ok(array('following' => $active, 'follow' => count(array_unique($mine)), 'fans' => count(array_unique($theirs))));
 	}
 
 	/* ================================================================ App 功能：图片上传（发布封面） */

@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "2.9.8",
+    "version": "2.9.9",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "更新源探测改为取最高版本（任一镜像缓存旧版也不会误判为已是最新）"
+    "changelog": "点赞/收藏/关注改为子比原生对接（复用 like-posts / favorite-posts / follow-user meta 与 do_action 钩子，积分等级通知全部生效）"
   },
   "apk": {
     "versionCode": 30,
