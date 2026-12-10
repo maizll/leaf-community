@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "2.6.2",
+    "version": "2.7.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "聊天输入栏固定底部（修大面积空白）、空态按钮不再与文字重叠"
+    "changelog": "设计系统：令牌层 + 统一 SVG 图标库；全部 emoji 与文字符号图标下线"
   },
   "apk": {
-    "versionCode": 18,
-    "versionName": "1.6.2",
+    "versionCode": 19,
+    "versionName": "1.7.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "聊天页底部输入栏固定、登录按钮布局修正"
+    "changelog": "设计系统重构：令牌化样式 + 全新线性图标体系"
   }
 }

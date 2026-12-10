@@ -410,3 +410,27 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 .mcm-profile-actions { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
 .mcm-profile-actions .mcm-secret-btn { margin: 12px 0 0; }
 .mcm-ghost-btn { background: transparent !important; border: 1px solid #eee !important; color: #999 !important; }
+
+/* ---------- 图标系统（统一 24×24 线性描边） ---------- */
+.mcm-ic { display: block; flex: none; }
+.mcm-circle-icon .mcm-ic { color: #333; }
+.mcm-board-icon .mcm-ic { color: #fff; }
+.mcm-empty-icon { display: flex; align-items: center; justify-content: center; color: var(--mcm-text-4, #b6bac2); margin-bottom: 10px; }
+.mcm-avatar-fallback { background: var(--mcm-bg-3, #f0f1f4); display: flex; align-items: center; justify-content: center; color: var(--mcm-text-4, #b6bac2); }
+.mcm-editor-bar button { display: flex; align-items: center; justify-content: center; color: var(--mcm-text-2, #4a4f58); }
+.mcm-editor-bar button .mcm-ic { color: inherit; }
+.mcm-msg-nav-icon .mcm-ic { color: inherit; }
+
+/* 板块图标容器：图标严格居中，不变形 */
+.mcm-circle-icon { display: flex; align-items: center; justify-content: center; }
+.mcm-circle-icon .mcm-ic { width: 26px; height: 26px; }
+.mcm-board-icon .mcm-ic { width: 28px; height: 28px; }
+
+/* 顶栏标题统一（所有页面一致，避免各页各写） */
+.mcm-app .mcm-header-title { font-size: var(--mcm-f-18, 18px); font-weight: 700; color: var(--mcm-text, #16181c); line-height: 1; }
+
+/* 封面选择按钮：图标 + 文案 */
+.mcm-cover-btn { display: inline-flex; align-items: center; gap: 6px; }
+.mcm-cover-btn .mcm-ic { color: var(--mcm-text-3, #8e939c); }
+.mcm-cover-btn.done { background: #e8f6ee !important; color: #2fa46a !important; }
+.mcm-cover-btn.done .mcm-ic { color: #2fa46a; }

@@ -224,7 +224,7 @@
     if (kind === 'loading') return '<div class="mcm-load-state"><span class="mcm-spinner"></span>加载中…</div>';
     if (kind === 'end') return '<div class="mcm-load-state">— 没有更多了 —</div>';
     if (kind === 'error') return '<div class="mcm-load-state"><span>' + esc(text || '请求失败') + '</span><button class="mcm-retry-btn">点击重试</button></div>';
-    return '<div class="mcm-empty"><div class="mcm-empty-icon">🍂</div>' + esc(text || '暂无内容') + '</div>';
+    return '<div class="mcm-empty"><div class="mcm-empty-icon">' + MCM_ICON.leaf(40) + '</div>' + esc(text || '暂无内容') + '</div>';
   }
 
   /* 图片懒加载 */
@@ -475,7 +475,7 @@
       emptyHtml: function () {
         var tab = qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab');
         if (tab === 'follow' && !(userData && userData.logged)) {
-          return '<div class="mcm-empty"><div class="mcm-empty-icon">👀</div>登录后查看关注作者的动态' +
+          return '<div class="mcm-empty"><div class="mcm-empty-icon">' + MCM_ICON.eye(40) + '</div>登录后查看关注作者的动态' +
             '<button class="mcm-login-btn" id="mcmTabFollowLogin" style="margin-top:12px">立即登录</button></div>';
         }
         return stateHtml('empty', '暂无帖子');
@@ -551,7 +551,7 @@
         '<div class="mcm-circle-grid">' +
           circles.map(function (c) {
             return '<div class="mcm-circle-card" data-circle-id="' + esc(c.id) + '" data-cat-id="' + esc(c.cat_id || 0) + '" data-url="' + esc(c.url || '') + '">' +
-              '<span class="mcm-circle-icon" style="background:' + esc(c.color || '#eef0f3') + '">' + esc(c.icon || '🍂') + '</span>' +
+              '<span class="mcm-circle-icon" style="background:' + esc(c.color || '#eef0f3') + '">' + MCM_ICON.resolve(c.icon, 26) + '</span>' +
               '<span style="min-width:0"><span class="mcm-circle-name">' + esc(c.name) + '</span>' +
               (c.desc ? '<span class="mcm-circle-desc">' + esc(c.desc) + '</span>' : '') + '</span>' +
             '</div>';
@@ -603,11 +603,11 @@
   function openBoard(circleId, circleUrl, catId) {
     var el = qs('#mcmPageBoard');
     /* 【API】板块详情信息：当前由 circles 数据带出名称/图标；封面用默认渐变占位 */
-    var meta = { name: '板块 ' + circleId, icon: '🍂' };
+    var meta = { name: '板块 ' + circleId, icon: 'leaf' };
     var realCatId = parseInt(catId, 10) || 0;
     if (circleData && circleData.circles) {
       var found = circleData.circles.filter(function (c) { return String(c.id) === String(circleId); })[0];
-      if (found) { meta.name = found.name; meta.icon = found.icon || '🍂'; realCatId = realCatId || (found.cat_id || 0); }
+      if (found) { meta.name = found.name; meta.icon = found.icon || 'leaf'; realCatId = realCatId || (found.cat_id || 0); }
     }
     el.innerHTML =
       '<div class="mcm-board-hero">' +
@@ -907,7 +907,7 @@
           ? chats.map(function (m) {
               return '<div class="mcm-chat-item" data-user-id="' + esc(m.id) + '" data-name="' + esc(m.name) + '" data-avatar="' + esc(m.avatar) + '" data-lv="' + esc(m.lv) + '" data-online="' + (m.online ? 1 : 0) + '">' +
                 '<span class="mcm-chat-avatar-wrap">' +
-                  (m.avatar ? '<img class="mcm-chat-avatar" src="' + esc(m.avatar) + '" data-name="' + esc(m.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">' : '<span class="mcm-chat-avatar" style="background:#3d7eff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:22px">👤</span>') +
+                  (m.avatar ? '<img class="mcm-chat-avatar" src="' + esc(m.avatar) + '" data-name="' + esc(m.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">' : '<span class="mcm-chat-avatar mcm-avatar-fallback">' + MCM_ICON.user(22) + '</span>') +
                   (m.online ? '<span class="mcm-online-dot"></span>' : '') +
                 '</span>' +
                 '<span class="mcm-chat-main"><span class="mcm-chat-name-row">' +
@@ -918,7 +918,7 @@
             }).join('')
           : (d.isLogin
               ? stateHtml('empty', '暂无私聊消息')
-              : '<div class="mcm-empty"><div class="mcm-empty-icon">🔐</div>登录后查看私聊消息' +
+              : '<div class="mcm-empty"><div class="mcm-empty-icon">' + MCM_ICON.lock(40) + '</div>登录后查看私聊消息' +
                 '<button class="mcm-login-btn" id="mcmMsgLogin" style="margin-top:12px">立即登录</button></div>'));
       bindLazy(el);
     });
@@ -948,7 +948,7 @@
     qs('#mcmChatPeer').innerHTML =
       (peer.avatar
         ? '<img class="mcm-chat-avatar" src="' + esc(peer.avatar) + '" data-name="' + esc(peer.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
-        : '<span class="mcm-chat-avatar" style="background:#3d7eff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:20px">👤</span>') +
+        : '<span class="mcm-chat-avatar mcm-avatar-fallback">' + MCM_ICON.user(20) + '</span>') +
       '<span class="mcm-chat-peer-info"><span class="mcm-chat-peer-name-row">' +
         '<span class="mcm-chat-peer-name">' + esc(peer.name) + '</span>' + lvTag(peer.lv) +
       '</span>' +
@@ -1017,7 +1017,7 @@
         '</div>' +
         '<div class="mcm-profile-head">' +
           (u.avatar ? '<img class="mcm-profile-avatar" src="' + esc(u.avatar) + '" data-name="' + esc(u.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
-                    : '<span class="mcm-profile-avatar" style="background:#3d7eff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:40px">👤</span>') +
+                    : '<span class="mcm-profile-avatar mcm-avatar-fallback">' + MCM_ICON.user(34) + '</span>') +
           '<div class="mcm-profile-stats">' +
             stats.map(function (s) {
               return '<div class="mcm-stat"><div class="mcm-stat-num">' + esc(s.n || 0) + '</div><div class="mcm-stat-label">' + s.label + '</div></div>';
@@ -1100,11 +1100,11 @@
           '<button type="button" data-cmd="bold" title="加粗"><b>B</b></button>' +
           '<button type="button" data-cmd="h2" title="小标题">H2</button>' +
           '<button type="button" data-cmd="italic" title="斜体"><i>I</i></button>' +
-          '<button type="button" data-cmd="quote" title="引用">❝</button>' +
+          '<button type="button" data-cmd="quote" title="引用">' + MCM_ICON.quote(17) + '</button>' +
           '<button type="button" data-cmd="ul" title="列表">≡</button>' +
-          '<button type="button" data-cmd="link" title="链接">🔗</button>' +
-          '<button type="button" data-cmd="image" title="图片">🖼</button>' +
-          '<button type="button" data-cmd="clear" title="清除格式">✕</button>' +
+          '<button type="button" data-cmd="link" title="链接">' + MCM_ICON.link(17) + '</button>' +
+          '<button type="button" data-cmd="image" title="图片">' + MCM_ICON.image(17) + '</button>' +
+          '<button type="button" data-cmd="clear" title="清除格式">' + MCM_ICON.clear(17) + '</button>' +
         '</div>' +
         '<div class="mcm-editor-body" id="mcmEditorBody" contenteditable="true"></div>' +
       '</div>';
@@ -1174,7 +1174,7 @@
         '<div id="mcmPubEditorHost"></div>' +
         '<div class="mcm-pub-cover-row">' +
           '<input type="file" id="mcmPubCoverFile" accept="image/*" hidden>' +
-          '<button type="button" class="mcm-secret-btn" id="mcmPubCoverBtn">＋ 封面图片</button>' +
+          '<button type="button" class="mcm-secret-btn mcm-cover-btn" id="mcmPubCoverBtn">' + MCM_ICON.image(15) + '<span>封面图片</span></button>' +
           '<img id="mcmPubCoverPreview" class="mcm-pub-cover-preview" hidden alt="">' +
           '<span class="mcm-login-err" id="mcmPubCoverErr" style="min-height:0"></span>' +
         '</div>' +
@@ -1217,7 +1217,7 @@
             var pv = qs('#mcmPubCoverPreview', el);
             pv.src = res.data.url; pv.hidden = false;
             err.textContent = '';
-            qs('#mcmPubCoverBtn', el).textContent = '✓ 已选封面';
+            var cb = qs('#mcmPubCoverBtn', el); cb.classList.add('done'); cb.querySelector('span').textContent = '已选封面';
           } else { err.textContent = res.msg || '上传失败'; }
         }).catch(function () { err.textContent = '网络异常'; });
       this.value = '';

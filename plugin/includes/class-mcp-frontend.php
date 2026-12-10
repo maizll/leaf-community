@@ -82,7 +82,9 @@ class MCP_Frontend {
 		$html = (string)file_get_contents($file);
 		$base = MCP_URL . 'assets/app/';
 		$html = str_replace('css/mcm.min.css', $base . 'css/mcm.min.css?v=' . MCP_VER, $html);
+		$html = str_replace('css/mcm-tokens.min.css', $base . 'css/mcm-tokens.min.css?v=' . MCP_VER, $html);
 		$html = str_replace('js/mcm.min.js', $base . 'js/mcm.min.js?v=' . MCP_VER, $html);
+		$html = str_replace('js/mcm-icons.js', $base . 'js/mcm-icons.js?v=' . MCP_VER, $html);
 		// 注入写操作 nonce：SPA 对 评论/发帖 等写接口自动携带（服务端 verify_write_nonce 校验）
 		$html = str_replace('</head>', '<script>window.MCM_NONCE=' . json_encode(wp_create_nonce('mcp_write')) . ';</script></head>', $html);
 		nocache_headers();

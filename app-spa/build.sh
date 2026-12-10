@@ -20,6 +20,18 @@ css = css.replace(/ {2,}/g, ' ');
 fs.writeFileSync('css/mcm.min.css', css);
 "
 
+# 2b) 令牌 CSS 压缩
+node -e "
+const fs = require('fs');
+let css = fs.readFileSync('css/mcm-tokens.css', 'utf8');
+css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+css = css.replace(/\s*([{}:;,>+~])\s*/g, '\$1');
+css = css.replace(/;}/g, '}');
+css = css.replace(/\n+/g, '');
+css = css.replace(/ {2,}/g, ' ');
+fs.writeFileSync('css/mcm-tokens.min.css', css);
+"
+
 # 3) 同步到插件 assets/app 与 app-upload
 for DEST in /root/app/mobile-community-panel/assets/app /root/app/app-upload/app; do
   rm -rf "$DEST"
