@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.0.8",
+    "version": "3.0.9",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "子比对接补全：资料隐私 privacy、自定义头像 custom_avatar、每日签到 zib_user_checkin、获赞/关注/粉丝真实列表、私密文章列表；清理板块页假排序 Tab"
+    "changelog": "修复板块页无内容：板块改为自动从子比真实分类/论坛版块/商城分类生成（无需后台手工配置），id 稳定可排序；列表按真实 tax 过滤"
   },
   "apk": {
-    "versionCode": 35,
-    "versionName": "2.0.8",
+    "versionCode": 36,
+    "versionName": "2.0.9",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "新增获赞/关注/粉丝列表页、资料隐私设置、头像设置、每日签到；我的页补私密 Tab"
+    "changelog": "修复板块页加载不了内容；圈子页板块自动生成"
   }
 }

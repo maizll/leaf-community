@@ -373,25 +373,118 @@ class MCP_Ajax {
 			$GLOBALS['__mcp_circles_need_cache'] = false;
 		}
 
-		// 板块：按排序权重输出，目标链接实时生成（页面/分类/版块/外链）
+		/* 板块：自动从子比真实分类/论坛版块生成（无需手工配置，装上即有内容）
+		   后台 boards 配置用于「改名 / 换图标 / 排序 / 隐藏 / 外链」，按 src+tid 覆盖同名项。 */
 		$boards = array();
-		$list = (array)$o['boards'];
-		usort($list, function ($a, $b) { return intval($a['sort'] ?? 0) - intval($b['sort'] ?? 0); });
-		foreach ($list as $b) {
+		$overrides = array();
+		foreach ((array)$o['boards'] as $b) {
 			if (empty($b['on'])) continue;
+			$key = $b['src'] . '_' . intval($b['tid'] ?? 0);
+			$overrides[$key] = $b;
+		}
+
+		// ① 文章分类 → 板块（tax = 分类 term_id）
+		if (taxonomy_exists('category')) {
+			$terms = get_terms(array('taxonomy' => 'category', 'hide_empty' => false, 'number' => 30));
+			if (!is_wp_error($terms)) {
+				foreach ($terms as $t) {
+					$key = 'cat_' . intval($t->term_id);
+					$ov  = isset($overrides[$key]) ? $overrides[$key] : null;
+					$url = get_term_link($t);
+					if (is_wp_error($url) || !$url) continue;
+					$boards[] = array(
+						'id'    => 'cat_' . intval($t->term_id),
+						'name'  => $ov && !empty($ov['name']) ? $ov['name'] : $t->name,
+						'icon'  => $ov && !empty($ov['icon']) ? $ov['icon'] : 'grid',
+						'url'   => $url,
+						'src'   => 'cat',
+						'tax'   => intval($t->term_id),
+						'cat_id'=> intval($t->term_id),
+						'sort'  => $ov ? intval($ov['sort'] ?? 0) : 0,
+						'count' => intval($t->count),
+					);
+					unset($overrides[$key]);
+				}
+			}
+		}
+
+		// ② 子比论坛版块 → 板块（post_type=plate，tax = plate_id meta）
+		if (post_type_exists('plate')) {
+			$plates = get_posts(array('post_type' => 'plate', 'posts_per_page' => 20, 'post_status' => 'publish', 'orderby' => 'menu_order'));
+			foreach ($plates as $pl) {
+				$key = 'forum_' . intval($pl->ID);
+				$ov  = isset($overrides[$key]) ? $overrides[$key] : null;
+				$url = get_permalink($pl) ?: '';
+				if (!$url) continue;
+				$boards[] = array(
+					'id'    => 'forum_' . intval($pl->ID),
+					'name'  => $ov && !empty($ov['name']) ? $ov['name'] : $pl->post_title,
+					'icon'  => $ov && !empty($ov['icon']) ? $ov['icon'] : 'chat',
+					'url'   => $url,
+					'src'   => 'forum',
+					'tax'   => intval($pl->ID),
+					'cat_id'=> 0,
+					'sort'  => $ov ? intval($ov['sort'] ?? 0) : 0,
+					'count' => 0,
+				);
+				unset($overrides[$key]);
+			}
+		}
+
+		// ③ 商城分类 → 板块（tax = shop_cat term_id）
+		if (taxonomy_exists('shop_cat')) {
+			$sterms = get_terms(array('taxonomy' => 'shop_cat', 'hide_empty' => false, 'number' => 20));
+			if (!is_wp_error($sterms)) {
+				foreach ($sterms as $t) {
+					$key = 'shop_' . intval($t->term_id);
+					$ov  = isset($overrides[$key]) ? $overrides[$key] : null;
+					$url = get_term_link($t);
+					if (is_wp_error($url) || !$url) continue;
+					$boards[] = array(
+						'id'    => 'shop_' . intval($t->term_id),
+						'name'  => $ov && !empty($ov['name']) ? $ov['name'] : $t->name,
+						'icon'  => $ov && !empty($ov['icon']) ? $ov['icon'] : 'shop',
+						'url'   => $url,
+						'src'   => 'shop',
+						'tax'   => intval($t->term_id),
+						'cat_id'=> 0,
+						'sort'  => $ov ? intval($ov['sort'] ?? 0) : 0,
+						'count' => intval($t->count),
+					);
+					unset($overrides[$key]);
+				}
+			}
+		}
+
+		// ④ 后台额外配置的页面/外链板块
+		foreach ($overrides as $key => $b) {
 			$url = '';
-			if ($b['src'] === 'page' && !empty($b['tid']))    $url = get_permalink($b['tid']) ?: '';
-			elseif ($b['src'] === 'forum' && !empty($b['tid'])) $url = get_permalink($b['tid']) ?: ''; // V9.2 版块是 plate 文章
+			if ($b['src'] === 'page' && !empty($b['tid']))      $url = get_permalink($b['tid']) ?: '';
+			elseif ($b['src'] === 'forum' && !empty($b['tid'])) $url = get_permalink($b['tid']) ?: '';
+			elseif ($b['src'] === 'url')                        $url = $b['url'];
 			elseif (in_array($b['src'], array('cat', 'shop'), true) && !empty($b['tid'])) {
 				$t = get_term($b['tid']);
 				if (!is_wp_error($t) && $t) $url = get_term_link($t);
-			} elseif ($b['src'] === 'url') {
-				$url = $b['url'];
 			}
 			if (!$url) continue;
-			$boards[] = array('name' => $b['name'], 'icon' => $b['icon'], 'url' => $url,
-				'cat_id' => ($b['src'] === 'cat' && !empty($b['tid'])) ? intval($b['tid']) : 0);
+			$boards[] = array(
+				'id'    => $key,
+				'name'  => $b['name'],
+				'icon'  => $b['icon'],
+				'url'   => $url,
+				'src'   => $b['src'],
+				'tax'   => intval($b['tid'] ?? 0),
+				'cat_id'=> ($b['src'] === 'cat' && !empty($b['tid'])) ? intval($b['tid']) : 0,
+				'sort'  => intval($b['sort'] ?? 0),
+				'count' => 0,
+			);
 		}
+
+		// 排序：后台指定的排前面，其余按文章数降序
+		usort($boards, function ($a, $b) {
+			if ($a['sort'] !== $b['sort']) return $a['sort'] - $b['sort'];
+			return $b['count'] - $a['count'];
+		});
 
 		// 公告（后台开关 + 内容）
 		$notice = null;

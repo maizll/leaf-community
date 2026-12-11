@@ -485,8 +485,8 @@
     var submit = function () {
       if (go.disabled) return;
       var log = elUser.value.trim(), pwd = elPass.value;
-      if (!log) { showErr('请输入用户名或邮箱'); elUser.focus(); return; }
-      if (!pwd) { showErr('请输入密码'); elPass.focus(); return; }
+      if (!log) { showErr('请输入用户名或邮箱'); if (elUser) elUser.focus(); return; }
+      if (!pwd) { showErr('请输入密码'); if (elPass) elPass.focus(); return; }
       showErr('');
       go.disabled = true; go.textContent = '登录中…';
       /* 【API】mobile_community_app_login：wp_signon 后 Set-Cookie，成功后局部刷新资料而非整页 reload */
@@ -509,8 +509,8 @@
     go.addEventListener('click', submit);
     elPass.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
     elUser.addEventListener('keydown', function (e) { if (e.key === 'Enter') elPass.focus(); });
-    if (opts.log) setTimeout(function () { elPass.focus(); }, 120);
-    else setTimeout(function () { elUser.focus(); }, 120);
+    if (opts.log) setTimeout(function () { if (elPass) elPass.focus(); }, 120);
+    else setTimeout(function () { if (elUser) elUser.focus(); }, 120);
   }
 
   /* 登录成功后：刷新当前页数据（不再整页 reload，避免丢状态与重复请求） */
@@ -837,7 +837,7 @@
         '<div class="mcm-section-title">全部板块</div>' +
         '<div class="mcm-circle-grid">' +
           circles.map(function (c) {
-            return '<div class="mcm-circle-card" data-circle-id="' + esc(c.id) + '" data-cat-id="' + esc(c.cat_id || 0) + '" data-url="' + esc(c.url || '') + '">' +
+            return '<div class="mcm-circle-card" data-circle-id="' + esc(c.id) + '" data-cat-id="' + esc(c.tax || c.cat_id || 0) + '" data-src="' + esc(c.src || 'cat') + '" data-url="' + esc(c.url || '') + '">' +
               '<span class="mcm-circle-icon" style="background:' + esc(c.color || '#eef0f3') + '">' + MCM_ICON.resolve(c.icon, 26) + '</span>' +
               '<span style="min-width:0"><span class="mcm-circle-name">' + esc(c.name) + '</span>' +
               (c.desc ? '<span class="mcm-circle-desc">' + esc(c.desc) + '</span>' : '') + '</span>' +
@@ -868,7 +868,7 @@
       el.__circlesBound = true;
       el.addEventListener('click', function (e) {
         var c = e.target.closest('.mcm-circle-card');
-        if (c) openBoard(c.getAttribute('data-circle-id'), c.getAttribute('data-url'), c.getAttribute('data-cat-id'));
+        if (c) openBoard(c.getAttribute('data-circle-id'), c.getAttribute('data-url'), c.getAttribute('data-cat-id'), c.getAttribute('data-src'));
       });
     }
     circleTabs.addEventListener('click', function (e) {
@@ -889,14 +889,18 @@
   var boardTabs = ['最新', '最热', '最多回复', '最多浏览'];
   var boardCtrl = null;
   var BOARD_SORTS = { '最新': 'latest', '最热': 'comment', '最多回复': 'comment', '最多浏览': 'views' };
-  function openBoard(circleId, circleUrl, catId) {
+  function openBoard(circleId, circleUrl, catId, src) {
     var el = qs('#mcmPageBoard');
     /* 【API】板块详情信息：当前由 circles 数据带出名称/图标；封面用默认渐变占位 */
-    var meta = { name: '板块 ' + circleId, icon: 'leaf' };
-    var realCatId = parseInt(catId, 10) || 0;
+    var meta = { name: '板块', icon: 'grid', src: 'cat', tax: 0 };
     if (circleData && circleData.circles) {
       var found = circleData.circles.filter(function (c) { return String(c.id) === String(circleId); })[0];
-      if (found) { meta.name = found.name; meta.icon = found.icon || 'leaf'; realCatId = realCatId || (found.cat_id || 0); }
+      if (found) {
+        meta.name = found.name;
+        meta.icon = found.icon || 'grid';
+        meta.src  = found.src || src || 'cat';
+        meta.tax  = parseInt(found.tax || found.cat_id || catId || 0, 10) || 0;
+      }
     }
     el.innerHTML =
       '<div class="mcm-board-hero">' +
@@ -920,7 +924,9 @@
       request: function (page) {
         var tab = qs('.mcm-board-tab.active', el).textContent;
         /* 【API】get_list：tax=板块真实分类 ID（circles 返回 cat_id），最热按评论排序 */
-        return api(ACTIONS.list, { page: page, per_page: 10, type: 'post', tax: realCatId || '', sort: BOARD_SORTS[tab] || '' });
+        /* 分类板块 → type=post + tax=分类ID；论坛版块 → type=forum + tax=plate_id（后端按 plate_id meta 过滤） */
+        var listType = (meta.src === 'forum') ? 'forum' : ((meta.src === 'shop') ? 'shop' : 'post');
+        return api(ACTIONS.list, { page: page, per_page: 10, type: listType, tax: meta.tax || '', sort: BOARD_SORTS[tab] || '' });
       },
       render: function (items) { return waterfallHtml(items); },
       cacheKey: 'board:' + circleId + ':' + (qs('.mcm-board-tab.active', el) ? qs('.mcm-board-tab.active', el).textContent : ''),
@@ -2272,7 +2278,7 @@
     };
     qs('#mcmSearchGo').addEventListener('click', go);
     qs('#mcmSearchKw').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
-    setTimeout(function () { qs('#mcmSearchKw').focus(); }, 150);
+    setTimeout(function () { var k = qs('#mcmSearchKw'); if (k) k.focus(); }, 150);
   }
   /* 回到顶部悬浮钮：列表滚过 1.5 屏出现 */
   var backtop = document.createElement('button');
