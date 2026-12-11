@@ -45,6 +45,11 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_like_post', array(__CLASS__, 'like_post'));
 		add_action('wp_ajax_mobile_community_favorite_post', array(__CLASS__, 'favorite_post'));
 		add_action('wp_ajax_mobile_community_follow_user', array(__CLASS__, 'follow_user'));
+		// 子比原生能力补全：隐私 / 头像 / 签到 / 用户关系列表
+		add_action('wp_ajax_mobile_community_set_privacy', array(__CLASS__, 'set_privacy'));
+		add_action('wp_ajax_mobile_community_set_avatar', array(__CLASS__, 'set_avatar'));
+		add_action('wp_ajax_mobile_community_checkin', array(__CLASS__, 'user_checkin'));
+		add_action('wp_ajax_mobile_community_get_user_list', array(__CLASS__, 'get_user_list'));
 		add_action('wp_ajax_nopriv_mobile_community_like_post', array(__CLASS__, 'like_post'));
 		add_action('wp_ajax_mobile_community_upload_image', array(__CLASS__, 'upload_image'));
 		add_action('wp_ajax_mobile_community_update_post', array(__CLASS__, 'update_post'));
@@ -162,6 +167,23 @@ class MCP_Ajax {
 		if ($kw !== '') $args['s'] = $kw; // App 原生搜索
 		// 我的页：按子比真实 user meta 过滤（收藏 favorite-posts / 点赞 like-posts）
 		$mine = isset($_REQUEST['mine']) ? sanitize_key($_REQUEST['mine']) : '';
+		// 私密文章：WordPress 原生 post_status=private，仅作者本人可见
+		if ($mine === 'private') {
+			$uid = get_current_user_id();
+			if (!$uid) self::err('请先登录', 401);
+			$args['post_status'] = array('publish', 'private', 'pending');
+			$args['author'] = $uid;
+			$args['posts_per_page'] = $perPage;
+			$args['paged'] = $page;
+			$args['orderby'] = 'date';
+			$args['order'] = 'DESC';
+			$q = new WP_Query($args);
+			$rows = array();
+			foreach ($q->posts as $p2) {
+				$rows[] = self::card_item($p2, $type);
+			}
+			self::ok($rows, ($page < 5 && $q->max_num_pages > $page), (int)$q->found_posts);
+		}
 		if ($mine === 'fav' || $mine === 'liked') {
 			$uid = get_current_user_id();
 			if (!$uid) self::err('请先登录', 401);
@@ -952,6 +974,126 @@ class MCP_Ajax {
 		// 复用子比原生：user meta = like-posts，计数 meta = like，并触发 do_action('like-posts')
 		$r = self::zibll_toggle('like-posts', 'like', $pid);
 		self::ok(array('liked' => $r['active'], 'count' => $r['count']));
+	}
+
+	/* ================================================================ 子比原生：资料隐私（privacy user meta） */
+	public static function set_privacy() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('privacy', 20, 60)) self::err('操作太快，稍后再试', 429);
+		$uid = get_current_user_id();
+		// 子比 privacy meta 结构：array('hide_list'=>1,'hide_follow'=>1,...)
+		$old = (array)get_user_meta($uid, 'privacy', true);
+		$new = is_array($old) ? $old : array();
+		// 允许的字段白名单
+		$allow = array('hide_list', 'hide_follow', 'hide_like', 'hide_favorite', 'hide_message', 'hide_privacy');
+		foreach ($allow as $k) {
+			if (isset($_REQUEST[$k])) $new[$k] = intval($_REQUEST[$k]) ? 1 : 0;
+		}
+		update_user_meta($uid, 'privacy', $new);
+		self::ok(array('privacy' => $new));
+	}
+
+	/* ================================================================ 子比原生：自定义头像（custom_avatar meta） */
+	public static function set_avatar() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('avatar', 10, 60)) self::err('操作太快，稍后再试', 429);
+		$url = trim((string)($_REQUEST['url'] ?? ''));
+		$uid = get_current_user_id();
+		if ($url === '') {
+			delete_user_meta($uid, 'custom_avatar');
+			delete_user_meta($uid, 'custom_avatar_id');
+			self::ok(array('avatar' => ''));
+		}
+		$url = esc_url_raw($url);
+		if (!wp_http_validate_url($url)) self::err('头像地址无效', 400);
+		// 必须是本站上传的附件，避免外链盗链
+		$att = attachment_url_to_postid($url);
+		if (!$att || !get_post($att)) self::err('请先在站内上传图片', 400);
+		update_user_meta($uid, 'custom_avatar', $url);
+		update_user_meta($uid, 'custom_avatar_id', $att);
+		self::ok(array('avatar' => $url));
+	}
+
+	/* ================================================================ 子比原生：签到（直接调 zib_user_checkin，积分与钩子全部生效） */
+	public static function user_checkin() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('checkin', 5, 60)) self::err('操作太快，稍后再试', 429);
+		$uid = get_current_user_id();
+		if (!function_exists('zib_user_checkin')) self::err('站点未启用子比签到功能', 400);
+		if (function_exists('zib_user_is_checkined') && zib_user_is_checkined($uid)) {
+			self::ok(array('checked' => true, 'msg' => '今日已签到', 'detail' => self::checkin_detail($uid)));
+		}
+		zib_user_checkin($uid);   // 子比原生签到：写 checkin_detail、连续天数、积分、触发 user_checkined
+		self::ok(array('checked' => true, 'msg' => '签到成功', 'detail' => self::checkin_detail($uid)));
+	}
+
+	private static function checkin_detail($uid) {
+		$d = (array)get_user_meta($uid, 'checkin_detail', true);
+		if (!$d) return array('all' => 0, 'continuous' => 0);
+		$max = function_exists('zib_get_user_checkin_reward_continuous_max_day') ? zib_get_user_checkin_reward_continuous_max_day() : 7;
+		return array(
+			'all'       => (int)get_user_meta($uid, 'checkin_all_day', true),
+			'continuous' => count((array)get_user_meta($uid, 'checkin_reward_days', true)),
+			'max'       => (int)$max,
+		);
+	}
+
+	/* ================================================================ 子比原生：获赞 / 关注 / 粉丝 列表 */
+	public static function get_user_list() {
+		self::$t0 = microtime(true);
+		$type = sanitize_key($_REQUEST['type'] ?? 'follow');
+		$uid  = absint($_REQUEST['uid'] ?? 0);
+		if (!$uid) $uid = get_current_user_id();
+		if (!$uid) self::err('请先登录', 401);
+		$me  = get_current_user_id();
+		$own = ($uid === $me);
+
+		$ids = array(); $metaKey = '';
+		switch ($type) {
+			case 'follow':   $metaKey = 'follow-user';   break;
+			case 'followed': $metaKey = 'followed-user'; break;
+			case 'liked':    $metaKey = 'like-posts';    break;
+			case 'fav':      $metaKey = 'favorite-posts'; break;
+			default: self::err('类型无效', 400);
+		}
+		$ids = array_values(array_filter(array_map('intval', (array)get_user_meta($uid, $metaKey, true))));
+
+		// 获赞/收藏是帖子列表
+		if ($type === 'liked' || $type === 'fav') {
+			$posts = $ids ? get_posts(array('post__in' => $ids, 'post_type' => 'post', 'posts_per_page' => 30, 'post_status' => 'publish')) : array();
+			$items = array();
+			foreach ($posts as $p) {
+				$items[] = array(
+					'id'    => $p->ID,
+					'title' => $p->post_title,
+					'desc'  => wp_trim_words(wp_strip_all_tags($p->post_content), 40, '…'),
+					'cover' => get_the_post_thumbnail_url($p->ID, 'thumbnail') ?: '',
+					'time'  => mysql2date('m/d H:i', $p->post_date),
+					'likes' => intval(get_post_meta($p->ID, 'like', true)),
+				);
+			}
+			self::ok(array('type' => $type, 'items' => $items, 'isPost' => true));
+		}
+
+		// 关注/粉丝是用户列表
+		$users = $ids ? get_users(array('include' => $ids, 'number' => 50, 'orderby' => 'display_name')) : array();
+		$items = array();
+		foreach ($users as $u) {
+			$items[] = array(
+				'id'     => (int)$u->ID,
+				'name'   => $u->display_name,
+				'avatar' => get_avatar_url($u->ID, 96),
+				'lv'     => (int)get_user_meta($u->ID, 'level', true),
+				'desc'   => (string)get_user_meta($u->ID, 'description', true),
+			);
+		}
+		self::ok(array('type' => $type, 'items' => $items, 'isPost' => false));
 	}
 
 	/* ================================================================ 子比原生点赞/收藏切换（可直接复用其 meta 与钩子） */

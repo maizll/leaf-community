@@ -96,6 +96,14 @@
       <h1 class="mcm-header-title" id="mcmMsgListTitle">消息</h1>
     </div>
 
+    <!-- 用户关系列表顶栏 -->
+    <div class="mcm-header-page" data-header="userlist" hidden>
+      <button class="mcm-icon-btn" data-back="1" aria-label="返回">
+        <svg viewBox="0 0 24 24" class="mcm-svg"><polyline points="15 5 8 12 15 19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h1 class="mcm-header-title" id="mcmUserListTitle">列表</h1>
+    </div>
+
     <!-- 设置顶栏 -->
     <div class="mcm-header-page" data-header="settings" hidden>
       <button class="mcm-icon-btn" data-back="1" aria-label="返回">
@@ -137,6 +145,7 @@
     <div class="mcm-page" id="mcmPageMsgList" hidden></div>
     <div class="mcm-page" id="mcmPageAuthor" hidden></div>
     <div class="mcm-page" id="mcmPageSettings" hidden></div>
+    <div class="mcm-page" id="mcmPageUserList" hidden></div>
 
     <!-- 下拉刷新指示器 -->
     <div class="mcm-pull-refresh" id="mcmPullRefresh"><span class="mcm-spinner"></span><span class="mcm-pull-text">下拉刷新</span></div>

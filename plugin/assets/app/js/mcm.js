@@ -43,6 +43,10 @@
     like: 'mobile_community_like_post',
     favorite: 'mobile_community_favorite_post',
     follow: 'mobile_community_follow_user',
+    privacy: 'mobile_community_set_privacy',
+    avatar: 'mobile_community_set_avatar',
+    checkin: 'mobile_community_checkin',
+    userList: 'mobile_community_get_user_list',
     upload: 'mobile_community_upload_image',
     update: 'mobile_community_check_update',
     updatePost: 'mobile_community_update_post',
@@ -880,9 +884,11 @@
   }
 
   /* ================= 页面：板块详情 ================= */
-  var boardTabs = ['置顶', '推荐', '精选', '最新', '回复', '最热', '获赞'];
+  /* 板块排序 Tab：只保留后端真正支持的排序（latest/comment/views），
+     不再摆「置顶/推荐/精选/获赞」这类点了却拉同一份数据的假 Tab。 */
+  var boardTabs = ['最新', '最热', '最多回复', '最多浏览'];
   var boardCtrl = null;
-  var BOARD_SORTS = { '最新': '', '最热': 'comment', '回复': 'comment' };
+  var BOARD_SORTS = { '最新': 'latest', '最热': 'comment', '最多回复': 'comment', '最多浏览': 'views' };
   function openBoard(circleId, circleUrl, catId) {
     var el = qs('#mcmPageBoard');
     /* 【API】板块详情信息：当前由 circles 数据带出名称/图标；封面用默认渐变占位 */
@@ -1199,7 +1205,7 @@
       {
         title: '账号与安全',
         items: [
-          { icon: 'user', label: '账号资料', desc: u.name ? u.name : '未登录', act: function () { toast('账号资料请到站点个人中心修改'); } },
+          { icon: 'user', label: '账号资料', desc: u.name ? u.name : '未登录', act: function () { openAvatarModal(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
           { icon: 'bell', label: '消息通知', desc: '互动消息、评论提醒', act: function () { toggleSwitch('notify', '消息通知'); } }
         ]
@@ -1207,6 +1213,7 @@
       {
         title: '通用',
         items: [
+          { icon: 'user', label: '每日签到', desc: '签到领积分（子比原生）', act: function () { doCheckin(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
           { icon: 'grid', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
@@ -1318,6 +1325,103 @@
       }).catch(function () { err.textContent = '网络异常'; });
     });
   }
+  /* 子比原生：签到 */
+  function doCheckin() {
+    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    toast('签到中…');
+    /* 【API】checkin：调 zib_user_checkin，积分与 user_checkined 钩子全部生效 */
+    apiWrite(ACTIONS.checkin, {}).then(function (res) {
+      if (res.code === 200 && res.data) {
+        var d = res.data.detail || {};
+        toast((res.data.msg || '签到成功') + (d.continuous ? '（连续 ' + d.continuous + ' 天）' : ''));
+      } else { toast(res.msg || '签到失败'); }
+    }).catch(function () { toast('网络异常'); });
+  }
+
+  /* 子比原生：资料隐私（privacy user meta） */
+  function openPrivacyModal() {
+    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    var cur = (userData.privacy && typeof userData.privacy === 'object') ? userData.privacy : {};
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask'; m.id = 'mcmPrivacyModal';
+    var rows = [
+      { k: 'hide_list', t: '隐藏我的作品列表', d: '别人看不到你发布的帖子' },
+      { k: 'hide_follow', t: '隐藏我的关注列表', d: '别人看不到你关注的人' },
+      { k: 'hide_like', t: '隐藏我的点赞记录', d: '别人看不到你赞过的内容' },
+      { k: 'hide_favorite', t: '隐藏我的收藏列表', d: '别人看不到你收藏的内容' }
+    ];
+    m.innerHTML = '<div class="mcm-login-modal">' +
+      '<div class="mcm-login-title">资料隐私</div>' +
+      '<p class="mcm-login-sub">与子比主题个人中心设置一致</p>' +
+      rows.map(function (r) {
+        return '<label class="mcm-priv-row"><span><b>' + r.t + '</b><i>' + r.d + '</i></span>' +
+          '<input type="checkbox" data-k="' + r.k + '"' + (cur[r.k] ? ' checked' : '') + '></label>';
+      }).join('') +
+      '<div class="mcm-login-err" id="mcmPrivErr" hidden></div>' +
+      '<button class="mcm-login-submit" id="mcmPrivSave">保存</button>' +
+      '<button class="mcm-login-cancel" id="mcmPrivCancel">取消</button>' +
+    '</div>';
+    document.body.appendChild(m);
+    qs('#mcmPrivCancel').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    qs('#mcmPrivSave').addEventListener('click', function () {
+      var payload = {};
+      qsa('[data-k]', m).forEach(function (i) { payload[i.getAttribute('data-k')] = i.checked ? 1 : 0; });
+      /* 【API】set_privacy：写子比 privacy user meta */
+      apiWrite(ACTIONS.privacy, payload).then(function (res) {
+        if (res.code === 200 && res.data) {
+          userData.privacy = res.data.privacy;
+          m.remove(); toast('隐私设置已保存');
+        } else { var e2 = qs('#mcmPrivErr'); e2.textContent = res.msg || '保存失败'; e2.hidden = false; }
+      }).catch(function () { var e2 = qs('#mcmPrivErr'); e2.textContent = '网络异常'; e2.hidden = false; });
+    });
+  }
+
+  /* 子比原生：自定义头像（custom_avatar meta） */
+  function openAvatarModal() {
+    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask'; m.id = 'mcmAvatarModal';
+    m.innerHTML = '<div class="mcm-login-modal">' +
+      '<div class="mcm-login-title">设置头像</div>' +
+      '<p class="mcm-login-sub">上传后写入子比 custom_avatar，全站同步显示</p>' +
+      '<div class="mcm-avatar-preview"><img id="mcmAvatarPrev" src="' + esc((userData && userData.avatar) || '') + '" alt=""></div>' +
+      '<input type="file" id="mcmAvatarFile" accept="image/*" hidden>' +
+      '<button class="mcm-login-submit" id="mcmAvatarPick">选择图片</button>' +
+      '<button class="mcm-login-cancel" id="mcmAvatarReset">恢复默认头像</button>' +
+      '<button class="mcm-login-cancel" id="mcmAvatarCancel">取消</button>' +
+    '</div>';
+    document.body.appendChild(m);
+    qs('#mcmAvatarCancel').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    qs('#mcmAvatarPick').addEventListener('click', function () { qs('#mcmAvatarFile', m).click(); });
+    qs('#mcmAvatarFile', m).addEventListener('change', function () {
+      var f = this.files[0]; if (!f) return;
+      toast('头像上传中…');
+      var fd = new FormData();
+      fd.append('file', f); fd.append('action', ACTIONS.upload); fd.append('_mcp_nonce', window.MCM_NONCE || '');
+      fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          if (res.code !== 200) { toast(res.msg || '上传失败'); return; }
+          /* 【API】set_avatar：写子比 custom_avatar meta */
+          return apiWrite(ACTIONS.avatar, { url: res.data.url });
+        }).then(function (res) {
+          if (res && res.code === 200) {
+            userData.avatar = res.data.avatar;
+            qs('#mcmAvatarPrev', m).src = res.data.avatar;
+            toast('头像已更新');
+          } else if (res) { toast(res.msg || '设置失败'); }
+        }).catch(function () { toast('网络异常'); });
+    });
+    qs('#mcmAvatarReset').addEventListener('click', function () {
+      apiWrite(ACTIONS.avatar, { url: '' }).then(function (res) {
+        if (res.code === 200) { userData.avatar = ''; m.remove(); toast('已恢复默认头像'); }
+        else toast(res.msg || '重置失败');
+      }).catch(function () { toast('网络异常'); });
+    });
+  }
+
   function showAbout() {
     var v = localVer();
     var m = document.createElement('div');
@@ -1334,6 +1438,64 @@
     document.body.appendChild(m);
     qs('#mcmAboutClose').addEventListener('click', function () { m.remove(); });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+  }
+
+  /* ================= 页面：用户关系列表（获赞/关注/粉丝，子比真实数据） ================= */
+  var userListCtrl = null;
+  function openUserList(type, label) {
+    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    var el = qs('#mcmPageUserList');
+    qs('#mcmUserListTitle').textContent = label || '列表';
+    el.innerHTML = stateHtml('loading');
+    showPage('userlist');
+    destroyCtrl('userlist');
+    userListCtrl = mountCtrl('userlist', function () { return ListController(el, {
+      emptyText: '暂无' + (label || '') + '记录',
+      request: function (page) {
+        /* 【API】get_user_list：按子比 like-posts / favorite-posts / follow-user / followed-user 取真实数据 */
+        return api(ACTIONS.userList, { type: type, page: page }).then(function (res) {
+          if (res.code !== 200) return res;
+          var d = res.data || {};
+          return { code: 200, msg: 'success', data: d.items || [], has_more: false, total: (d.items || []).length };
+        });
+      },
+      render: function (rows) {
+        if (!rows.length) return stateHtml('empty', '暂无' + (label || '') + '记录');
+        var isPost = false;
+        return '<div class="mcm-ulist">' + rows.map(function (r) {
+          if (r.title !== undefined) {   // 帖子型（获赞/收藏）
+            isPost = true;
+            return '<div class="mcm-ulist-item" data-post-id="' + esc(r.id) + '">' +
+              (r.cover ? '<img class="mcm-ulist-cover" src="' + esc(r.cover) + '" alt="">' : '') +
+              '<div class="mcm-ulist-main"><div class="mcm-ulist-title">' + esc(r.title) + '</div>' +
+              '<div class="mcm-ulist-desc">' + esc(r.desc || '') + '</div></div>' +
+              '<div class="mcm-ulist-meta">' + esc(r.time || '') + '</div></div>';
+          }
+          // 用户型（关注/粉丝）
+          return '<div class="mcm-ulist-item" data-user-id="' + esc(r.id) + '">' +
+            (r.avatar ? '<img class="mcm-ulist-avatar" src="' + esc(r.avatar) + '" alt="">'
+                      : '<span class="mcm-ulist-avatar mcm-avatar-fallback">' + MCM_ICON.user(18) + '</span>') +
+            '<div class="mcm-ulist-main"><div class="mcm-ulist-title">' + esc(r.name) + lvTag(r.lv) + '</div>' +
+            '<div class="mcm-ulist-desc">' + esc(r.desc || '') + '</div></div></div>';
+        }).join('') + '</div>';
+      },
+      onOpen: function (item) {
+        if (item && item.postId) openReader(item.postId);
+        else if (item && item.userId) openAuthorPage({ id: item.userId });
+      }
+    }); });
+    /* 委托：列表项点击 → 帖子详情 / 作者主页 */
+    if (!el.__mcmULBound) {
+      el.__mcmULBound = true;
+      el.addEventListener('click', function (e) {
+        var it = e.target.closest('.mcm-ulist-item');
+        if (!it) return;
+        var pid = it.getAttribute('data-post-id');
+        if (pid) { openReader(pid); return; }
+        var uid = it.getAttribute('data-user-id');
+        if (uid) openAuthorPage({ id: uid });
+      });
+    }
   }
 
   /* ================= 页面：作者主页（他人公开资料） ================= */
@@ -1370,7 +1532,20 @@
         render: function (items) { return waterfallHtml(items); },
         onOpen: function (item) { openReader(item.id); }
       }); });
-      qs('#mcmAuthorFollow').addEventListener('click', function () { toast('关注功能对接中'); });
+      var af = qs('#mcmAuthorFollow');
+      if (af) af.addEventListener('click', function () {
+        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (af.dataset.busy) return;
+        af.dataset.busy = '1';
+        /* 【API】follow_user：子比 follow-user/followed-user + do_action('follow-user') */
+        apiWrite(ACTIONS.follow, { id: authorId }).then(function (res) {
+          if (res.code === 200 && res.data) {
+            af.classList.toggle('on', !!res.data.following);
+            af.textContent = res.data.following ? '已关注' : '+ 关注';
+            toast(res.data.following ? '关注成功' : '已取消关注');
+          } else { toast(res.msg || '操作失败'); }
+        }).catch(function () { toast('网络异常'); }).then(function () { delete af.dataset.busy; });
+      });
     }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
   }
 
@@ -1548,6 +1723,7 @@
   /* 我的页 Tab：全部对应后端真实数据（作品=mine=all、收藏=favorite-posts、赞=like-posts） */
   var profileTabs = [
     { label: '作品', mine: '' },
+    { label: '私密', mine: 'private' },
     { label: '收藏', mine: 'fav' },
     { label: '赞', mine: 'liked' }
   ];
@@ -1595,7 +1771,7 @@
           emptyText: '还没有发布作品',
           request: function (page) {
             /* 【API】get_list：作品=tax=user:<id>；收藏=mine=fav；赞=mine=liked（后端按子比 user meta 真过滤） */
-            if (profileMine === 'fav' || profileMine === 'liked') {
+            if (profileMine === 'fav' || profileMine === 'liked' || profileMine === 'private') {
               return api(ACTIONS.list, { page: page, per_page: 10, type: 'post', mine: profileMine });
             }
             return api(ACTIONS.list, { page: page, per_page: 10, type: 'post', tax: 'user:' + (u.id || '') });
@@ -1628,7 +1804,7 @@
             if (profileCtrl) profileCtrl.reload();
           }
           if (e.target.closest('#mcmSettingsBtn')) { openSettings(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
-          if (e.target.closest('.mcm-secret-btn')) { toast('资料保密设置对接中'); return; }
+          if (e.target.closest('.mcm-secret-btn')) { openPrivacyModal(); return; }
           var uidRow = e.target.closest('.mcm-profile-uid-row');
           if (uidRow && userData && userData.uid) {
             var copyIt = function () { toast('已复制落叶号：' + userData.uid); };
@@ -1643,8 +1819,15 @@
             return;
           }
           var stat = e.target.closest('.mcm-stat');
-          if (stat) { toast(stat.querySelector('.mcm-stat-label').textContent + '列表对接中'); return; }
-          if (e.target.closest('.mcm-profile-avatar')) { toast('头像设置请到站点个人中心'); return; }
+          if (stat) {
+            var lbl = stat.querySelector('.mcm-stat-label').textContent;
+            var map = { '获赞': 'liked', '关注': 'follow', '粉丝': 'followed' };
+            var t = map[lbl];
+            if (t) openUserList(t, lbl);
+            else toast(lbl + '暂未支持');
+            return;
+          }
+          if (e.target.closest('.mcm-profile-avatar')) { openAvatarModal(); return; }
         });
       }
     });
@@ -2015,7 +2198,7 @@
                   message: 'mcmPageMessage', chat: 'mcmPageChat', profile: 'mcmPageProfile',
                   reader: 'mcmPageReader', search: 'mcmPageSearch',
                   publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor',
-                  settings: 'mcmPageSettings' };
+                  settings: 'mcmPageSettings', userlist: 'mcmPageUserList' };
   var tabPages = ['home', 'circles', 'message', 'profile'];
   var currentPage = 'home';
 

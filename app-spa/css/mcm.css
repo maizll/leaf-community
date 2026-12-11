@@ -876,3 +876,26 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 .mcm-app .mcm-dl-bar { height: 6px; border-radius: 999px; background: var(--mcm-bg-3, #f0f1f4); overflow: hidden; }
 .mcm-app .mcm-dl-bar > i { display: block; height: 100%; width: 0; border-radius: 999px; background: var(--mcm-brand, #e11d48); transition: width .3s var(--mcm-ease, ease); }
 .mcm-app .mcm-dl-pct { font-size: 12px; color: var(--mcm-text-3, #6e747c); margin-top: 6px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---------- 用户关系列表（获赞/关注/粉丝） ---------- */
+.mcm-app .mcm-ulist { padding: 4px 0; }
+.mcm-app .mcm-ulist-item { display: flex; align-items: center; gap: 11px; padding: 12px 16px; border-bottom: 1px solid var(--mcm-line, #ebedf0); cursor: pointer; }
+.mcm-app .mcm-ulist-item:active { background: #f7f8fa; }
+.mcm-app .mcm-ulist-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; background: #eef0f3; }
+.mcm-app .mcm-ulist-cover { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; flex: none; background: #eef0f3; }
+.mcm-app .mcm-ulist-main { flex: 1; min-width: 0; }
+.mcm-app .mcm-ulist-title { font-size: 15px; color: var(--mcm-text, #16181c); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+.mcm-app .mcm-ulist-desc { font-size: 13px; color: var(--mcm-text-3, #6e747c); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcm-app .mcm-ulist-meta { font-size: 12px; color: var(--mcm-text-4, #8d939b); flex: none; }
+
+/* ---------- 资料隐私设置行 ---------- */
+.mcm-app .mcm-priv-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--mcm-line, #ebedf0); cursor: pointer; }
+.mcm-app .mcm-priv-row:last-of-type { border-bottom: 0; }
+.mcm-app .mcm-priv-row span { display: flex; flex-direction: column; gap: 2px; }
+.mcm-app .mcm-priv-row b { font-size: 14.5px; font-weight: 500; color: var(--mcm-text, #16181c); }
+.mcm-app .mcm-priv-row i { font-size: 12px; font-style: normal; color: var(--mcm-text-3, #6e747c); }
+.mcm-app .mcm-priv-row input { width: 20px; height: 20px; accent-color: var(--mcm-brand, #e11d48); flex: none; }
+
+/* ---------- 头像预览 ---------- */
+.mcm-app .mcm-avatar-preview { display: flex; justify-content: center; margin: 4px 0 6px; }
+.mcm-app .mcm-avatar-preview img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; background: #eef0f3; }
