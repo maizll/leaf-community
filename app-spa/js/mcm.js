@@ -1045,15 +1045,7 @@
         '</div>';
       var contentHost = qs('#mcmReaderContent');
       contentHost.appendChild(box);
-      /* 图片失败：不撑空白，改为紧凑占位（避免整块空白） */
-      qsa('img', box).forEach(function (im) {
-        im.onerror = function () {
-          im.classList.add('mcm-img-broken');
-          im.removeAttribute('src');
-        };
-      });
-      /* 视频：点击全屏播放（原生 video 标签） */
-      qsa('video', box).forEach(function (v) { v.addEventListener('click', function () { v.play(); }); });
+      renderReaderBody(box);
       var like = qs('#mcmReaderLike');
       like.addEventListener('click', function () {
         if (!(userData && userData.logged)) { openLoginModal(); return; }
@@ -1112,7 +1104,15 @@
             toast('评论成功');
             real.value = ''; sendBtn.hidden = true; ph.style.display = '';
             replyTo = null;
-            renderReaderComments();
+            /* 子比原生「评论可见」：正文含 reply-show 时必须重新加载正文才会解锁隐藏内容
+               （对齐子比 comment.js：评论成功 → 重新加载） */
+            var needReload = !!qs('#mcmReaderContent [reply-show]');
+            if (needReload) {
+              toast('评论成功，正在解锁隐藏内容…');
+              reloadReaderContent();
+            } else {
+              renderReaderComments();
+            }
           } else { toast(res.msg || '评论失败'); }
         }).catch(function () { toast('网络异常'); }).then(function () { sendBtn.disabled = false; });
       };
@@ -1153,6 +1153,54 @@
     if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
     else renderReaderComments();
   }
+  /* 正文渲染后处理：图片失败占位、视频点击播放、隐藏内容提示可点 */
+  function renderReaderBody(box) {
+    if (!box) return;
+    /* 图片失败：不撑空白，改为紧凑占位（避免整块空白） */
+    qsa('img', box).forEach(function (im) {
+      im.onerror = function () {
+        im.classList.add('mcm-img-broken');
+        im.removeAttribute('src');
+      };
+    });
+    /* 视频：点击全屏播放（原生 video 标签） */
+    qsa('video', box).forEach(function (v) { v.addEventListener('click', function () { v.play(); }); });
+    /* 「评论可见」隐藏块：点击提示去评论（对齐子比：点击滚动到评论框） */
+    qsa('[reply-show]', box).forEach(function (h) {
+      h.style.cursor = 'pointer';
+      h.addEventListener('click', function () {
+        var bar = qs('.mcm-reader-input');
+        if (bar) { bar.click(); toast('请在下方发表评论，评论后即可查看隐藏内容'); }
+      });
+    });
+  }
+
+  /* 重新加载阅读器正文（用于「评论可见」解锁，不整页刷新、不丢滚动位置） */
+  function reloadReaderContent() {
+    if (!readerData || !readerData.id) { renderReaderComments(); return; }
+    api(ACTIONS.post, { id: readerData.id }).then(function (res) {
+      if (res.code === 200 && res.data) {
+        readerData = res.data;
+        var host = qs('#mcmReaderContent');
+        if (host) {
+          host.innerHTML = '';
+          var box = document.createElement('div');
+          box.innerHTML = readerData.content || '';
+          qsa('script,style', box).forEach(function (n) { n.remove(); });
+          qsa('iframe,img', box).forEach(function (n) {
+            n.removeAttribute('width'); n.removeAttribute('height');
+            n.removeAttribute('loading'); n.setAttribute('loading', 'lazy');
+          });
+          host.appendChild(box);
+          renderReaderBody(box);
+        }
+        renderReaderComments();
+      } else {
+        renderReaderComments();
+      }
+    }).catch(function () { renderReaderComments(); });
+  }
+
   function renderReaderComments() {
     var host = qs('#mcmReaderContent');
     if (!host) return;

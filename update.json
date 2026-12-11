@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.0.9",
+    "version": "3.1.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复板块页无内容：板块改为自动从子比真实分类/论坛版块/商城分类生成（无需后台手工配置），id 稳定可排序；列表按真实 tax 过滤"
+    "changelog": "修复「评论可见」不生效：评论成功后自动重新加载正文解锁隐藏内容，并补齐子比 hidden-box 隐藏块样式"
   },
   "apk": {
-    "versionCode": 36,
-    "versionName": "2.0.9",
+    "versionCode": 37,
+    "versionName": "2.1.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复板块页加载不了内容；圈子页板块自动生成"
+    "changelog": "「评论可见」内容：评论后自动解锁显示（对齐子比原生）；隐藏块点击引导去评论"
   }
 }

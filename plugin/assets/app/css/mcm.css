@@ -899,3 +899,39 @@ button.mcm-icon-btn, button.mcm-tab-item { background: none; border: 0; padding:
 /* ---------- 头像预览 ---------- */
 .mcm-app .mcm-avatar-preview { display: flex; justify-content: center; margin: 4px 0 6px; }
 .mcm-app .mcm-avatar-preview img { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; background: #eef0f3; }
+
+/* ---------- 子比原生「隐藏内容」块（评论可见/登录可见/付费可见） ----------
+   样式对齐子比 main.css 的 .hidden-box / .hidden-text，App 无主题 CSS 故自带一份 */
+.mcm-app .hidden-box {
+  padding: 10px;
+  margin: 18px 0;
+  border: 1px dashed var(--mcm-brand, #e11d48);
+  border-radius: var(--mcm-r-md, 12px);
+  position: relative;
+}
+.mcm-app .hidden-text {
+  color: var(--mcm-brand, #e11d48);
+  padding: 10px;
+  text-align: center;
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.mcm-app .hidden-box.show { padding-top: 35px; }
+.mcm-app .hidden-box.show .hidden-text {
+  padding: 3px 10px;
+  font-size: 13px;
+  top: 0;
+  border-radius: 0 0 8px 0;
+  line-height: 1.4;
+  z-index: 1;
+  left: 0;
+  position: absolute;
+  border-bottom: 1px dashed var(--mcm-brand, #e11d48);
+  border-right: 1px dashed var(--mcm-brand, #e11d48);
+}
+/* 隐藏块内的图标（子比用 fa-exclamation-circle） */
+.mcm-app .hidden-text .fa-exclamation-circle { margin-right: 4px; }
+/* 评论可见块的点击反馈 */
+.mcm-app [reply-show] { cursor: pointer; }
+.mcm-app [reply-show]:active { opacity: .92; }
