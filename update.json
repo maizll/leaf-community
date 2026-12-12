@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.18.0",
+    "version": "3.19.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "论坛帖子九宫格配图（1/2/3/4/9 张自适应）+ 视频列表页直接播放；后端补 comments/置顶/公告/版块统计字段；版块页子分类与排序并存；评论区按小红书风格加灰色分割带；App 改名「麦麦」+ 新绿底金穗图标 + 启动页摇摆动画；修复评论输入框只有 17px 高"
+    "changelog": "开屏广告支持后台配置展示时长（0-15 秒，0 表示只能手动跳过），接口新增 secs 字段"
   },
   "apk": {
-    "versionCode": 46,
-    "versionName": "2.9.0",
+    "versionCode": 47,
+    "versionName": "3.0.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "改名「麦麦」+ 全新绿底金穗自适应图标；启动页图标摇摆/呼吸动画；内置前端同步到 3.18.0"
+    "changelog": "全新深色高级图标；修复启动页动画不动（两次 startAnimation 互相覆盖，改用 AnimationSet）；启动页底色改纯白；开屏广告改全屏 + 倒计时跳过 + 自动进入，广告请求超时收紧到 2.5s"
   }
 }
