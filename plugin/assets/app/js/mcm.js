@@ -101,6 +101,19 @@
     }).then(function (r) { return r.json(); });
   }
 
+  /**
+   * 强制重新获取 nonce。
+   * WordPress 的 nonce 与「当前用户 ID + 会话 token」绑定：
+   * 页面加载时未登录 → 注入的是 uid=0 的 nonce，登录后该 nonce 立即失效，
+   * 导致点赞/评论/发帖全部被判为未登录。所以登录、登出、切换账号后必须重建。
+   */
+  function refreshNonce() {
+    window.MCM_NONCE = '';
+    nonceReady = null;
+    nonceFailedNotified = false;
+    return ensureNonce();
+  }
+
   /** 确保 window.MCM_NONCE 就绪；返回 Promise（失败 reject，供写接口提示） */
   function ensureNonce() {
     if (window.MCM_NONCE && String(window.MCM_NONCE).length) {
@@ -531,6 +544,9 @@
 
   /* 登录成功后：刷新当前页数据（不再整页 reload，避免丢状态与重复请求） */
   function refreshAfterLogin() {
+    /* 关键：登录后 nonce 必须重建（WP nonce 绑定用户 ID，旧 nonce 已失效），
+       否则后续点赞/评论/发帖都会被服务端判为未登录，表现就是"登录后还让我登录"。 */
+    refreshNonce();
     try {
       initProfile();
       if (currentPage === 'home' && homeCtrl) homeCtrl.reload();
@@ -850,16 +866,7 @@
           return '<span class="mcm-banner-dot' + (i === 0 ? ' active' : '') + '"></span>';
         }).join('') + '</div>' : '') +
         '</div>' +
-        '<div class="mcm-section-title">全部板块</div>' +
-        '<div class="mcm-circle-grid">' +
-          circles.map(function (c) {
-            return '<div class="mcm-circle-card" data-circle-id="' + esc(c.id) + '" data-cat-id="' + esc(c.tax || c.cat_id || 0) + '" data-src="' + esc(c.src || 'cat') + '" data-url="' + esc(c.url || '') + '">' +
-              '<span class="mcm-circle-icon" style="background:' + esc(c.color || '#eef0f3') + '">' + MCM_ICON.resolve(c.icon, 26) + '</span>' +
-              '<span style="min-width:0"><span class="mcm-circle-name">' + esc(c.name) + '</span>' +
-              (c.desc ? '<span class="mcm-circle-desc">' + esc(c.desc) + '</span>' : '') + '</span>' +
-            '</div>';
-          }).join('') +
-        '</div>';
+        circleGroupsHTML(circleData.circleGroups, circles);
       circlesHomeHTML = el.innerHTML;
       /* 多图轮播：自动播 + 手动滑 + 圆点可点 */
       if (banner.length > 1) {
@@ -897,6 +904,28 @@
       else if (sub === 'moment') renderCirclesFeed('post');
       else renderCirclesHome();
     });
+  }
+
+  /* 圈子页分区渲染：主页板块（文章分类）/ 论坛版块 / 商城分类 三类互不混淆 */
+  function circleGroupsHTML(groups, fallback) {
+    var card = function (c) {
+      return '<div class="mcm-circle-card" data-circle-id="' + esc(c.id) + '" data-cat-id="' + esc(c.tax || c.cat_id || 0) + '" data-src="' + esc(c.src || 'cat') + '" data-url="' + esc(c.url || '') + '">' +
+        '<span class="mcm-circle-icon" style="background:' + esc(c.color || '#eef0f3') + '">' + MCM_ICON.resolve(c.icon, 26) + '</span>' +
+        '<span style="min-width:0"><span class="mcm-circle-name">' + esc(c.name) + '</span>' +
+        (c.desc ? '<span class="mcm-circle-desc">' + esc(c.desc) + '</span>' : '') + '</span>' +
+      '</div>';
+    };
+    var sec = function (title, list) {
+      if (!list || !list.length) return '';
+      return '<div class="mcm-section-title">' + title + '</div>' +
+        '<div class="mcm-circle-grid">' + list.map(card).join('') + '</div>';
+    };
+    if (!groups) {
+      /* 后端未分组（旧版）：退化为单区 */
+      return sec('全部板块', fallback || []);
+    }
+    var html = sec('主页板块', groups.post) + sec('论坛版块', groups.forum) + sec('商城分类', groups.shop);
+    return html || sec('暂无板块', []);
   }
 
   /* ================= 页面：板块详情 ================= */
@@ -1150,13 +1179,10 @@
         }).catch(function () { toast('网络异常'); }).then(function () { delete fav.dataset.busy; });
       });
       renderReaderComments();   // 评论区常驻，打开即加载
-      /* 正文为空才提供网页兜底 */
+      /* 正文为空：只给提示，不再提供「跳网页」按钮（H5 内闭环，不把用户送出应用） */
       if (!String(readerData.content || '').replace(/<[^>]*>/g, '').trim()) {
         qs('#mcmReaderContent').insertAdjacentHTML('beforeend',
-          '<div class="mcm-empty">正文为空，可能是付费或隐藏内容' +
-          (readerData.url ? '<button class="mcm-login-btn" id="mcmReaderRaw" style="margin-top:12px">在网页中查看全文</button>' : '') + '</div>');
-        var raw = qs('#mcmReaderRaw');
-        if (raw) raw.addEventListener('click', function () { window.location.href = withClean(readerData.url); });
+          '<div class="mcm-empty">正文为空，可能是付费或需登录后查看</div>');
       }
     }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
   }
@@ -1289,7 +1315,9 @@
           { icon: 'grid', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
           { icon: 'share', label: '检查更新', desc: '当前 v' + (u.name ? '' : '') + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
           { icon: 'inbox', label: '关于落叶社区', desc: '版本与备案信息', act: function () { showAbout(); } }
-        ]
+        ].concat(u.logged ? [
+          { icon: 'logout', label: '退出登录', desc: '切换账号或退出当前账号', act: function () { doLogout(); }, danger: true }
+        ] : [])
       }
     ];
     el.innerHTML =
@@ -1395,6 +1423,25 @@
       }).catch(function () { err.textContent = '网络异常'; });
     });
   }
+  /* 退出登录：清会话 + 重建 nonce（用户 ID 变回 0，旧 nonce 失效） */
+  function doLogout() {
+    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    apiWrite(ACTIONS.appLogout, {}).then(function () {
+      /* 无论接口返回如何，本地状态一律重置，避免"退了还显示已登录" */
+      userData = { logged: false, name: '', avatar: '', id: 0 };
+      try { localStorage.removeItem('mcm_user'); } catch (e) { }
+      refreshNonce();
+      toast('已退出登录');
+      showPage('home');
+      if (homeCtrl) homeCtrl.reload();
+      renderHomeTabs();
+    }).catch(function () {
+      userData = { logged: false, name: '', avatar: '', id: 0 };
+      refreshNonce();
+      toast('已退出登录');
+    });
+  }
+
   /* 子比原生：签到 */
   function doCheckin() {
     if (!(userData && userData.logged)) { openLoginModal(); return; }
@@ -2256,8 +2303,18 @@
         }).join('') + '</div>';
       },
       onOpen: function (item) {
-        if (item && item.link) window.location.href = withClean(item.link);
-        else toast('该消息无跳转链接');
+        /* 优先 App 内打开帖子详情（后端已从消息内容解析出 post_id），不跳出 H5 */
+        if (item && item.post_id) { openReader(item.post_id); return; }
+        if (item && item.link) {
+          /* 极少数消息（如系统公告外链）没有对应帖子，才退化为站内网页 */
+          var pid2 = 0;
+          var m2 = String(item.link).match(/[?&](?:p|post_id)=(\d+)/) || String(item.link).match(/\/archives\/(\d+)/);
+          if (m2) pid2 = parseInt(m2[1], 10);
+          if (pid2) { openReader(pid2); return; }
+          window.location.href = withClean(item.link);
+          return;
+        }
+        toast('该消息暂无详情');
       }
     }); });
     showPage('msglist');

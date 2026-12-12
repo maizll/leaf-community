@@ -521,19 +521,31 @@ class MCP_Ajax {
 		}
 
 		// ---- App 协议扩展：轮播 + 圈子网格（面板继续读 boards/tabs/notice 等原键，互不影响）----
+		/* 三类板块互不混淆：主页=文章分类(cat)、论坛=版块(forum)、商城=商品分类(shop)。
+		   id 用稳定值（cat_<term_id> / forum_<ID> / shop_<term_id>），不再用会错位的序号。 */
 		$palette = array('#4aa3f0', '#9b6ef3', '#ff8a3d', '#3ecf6f', '#ff5722', '#fb2c53');
 		$circles = array();
+		$groups  = array('post' => array(), 'forum' => array(), 'shop' => array());
 		$bi = 0;
 		foreach ($boards as $b) {
-			$circles[] = array(
-				'id'    => $bi + 1,
-				'name'  => $b['name'],
-				'desc'  => '',
-				'icon'  => $b['icon'],
-				'color' => isset($b['color']) ? $b['color'] : $palette[$bi % count($palette)],
-				'url'   => $b['url'],
-				'cat_id'=> isset($b['cat_id']) ? intval($b['cat_id']) : 0,
+			$kind = 'post';
+			if (($b['src'] ?? '') === 'forum') $kind = 'forum';
+			elseif (($b['src'] ?? '') === 'shop') $kind = 'shop';
+			$stableId = isset($b['id']) ? $b['id'] : ('cat_' . intval($b['cat_id'] ?? 0));
+			$one = array(
+				'id'     => $stableId,
+				'name'   => $b['name'],
+				'desc'   => '',
+				'icon'   => $b['icon'],
+				'color'  => isset($b['color']) ? $b['color'] : $palette[$bi % count($palette)],
+				'url'    => $b['url'],
+				'src'    => $b['src'] ?? 'cat',
+				'tax'    => intval($b['tax'] ?? $b['cat_id'] ?? 0),
+				'cat_id' => isset($b['cat_id']) ? intval($b['cat_id']) : 0,
+				'kind'   => $kind,
 			);
+			$circles[] = $one;
+			$groups[$kind][] = $one;
 			$bi++;
 		}
 		$banner = array();
@@ -544,7 +556,8 @@ class MCP_Ajax {
 			'boards'      => $boards,
 			'notice'      => $notice,
 			'banner'      => $banner,
-			'circles'     => $circles,
+			'circles'     => $circles,          // 合并列表（向后兼容）
+			'circleGroups'=> $groups,           // 分组：post / forum / shop 互不混淆
 			'homeTabs'    => $homeTabs,
 			'homeTabsOn'  => (bool)$o['home_tabs'],
 			'radius'      => intval($o['radius']),
@@ -676,7 +689,9 @@ class MCP_Ajax {
 	private static function private_chats($uid) {
 		global $wpdb;
 		$table = $wpdb->prefix . 'zib_message';
-		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) return array();
+		// 注意：表名里的下划线在 LIKE 中是通配符，必须转义，否则会误匹配同名表
+		$like = str_replace('_', '\\_', $table);
+		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $like)) !== $table) return array();
 
 		$rows = $wpdb->get_results($wpdb->prepare(
 			"SELECT id, send_user, receive_user, content, create_time
@@ -735,12 +750,15 @@ class MCP_Ajax {
 		foreach ((array)$rows as $r) {
 			$title = wp_strip_all_tags($r->title);
 			$content = wp_strip_all_tags($r->content);
+			$link   = self::msg_link($r);
+			$postId = $link ? (int)url_to_postid($link) : 0;
 			$items[] = array(
 				'id'      => intval($r->id),
 				'title'   => $title ? wp_trim_words($title, 30, '…') : '新消息',
 				'preview' => wp_trim_words($content, 50, '…'),
 				'time'    => $r->create_time ? mysql2date('m/d H:i', $r->create_time) : '',
-				'link'    => self::msg_link($r),
+				'link'    => $link,
+				'post_id' => $postId,   // >0 时前端直接打开 App 内阅读器，不跳网页
 			);
 		}
 		return apply_filters('mcp_msg_rows', $items, $uid, $cat);
