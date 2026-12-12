@@ -390,12 +390,19 @@ class MCP_Ajax {
 		self::$t0 = microtime(true);
 		$o = mcp_get_opt();
 
-		// 游客配置缓存：板块/标签/公告极少变化，10 分钟瞬态缓存（登录用户直查以保证 postUrl/登录态实时）
-		if (!is_user_logged_in() && $o['cache_on']) {
-			$ck = 'mcp_circles_cfg';
-			if (($hit = get_transient($ck)) !== false) {
-				if (function_exists('_prime_post_caches')) { } // noop
+		/* 配置缓存：对所有用户生效（板块/标签/公告/频道都是站点级配置，与登录态无关）。
+		   原先只缓存游客，导致登录用户每次都要重查全部分类+版块+商城分类，
+		   实测线上要 5 秒 —— 移动端等不到就报「网络异常」。
+		   个性化字段（isLogin / cartNonce / postUrl）在命中缓存后单独补上。 */
+		$ck = 'mcp_circles_cfg';
+		if (!empty($o['cache_on'])) {
+			$hit = get_transient($ck);
+			if (is_array($hit)) {
 				self::$cache_hit = true;
+				// 覆盖实时字段，保证登录态与 nonce 正确
+				$hit['isLogin']   = is_user_logged_in();
+				$hit['cartNonce'] = is_user_logged_in() ? wp_create_nonce('cart_add') : '';
+				$hit['postUrl']   = (is_user_logged_in() && self::can_contribute()) ? $hit['postUrl'] : '';
 				self::ok($hit);
 				return;
 			}

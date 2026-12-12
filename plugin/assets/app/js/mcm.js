@@ -65,11 +65,31 @@
     if (qp('use_mock')) API_CONFIG.USE_MOCK = qp('use_mock') === '1';
   })();
 
+  /* 带超时的 fetch：服务器慢时不要让请求无限挂着（移动端会先判超时再报网络异常） */
+  function fetchWithTimeout(url, opts, ms) {
+    ms = ms || 25000;
+    return new Promise(function (resolve, reject) {
+      var done = false;
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        reject(new Error('timeout'));
+      }, ms);
+      fetch(url, opts).then(function (r) {
+        if (done) return;
+        done = true; clearTimeout(timer); resolve(r);
+      }).catch(function (e) {
+        if (done) return;
+        done = true; clearTimeout(timer); reject(e);
+      });
+    });
+  }
+
   function api(action, params) {
     var body = Object.assign({ action: action, page: 1, per_page: 10, type: 'post', tax: '' }, params || {});
     if (window.MCM_NONCE) body._mcp_nonce = window.MCM_NONCE; /* 写接口安全校验（app_shell 注入） */
     if (!API_CONFIG.USE_MOCK) {
-      return fetch(ajaxUrl(), {
+      return fetchWithTimeout(ajaxUrl(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
         body: new URLSearchParams(body).toString(),

@@ -113,8 +113,16 @@ class MCP_Update {
 		$bestVer = '';
 		$bestCode = 0;
 		$found = false;
+		/* 总时间预算：App 端等超过几秒就会判定「网络异常」。
+		   一旦拿到可用结果且预算将尽，立即停止后续镜像探测。 */
+		$budget = 4.0;
+		$t0 = microtime(true);
 		foreach (self::mirrors() as $u) {
-			$body = self::http_get(self::bust_cache($u), 5);
+			$elapsed = microtime(true) - $t0;
+			if ($found && $elapsed > $budget * 0.5) break;      // 有结果且已用一半预算 → 收工
+			if ($elapsed > $budget) break;                       // 超预算 → 立刻返回已有结果
+			$left = max(1, (int)ceil($budget - $elapsed));
+			$body = self::http_get(self::bust_cache($u), min(5, $left));
 			if (is_wp_error($body) || !is_string($body)) continue;
 			$d = json_decode((string)$body, true);
 			if (!is_array($d) || (!isset($d['plugin']) && !isset($d['apk']))) continue;
