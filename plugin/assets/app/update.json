@@ -5,9 +5,9 @@
     "changelog": "首屏配置内联进 HTML（window.MCM_BOOT_CFG）：底栏与商城配置随页面一起到达，不再等 get_circles 那 3-5 秒；App 新增原生启动页，WebView 初始化到 SPA 就绪之间不再白屏"
   },
   "apk": {
-    "versionCode": 40,
-    "versionName": "2.4.0",
+    "versionCode": 41,
+    "versionName": "2.5.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "DIY 频道；外观跟随子比主题"
+    "changelog": "新增原生启动页（图标+名称+转圈），WebView 初始化到页面就绪之间不再白屏"
   }
 }
