@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.9.1",
+    "version": "3.9.2",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "新增商品详情页（实付价/划线原价/销量/库存/规格/立即购买，读子比 product_config 与 zib_shop_get_product_display_price）；修复编辑器图片按钮点击无反应（重写为直接触发文件选择 + 上传超时提示）"
+    "changelog": "修复商城商品、论坛帖子点击没反应：列表点击判断漏了 .mcm-shop-card 与 .mcm-thread 两种卡片类型，只有文章卡能点"
   },
   "apk": {
     "versionCode": 40,

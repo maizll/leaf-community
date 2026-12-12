@@ -800,7 +800,9 @@
         }).catch(function () { like.classList.toggle('liked'); toast('网络异常'); });
         return;
       }
-      var card = e.target.closest('.mcm-card, .mcm-work-card');
+      /* 所有可点卡片类型都要认：文章/作品/商品/论坛帖条目
+         （曾漏了 .mcm-shop-card 与 .mcm-thread，导致商城和论坛点了没反应） */
+      var card = e.target.closest('.mcm-card, .mcm-work-card, .mcm-shop-card, .mcm-thread');
       if (card) {
         var pid = card.getAttribute('data-post-id');
         var item = null;
