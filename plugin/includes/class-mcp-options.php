@@ -41,6 +41,79 @@ document.addEventListener('click',function(e){
 	}
 
 	/**
+	 * 底栏实时预览：把当前保存的频道按真实布局画出来
+	 * （左组 / 中间发布按钮 / 右组），让用户一眼看出「排序几」对应底栏哪个位置。
+	 */
+	public static function tabbar_preview() {
+		$o = mcp_get_opt();
+		$rows = isset($o['channels']) && is_array($o['channels']) ? $o['channels'] : array();
+		$list = array();
+		foreach ($rows as $r) {
+			if (empty($r['on'])) continue;
+			$name = isset($r['name']) ? trim((string)$r['name']) : '';
+			if ($name === '' || $name === '新频道' || $name === '频道') continue;
+			$list[] = array('name' => $name, 'icon' => $r['icon'] ?? 'grid', 'type' => $r['type'] ?? 'feed', 'sort' => intval($r['sort'] ?? 0));
+		}
+		usort($list, function ($a, $b) { return $a['sort'] - $b['sort']; });
+		if (count($list) < 2) {
+			$list = array(
+				array('name' => '首页', 'icon' => 'home', 'type' => 'feed', 'sort' => 1),
+				array('name' => '论坛', 'icon' => 'chat', 'type' => 'forum', 'sort' => 2),
+				array('name' => '商城', 'icon' => 'shop', 'type' => 'shop', 'sort' => 3),
+				array('name' => '我的', 'icon' => 'user', 'type' => 'me', 'sort' => 4),
+			);
+		}
+		$half  = (int)floor(count($list) / 2);
+		$left  = array_slice($list, 0, $half);
+		$right = array_slice($list, $half);
+		$odd   = (count($list) % 2) !== 0;
+
+		$emap = array('home'=>'🏠','chat'=>'💬','grid'=>'▦','shop'=>'🛍','bell'=>'🔔','user'=>'👤','star'=>'⭐','heart'=>'❤','eye'=>'👁','compass'=>'🧭','fire'=>'🔥','book'=>'📖');
+		$tmap = array('feed'=>'内容流','forum'=>'论坛','shop'=>'商品','cat'=>'分类','msg'=>'消息','me'=>'我的');
+
+		$cell = function ($c, $pos) use ($emap, $tmap) {
+			$ico = isset($emap[$c['icon']]) ? $emap[$c['icon']] : '▦';
+			return '<div class="mcm-pv-cell">'
+				. '<div class="mcm-pv-ico">' . $ico . '</div>'
+				. '<div class="mcm-pv-name">' . esc_html($c['name']) . '</div>'
+				. '<div class="mcm-pv-pos">' . $pos . '</div>'
+				. '<div class="mcm-pv-type">' . esc_html(isset($tmap[$c['type']]) ? $tmap[$c['type']] : $c['type']) . '</div>'
+				. '</div>';
+		};
+
+		$h  = '<div class="mcm-pv-wrap">';
+		$h .= '<div class="mcm-pv-title">底栏当前效果（按「排序」从小到大，从左到右）</div>';
+		$h .= '<div class="mcm-pv-bar"><div class="mcm-pv-side">';
+		foreach ($left as $i => $c) $h .= $cell($c, '第 ' . ($i + 1) . ' 位');
+		$h .= '</div><div class="mcm-pv-plus">＋<span>发布</span></div><div class="mcm-pv-side">';
+		foreach ($right as $i => $c) $h .= $cell($c, '第 ' . ($half + $i + 1) . ' 位');
+		$h .= '</div></div>';
+		$h .= '<div class="mcm-pv-hint">上方就是 App 底栏的真实排布：<b>左边 ' . count($left) . ' 个</b> · 中间发布按钮 · <b>右边 ' . count($right) . ' 个</b>。';
+		$h .= $odd
+			? '当前 <b style="color:#b32d2e">奇数（' . count($list) . ' 个）</b>，右侧会多一个，建议改成 2/4/6 个。'
+			: '当前 <b style="color:#007017">偶数（' . count($list) . ' 个）</b>，左右完全对称。';
+		$h .= '</div>';
+		$h .= '<div class="mcm-pv-hint"><a class="button" href="' . esc_url(home_url('/?mcp_app=1')) . '" target="_blank" rel="noopener">在新窗口预览 App</a> &nbsp;保存后才会同步到这里和 App。</div>';
+		$h .= '<style>
+		.mcm-pv-wrap{margin:6px 0 16px;padding:14px 16px;background:#fff;border:1px solid #e3e5e8;border-radius:8px;max-width:900px}
+		.mcm-pv-title{font-size:13px;font-weight:600;color:#50575e;margin-bottom:12px}
+		.mcm-pv-bar{display:flex;align-items:flex-end;gap:6px;background:#f7f8fa;border-radius:10px;padding:12px 10px 8px}
+		.mcm-pv-side{flex:1;display:flex;gap:4px;min-width:0}
+		.mcm-pv-side:first-child{justify-content:flex-end}
+		.mcm-pv-side:last-child{justify-content:flex-start}
+		.mcm-pv-cell{flex:1;min-width:0;text-align:center;padding:4px 2px}
+		.mcm-pv-ico{font-size:19px;line-height:1.1}
+		.mcm-pv-name{font-size:11px;color:#1d2327;font-weight:600;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+		.mcm-pv-pos{font-size:10px;color:#8c8f94;margin-top:1px}
+		.mcm-pv-type{font-size:10px;color:#2271b1;margin-top:1px}
+		.mcm-pv-plus{flex:none;width:44px;height:44px;border-radius:50%;background:#1d2327;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1;margin-bottom:6px}
+		.mcm-pv-plus span{font-size:9px;margin-top:1px;opacity:.85}
+		.mcm-pv-hint{font-size:12px;color:#646970;margin-top:10px;line-height:1.7}
+		</style></div>';
+		return $h;
+	}
+
+	/**
 	 * 旧/已删菜单 slug 自动跳到当前真实页面。
 	 * 覆盖：mcp-panel（旧设置页）、mcp-update（已并入 CSF 的更新页）。
 	 * 这样即使旧版本代码里还有指向它们的 wp_safe_redirect、旧书签、
@@ -163,6 +236,10 @@ document.addEventListener('click',function(e){
 					'content' => '<b>建议配置偶数个频道（2 / 4 / 6 个）</b>：中间发布按钮绝对居中，偶数时左右完全等分对称。'
 						. '<br>改名、换图标、调顺序、增删频道都不用改代码。<br>'
 						. '<b>类型</b>：<code>feed</code>=内容流(瀑布流) · <code>forum</code>=论坛栏目 · <code>shop</code>=商品网格 · <code>cat</code>=指定分类 · <code>msg</code>=消息 · <code>me</code>=我的',
+				),
+				array(
+					'type'    => 'content',
+					'content' => self::tabbar_preview(),
 				),
 				array(
 					'id'     => 'channels',

@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.10.3",
+    "version": "3.10.4",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复后台「开放类型」三个复选框始终不勾选（CSF checkbox 要求扁平数组，原先用关联数组导致 in_array 判断永远为假）；后台抽屉「发布」父子同名改为「发布权限与类型」"
+    "changelog": "后台频道配置新增底栏实时预览：画出左几右几、每个频道在第几位、奇数/偶数对称提示，并可一键在新窗口打开 App 预览"
   },
   "apk": {
     "versionCode": 40,
