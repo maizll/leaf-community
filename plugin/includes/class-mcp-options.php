@@ -378,20 +378,11 @@ document.addEventListener('click',function(e){
 			'title'  => '发布权限与类型',
 			'fields' => array(
 				array('id' => 'feat_publish', 'type' => 'switcher', 'title' => '允许 App 内发布', 'desc' => '关闭后发布按钮隐藏且接口拒绝', 'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'publish_types', 'type' => 'checkbox', 'title' => '开放类型',
-					'desc' => '仅当站点启用了对应模块时才生效',
-					/* CSF checkbox 用 in_array(key, value) 判断选中，value 必须是扁平数组，
-					   写成 array('post'=>1) 会导致永远不勾选 */
-					'default' => array('post'),
-					'options' => array('post' => '文章', 'forum' => '论坛帖', 'shop' => '商品'),
-					'sanitize' => function ($v) {
-						$allow = array('post', 'forum', 'shop'); $out = array();
-						foreach ((array)$v as $val) {
-							$val = is_string($val) ? $val : (string)$val;
-							if (in_array($val, $allow, true)) $out[] = $val;
-						}
-						return $out ? array_values(array_unique($out)) : array('post');
-					}),
+				/* 用三个独立开关代替 checkbox：switcher 存 0/1，不存在数组格式兼容问题
+				   （checkbox 曾出现「勾上保存后刷新又变回未勾选」） */
+				array('id' => 'pub_post',  'type' => 'switcher', 'title' => '开放「文章」',   'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'pub_forum', 'type' => 'switcher', 'title' => '开放「论坛帖」', 'desc' => '站点需启用子比论坛模块', 'default' => 0, 'sanitize' => 'absint'),
+				array('id' => 'pub_shop',  'type' => 'switcher', 'title' => '开放「商品」',   'desc' => '站点需启用子比商城模块', 'default' => 0, 'sanitize' => 'absint'),
 			),
 		));
 	}

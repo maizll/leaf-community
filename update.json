@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.10.4",
+    "version": "3.10.5",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "后台频道配置新增底栏实时预览：画出左几右几、每个频道在第几位、奇数/偶数对称提示，并可一键在新窗口打开 App 预览"
+    "changelog": "「开放类型」复选框改为三个独立开关（文章/论坛帖/商品）——checkbox 存在勾选保存后刷新又变回未勾选的问题，switcher 存 0/1 不会出错；发布页类型选择器也会按开关过滤，未开放的模块不再出现"
   },
   "apk": {
     "versionCode": 40,

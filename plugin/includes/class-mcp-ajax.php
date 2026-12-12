@@ -1163,6 +1163,17 @@ class MCP_Ajax {
 			);
 		}
 
+		/* 按「开放类型」开关过滤：未开放的模块不出现在发布页 */
+		$oo = mcp_get_opt();
+		$allowed = array();
+		if (!empty($oo['pub_post']))  $allowed[] = 'post';
+		if (!empty($oo['pub_forum'])) $allowed[] = 'forum';
+		if (!empty($oo['pub_shop']))  $allowed[] = 'shop';
+		if (!$allowed) $allowed = array('post');
+		$types = array_values(array_filter($types, function ($t) use ($allowed) {
+			return in_array($t['key'], $allowed, true);
+		}));
+
 		/* 原生编辑器入口：古腾堡/经典编辑器都走这个地址，功能最全（媒体库、区块、SEO 等） */
 		$editorUrls = array();
 		$map = array('post' => 'post', 'forum' => 'forum_post', 'shop' => 'shop_product');
@@ -1664,12 +1675,20 @@ class MCP_Ajax {
 		self::require_feat('feat_publish', '发布');
 		/* 发布类型白名单：后台开放哪些类型，就只能发哪些 */
 		$reqType = isset($_REQUEST['type']) ? sanitize_key($_REQUEST['type']) : 'post';
-		/* publish_types 可能是扁平数组（新版）或关联数组（旧版存量），两种都兼容 */
-		$allowTypes = (array)mcp_get_opt('publish_types');
+		/* 开放类型：以三个独立开关为准（pub_post / pub_forum / pub_shop）。
+		   旧版 publish_types 数组作为兜底，保证升级后老配置不失效。 */
+		$o2 = mcp_get_opt();
 		$allowKeys = array();
-		foreach ($allowTypes as $k => $v) {
-			if (is_string($k)) { if ($v) $allowKeys[] = $k; }   // array('post'=>1)
-			elseif (is_string($v)) { $allowKeys[] = $v; }        // array('post')
+		if (isset($o2['pub_post']) || isset($o2['pub_forum']) || isset($o2['pub_shop'])) {
+			if (!empty($o2['pub_post']))  $allowKeys[] = 'post';
+			if (!empty($o2['pub_forum'])) $allowKeys[] = 'forum';
+			if (!empty($o2['pub_shop']))  $allowKeys[] = 'shop';
+		} else {
+			$allowTypes = (array)mcp_get_opt('publish_types');
+			foreach ($allowTypes as $k => $v) {
+				if (is_string($k)) { if ($v) $allowKeys[] = $k; }
+				elseif (is_string($v)) { $allowKeys[] = $v; }
+			}
 		}
 		if (!$allowKeys) $allowKeys = array('post');
 		if (!in_array($reqType, $allowKeys, true)) {
