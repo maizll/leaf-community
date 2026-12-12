@@ -759,6 +759,46 @@
   /* 顶栏标签 → 插件能力映射：推荐=文章 发现=全站 精选=付费 影视=论坛；关注=登录后按作者过滤 */
   /* 首页顶部 Tab：不再写死，改为「关注(登录可见) + 网站真实分类」 */
   var homeTabsData = [{ key: 'recommend', label: '推荐', type: 'post', tax: '' }];
+
+  /* ---------------- DIY 频道：底部 Tab 与页面由后台配置驱动 ---------------- */
+  var channelsData = null;
+  var SYSTEM_CH = { msg: 'message', me: 'profile' };   // 系统频道 → 内部页面
+  function channelPage(c) {
+    if (SYSTEM_CH[c.type]) return SYSTEM_CH[c.type];
+    return 'ch_' + c.key;                                // 内容频道：动态页
+  }
+  function renderTabbar() {
+    var bar = qs('#mcmTabbar');
+    if (!bar) return;
+    var list = channelsData || [
+      { key: 'ch1', name: '首页', icon: 'home', type: 'feed' },
+      { key: 'ch2', name: '论坛', icon: 'chat', type: 'forum' },
+      { key: 'ch3', name: '商城', icon: 'shop', type: 'shop' },
+      { key: 'msg', name: '消息', icon: 'bell', type: 'msg' },
+      { key: 'me',  name: '我的', icon: 'user', type: 'me' }
+    ];
+    /* 发布按钮固定插在中间（第 3 个位置前后） */
+    var mid = Math.ceil(list.length / 2);
+    var html = '';
+    list.forEach(function (c, i) {
+      if (i === mid) html += '<button class="mcm-tab-add" id="mcmAddBtn" aria-label="发布">' +
+        '<svg viewBox="0 0 24 24" class="mcm-tab-svg"><line x1="12" y1="6" x2="12" y2="18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><line x1="6" y1="12" x2="18" y2="12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
+      html += '<button class="mcm-tab-item" data-page="' + esc(channelPage(c)) + '">' +
+        '<span class="mcm-tab-svg">' + MCM_ICON.resolve(c.icon || 'grid', 22) + '</span>' +
+        '<span class="mcm-tab-label">' + esc(c.name) + '</span></button>';
+    });
+    if (mid >= list.length) html += '<button class="mcm-tab-add" id="mcmAddBtn" aria-label="发布">' +
+      '<svg viewBox="0 0 24 24" class="mcm-tab-svg"><line x1="12" y1="6" x2="12" y2="18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><line x1="6" y1="12" x2="18" y2="12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
+    bar.innerHTML = html;
+    /* 底部 Tab 数量影响宽度：3~6 个都均分 */
+    bar.style.setProperty('--mcm-tab-count', list.length + 1);
+    /* 重新绑定发布按钮 */
+    var add = qs('#mcmAddBtn');
+    if (add) add.addEventListener('click', function () {
+      if (userData && userData.logged) { openPublish(null); return; }
+      openLoginModal();
+    });
+  }
   function renderHomeTabs() {
     var host = qs('#mcmHomeTabs');
     if (!host) return;
@@ -851,6 +891,11 @@
     api(ACTIONS.circles, {}).catch(function () { return { code: 0, msg: '网络异常，请重试' }; }).then(function (res) {
       if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg); return; }
       circleData = res.data || {};
+      /* DIY 频道：后台配置优先，收到后立即重建底部导航 */
+      if (circleData.channels && circleData.channels.length) {
+        channelsData = circleData.channels;
+        try { renderTabbar(); } catch (e) { }
+      }
       var banner = (circleData.banner || []);
       var circles = (circleData.circles || circleData.boards || []);
       el.innerHTML =
@@ -926,6 +971,102 @@
     }
     var html = sec('主页板块', groups.post) + sec('论坛版块', groups.forum) + sec('商城分类', groups.shop);
     return html || sec('暂无板块', []);
+  }
+
+  /* ================= 通用频道页（DIY）：一个渲染器支持 feed / forum / shop / cat =================
+     后台配什么类型，这里就渲染什么样式；名称、图标、顺序全由配置决定，不写死。
+     页面容器按需动态创建，不预先写进 HTML 模板。 */
+  var chCtrls = {};
+  function ensureChPage(pageId) {
+    var el = qs('#' + pageId);
+    if (el) return el;
+    el = document.createElement('div');
+    el.className = 'mcm-page';
+    el.id = pageId;
+    el.hidden = true;
+    qs('#mcmContent').appendChild(el);
+    pageMap[pageId] = pageId;
+    return el;
+  }
+  function renderChannel(ch) {
+    var pageId = channelPage(ch);
+    if (SYSTEM_CH[ch.type]) return;               // msg/me 走各自系统页
+    var el = ensureChPage(pageId);
+    if (chCtrls[pageId]) return;                  // 已建过
+
+    var headerHost = qs('.mcm-header-page[data-header="' + pageId + '"]');
+    if (!headerHost) {
+      headerHost = document.createElement('div');
+      headerHost.className = 'mcm-header-page';
+      headerHost.setAttribute('data-header', pageId);
+      headerHost.innerHTML = '<h1 class="mcm-header-title">' + esc(ch.name) + '</h1>' +
+        (ch.type !== 'feed' && ch.type !== 'cat' ? '' : '') +
+        '<button class="mcm-icon-btn" data-jump="search" aria-label="搜索">' +
+        '<svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>';
+      qs('.mcm-app').insertBefore(headerHost, qs('#mcmTabbar'));
+    }
+
+    el.innerHTML = '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+    var reqType = ch.type === 'shop' ? 'shop' : (ch.type === 'forum' ? 'forum' : 'post');
+    var tax = ch.tax || '';
+
+    chCtrls[pageId] = mountCtrl(pageId, function () {
+      return ListController(el, {
+        emptyText: ch.name + '暂无内容',
+        perPage: ch.type === 'forum' ? 15 : 10,
+        request: function (page) {
+          /* 【API】get_list：按频道类型请求对应数据 */
+          return api(ACTIONS.list, { page: page, per_page: ch.type === 'forum' ? 15 : 10, type: reqType, tax: tax, sort: 'latest' });
+        },
+        render: function (rows) {
+          if (!rows.length) return stateHtml('empty', ch.name + '暂无内容');
+          if (ch.type === 'forum' || ch.type === 'cat') return forumListHtml(rows);
+          if (ch.type === 'shop') return shopGridHtml(rows);
+          return waterfallHtml(rows, cardHtml);
+        },
+        onOpen: function (item) { if (item && item.id) openReader(item.id); }
+      });
+    });
+    /* 兜底点击（ListController 未提供 onOpen 时） */
+    if (!el.__mcmChBound) {
+      el.__mcmChBound = true;
+      el.addEventListener('click', function (e) {
+        var n = e.target.closest('[data-post-id]');
+        if (n && ch.type !== 'feed') openReader(n.getAttribute('data-post-id'));
+      });
+    }
+  }
+  /* 列表式帖子（论坛/分类） */
+  function forumListHtml(rows) {
+    return '<div class="mcm-thread-list">' + rows.map(function (r) {
+      return '<div class="mcm-thread" data-post-id="' + esc(r.id) + '">' +
+        (r.avatar ? '<img class="mcm-thread-avatar mcm-lazy" data-src="' + esc(r.avatar) + '" alt="">' : '') +
+        '<div class="mcm-thread-main">' +
+          '<div class="mcm-thread-title">' + esc(r.title) + '</div>' +
+          '<div class="mcm-thread-meta">' +
+            '<span>' + esc(r.user || '') + '</span>' +
+            (r.time ? '<span>' + esc(r.time) + '</span>' : '') +
+            '<span class="mcm-thread-stat">' + MCM_ICON.comment(13) + (r.comments || 0) + '</span>' +
+            '<span class="mcm-thread-stat">' + MCM_ICON.eye(13) + (r.views || 0) + '</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+  /* 商品网格 */
+  function shopGridHtml(rows) {
+    return '<div class="mcm-shop-grid">' + rows.map(function (r) {
+      return '<div class="mcm-shop-card" data-post-id="' + esc(r.id) + '">' +
+        '<img class="mcm-shop-cover mcm-lazy" data-src="' + esc(r.cover || '') + '" alt="">' +
+        '<div class="mcm-shop-body">' +
+          '<div class="mcm-shop-title">' + esc(r.title) + '</div>' +
+          '<div class="mcm-shop-foot">' +
+            '<span class="mcm-shop-price">' + (r.price ? '￥' + esc(r.price) : '免费') + '</span>' +
+            '<span class="mcm-shop-sales">' + (r.sales || 0) + '人买过</span>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('') + '</div>';
   }
 
   /* ================= 页面：论坛（版块导航 + 列表式帖子，不用瀑布流） =================
@@ -2455,7 +2596,17 @@
 
   function showPage(name, noPush) {
     currentPage = name;
-    Object.keys(pageMap).forEach(function (k) { qs('#' + pageMap[k]).hidden = (k !== name); });
+    /* DIY 频道页可能尚未创建：先按需创建，再统一设置可见性，
+       否则新页创建在遍历之后，会停在 hidden 状态（表现为点了没内容）。 */
+    if (name.indexOf('ch_') === 0 && channelsData) {
+      for (var ci = 0; ci < channelsData.length; ci++) {
+        if ('ch_' + channelsData[ci].key === name) { renderChannel(channelsData[ci]); break; }
+      }
+    }
+    Object.keys(pageMap).forEach(function (k) {
+      var pel = qs('#' + pageMap[k]);
+      if (pel) pel.hidden = (k !== name);
+    });
     qsa('.mcm-header-page').forEach(function (h) { h.hidden = (h.getAttribute('data-header') !== name); });
     /* 无顶栏的页面：折叠整个 header 容器，避免空占 54px 造成顶部空白 */
     var HEADERLESS = ['profile'];

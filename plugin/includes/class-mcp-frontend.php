@@ -75,6 +75,36 @@ class MCP_Frontend {
 	 *  WebView 加载本页后，页面内 fetch admin-ajax.php 属同源请求，自动携带登录 Cookie，
 	 *  私聊/我的等登录态接口直接可用；旧版 nopriv nonce 闸门已移除（只读接口公开访问，
 	 *  nonce 对无会话的 App 本地壳没有意义，写入类操作仍走子比自身 nonce）。 */
+	/**
+	 * 从子比主题读取外观变量，转换成 App 的 --mcm-* 变量。
+	 * 与子比 inc/functions/zib-head.php 的 --theme-color / --main-radius 同源，
+	 * 保证 App 与网站视觉一致，插件不再单独维护配色。
+	 */
+	public static function theme_vars_css() {
+		$css = '';
+		// 主色：优先自定义皮肤，其次默认
+		$color = '';
+		if (function_exists('_pz')) {
+			$custom = (string)_pz('theme_skin_custom');
+			if ($custom) $color = ltrim($custom, '#');
+		}
+		if (!$color) $color = 'f04494';   // 子比默认色
+		if (preg_match('/^[0-9a-fA-F]{6}$/', $color)) {
+			$css .= '--mcm-brand:#' . $color . ';';
+			$css .= '--mcm-brand-press:#' . $color . ';';
+		}
+		// 圆角
+		$radius = function_exists('_pz') ? (int)_pz('theme_main_radius', 8) : 8;
+		if ($radius > 0) {
+			$css .= '--mcm-r-xs:' . max(2, (int)round($radius * 0.4)) . 'px;';
+			$css .= '--mcm-r-sm:' . max(4, (int)round($radius * 0.7)) . 'px;';
+			$css .= '--mcm-r-md:' . $radius . 'px;';
+			$css .= '--mcm-r-lg:' . (int)round($radius * 1.2) . 'px;';
+			$css .= '--mcm-r-xl:' . (int)round($radius * 1.5) . 'px;';
+		}
+		return $css;
+	}
+
 	public static function app_shell() {
 		/* 只认 mcp_app=1：避免 URL 上误带该参数（?mcp_app=0）时覆盖正常页面 */
 		if (!isset($_GET['mcp_app']) || (string)$_GET['mcp_app'] !== '1') return;
@@ -106,6 +136,11 @@ class MCP_Frontend {
 		}
 		// 注入写操作 nonce：SPA 对 评论/发帖 等写接口自动携带（服务端 verify_write_nonce 校验）
 		$html = str_replace('</head>', '<script>window.MCM_NONCE=' . json_encode(wp_create_nonce('mcp_write')) . ';</script></head>', $html);
+		/* 外观跟随子比主题：主色/圆角/深色模式直接读主题配置，插件不另存一套 */
+		$themeCss = self::theme_vars_css();
+		if ($themeCss !== '') {
+			$html = str_replace('</head>', '<style id="mcm-theme-vars">' . $themeCss . '</style></head>', $html);
+		}
 		nocache_headers();
 		header('Content-Type: text/html; charset=utf-8');
 		header('Cache-Control: no-cache');

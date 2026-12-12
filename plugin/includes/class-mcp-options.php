@@ -138,30 +138,10 @@ document.addEventListener('click',function(e){
 					'sanitize' => 'absint',
 				),
 				array(
-					'id' => 'accent', 'type' => 'color', 'title' => '强调色',
-					'desc' => '留空则跟随子比主题主色（推荐）', 'default' => '',
-					'sanitize' => function ($v) { return $v === '' ? '' : sanitize_hex_color($v); },
-				),
-				array(
-					'id' => 'radius', 'type' => 'number', 'title' => '卡片圆角(px)',
-					'desc' => '0 = 跟随子比 --main-radius', 'default' => 0, 'min' => 0, 'max' => 30,
-					'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'gap', 'type' => 'number', 'title' => '卡片间距(px)',
-					'default' => 10, 'min' => 4, 'max' => 30,
-					'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'theme_mode', 'type' => 'select', 'title' => '深色模式',
-					'default' => 'auto',
-					'options' => array('auto' => '跟随系统', 'light' => '强制亮色', 'dark' => '强制深色'),
-					'sanitize' => function ($v) { return in_array($v, array('auto', 'light', 'dark'), true) ? $v : 'auto'; },
-				),
-				array(
-					'id' => 'font_scale', 'type' => 'number', 'title' => '字号缩放(%)',
-					'desc' => '100 = 标准；影响全站文字大小', 'default' => 100, 'min' => 85, 'max' => 125,
-					'sanitize' => 'absint',
+					'type'    => 'subheading',
+					'content' => '<b>外观跟随子比主题</b>：主色、圆角、深色模式全部直接读取子比主题设置'
+						. '（主题设置 → 外观 / 配色），App 不再单独维护一套，避免两处不一致。'
+						. '要改颜色请到子比主题设置里改。',
 				),
 			),
 		));
@@ -169,6 +149,66 @@ document.addEventListener('click',function(e){
 
 	/* ---------------------------------------------------------- 前端 */
 	private static function section_front() {
+		/* DIY 频道：底部 Tab 与页面由这份配置驱动 */
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_front',
+			'title'  => '频道（DIY）',
+			'fields' => array(
+				array(
+					'type'    => 'subheading',
+					'content' => '底部导航与页面完全由下面这份列表驱动。改名、换图标、调顺序、增删频道都不用改代码。'
+						. '<br><b>类型</b>：<code>feed</code>=内容流(瀑布流) · <code>forum</code>=列表式帖子 · <code>shop</code>=商品网格 · <code>cat</code>=指定分类 · <code>msg</code>=消息 · <code>me</code>=我的',
+				),
+				array(
+					'id'     => 'channels',
+					'type'   => 'repeater',
+					'title'  => '频道列表',
+					'button_title' => '添加频道',
+					'max'    => 6,
+					'fields' => array(
+						array('id' => 'on',   'type' => 'switcher', 'title' => '显示', 'default' => 1, 'sanitize' => 'absint'),
+						array('id' => 'name', 'type' => 'text',     'title' => '名称', 'default' => '新频道', 'sanitize' => 'sanitize_text_field'),
+						array('id' => 'icon', 'type' => 'select',   'title' => '图标', 'default' => 'grid',
+							'options' => array(
+								'home' => '首页', 'chat' => '对话', 'grid' => '网格', 'shop' => '购物袋',
+								'bell' => '铃铛', 'user' => '用户', 'star' => '星标', 'heart' => '爱心',
+								'eye' => '眼睛', 'compass' => '罗盘', 'fire' => '火焰', 'book' => '书本',
+							),
+							'sanitize' => 'sanitize_key'),
+						array('id' => 'type', 'type' => 'select', 'title' => '类型', 'default' => 'feed',
+							'options' => array(
+								'feed'  => '内容流（瀑布流）',
+								'forum' => '列表式帖子',
+								'shop'  => '商品网格',
+								'cat'   => '指定分类内容流',
+								'msg'   => '消息（系统）',
+								'me'    => '我的（系统）',
+							),
+							'sanitize' => 'sanitize_key'),
+						array('id' => 'tax', 'type' => 'text', 'title' => '分类ID', 'desc' => '仅「指定分类内容流」需要填写', 'default' => '', 'sanitize' => 'absint'),
+						array('id' => 'sort', 'type' => 'number', 'title' => '排序', 'default' => 1, 'min' => 1, 'max' => 99, 'sanitize' => 'absint'),
+					),
+					'sanitize' => function ($v) {
+						$allowType = array('feed', 'forum', 'shop', 'cat', 'msg', 'me');
+						$out = array();
+						foreach ((array)$v as $row) {
+							if (!is_array($row)) continue;
+							$type = isset($row['type']) && in_array($row['type'], $allowType, true) ? $row['type'] : 'feed';
+							$out[] = array(
+								'on'   => empty($row['on']) ? 0 : 1,
+								'name' => sanitize_text_field($row['name'] ?? ''),
+								'icon' => sanitize_key($row['icon'] ?? 'grid'),
+								'type' => $type,
+								'tax'  => absint($row['tax'] ?? 0),
+								'sort' => absint($row['sort'] ?? 0),
+							);
+						}
+						return $out;
+					},
+				),
+			),
+		));
+
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_front',
 			'title'  => '列表与交互',

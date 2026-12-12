@@ -557,6 +557,7 @@ class MCP_Ajax {
 			'notice'      => $notice,
 			'banner'      => $banner,
 			'circles'     => $circles,          // 合并列表（向后兼容）
+			'channels'    => self::channels_payload($o),  // DIY 频道：前端据此渲染底部 Tab 与页面
 			'circleGroups'=> $groups,           // 分组：post / forum / shop 互不混淆
 			'homeTabs'    => $homeTabs,
 			'homeTabsOn'  => (bool)$o['home_tabs'],
@@ -1118,6 +1119,41 @@ class MCP_Ajax {
 		// 复用子比原生：user meta = like-posts，计数 meta = like，并触发 do_action('like-posts')
 		$r = self::zibll_toggle('like-posts', 'like', $pid);
 		self::ok(array('liked' => $r['active'], 'count' => $r['count']));
+	}
+
+	/** DIY 频道：规范化 + 排序 + 补 key（未配置时给一套默认） */
+	public static function channels_payload($o) {
+		$rows = isset($o['channels']) && is_array($o['channels']) && $o['channels'] ? $o['channels'] : array(
+			array('on' => 1, 'name' => '首页', 'icon' => 'home', 'type' => 'feed', 'tax' => 0, 'sort' => 1),
+			array('on' => 1, 'name' => '论坛', 'icon' => 'chat', 'type' => 'forum', 'tax' => 0, 'sort' => 2),
+			array('on' => 1, 'name' => '商城', 'icon' => 'shop', 'type' => 'shop', 'tax' => 0, 'sort' => 3),
+			array('on' => 1, 'name' => '消息', 'icon' => 'bell', 'type' => 'msg', 'tax' => 0, 'sort' => 4),
+			array('on' => 1, 'name' => '我的', 'icon' => 'user', 'type' => 'me', 'tax' => 0, 'sort' => 5),
+		);
+		$out = array(); $seen = array();
+		foreach ($rows as $i => $r) {
+			if (empty($r['on'])) continue;
+			$type = isset($r['type']) ? $r['type'] : 'feed';
+			$name = isset($r['name']) && $r['name'] !== '' ? $r['name'] : '频道';
+			// key 由类型 + 序号生成，保证稳定且唯一（系统频道固定 key）
+			$key = in_array($type, array('msg', 'me'), true) ? $type : ('ch' . ($i + 1));
+			if (isset($seen[$key])) $key .= '_' . $i;
+			$seen[$key] = 1;
+			$out[] = array(
+				'key'  => $key,
+				'name' => $name,
+				'icon' => isset($r['icon']) ? $r['icon'] : 'grid',
+				'type' => $type,
+				'tax'  => intval($r['tax'] ?? 0),
+				'sort' => intval($r['sort'] ?? 0),
+			);
+		}
+		usort($out, function ($a, $b) { return $a['sort'] - $b['sort']; });
+		// 兜底：至少保留「我的」入口，避免全部关掉后无法进个人页
+		$hasMe = false;
+		foreach ($out as $c) if ($c['type'] === 'me') $hasMe = true;
+		if (!$hasMe) $out[] = array('key' => 'me', 'name' => '我的', 'icon' => 'user', 'type' => 'me', 'tax' => 0, 'sort' => 99);
+		return $out;
 	}
 
 	/* ================================================================ 子比原生：资料隐私（privacy user meta） */

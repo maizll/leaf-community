@@ -68,6 +68,23 @@ window.MCM_ICON = (function () {
   };
 
   /* 取图标：key 或 emoji 都支持；未知则用 grid */
+  /* DIY 频道用图标（缺任何一个都会 fallback 成网格，导致所有频道图标一样） */
+  P.home = function (s) {
+    return wrap('<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/>', s);
+  };
+  P.compass = function (s) {
+    return wrap('<circle cx="12" cy="12" r="8.5"/><polygon points="15.5 8.5 13 13 8.5 15.5 11 11"/>', s);
+  };
+  P.shop = function (s) {
+    return wrap('<path d="M4 7h16l-1.4 11.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8L4 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', s);
+  };
+  P.fire = function (s) {
+    return wrap('<path d="M12 3c3 4 4.5 6 4.5 8.5a4.5 4.5 0 0 1-9 0C7.5 9 9 7 12 3z"/><path d="M12 20a2.5 2.5 0 0 1-2.5-2.5c0-1.5 1-2.5 2.5-3.5 1.5 1 2.5 2 2.5 3.5A2.5 2.5 0 0 1 12 20z"/>', s);
+  };
+  P.book = function (s) {
+    return wrap('<path d="M4 5a2 2 0 0 1 2-2h11v16H6a2 2 0 0 0-2 2V5z"/><path d="M8 7h7M8 10.5h7"/>', s);
+  };
+
   P.resolve = function (key, size) {
     if (!key) return P.grid(size);
     var k = EMOJI_MAP[key] || key;
