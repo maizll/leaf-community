@@ -1537,8 +1537,26 @@
         }).join('');
     }
 
-    /* 商城页结构对齐子比：分类 Tab（顶栏）+ 排序栏（最新/最热/收藏/评分/销量）+ 商品网格。
-       主题商城页没有轮播与金刚区，这里不塞额外组件。 */
+    /* 商城页结构：分类 Tab（顶栏）+ 轮播 + 排序栏 + 商品网格。
+       轮播数据来自插件后台或主题幻灯片小工具（shopSlides）；没有数据就不渲染轮播区。 */
+    var slides = ((circleData && circleData.shopSlides) || []).filter(function (x) { return x && x.img; });
+    var bannerHtml = '';
+    if (slides.length) {
+      bannerHtml =
+        '<div class="mcm-shop-banner" id="mcmShopBanner"><div class="mcm-shop-banner-track">' +
+          slides.map(function (sl) {
+            return '<div class="mcm-shop-banner-item" data-url="' + esc(sl.url || '') + '">' +
+              '<img class="mcm-shop-banner-img" src="' + esc(sl.img) + '" alt="">' +
+              (sl.text ? '<div class="mcm-shop-banner-strip"><span>' + esc(sl.text) + '</span></div>' : '') +
+            '</div>';
+          }).join('') +
+        '</div>' +
+        (slides.length > 1 ? '<div class="mcm-shop-banner-dots">' +
+          slides.map(function (_, i) { return '<span class="mcm-shop-banner-dot' + (i === 0 ? ' active' : '') + '"></span>'; }).join('') +
+        '</div>' : '') +
+        '</div>';
+    }
+
     var sortBar = '<div class="mcm-shop-sort" id="mcmShopSort">' +
       [['', '综合'], ['date', '最新'], ['views', '最热'], ['favorite_count', '收藏'], ['score', '评分'], ['sales_volume', '销量']]
         .map(function (it) {
@@ -1546,8 +1564,53 @@
           return '<button type="button" class="mcm-shop-sort-btn' + on + '" data-sort="' + it[0] + '">' + it[1] + '</button>';
         }).join('') +
       '</div>';
-    el.innerHTML = sortBar + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+    el.innerHTML = bannerHtml + sortBar + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
     destroyCtrl('shop');
+
+    /* 轮播：自动播放 + 手势 + 点击跳转 + 裂图兜底 */
+    if (slides.length > 1) {
+      (function () {
+        var box = qs('#mcmShopBanner', el);
+        if (!box) return;
+        var track = qs('.mcm-shop-banner-track', box);
+        var dots = qsa('.mcm-shop-banner-dot', box);
+        var idx = 0, timer = null;
+        var go = function (i) {
+          idx = (i + slides.length) % slides.length;
+          track.style.transform = 'translateX(-' + idx * 100 + '%)';
+          dots.forEach(function (d, k) { d.classList.toggle('active', k === idx); });
+        };
+        var start = function () { clearInterval(timer); timer = setInterval(function () { if (!el.hidden) go(idx + 1); }, 4000); };
+        start();
+        var sx = 0;
+        box.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; clearInterval(timer); }, { passive: true });
+        box.addEventListener('touchend', function (e) {
+          var dx = e.changedTouches[0].clientX - sx;
+          if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1));
+          start();
+        }, { passive: true });
+      })();
+    }
+    /* 裂图兜底：单张失败隐藏该张；全部失败则整块移除，避免留一个空框 */
+    qsa('.mcm-shop-banner-img', el).forEach(function (im) {
+      im.addEventListener('error', function () {
+        var item = im.closest('.mcm-shop-banner-item');
+        if (item) item.classList.add('mcm-banner-broken');
+        if (!qsa('.mcm-shop-banner-img:not(.mcm-banner-broken)', el).length) {
+          var w = qs('#mcmShopBanner', el);
+          if (w && w.parentNode) w.parentNode.removeChild(w);
+        }
+      });
+    });
+    var shopBannerBox = qs('#mcmShopBanner', el);
+    if (shopBannerBox) {
+      shopBannerBox.addEventListener('click', function (e) {
+        var it = e.target.closest('.mcm-shop-banner-item');
+        if (!it) return;
+        var u = it.getAttribute('data-url');
+        if (u) window.location.href = withClean(u);
+      });
+    }
 
     /* 排序切换 */
     qs('#mcmShopSort', el).addEventListener('click', function (ev) {

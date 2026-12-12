@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.16.0",
+    "version": "3.17.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复「后台改了 App 不生效」的缓存根因：前端 localStorage 不再覆盖服务端内联配置、CSF 保存自动清配置与列表缓存；发布类型开关全关真正生效（不再强制放行文章）；商城金刚区新增后台配置；修复 nonce 校验失败时调用 private 方法导致崩溃；后台预览回退条件与接口对齐；底栏支持 10 频道不溢出"
+    "changelog": "修复轮播图加载与刷新：恢复商城轮播渲染（含自动播放/手势/点击跳转/裂图兜底）；图片地址加版本参数绕过 uploads 的 4 小时缓存，后台换图立即生效"
   },
   "apk": {
-    "versionCode": 44,
-    "versionName": "2.7.0",
+    "versionCode": 45,
+    "versionName": "2.8.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "全新可爱落叶图标；启动页美化（暖色背景+标语+加载动画）；底部开屏广告位"
+    "changelog": "内置前端同步到 3.17.0：商城轮播恢复显示、图片缓存失效逻辑"
   }
 }
