@@ -2,10 +2,12 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.2.3
+ * Version: 3.3.0
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
+ * Requires at least: 5.5
+ * Update URI: https://github.com/maizll/leaf-community
  *
  * 目录结构（标准化）：
  *   mobile-community-panel.php        入口：常量 + 加载顺序 + 钩子（仅编排，不写业务）
@@ -21,7 +23,9 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.2.3');
+define('MCP_VER', '3.3.0');
+define('MCP_FILE', __FILE__);                    // WordPress 更新机制需要插件主文件路径
+define('MCP_BASENAME', plugin_basename(__FILE__)); // 形如 mobile-community-panel/mobile-community-panel.php
 define('MCP_DIR', plugin_dir_path(__FILE__));
 define('MCP_URL', plugin_dir_url(__FILE__));
 
@@ -31,6 +35,10 @@ require_once MCP_DIR . 'includes/functions.php';
 /* 在线更新（不依赖子比主题，任何环境都可用） */
 require_once MCP_DIR . 'includes/class-mcp-update.php';
 add_action('plugins_loaded', array('MCP_Update', 'init'), 11);
+
+/* WordPress 标准更新机制（后台「插件」列表原生提示 + 原生升级流程） */
+require_once MCP_DIR . 'includes/class-mcp-wp-update.php';
+MCP_WP_Update::init();
 
 /* ---------------------------------------------------------------------------
  * 主题依赖检测（按子比附加插件规范）

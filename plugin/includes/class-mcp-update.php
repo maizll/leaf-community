@@ -220,6 +220,7 @@ class MCP_Update {
 
 		ob_start(); ?>
 		<div class="mcp-upd">
+			<p style="margin:0 0 10px"><b>插件升级走 WordPress 原生流程</b>：到 <a href="<?php echo esc_url(admin_url('plugins.php')); ?>">插件 → 已安装插件</a>，本插件一行会显示「有新版本可用」，点「现在更新」即可。下载、解压、替换文件全部由 WordPress 完成。</p>
 			<div class="mcp-upd-row">
 				<div class="mcp-upd-k">已安装插件</div>
 				<div class="mcp-upd-v"><b>v<?php echo esc_html($onDisk ?: MCP_VER); ?></b>
@@ -239,14 +240,12 @@ class MCP_Update {
 				<div class="mcp-upd-v"><code><?php echo esc_html($src); ?></code></div>
 			</div>
 			<div class="mcp-upd-btns">
-				<button type="button" class="button button-primary" id="mcpUpdGo" <?php echo $hasNew ? '' : 'disabled'; ?>>
-					<?php echo $hasNew ? '一键升级到 v' . esc_html($plugin['version']) : '无需升级'; ?>
-				</button>
-				<button type="button" class="button" id="mcpUpdCheck">重新检查</button>
+				<a class="button button-primary" href="<?php echo esc_url(admin_url('plugins.php')); ?>">去插件页更新</a>
+				<button type="button" class="button" id="mcpUpdCheck">重新检查版本</button>
 			</div>
 			<div class="mcp-upd-msg" id="mcpUpdMsg"></div>
 			<hr>
-			<p><b>手动上传升级</b>（远程不可达时用这个，不受网络影响）</p>
+			<p><b>离线兜底：手动上传 zip</b>（服务器完全无法访问 GitHub 时用，走 WordPress 原生安装器）</p>
 			<p><input type="file" id="mcpUpdFile" accept=".zip">
 				<button type="button" class="button" id="mcpUpdUpload">上传并升级</button></p>
 			<div class="mcp-upd-msg" id="mcpUpdUpMsg"></div>
@@ -737,14 +736,16 @@ class MCP_Update {
 	public static function ajax_check() {
 		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
 		check_ajax_referer('mcp_admin_upd', 'nonce');
-		$info = self::merged_info(true);
-		if (!$info) wp_send_json_error('更新源不可达（服务器无法访问镜像）');
-		$latest = isset($info['plugin']['version']) ? (string)$info['plugin']['version'] : '';
+		// 走 WordPress 标准更新检查（清缓存 + 重算 update_plugins 瞬态）
+		if (!class_exists('MCP_WP_Update')) wp_send_json_error('标准更新模块未加载');
+		$r = MCP_WP_Update::check_now();
+		if (empty($r['ok'])) wp_send_json_error('更新源不可达（服务器无法访问镜像），可用下方「手动上传 zip」离线升级');
 		wp_send_json_success(array(
-			'latest'    => $latest,
-			'has'       => $latest !== '' && version_compare($latest, MCP_VER, '>'),
-			'changelog' => isset($info['plugin']['changelog']) ? (string)$info['plugin']['changelog'] : '',
-			'source'    => isset($info['_source']) ? (string)$info['_source'] : '',
+			'local'   => $r['local'],
+			'remote'  => $r['remote'],
+			'has_new' => $r['has_new'],
+			'latest'  => $r['remote'],
+			'has'     => $r['has_new'],
 		));
 	}
 

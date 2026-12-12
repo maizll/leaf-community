@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.2.3",
+    "version": "3.3.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复在线更新跳转「无权访问」：任何指向已删页面（mcp-panel/mcp-update/mcp-options/mcp-settings）的访问都自动跳到当前真实页面，覆盖旧版残留跳转与旧书签"
+    "changelog": "在线更新改为 WordPress 官方标准机制：Update URI 插件头 + pre_set_site_transient_update_plugins 注入 + plugins_api 详情 + 原生 Plugin_Upgrader 升级；下载地址带版本号不再用 latest 动态指针"
   },
   "apk": {
     "versionCode": 38,
