@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.20.2",
+    "version": "3.21.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修正帖子配图排列规则：≤3 张横向一行，≥4 张统一 3 列九宫格（原来 4 张做成了 2×2）；单张图按原图比例显示，不再裁成方块并留出大片空白"
+    "changelog": "修复论坛「版块」栏目：点进去原先显示的仍是帖子列表（没有处理子比的 type=plate 栏目），现在渲染版块网格，卡片显示图标/名称/帖子数，点击进入版块"
   },
   "apk": {
-    "versionCode": 50,
-    "versionName": "3.2.1",
+    "versionCode": 51,
+    "versionName": "3.2.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内置前端同步：帖子配图排列规则修正、单图按原比例显示"
+    "changelog": "内置前端同步：论坛「版块」栏目显示版块网格"
   }
 }

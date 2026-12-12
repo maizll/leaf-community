@@ -1620,6 +1620,42 @@
         '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
 
       destroyCtrl('forum');
+
+      /* 「版块」栏目（子比 bbs_home_tab 的 type=plate）：渲染版块网格，不是帖子列表。
+         【问题】此前所有栏目都按帖子列表渲染，点「版块」看到的还是一堆帖子，
+         用户会以为「版块没显示」。 */
+      if (forumCurTab && forumCurTab.type === 'plate') {
+        var fgroups = (circleData && circleData.circleGroups) ? circleData.circleGroups : null;
+        var boards = fgroups ? (fgroups.forum || []) : ((circleData && circleData.boards) || []);
+        var host = qs('.mcm-list-host', el);
+        var foot = qs('.mcm-list-foot', el);
+        if (host) host.__mcmBoardGridBound = false;   /* 每次重建都重新绑 */
+        if (!boards.length) {
+          if (host) host.innerHTML = stateHtml('empty', '还没有版块');
+        } else {
+          if (host) host.innerHTML = '<div class="mcm-board-grid">' + boards.map(function (b) {
+            return '<button type="button" class="mcm-board-card" data-circle-id="' + esc(b.id) + '"' +
+              ' data-url="' + esc(b.url || '') + '" data-cat-id="' + esc(b.cat_id || b.tax || 0) + '"' +
+              ' data-src="' + esc(b.src || 'forum') + '">' +
+              '<span class="mcm-board-card-icon">' + MCM_ICON.resolve(b.icon || 'chat', 22) + '</span>' +
+              '<span class="mcm-board-card-name">' + esc(b.name || '') + '</span>' +
+              (Number(b.count) > 0 ? '<span class="mcm-board-card-count">' + esc(b.count) + ' 帖</span>' : '') +
+            '</button>';
+          }).join('') + '</div>';
+        }
+        if (foot) foot.innerHTML = '';
+        /* 点击进入版块页 */
+        if (!host || host.__mcmBoardGridBound) return;
+        host.__mcmBoardGridBound = true;
+        host.addEventListener('click', function (e) {
+          var c = e.target.closest('.mcm-board-card');
+          if (!c) return;
+          openBoard(c.getAttribute('data-circle-id'), c.getAttribute('data-url'),
+            c.getAttribute('data-cat-id'), c.getAttribute('data-src'));
+        });
+        return;
+      }
+
       forumCtrl = mountCtrl('forum', function () {
         return ListController(el, {
           emptyText: '这个栏目还没有帖子',
@@ -1663,9 +1699,14 @@
         var tab = e.target.closest('.mcm-board-tab');
         if (!tab) return;
         var idx = parseInt(tab.getAttribute('data-idx'), 10) || 0;
+        var prevType = forumCurTab ? forumCurTab.type : '';
         if (forumTabsData && forumTabsData[idx]) forumCurTab = forumTabsData[idx];
         qsa('#mcmPageForum .mcm-board-tab').forEach(function (t) { t.classList.remove('active'); });
         tab.classList.add('active');
+        /* 「版块」栏目没有 ListController（渲染的是版块网格），
+           进出这个栏目都必须重建，否则会残留上一个栏目的内容。 */
+        var nextType = forumCurTab ? forumCurTab.type : '';
+        if (prevType === 'plate' || nextType === 'plate') { build(); return; }
         if (forumCtrl) forumCtrl.reload();
       });
     }
