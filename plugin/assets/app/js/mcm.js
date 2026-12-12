@@ -50,6 +50,7 @@
     checkin: 'mobile_community_checkin',
     userList: 'mobile_community_get_user_list',
     upload: 'mobile_community_upload_image',
+    orders: 'mobile_community_get_orders',
     update: 'mobile_community_check_update',
     updatePost: 'mobile_community_update_post',
     appLogin: 'mobile_community_app_login',
@@ -1290,10 +1291,10 @@
     else if (act === 'filter_new') { shopSort = 'new'; refreshShop(); }
     else if (act === 'filter_all') { shopSort = ''; refreshShop(); }
     else if (act === 'go_orders') {
-      /* 我的订单：子比订单在用户中心，跳原生页（登录后可用） */
+      /* 我的订单：App 内列表，不跳网页 */
       if (!isLogged()) { openLoginModal(); return; }
-      if (url) window.location.href = withClean(url);
-      else toast('订单页请在网站「个人中心 → 订单」查看');
+      if (url) { window.location.href = withClean(url); return; }
+      openOrders();
     }
     else if (act === 'go_fav') {
       if (!isLogged()) { openLoginModal(); return; }
@@ -1307,6 +1308,37 @@
     }
     else if (act === 'link' && url) window.location.href = withClean(url);
   });
+
+  /* App 内「我的订单」：读子比 zib_order 表 */
+  function openOrders() {
+    var el = qs('#mcmPageUserList');
+    if (!el) { toast('订单页加载中'); return; }
+    qs('#mcmUserListTitle') && (qs('#mcmUserListTitle').textContent = '我的订单');
+    el.innerHTML = stateHtml('loading');
+    showPage('userlist');
+    api(ACTIONS.orders || 'mobile_community_get_orders', { page: 1 }).then(function (res) {
+      var rows = (res && res.data && res.data.items) || [];
+      if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg || '加载失败'); return; }
+      if (!rows.length) { el.innerHTML = stateHtml('empty', '还没有订单'); return; }
+      el.innerHTML = '<div class="mcm-order-list">' + rows.map(function (o) {
+        var st = o.status_text || o.status || '';
+        return '<div class="mcm-order-item">' +
+          '<div class="mcm-order-top">' +
+            '<span class="mcm-order-no">订单 ' + esc(o.order_num || o.id || '') + '</span>' +
+            '<span class="mcm-order-st">' + esc(st) + '</span>' +
+          '</div>' +
+          '<div class="mcm-order-mid">' +
+            '<img class="mcm-order-img" src="' + esc(o.thumb || '') + '" alt="">' +
+            '<div class="mcm-order-info">' +
+              '<div class="mcm-order-name">' + esc(o.title || o.product_name || '') + '</div>' +
+              '<div class="mcm-order-meta">' + esc(o.time || '') + ' · x' + esc(o.count || 1) + '</div>' +
+            '</div>' +
+            '<div class="mcm-order-price">' + esc(o.price || '') + '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('') + '</div>';
+    }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
+  }
 
   /* 刷新商城列表（保持当前分类，只换排序） */
   function refreshShop() {
@@ -1816,13 +1848,120 @@
     idxEl.textContent = Math.min(n, Math.max(1, cur)) + '/' + n;
   }, true);
 
-  /* 商品：立即购买 → 打开子比原生商品页（加购/支付/优惠券/收货地址全在主题内，App 不重复实现） */
+  /* 商品：立即购买 / 加入购物车 → App 内下单面板（不跳网页） */
   document.addEventListener('click', function (e) {
-    if (!e.target.closest('#mcmShopBuy')) return;
-    var u = readerData && readerData.url;
-    if (u) window.location.href = withClean(u);
-    else toast('商品链接缺失');
+    if (e.target.closest('#mcmShopBuy')) { openBuyPanel('buy'); }
+    else if (e.target.closest('#mcmShopCart')) { openBuyPanel('cart'); }
   });
+
+  /* ============ App 内购买面板 ============
+     用户明确要求不要跳网页，所以下单流程放在 App 内：
+     选数量 → 填/确认收货地址 → 提交（直接调子比 shop_submit_order） */
+  function openBuyPanel(mode) {
+    if (!isLogged()) { openLoginModal(); return; }
+    if (!readerData || !readerData.shop) return;
+    var sh = readerData.shop;
+    var unit = sh.unit === 'points' ? '积分' : '￥';
+    var qty = 1;
+    var addr = { name: '', phone: '', address: '' };
+
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask';
+    m.id = 'mcmBuyMask';
+    m.innerHTML =
+      '<div class="mcm-modal mcm-buy-modal">' +
+        '<div class="mcm-buy-h">' +
+          '<img class="mcm-buy-img" src="' + esc((sh.gallery && sh.gallery[0]) || readerData.cover || '') + '" alt="">' +
+          '<div class="mcm-buy-hi">' +
+            '<div class="mcm-buy-price">' + unit + esc(sh.price) + '</div>' +
+            (sh.stock >= 0 ? '<div class="mcm-buy-stock">库存 ' + sh.stock + ' 件</div>' : '') +
+          '</div>' +
+          '<button type="button" class="mcm-buy-x" id="mcmBuyX">' + MCM_ICON.clear(18) + '</button>' +
+        '</div>' +
+        '<div class="mcm-buy-sec">' +
+          '<div class="mcm-buy-lbl">数量</div>' +
+          '<div class="mcm-buy-qty">' +
+            '<button type="button" class="mcm-buy-q" data-d="-1">－</button>' +
+            '<span id="mcmBuyQty">1</span>' +
+            '<button type="button" class="mcm-buy-q" data-d="1">＋</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="mcm-buy-sec">' +
+          '<div class="mcm-buy-lbl">收货信息</div>' +
+          '<input class="mcm-buy-in" id="mcmBuyName" placeholder="收货人姓名" maxlength="20">' +
+          '<input class="mcm-buy-in" id="mcmBuyPhone" placeholder="手机号" type="tel" maxlength="20">' +
+          '<textarea class="mcm-buy-in mcm-buy-textarea" id="mcmBuyAddr" placeholder="详细收货地址" rows="2"></textarea>' +
+        '</div>' +
+        '<div class="mcm-buy-foot">' +
+          '<div class="mcm-buy-total">合计 <b id="mcmBuyTotal">' + unit + esc(sh.price) + '</b></div>' +
+          '<button type="button" class="mcm-buy-go" id="mcmBuyGo">' + (mode === 'cart' ? '加入购物车' : '提交订单') + '</button>' +
+        '</div>' +
+        '<div class="mcm-login-err" id="mcmBuyErr"></div>' +
+      '</div>';
+    mountOverlay(m, 'mcmBuyMask');
+
+    var price = Number(sh.price) || 0;
+    var updTotal = function () {
+      qs('#mcmBuyTotal', m).textContent = unit + (price * qty).toFixed(2).replace(/\.00$/, '');
+      qs('#mcmBuyQty', m).textContent = qty;
+    };
+    qs('#mcmBuyX', m).addEventListener('click', function () { m.remove(); });
+    qsa('.mcm-buy-q', m).forEach(function (b) {
+      b.addEventListener('click', function () {
+        qty = Math.max(1, Math.min(sh.stock >= 0 ? sh.stock : 99, qty + Number(b.getAttribute('data-d'))));
+        updTotal();
+      });
+    });
+
+    qs('#mcmBuyGo', m).addEventListener('click', function () {
+      var name = qs('#mcmBuyName', m).value.trim();
+      var phone = qs('#mcmBuyPhone', m).value.trim();
+      var address = qs('#mcmBuyAddr', m).value.trim();
+      var errEl = qs('#mcmBuyErr', m);
+      if (!name) { errEl.textContent = '请填写收货人姓名'; return; }
+      if (!/^1[3-9]\d{9}$/.test(phone)) { errEl.textContent = '请填写正确的手机号'; return; }
+      if (!address) { errEl.textContent = '请填写收货地址'; return; }
+      errEl.textContent = '';
+      var goBtn = qs('#mcmBuyGo', m);
+      goBtn.disabled = true;
+      goBtn.textContent = '提交中…';
+
+      /* 直接调子比原生下单接口：products[post_id][count] */
+      var body = new URLSearchParams();
+      body.append('action', 'shop_submit_order');
+      body.append('products[' + readerData.id + '][count]', String(qty));
+      body.append('address_data[name]', name);
+      body.append('address_data[phone]', phone);
+      body.append('address_data[address]', address);
+
+      fetchWithTimeout(ajaxUrl(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+        body: body.toString(),
+        credentials: 'include'
+      }, 40000).then(function (r) { return r.json(); }).then(function (res) {
+        if (res && (res.success || res.code === 200 || res.status === 'success')) {
+          m.remove();
+          toast(mode === 'cart' ? '已加入购物车' : '订单已提交');
+          var payUrl = (res.data && (res.data.pay_url || res.data.url)) || '';
+          if (payUrl) {
+            /* 支付页在同一 WebView 内打开（不跳出 App） */
+            window.location.href = payUrl;
+          } else {
+            toast('订单已创建，请在「我的 → 订单」查看');
+          }
+        } else {
+          errEl.textContent = (res && (res.msg || (res.data && res.data.msg))) || '提交失败';
+          goBtn.disabled = false;
+          goBtn.textContent = mode === 'cart' ? '加入购物车' : '提交订单';
+        }
+      }).catch(function (err) {
+        errEl.textContent = err && err.message === 'timeout' ? '提交超时，请重试' : '网络异常，请重试';
+        goBtn.disabled = false;
+        goBtn.textContent = mode === 'cart' ? '加入购物车' : '提交订单';
+      });
+    });
+  }
 
   var replyTo = null;
   /* 阅读器评论区：常驻内联在正文下方（无需点击展开） */

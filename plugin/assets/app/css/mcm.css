@@ -2795,3 +2795,82 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 .mcm-app .mcm-shop-bar-btn.primary { background: var(--mcm-brand, #e11d48); color: #fff; }
 .mcm-app .mcm-shop-bar-btn:active { opacity: .85; }
+
+/* ---------- App 内购买面板 ---------- */
+.mcm-app .mcm-buy-modal {
+  max-height: 86vh; overflow-y: auto;
+  padding: 0 0 4px;
+}
+.mcm-app .mcm-buy-h {
+  display: flex; align-items: center; gap: 10px;
+  padding: 14px 14px 12px; position: relative;
+}
+.mcm-app .mcm-buy-img {
+  width: 64px; height: 64px; border-radius: 8px; object-fit: cover;
+  background: var(--mcm-bg-2, #f7f8fa); flex: none;
+}
+.mcm-app .mcm-buy-hi { flex: 1; min-width: 0; }
+.mcm-app .mcm-buy-price {
+  font-size: 21px; font-weight: 700; color: var(--mcm-brand, #e11d48);
+  font-variant-numeric: tabular-nums;
+}
+.mcm-app .mcm-buy-stock { font-size: 12px; color: var(--mcm-text-3, #6e747c); margin-top: 2px; }
+.mcm-app .mcm-buy-x {
+  position: absolute; right: 10px; top: 10px;
+  background: none; border: 0; color: var(--mcm-text-3, #6e747c); padding: 4px;
+}
+.mcm-app .mcm-buy-sec { padding: 0 14px 12px; }
+.mcm-app .mcm-buy-lbl {
+  font-size: 13px; color: var(--mcm-text-3, #6e747c); margin-bottom: 7px;
+}
+.mcm-app .mcm-buy-qty { display: inline-flex; align-items: center; gap: 0; border: 1px solid var(--mcm-line, #ebedf0); border-radius: 8px; overflow: hidden; }
+.mcm-app .mcm-buy-q {
+  width: 36px; height: 32px; border: 0; background: var(--mcm-bg-2, #f7f8fa);
+  font-size: 16px; color: var(--mcm-text, #16181c); font-family: inherit;
+}
+.mcm-app .mcm-buy-qty span { min-width: 40px; text-align: center; font-size: 15px; font-variant-numeric: tabular-nums; }
+.mcm-app .mcm-buy-in {
+  width: 100%; box-sizing: border-box; display: block;
+  font-size: 15px; font-family: inherit; color: var(--mcm-text, #16181c);
+  background: var(--mcm-bg-2, #f7f8fa); border: 1px solid transparent;
+  border-radius: 8px; padding: 9px 11px; margin-bottom: 8px;
+}
+.mcm-app .mcm-buy-in:focus { outline: 0; border-color: var(--mcm-brand, #e11d48); background: var(--mcm-bg, #fff); }
+.mcm-app .mcm-buy-textarea { resize: vertical; line-height: 1.5; }
+.mcm-app .mcm-buy-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px 14px; border-top: 1px solid var(--mcm-line, #ebedf0);
+}
+.mcm-app .mcm-buy-total { font-size: 14px; color: var(--mcm-text-2, #4a4f57); }
+.mcm-app .mcm-buy-total b { font-size: 19px; color: var(--mcm-brand, #e11d48); font-weight: 700; }
+.mcm-app .mcm-buy-go {
+  flex: none; font-size: 15px; font-weight: 600; color: #fff;
+  background: var(--mcm-brand, #e11d48); border: 0; border-radius: 999px;
+  padding: 10px 24px; font-family: inherit;
+}
+.mcm-app .mcm-buy-go:disabled { opacity: .6; }
+
+/* ---------- 订单列表 ---------- */
+.mcm-app .mcm-order-list { padding: 10px var(--mcm-gutter, 14px); }
+.mcm-app .mcm-order-item {
+  background: var(--mcm-bg, #fff); border-radius: var(--mcm-r-md, 12px);
+  padding: 12px; margin-bottom: 10px;
+}
+.mcm-app .mcm-order-top {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12px; color: var(--mcm-text-3, #6e747c); margin-bottom: 10px;
+}
+.mcm-app .mcm-order-st { color: var(--mcm-brand, #e11d48); font-weight: 600; }
+.mcm-app .mcm-order-mid { display: flex; gap: 10px; align-items: center; }
+.mcm-app .mcm-order-img {
+  width: 56px; height: 56px; border-radius: 8px; object-fit: cover;
+  background: var(--mcm-bg-2, #f7f8fa); flex: none;
+}
+.mcm-app .mcm-order-info { flex: 1; min-width: 0; }
+.mcm-app .mcm-order-name {
+  font-size: 14px; color: var(--mcm-text, #16181c);
+  overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.mcm-app .mcm-order-meta { font-size: 12px; color: var(--mcm-text-3, #6e747c); margin-top: 4px; }
+.mcm-app .mcm-order-price { font-size: 15px; font-weight: 600; color: var(--mcm-text, #16181c); flex: none; }

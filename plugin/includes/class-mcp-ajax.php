@@ -40,6 +40,7 @@ class MCP_Ajax {
 		add_action('wp_ajax_nopriv_mobile_community_get_comments', array(__CLASS__, 'get_comments'));
 		add_action('wp_ajax_mobile_community_add_comment', array(__CLASS__, 'add_comment'));
 		add_action('wp_ajax_mobile_community_get_publish_meta', array(__CLASS__, 'get_publish_meta'));
+		add_action('wp_ajax_mobile_community_get_orders', array(__CLASS__, 'get_orders'));
 		add_action('wp_ajax_mobile_community_create_post', array(__CLASS__, 'create_post'));
 		// 功能加强：点赞落库 / 图片上传 / 评论回复（get_comments 已含 parent）
 		add_action('wp_ajax_mobile_community_like_post', array(__CLASS__, 'like_post'));
@@ -1370,6 +1371,43 @@ class MCP_Ajax {
 			}
 		}
 		return $out;
+	}
+
+	/** 我的订单：读子比 zib_order 表（App 内展示，不跳网页） */
+	public static function get_orders() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		global $wpdb;
+		$uid = get_current_user_id();
+		$table = $wpdb->prefix . 'zib_order';
+		$rows = array();
+		// 表不存在时优雅返回空列表（站点未启用商城）
+		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table) {
+			$list = $wpdb->get_results($wpdb->prepare(
+				"SELECT * FROM `{$table}` WHERE user_id = %d ORDER BY id DESC LIMIT 40", $uid
+			), ARRAY_A);
+			$statusMap = array(
+				'wait_pay' => '待付款', 'payed' => '已付款', 'wait_send' => '待发货',
+				'sended' => '已发货', 'finished' => '已完成', 'closed' => '已关闭', 'refund' => '已退款',
+			);
+			foreach ((array)$list as $r) {
+				$pid = intval($r['post_id'] ?? 0);
+				$st  = isset($r['status']) ? (string)$r['status'] : '';
+				$rows[] = array(
+					'id'          => intval($r['id'] ?? 0),
+					'order_num'   => (string)($r['order_num'] ?? ($r['id'] ?? '')),
+					'post_id'     => $pid,
+					'title'       => $pid ? get_the_title($pid) : '',
+					'thumb'       => $pid ? (get_the_post_thumbnail_url($pid, 'medium') ?: '') : '',
+					'count'       => intval($r['count'] ?? 1),
+					'price'       => (string)($r['price'] ?? ''),
+					'status'      => $st,
+					'status_text' => isset($statusMap[$st]) ? $statusMap[$st] : $st,
+					'time'        => !empty($r['create_time']) ? date('Y-m-d H:i', strtotime($r['create_time'])) : '',
+				);
+			}
+		}
+		self::ok(array('items' => $rows, 'total' => count($rows)));
 	}
 
 	/** 商城金刚区：后台配置优先，未配置给默认五项（每项带真实动作） */

@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.11.1",
+    "version": "3.12.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "首屏配置内联进 HTML（window.MCM_BOOT_CFG）：底栏与商城配置随页面一起到达，不再等 get_circles 那 3-5 秒；App 新增原生启动页，WebView 初始化到 SPA 就绪之间不再白屏"
+    "changelog": "购买流程全部移到 App 内不再跳网页：立即购买/加购弹出原生面板（数量、收货信息、合计、提交），直接调子比 shop_submit_order；「我的订单」改为 App 内列表（读 zib_order 表）；支付页在同一 WebView 内打开"
   },
   "apk": {
     "versionCode": 41,
