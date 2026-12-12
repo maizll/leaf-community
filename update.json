@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.12.0",
+    "version": "3.12.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "购买流程全部移到 App 内不再跳网页：立即购买/加购弹出原生面板（数量、收货信息、合计、提交），直接调子比 shop_submit_order；「我的订单」改为 App 内列表（读 zib_order 表）；支付页在同一 WebView 内打开"
+    "changelog": "商城页回到子比原生结构：删掉主题没有的金刚区与商城轮播，改为子比真实排序栏（综合/最新/最热/收藏/评分/销量，对应 zib_shop_get_orderby_lists 的 key）"
   },
   "apk": {
     "versionCode": 41,

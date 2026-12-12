@@ -1287,8 +1287,8 @@
     if (!btn) return;
     var act = btn.getAttribute('data-action') || 'filter_all';
     var url = btn.getAttribute('data-url') || '';
-    if (act === 'filter_hot') { shopSort = 'hot'; refreshShop(); }
-    else if (act === 'filter_new') { shopSort = 'new'; refreshShop(); }
+    if (act === 'filter_hot') { shopSort = 'sales_volume'; refreshShop(); }
+    else if (act === 'filter_new') { shopSort = 'date'; refreshShop(); }
     else if (act === 'filter_all') { shopSort = ''; refreshShop(); }
     else if (act === 'go_orders') {
       /* 我的订单：App 内列表，不跳网页 */
@@ -1440,68 +1440,35 @@
         }).join('');
     }
 
-    /* 商城轮播（来自插件配置或主题幻灯片） */
-    var slides = (circleData && circleData.shopSlides) ? circleData.shopSlides : [];
-    var bannerHtml = '';
-    if (slides.length) {
-      bannerHtml = '<div class="mcm-shop-banner" id="mcmShopBanner">' +
-        '<div class="mcm-shop-banner-track">' +
-          slides.map(function (sl) {
-            return '<div class="mcm-shop-banner-item" data-url="' + esc(sl.url || '') + '">' +
-              '<img class="mcm-shop-banner-img" src="' + esc(sl.img) + '" alt="">' +
-              (sl.text ? '<div class="mcm-shop-banner-strip"><span>' + esc(sl.text) + '</span></div>' : '') +
-            '</div>';
-          }).join('') +
-        '</div>' +
-        (slides.length > 1 ? '<div class="mcm-shop-banner-dots">' +
-          slides.map(function (_, i) { return '<span class="mcm-shop-banner-dot' + (i === 0 ? ' active' : '') + '"></span>'; }).join('') +
-        '</div>' : '') +
+    /* 商城页结构对齐子比：分类 Tab（顶栏）+ 排序栏（最新/最热/收藏/评分/销量）+ 商品网格。
+       主题商城页没有轮播与金刚区，这里不塞额外组件。 */
+    var sortBar = '<div class="mcm-shop-sort" id="mcmShopSort">' +
+      [['', '综合'], ['date', '最新'], ['views', '最热'], ['favorite_count', '收藏'], ['score', '评分'], ['sales_volume', '销量']]
+        .map(function (it) {
+          var on = (String(shopSort || '') === String(it[0])) ? ' on' : '';
+          return '<button type="button" class="mcm-shop-sort-btn' + on + '" data-sort="' + it[0] + '">' + it[1] + '</button>';
+        }).join('') +
       '</div>';
-    }
-
-    el.innerHTML = bannerHtml + shopCatsHtml() + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+    el.innerHTML = sortBar + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
     destroyCtrl('shop');
 
-    /* 轮播自动播放 + 点击跳转 */
-    if (slides.length > 1) {
-      (function () {
-        var box = qs('#mcmShopBanner', el);
-        if (!box) return;
-        var track = qs('.mcm-shop-banner-track', box);
-        var dots = qsa('.mcm-shop-banner-dot', box);
-        var idx = 0, timer = null;
-        var go = function (i) {
-          idx = (i + slides.length) % slides.length;
-          track.style.transform = 'translateX(-' + idx * 100 + '%)';
-          dots.forEach(function (d, k) { d.classList.toggle('active', k === idx); });
-        };
-        var start = function () { clearInterval(timer); timer = setInterval(function () { go(idx + 1); }, 4000); };
-        start();
-        /* 手势滑动 */
-        var sx = 0;
-        box.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; clearInterval(timer); }, { passive: true });
-        box.addEventListener('touchend', function (e) {
-          var dx = e.changedTouches[0].clientX - sx;
-          if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1));
-          start();
-        }, { passive: true });
-        /* 点击跳转 */
-        box.addEventListener('click', function (e) {
-          var it = e.target.closest('.mcm-shop-banner-item');
-          if (!it) return;
-          var u = it.getAttribute('data-url');
-          if (u) window.location.href = withClean(u);
-        });
-      })();
-    }
+    /* 排序切换 */
+    qs('#mcmShopSort', el).addEventListener('click', function (ev) {
+      var b = ev.target.closest('.mcm-shop-sort-btn');
+      if (!b) return;
+      shopSort = b.getAttribute('data-sort') || '';
+      qsa('.mcm-shop-sort-btn', el).forEach(function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      if (shopCtrl) shopCtrl.reload();
+    });
+
     shopCtrl = mountCtrl('shop', function () {
       return ListController(el, {
         emptyText: '商城暂无商品',
         request: function (page) {
           /* 【API】get_list type=shop：子比商城商品 */
-          /* sort: hot=按销量 / new=按最新（对应子比商品的销量与发布时间） */
-          var sortParam = shopSort === 'hot' ? 'sales' : (shopSort === 'new' ? 'latest' : '');
-          return api(ACTIONS.list, { page: page, per_page: 10, type: 'shop', tax: shopCatId || '', sort: sortParam });
+          /* 排序直接传子比的 key：date / views / favorite_count / score / sales_volume */
+          return api(ACTIONS.list, { page: page, per_page: 10, type: 'shop', tax: shopCatId || '', sort: shopSort || '' });
         },
         render: function (rows) {
           /* 统一走 shopGridHtml（之前这里内联了旧模板，导致商品卡增强不生效） */

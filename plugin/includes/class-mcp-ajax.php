@@ -150,9 +150,12 @@ class MCP_Ajax {
 		$tax     = absint($p['tax']);
 		$kw      = sanitize_text_field(wp_unslash($p['s']));
 		/* 排序：兼容子比论坛栏目的 orderby（views / modified / last_reply / comment） */
+		/* 子比商城的排序 key（zib_shop_get_orderby_lists）也要认，同时兼容论坛栏目的 key */
 		$sortMap = array(
 			'latest' => 'date', 'comment' => 'comment', 'views' => 'views',
 			'modified' => 'modified', 'last_reply' => 'last_reply',
+			'date' => 'date', 'favorite_count' => 'favorite_count',
+			'score' => 'score', 'sales_volume' => 'sales_volume',
 		);
 		$sort = isset($sortMap[$p['sort']]) ? $p['sort'] : '';
 		/* 商城「热卖榜」按销量排（sales_volume meta） */
@@ -234,7 +237,11 @@ class MCP_Ajax {
 		if ($sort === 'comment') $args['orderby'] = 'comment_count'; // App 板块「最热」
 		if ($sort === 'views') { $args['meta_key'] = 'views'; $args['orderby'] = 'meta_value_num'; } // 按浏览量
 		if ($sort === 'modified') $args['orderby'] = 'modified';       // 子比论坛：精华/问答按更新
-		if ($isSalesSort) { $args['meta_key'] = 'sales_volume'; $args['orderby'] = 'meta_value_num'; $args['order'] = 'DESC'; }
+		if ($sort === 'sales_volume') { $args['meta_key'] = 'sales_volume'; $args['orderby'] = 'meta_value_num'; $args['order'] = 'DESC'; }
+		elseif ($sort === 'favorite_count') { $args['meta_key'] = 'favorite_count'; $args['orderby'] = 'meta_value_num'; $args['order'] = 'DESC'; }
+		elseif ($sort === 'score') { $args['meta_key'] = 'score'; $args['orderby'] = 'meta_value_num'; $args['order'] = 'DESC'; }
+		elseif ($sort === 'views') { $args['meta_key'] = 'views'; $args['orderby'] = 'meta_value_num'; $args['order'] = 'DESC'; }
+		elseif ($sort === 'date') { $args['orderby'] = 'date'; $args['order'] = 'DESC'; }
 		if ($sort === 'last_reply') {                                   // 子比论坛：最新回复
 			$args['orderby'] = 'comment_date';
 			$args['order'] = 'DESC';
