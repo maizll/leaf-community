@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.12.2",
+    "version": "3.13.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "论坛帖子列表改为子比卡片式（作者卡 + 左文右图 + 摘要 + 版块按钮 + 话题 + 回复/浏览）；修复列表不显示所属版块——card_item 之前没返回 plate_name"
+    "changelog": "彻底移除「网络异常 点击重试」页面：stateHtml(error) 改渲染骨架屏、底部 error 态改加载动画、重试按钮及其处理代码全部删除；列表/阅读器/订单/评论失败后无限自动重试（退避上限 8 秒），永不放弃；修复 renderFoot(none) 落进空态误显示「暂无内容」"
   },
   "apk": {
     "versionCode": 41,

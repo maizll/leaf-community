@@ -2918,3 +2918,6 @@ button.mcm-icon-btn, button.mcm-tab-item {
   display: inline-flex; align-items: center; gap: 3px;
   font-variant-numeric: tabular-nums;
 }
+
+/* 骨架屏内联版：页面级失败时用它顶替内容区（不显示任何错误文字） */
+.mcm-app .mcm-skeleton-inline { padding: 10px var(--mcm-gutter, 14px); }

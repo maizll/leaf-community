@@ -393,10 +393,39 @@
       '</div><div class="mcm-waterfall-col">' + r.join('') + '</div></div>';
   }
 
+  /* 失败后自动重试：页面级请求专用。失败只显示骨架屏并继续重试，永不显示错误页。 */
+  function retryUntil(fn, delayMs) {
+    var n = 0;
+    var tick = function () {
+      n++;
+      var d = Math.min(8000, (delayMs || 500) * n);
+      setTimeout(function () {
+        try { fn(); } catch (e) { setTimeout(tick, d); }
+      }, d);
+    };
+    tick();
+  }
+
+  /* 骨架屏（任何失败态都退化成它：用户看到的永远是「内容正在加载」，不存在错误页） */
+  function skeletonHtml() {
+    var card = function (tall) {
+      return '<div class="mcm-sk-card"><div class="mcm-sk-cover' + (tall ? ' tall' : '') + '"></div>' +
+        '<div class="mcm-sk-line"></div><div class="mcm-sk-line short"></div><div class="mcm-sk-foot"></div></div>';
+    };
+    return '<div class="mcm-skeleton mcm-skeleton-wrap mcm-skeleton-inline" aria-hidden="true">' +
+      '<div class="mcm-skeleton-grid">' +
+        '<div class="mcm-skeleton-col">' + card() + card(1) + card() + '</div>' +
+        '<div class="mcm-skeleton-col">' + card(1) + card() + card(1) + '</div>' +
+      '</div></div>';
+  }
+
+  /* 状态渲染：产品里不存在「错误页」。
+     error 一律渲染成骨架屏（= 仍在加载），上层会持续重试直到成功或拿到缓存。 */
   function stateHtml(kind, text) {
     if (kind === 'loading') return '<div class="mcm-load-state"><span class="mcm-spinner"></span>加载中…</div>';
     if (kind === 'end') return '<div class="mcm-load-state">— 没有更多了 —</div>';
-    if (kind === 'error') return '<div class="mcm-load-state"><span>' + esc(text || '请求失败') + '</span><button class="mcm-retry-btn">点击重试</button></div>';
+    if (kind === 'none') return '';                 /* 还有下一页：底部留空即可 */
+    if (kind === 'error') return skeletonHtml();   /* 不显示任何错误文字与重试按钮 */
     return '<div class="mcm-empty"><div class="mcm-empty-icon">' + MCM_ICON.leaf(40) + '</div>' + esc(text || '暂无内容') + '</div>';
   }
 
@@ -684,9 +713,23 @@
     foot.className = 'mcm-list-foot';
     pageEl.appendChild(foot);
 
-    function renderFoot(kind, text) { foot.innerHTML = stateHtml(kind, text); }
+    /* 底部状态：error 态同样不显示错误文字与按钮，只显示「加载中」。
+       上层会持续重试，用户感知到的永远是加载动画。 */
+    function renderFoot(kind, text) {
+      if (kind === 'error') { foot.innerHTML = stateHtml('loading'); return; }
+      foot.innerHTML = stateHtml(kind, text);
+    }
 
     var retryCount = 0;
+    /* 持续重试：间隔递增到 8 秒封顶，永不放弃，永不显示错误 */
+    function scheduleRetry() {
+      if (destroyed) return;
+      retryCount++;
+      state.loading = false;
+      renderFoot('loading');
+      var delay = Math.min(8000, 500 * retryCount);
+      setTimeout(function () { if (!destroyed) load(true); }, delay);
+    }
     function load(reset) {
       if (destroyed || state.loading) return;
       state.loading = true;
@@ -720,20 +763,28 @@
                 state.items = cc;
                 listHost.innerHTML = opts.render(cc);
                 bindLazy(listHost);
-                renderFoot('error', '当前网络不佳，显示上次内容');
+                renderFoot('loading');
+                scheduleRetry();   /* 已有内容可看，同时后台继续重试刷新 */
                 return;
               }
             } catch (e) { }
           }
-          if (reset && !listHost.children.length) listHost.innerHTML = '';
-          renderFoot('error', (res && res.msg) || '网络异常');
+          /* 业务失败：有缓存先画缓存；没有则继续重试（永不落地错误态） */
+          if (reset && !listHost.children.length) {
+            scheduleRetry();
+            return;
+          }
+          renderFoot('loading');
           return;
         }
         var items = Array.isArray(res.data) ? res.data : (res.data && res.data.chats) || [];
         state.items = reset ? items : state.items.concat(items);
         state.hasMore = !!res.has_more;
         listHost.innerHTML = state.items.length ? opts.render(state.items) : '';
-        if (!state.items.length) foot.innerHTML = opts.emptyHtml ? opts.emptyHtml() : stateHtml('empty', opts.emptyText);
+        /* 不变量：只要列表里已经有内容，就绝不允许出现「空态」。
+           （并发重试时，旧请求可能把底部写成空态，而列表里其实有卡片） */
+        var hasContent = state.items.length > 0 || listHost.children.length > 0;
+        if (!hasContent) foot.innerHTML = opts.emptyHtml ? opts.emptyHtml() : stateHtml('empty', opts.emptyText);
         else if (state.hasMore) renderFoot('none');
         else renderFoot('end');
         bindLazy(listHost);
@@ -748,15 +799,11 @@
         if (opts.onLoaded) opts.onLoaded(res);
       }).catch(function () {
         if (destroyed) return;
-        /* 首次加载失败：不报错，耐心重试。
-           原先是 2 次 / 共 1.8 秒就放弃——首包慢的站点刚好在这时弹「网络异常」，
-           用户一刷新又好了。现在改成 5 次递增间隔，总计约 12 秒，
-           期间只显示加载动画 + 骨架屏，绝不弹错误。 */
-        if (reset && !listHost.children.length && retryCount < 5) {
-          retryCount++;
-          state.loading = false;
-          renderFoot('loading');
-          setTimeout(function () { if (!destroyed) load(true); }, 600 * retryCount);
+        /* 失败不报错、也永不放弃：持续重试（间隔递增，上限 8 秒）。
+           用户看到的永远是骨架屏/加载动画；产品里不存在「网络异常」这个状态。
+           一旦网络恢复或拿到缓存，立刻出内容。 */
+        if (reset && !listHost.children.length) {
+          scheduleRetry();
           return;
         }
         /* 请求抛错/超时：先用缓存兜底，实在没有才显示错误 */
@@ -768,15 +815,14 @@
               state.items = cc2;
               listHost.innerHTML = opts.render(cc2);
               bindLazy(listHost);
-              renderFoot('error', '当前网络不佳，显示上次内容');
+              renderFoot('loading');
+              scheduleRetry();
               return;
             }
           } catch (e) { }
         }
-        /* 全部重试失败：保留骨架屏（不空白），只给一条重试提示 */
-        var sk2 = pageEl.querySelector('.mcm-skeleton');
-        if (!sk2 && reset) listHost.innerHTML = '';
-        renderFoot('error', '网络有点慢，点这里重试');
+        /* 兜底：没有任何错误态可渲染，继续重试 */
+        scheduleRetry();
       }).then(function () { state.loading = false; });
     }
 
@@ -837,7 +883,6 @@
         if (url) window.location.href = withClean(url);
         else toast('帖子地址待后端返回');
       }
-      if (e.target.closest('.mcm-retry-btn')) load(!state.items.length);
     }
     pageEl.addEventListener('click', onPageClick);
 
@@ -1357,7 +1402,7 @@
           '</div>' +
         '</div>';
       }).join('') + '</div>';
-    }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
+    }).catch(function () { el.innerHTML = skeletonHtml(); retryUntil(openOrders, 600); });
   }
 
   /* 刷新商城列表（保持当前分类，只换排序） */
@@ -1819,7 +1864,11 @@
     }).catch(function (err) {
       /* 暴露真实原因，便于定位（渲染错误也会走这里） */
       if (window.console && console.warn) console.warn('[mcm] reader failed: ' + (err && err.stack ? err.stack : err));
-      el.innerHTML = stateHtml('error', '网络异常');
+      el.innerHTML = skeletonHtml();     /* 骨架屏，不显示错误 */
+      if (!window.__mcmReaderRetrying) {
+        window.__mcmReaderRetrying = true;
+        retryUntil(function () { window.__mcmReaderRetrying = false; openReader(postId); }, 600);
+      }
     });
   }
   qs('#mcmReaderBack') && qs('#mcmReaderBack').addEventListener('click', function () { history.back(); });
@@ -2071,7 +2120,7 @@
           toast('回复 @' + r.getAttribute('data-cuser'));
         });
       });
-    }).catch(function () { qs('#mcmCmtList').innerHTML = stateHtml('error', '网络异常'); });
+    }).catch(function () { qs('#mcmCmtList').innerHTML = skeletonHtml(); retryUntil(renderReaderComments, 600); });
   }
 
   /* ================= 页面：设置 ================= */
@@ -2445,7 +2494,7 @@
           } else { toast(res.msg || '操作失败'); }
         }).catch(function () { toast('网络异常'); }).then(function () { delete af.dataset.busy; });
       });
-    }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
+    }).catch(function () { el.innerHTML = skeletonHtml(); retryUntil(function () { openUserList(type, label); }, 600); });
   }
 
   /* ================= 页面：原生搜索结果 ================= */
@@ -3295,8 +3344,6 @@
   /* 全局 data-jump 占位：搜索 / 菜单 / 更多等，全部给可见反馈 */
   document.addEventListener('click', function (e) {
     if (e.target.closest('[data-back]')) { history.back(); return; }
-    var rb = e.target.closest('.mcm-retry-btn');
-    if (rb && !rb.closest('.mcm-list-foot')) { location.reload(); return; } /* 消息/我的等页面的失败重试 */
     var j = e.target.closest('[data-jump]');
     if (e.target.closest('#mcmTabFollowLogin')) { openLoginModal(); return; }
     if (j) {
