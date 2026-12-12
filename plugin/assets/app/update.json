@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.12.1",
+    "version": "3.12.2",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "商城页回到子比原生结构：删掉主题没有的金刚区与商城轮播，改为子比真实排序栏（综合/最新/最热/收藏/评分/销量，对应 zib_shop_get_orderby_lists 的 key）"
+    "changelog": "论坛帖子列表改为子比卡片式（作者卡 + 左文右图 + 摘要 + 版块按钮 + 话题 + 回复/浏览）；修复列表不显示所属版块——card_item 之前没返回 plate_name"
   },
   "apk": {
     "versionCode": 41,

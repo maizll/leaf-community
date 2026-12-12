@@ -1220,18 +1220,38 @@
     }
   }
   /* 列表式帖子（论坛/分类） */
+  /* 论坛帖子卡：结构对齐子比 zib_bbs_get_posts_list
+     （作者卡 → 封面 → 标题 → 摘要/图片 → 版块按钮 + 操作元） */
   function forumListHtml(rows) {
     return '<div class="mcm-thread-list">' + rows.map(function (r) {
+      var hasCover = !!r.cover;
       return '<div class="mcm-thread" data-post-id="' + esc(r.id) + '">' +
-        (r.avatar ? '<img class="mcm-thread-avatar mcm-lazy" data-src="' + esc(r.avatar) + '" alt="">' : '') +
-        '<div class="mcm-thread-main">' +
-          '<div class="mcm-thread-title">' + esc(r.title) + '</div>' +
-          '<div class="mcm-thread-meta">' +
-            '<span>' + esc(r.user || '') + '</span>' +
-            (r.time ? '<span>' + esc(r.time) + '</span>' : '') +
-            '<span class="mcm-thread-stat">' + MCM_ICON.comment(13) + (r.comments || 0) + '</span>' +
-            '<span class="mcm-thread-stat">' + MCM_ICON.eye(13) + (r.views || 0) + '</span>' +
+        /* 作者卡 */
+        '<div class="mcm-thread-user">' +
+          (r.avatar
+            ? '<img class="mcm-thread-avatar mcm-lazy" data-src="' + esc(r.avatar) + '" alt="">'
+            : '<span class="mcm-thread-avatar mcm-thread-avatar-ph"></span>') +
+          '<span class="mcm-thread-name">' + esc(r.user || '') + '</span>' +
+          (r.time ? '<span class="mcm-thread-time">' + esc(r.time) + '</span>' : '') +
+        '</div>' +
+        /* 主体：左文右图（有封面时）／纯文字（无封面时） */
+        '<div class="mcm-thread-body">' +
+          '<div class="mcm-thread-text">' +
+            '<div class="mcm-thread-title">' + esc(r.title) + '</div>' +
+            (r.desc ? '<div class="mcm-thread-desc">' + esc(r.desc) + '</div>' : '') +
           '</div>' +
+          (hasCover ? '<img class="mcm-thread-cover mcm-lazy" data-src="' + esc(r.cover) + '" alt="">' : '') +
+        '</div>' +
+        /* 底部：版块按钮 + 操作元 */
+        '<div class="mcm-thread-foot">' +
+          (r.plate_name
+            ? '<span class="mcm-thread-plate">' + esc(r.plate_name) + '</span>'
+            : '<span class="mcm-thread-plate mcm-thread-plate-none">未分类</span>') +
+          '<span class="mcm-thread-metas">' +
+            (r.topic ? '<span class="mcm-thread-topic">#' + esc(r.topic) + '#</span>' : '') +
+            '<span class="mcm-thread-stat">' + MCM_ICON.comment(14) + (r.comments || 0) + '</span>' +
+            '<span class="mcm-thread-stat">' + MCM_ICON.eye(14) + (r.views || 0) + '</span>' +
+          '</span>' +
         '</div>' +
       '</div>';
     }).join('') + '</div>';

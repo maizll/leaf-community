@@ -410,6 +410,16 @@ class MCP_Ajax {
 			'time'      => get_the_time('Y-m-d', $post),
 			// ---- App 协议字段 ----
 			'desc'         => wp_trim_words(wp_strip_all_tags(get_the_excerpt($post)), 40, '…'),
+			/* 论坛帖：所属版块（子比 plate_id → 版块 post），列表要显示版块按钮 */
+			'plate_id'     => ($post->post_type === 'forum_post' && ($_pl = intval(get_post_meta($id, 'plate_id', true))))
+				? $_pl : 0,
+			'plate_name'   => ($post->post_type === 'forum_post' && ($_pl2 = intval(get_post_meta($id, 'plate_id', true))) && ($_po = get_post($_pl2)))
+				? $_po->post_title : '',
+			/* 论坛帖：话题（子比 topic 术语）与图片组张数，供列表富卡片使用 */
+			'topic'        => ($post->post_type === 'forum_post' && taxonomy_exists('forum_topic'))
+				? (function ($p2, $i2) { $t = get_the_terms($i2, 'forum_topic'); return (is_array($t) && $t) ? $t[0]->name : ''; })($post, $id) : '',
+			'imgCount'     => ($post->post_type === 'forum_post')
+				? count((array)preg_match_all('/<img[^>]+src=/i', (string)$post->post_content)) : 0,
 			'cover'        => get_the_post_thumbnail_url($id, 'large') ?: ($thumb ?: ''),
 			'avatar'       => $author ? get_avatar_url($author_id, array('size' => 48)) : '',
 			'user'         => $author ? $author->display_name : '',
