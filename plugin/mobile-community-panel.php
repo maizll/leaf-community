@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.7.0
+ * Version: 3.7.1
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
@@ -23,7 +23,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.7.0');
+define('MCP_VER', '3.7.1');
 define('MCP_FILE', __FILE__);                    // WordPress 更新机制需要插件主文件路径
 define('MCP_BASENAME', plugin_basename(__FILE__)); // 形如 mobile-community-panel/mobile-community-panel.php
 define('MCP_DIR', plugin_dir_path(__FILE__));
@@ -125,12 +125,13 @@ function mcp_defaults() {
 		/* DIY 频道：底部 Tab 与页面完全由这里驱动，改名字/换图标/调顺序/增删都不用改源码。
 		   type: feed=内容流(瀑布流) | forum=列表式帖子 | shop=商品网格 | cat=指定分类内容流
 		         msg=消息 | me=我的（msg/me 为系统频道，建议保留） */
+		/* 默认 4 个频道：左右各 2，发布按钮绝对居中，完全对称（大厂标准布局）。
+		   消息入口在「我的」页顶部与首页右上角，不占底部栏。 */
 		'channels'           => array(
 			array('on' => 1, 'key' => 'home',  'name' => '首页', 'icon' => 'home',  'type' => 'feed',  'tax' => 0, 'sort' => 1),
 			array('on' => 1, 'key' => 'forum', 'name' => '论坛', 'icon' => 'chat',  'type' => 'forum', 'tax' => 0, 'sort' => 2),
 			array('on' => 1, 'key' => 'shop',  'name' => '商城', 'icon' => 'shop',  'type' => 'shop',  'tax' => 0, 'sort' => 3),
-			array('on' => 1, 'key' => 'msg',   'name' => '消息', 'icon' => 'bell',  'type' => 'msg',   'tax' => 0, 'sort' => 4),
-			array('on' => 1, 'key' => 'me',    'name' => '我的', 'icon' => 'user',  'type' => 'me',    'tax' => 0, 'sort' => 5),
+			array('on' => 1, 'key' => 'me',    'name' => '我的', 'icon' => 'user',  'type' => 'me',    'tax' => 0, 'sort' => 4),
 		),
 		'boards'             => array(),  // {on,name,icon,src(cat/shop/forum/page/url),tid,url,sort}
 		'home_page_tabs'     => array('all'=>1,'post'=>1,'pay'=>1,'shop'=>1,'forum'=>1),

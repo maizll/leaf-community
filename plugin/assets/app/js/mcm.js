@@ -160,6 +160,19 @@
     try { ensureNonce().catch(function () { }); } catch (e) { }
   }
 
+  /* 弹层统一挂载点：必须放进 .mcm-app 里，否则 `.mcm-app .mcm-modal-mask` 这类
+     带前缀的样式全部失效，弹层会变成无样式的裸 HTML（曾导致「个人页背景图」「更新面板」
+     直接裸露在页面里、还能重复叠加）。 */
+  function mountOverlay(el, id) {
+    if (id) {
+      var old = document.getElementById(id);
+      if (old && old.parentNode) old.parentNode.removeChild(old);   // 幂等：先清旧的
+    }
+    var host = qs('.mcm-app') || document.body;
+    host.appendChild(el);
+    return el;
+  }
+
   /* ================= 数据缓存（localStorage，SWR：先画缓存秒开，再静默刷新覆盖） ================= */
   function cacheGet(key, ttl) {
     try {
@@ -246,7 +259,7 @@
   var toastTimer = null;
   function toast(msg) {
     var t = qs('.mcm-toast');
-    if (!t) { t = document.createElement('div'); t.className = 'mcm-toast'; document.body.appendChild(t); }
+    if (!t) { t = document.createElement('div'); t.className = 'mcm-toast'; (qs('.mcm-app') || document.body).appendChild(t); }
     t.textContent = msg;
     t.style.display = 'block';
     clearTimeout(toastTimer);
@@ -420,7 +433,7 @@
           : '<button class="mcm-update-btn" id="mcmUpdateClose">关闭</button>') +
         (canUpdate ? '<button class="mcm-update-link" id="mcmUpdateClose">稍后再说</button>' : '') +
       '</div>';
-      document.body.appendChild(m);
+      mountOverlay(m, m.id);
       qs('#mcmUpdateClose').addEventListener('click', function () { m.remove(); });
       m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
       var dl = qs('#mcmUpdateDl');
@@ -510,7 +523,7 @@
         '<button class="mcm-login-submit" id="mcmLoginGo">登 录</button>' +
         '<button class="mcm-login-cancel" id="mcmLoginCancel">暂不登录，先逛逛</button>' +
       '</div>';
-    document.body.appendChild(m);
+    mountOverlay(m, m.id);
     var elUser = qs('#mcmLoginUser'), elPass = qs('#mcmLoginPass');
     var err = qs('#mcmLoginErr'), go = qs('#mcmLoginGo');
     var showErr = function (t) { err.textContent = t; err.hidden = !t; };
@@ -1775,7 +1788,7 @@
       '<button class="mcm-login-submit" id="mcmCoverSave">保存</button>' +
       '<button class="mcm-login-cancel" id="mcmCoverCancel">取消</button>' +
     '</div>';
-    document.body.appendChild(m);
+    mountOverlay(m, m.id);
     qs('#mcmCoverCancel').addEventListener('click', function () { m.remove(); });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
     qs('#mcmCoverSave').addEventListener('click', function () {
@@ -1847,7 +1860,7 @@
       '<button class="mcm-login-submit" id="mcmPrivSave">保存</button>' +
       '<button class="mcm-login-cancel" id="mcmPrivCancel">取消</button>' +
     '</div>';
-    document.body.appendChild(m);
+    mountOverlay(m, m.id);
     qs('#mcmPrivCancel').addEventListener('click', function () { m.remove(); });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
     qs('#mcmPrivSave').addEventListener('click', function () {
@@ -1877,7 +1890,7 @@
       '<button class="mcm-login-cancel" id="mcmAvatarReset">恢复默认头像</button>' +
       '<button class="mcm-login-cancel" id="mcmAvatarCancel">取消</button>' +
     '</div>';
-    document.body.appendChild(m);
+    mountOverlay(m, m.id);
     qs('#mcmAvatarCancel').addEventListener('click', function () { m.remove(); });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
     qs('#mcmAvatarPick').addEventListener('click', function () { qs('#mcmAvatarFile', m).click(); });
@@ -1921,7 +1934,7 @@
       '</div>' +
       '<button class="mcm-login-cancel" id="mcmAboutClose">关闭</button>' +
     '</div>';
-    document.body.appendChild(m);
+    mountOverlay(m, m.id);
     qs('#mcmAboutClose').addEventListener('click', function () { m.remove(); });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
   }
@@ -2246,12 +2259,15 @@
         '<div class="mcm-profile-actions">' +
           '<button class="mcm-secret-btn">保密</button>' +
           '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmSettingsBtn">设置</button>' +
+          '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmProfileMsgBtn">消息</button>' +
         '</div>' +
         '</div>' +
         '<div class="mcm-profile-tabs">' +
           '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +
           profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab" data-idx="' + profileTabs.indexOf(t) + '">' + t.label + '</span>'; }).join('') +
         '</div>';
+      var pmsg = qs('#mcmProfileMsgBtn');
+      if (pmsg) pmsg.addEventListener('click', function () { showPage('message'); });
       if (u.logged) {
         profileCtrl = mountCtrl('profile', function () { return ListController(el, {
           emptyText: '还没有发布作品',
@@ -2773,7 +2789,7 @@
       '<button class="mcm-login-submit" id="mcmSearchGo">搜 索</button>' +
       '<button class="mcm-login-cancel" id="mcmSearchCancel">取消</button>' +
     '</div>';
-    document.body.appendChild(m);
+    mountOverlay(m, m.id);
     qs('#mcmSearchCancel').addEventListener('click', function () { m.remove(); });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
     var go = function () {
@@ -2804,10 +2820,12 @@
 
   /* 正文图片点击全屏预览（lightbox） */
   function openLightbox(src) {
+    var old = qs('.mcm-lightbox');
+    if (old) old.remove();
     var lb = document.createElement('div');
     lb.className = 'mcm-lightbox';
     lb.innerHTML = '<img src="' + src + '" alt="">';
-    document.body.appendChild(lb);
+    (qs('.mcm-app') || document.body).appendChild(lb);
     lb.addEventListener('click', function () { lb.remove(); });
   }
   document.addEventListener('click', function (e) {

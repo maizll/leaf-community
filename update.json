@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.7.0",
+    "version": "3.7.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "设置面板重构：删除 22 个纯摆设字段（从未被读取），保留的每一项都真正生效——功能开关关闭时接口直接 403 拒绝、维护模式输出真实维护页、发布类型白名单、搜索开关；在线更新页面重写为卡片式"
+    "changelog": "在线更新页精简：删除自定义更新源、更新源探测表、死代码 probe_mirrors；手动上传收进折叠区。修复弹层挂载到 body 导致 .mcm-app 前缀样式失效（裸 HTML、可重复叠加）"
   },
   "apk": {
     "versionCode": 40,

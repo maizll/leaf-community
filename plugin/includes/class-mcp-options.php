@@ -323,29 +323,8 @@ document.addEventListener('click',function(e){
 			'title'  => '在线更新',
 			'fields' => array(
 				array('type' => 'content', 'content' => $panel),
-				array(
-					'id' => 'update_url', 'type' => 'text', 'title' => '自定义更新源',
-					'desc' => '留空则自动使用 GitHub Release 固定资产 + 国内加速镜像', 'default' => '',
-					'sanitize' => 'esc_url_raw',
-				),
-				array('type' => 'content', 'content' => $ajax ? '' : self::mirror_table()),
 			),
 		));
-	}
-
-	private static function mirror_table() {
-		if (!class_exists('MCP_Update')) return '';
-		$rows = '';
-		foreach (MCP_Update::probe_mirrors() as $m) {
-			$st = $m['ok']
-				? '<span style="color:#0a7a3f;font-weight:600">可达</span>'
-				: '<span style="color:#b32d2e">失败</span>';
-			$ver = $m['ok'] ? esc_html(($m['ver'] ?: '-') . ' / ' . ($m['apk'] ?: '-')) : '<span style="color:#8d939b">' . esc_html($m['err']) . '</span>';
-			$rows .= '<tr><td style="width:60px">' . $st . '</td><td style="width:110px">' . $ver . '</td><td><code style="font-size:11px;word-break:break-all">' . esc_html($m['url']) . '</code></td></tr>';
-		}
-		return '<h4 style="margin:16px 0 6px">更新源探测</h4>'
-			. '<p style="color:#646970;margin:0 0 8px">只要有一行「可达」即可正常更新；全部失败时请用上方「手动上传」。</p>'
-			. '<table class="widefat striped" style="max-width:900px"><tbody>' . $rows . '</tbody></table>';
 	}
 
 	/** 迁移：把旧散装 option 归入 mcp_options（升级后自动执行一次） */
@@ -355,7 +334,6 @@ document.addEventListener('click',function(e){
 		$o = get_option(self::KEY, array());
 		$o = is_array($o) ? $o : array();
 		$legacy = array(
-			'mcp_update_url'    => 'update_url',
 		);
 		foreach ($legacy as $old => $new) {
 			if (!isset($o[$new])) {

@@ -70,31 +70,6 @@ class MCP_Update {
 	}
 
 	/** 逐镜像探测（后台可见，解决"到底哪个源能用、返回什么版本"的黑箱） */
-	public static function probe_mirrors($force = false) {
-		$ck = 'mcp_probe_mirrors';
-		if (!$force) {
-			$c = get_transient($ck);
-			if (is_array($c)) return $c;
-		}
-		$out = array();
-		foreach (self::mirrors() as $u) {
-			$body = self::http_get(self::bust_cache($u), 6);
-			if (is_wp_error($body) || !is_string($body) || strlen($body) < 10) {
-				$out[] = array('url' => $u, 'ok' => false, 'ver' => '', 'apk' => '',
-					'err' => is_wp_error($body) ? $body->get_error_message() : '空响应');
-				continue;
-			}
-			$d = json_decode((string)$body, true);
-			if (!is_array($d)) { $out[] = array('url' => $u, 'ok' => false, 'ver' => '', 'apk' => '', 'err' => '非 JSON'); continue; }
-			$out[] = array('url' => $u, 'ok' => true,
-				'ver' => isset($d['plugin']['version']) ? (string)$d['plugin']['version'] : '',
-				'apk' => isset($d['apk']['versionName']) ? (string)$d['apk']['versionName'] : '',
-				'err' => '');
-		}
-		set_transient($ck, $out, 300);
-		return $out;
-	}
-
 	/**
 	 * 破 CDN 缓存：对会发生缓存的源加时间戳。
 	 * 实测：GitHub 的 releases/latest/download 会被下载 CDN 缓存数分钟，
@@ -264,16 +239,15 @@ class MCP_Update {
 				<span class="mcp-upd-msg" id="mcpUpdMsg"></span>
 			</div>
 
-			<!-- 离线兜底 -->
-			<div class="mcp-upd-card">
-				<div class="mcp-upd-card-h">手动上传升级</div>
-				<p class="mcp-upd-hint">服务器完全连不上 GitHub 时用这个，走 WordPress 原生安装器。</p>
+			<!-- 离线兜底：默认折叠，只有主源不可达时才需要展开 -->
+			<details class="mcp-upd-fallback">
+				<summary>服务器连不上 GitHub？点这里手动上传升级包</summary>
 				<div class="mcp-upd-upload">
 					<input type="file" id="mcpUpdFile" accept=".zip">
 					<button type="button" class="button" id="mcpUpdUpload">上传并升级</button>
 				</div>
 				<span class="mcp-upd-msg" id="mcpUpdUpMsg"></span>
-			</div>
+			</details>
 
 		</div>
 		<style>
@@ -290,6 +264,9 @@ class MCP_Update {
 		.mcp-upd-actions{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
 		.mcp-upd-upload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 		.mcp-upd-msg{font-size:13px}
+		.mcp-upd-fallback{margin-top:6px;font-size:13px;color:#646970}
+		.mcp-upd-fallback summary{cursor:pointer;padding:8px 0;color:#2271b1}
+		.mcp-upd-fallback summary:hover{text-decoration:underline}
 		</style>
 		<?php return ob_get_clean();
 	}

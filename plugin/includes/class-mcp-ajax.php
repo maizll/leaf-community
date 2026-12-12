@@ -1214,8 +1214,7 @@ class MCP_Ajax {
 			array('on' => 1, 'name' => '首页', 'icon' => 'home', 'type' => 'feed',  'tax' => 0, 'sort' => 1),
 			array('on' => 1, 'name' => '论坛', 'icon' => 'chat', 'type' => 'forum', 'tax' => 0, 'sort' => 2),
 			array('on' => 1, 'name' => '商城', 'icon' => 'shop', 'type' => 'shop',  'tax' => 0, 'sort' => 3),
-			array('on' => 1, 'name' => '消息', 'icon' => 'bell', 'type' => 'msg',   'tax' => 0, 'sort' => 4),
-			array('on' => 1, 'name' => '我的', 'icon' => 'user', 'type' => 'me',    'tax' => 0, 'sort' => 5),
+			array('on' => 1, 'name' => '我的', 'icon' => 'user', 'type' => 'me',    'tax' => 0, 'sort' => 4),
 		);
 		$rows = isset($o['channels']) && is_array($o['channels']) ? $o['channels'] : array();
 
