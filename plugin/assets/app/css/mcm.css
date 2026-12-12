@@ -2680,3 +2680,80 @@ button.mcm-icon-btn, button.mcm-tab-item {
   border: 0; border-radius: 999px; padding: 8px 18px; font-family: inherit;
 }
 .mcm-app .mcm-shop-buy:active { opacity: .85; }
+
+/* ---------- 商城轮播 ---------- */
+.mcm-app .mcm-shop-banner {
+  position: relative; overflow: hidden;
+  margin: 10px var(--mcm-gutter, 14px) 4px;
+  border-radius: var(--mcm-r-lg, 14px);
+  background: var(--mcm-bg-2, #f7f8fa);
+}
+.mcm-app .mcm-shop-banner-track {
+  display: flex;
+  transition: transform .38s var(--mcm-ease, cubic-bezier(.32,.72,0,1));
+  will-change: transform;
+}
+.mcm-app .mcm-shop-banner-item {
+  flex: 0 0 100%; position: relative; cursor: pointer;
+}
+.mcm-app .mcm-shop-banner-img {
+  width: 100%; aspect-ratio: 750 / 340;
+  object-fit: cover; display: block;
+}
+.mcm-app .mcm-shop-banner-strip {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,.55));
+}
+.mcm-app .mcm-shop-banner-strip span {
+  color: #fff; font-size: var(--mcm-f-14, 14px); font-weight: 500;
+  display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mcm-app .mcm-shop-banner-dots {
+  position: absolute; left: 0; right: 0; bottom: 8px;
+  display: flex; justify-content: center; gap: 5px;
+}
+.mcm-app .mcm-shop-banner-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: rgba(255,255,255,.55);
+  transition: width .25s var(--mcm-ease, ease), background .25s;
+}
+.mcm-app .mcm-shop-banner-dot.active { width: 14px; border-radius: 3px; background: #fff; }
+
+/* ---------- 商城金刚区（快捷入口） ---------- */
+.mcm-app .mcm-shop-nav {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: 4px 0; padding: 12px 8px 14px;
+  margin: 0 var(--mcm-gutter, 14px) 8px;
+  background: var(--mcm-bg, #fff);
+  border-radius: var(--mcm-r-lg, 14px);
+}
+.mcm-app .mcm-shop-nav-item {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  background: none; border: 0; padding: 4px 0; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-shop-nav-item:active { opacity: .7; }
+.mcm-app .mcm-shop-nav-icon {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--mcm-brand-soft, #ffd6de);
+  color: var(--mcm-brand, #e11d48);
+}
+.mcm-app .mcm-shop-nav-label {
+  font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-2, #4a4f57);
+  white-space: nowrap;
+}
+
+/* ---------- 商品卡增强 ---------- */
+.mcm-app .mcm-shop-cover-wrap { position: relative; }
+.mcm-app .mcm-shop-stock-tip {
+  position: absolute; left: 0; top: 0;
+  font-size: 11px; color: #fff; background: rgba(225,29,72,.92);
+  padding: 2px 8px; border-radius: 0 0 8px 0; line-height: 16px;
+}
+.mcm-app .mcm-shop-sub {
+  font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-3, #6e747c);
+  margin-top: 4px;
+}
+.mcm-app .mcm-shop-foot { margin-top: 6px; justify-content: flex-start; }
+.mcm-app .mcm-shop-price { font-size: 18px; }

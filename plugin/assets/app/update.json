@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.9.3",
+    "version": "3.10.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复首次打开加载不出来（必须下拉刷新）：首屏改并行请求（原来等分类配置回来才拉列表，串行 3-5 秒）；列表缓存对所有用户生效并补个性化字段；get_list 关闭全表 COUNT 省一次查询；App 备选地址不再指向已废弃的 /app/"
+    "changelog": "商城页电商化：顶部轮播（插件可配，留空自动读子比幻灯片）、金刚区快捷入口、商品卡增强（大价格/已售数/仅剩N件）；后台新增「商城轮播」配置，与主题组件联动但插件可独立控制"
   },
   "apk": {
     "versionCode": 40,

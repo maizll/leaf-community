@@ -227,6 +227,48 @@ document.addEventListener('click',function(e){
 			),
 		));
 
+		/* 商城轮播：插件可独立控制，同时支持读取主题幻灯片作为兜底 */
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_front',
+			'title'  => '商城轮播',
+			'fields' => array(
+				array(
+					'type'    => 'subheading',
+					'content' => '商城页顶部的轮播图。留空则自动读取子比主题「幻灯片」小工具的内容（跟随主题）；'
+						. '填了就只用这里配置的（插件独立控制）。',
+				),
+				array(
+					'id'     => 'shop_slides',
+					'type'   => 'repeater',
+					'title'  => '轮播项',
+					'button_title' => '添加轮播',
+					'max'    => 6,
+					'fields' => array(
+						array('id' => 'img', 'type' => 'upload', 'title' => '图片', 'library' => 'image', 'sanitize' => 'esc_url_raw'),
+						array('id' => 'title', 'type' => 'text', 'title' => '标题', 'sanitize' => 'sanitize_text_field'),
+						array('id' => 'url', 'type' => 'text', 'title' => '跳转链接', 'desc' => '可留空', 'sanitize' => 'esc_url_raw'),
+					),
+					'sanitize' => function ($v) {
+						$out = array();
+						foreach ((array)$v as $r) {
+							if (!is_array($r)) continue;
+							$img = isset($r['img']) ? $r['img'] : '';
+							// upload 字段可能返回数组，取 url
+							if (is_array($img)) $img = isset($img['url']) ? $img['url'] : '';
+							if (!$img) continue;
+							$out[] = array(
+								'img'   => esc_url_raw($img),
+								'title' => sanitize_text_field($r['title'] ?? ''),
+								'url'   => esc_url_raw($r['url'] ?? ''),
+							);
+						}
+						return $out;
+					},
+				),
+				array('id' => 'shop_banner_on', 'type' => 'switcher', 'title' => '商城页显示轮播', 'default' => 1, 'sanitize' => 'absint'),
+			),
+		));
+
 		/* 公告 */
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_front',

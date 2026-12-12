@@ -1217,16 +1217,44 @@
   /* 商品网格 */
   function shopGridHtml(rows) {
     return '<div class="mcm-shop-grid">' + rows.map(function (r) {
+      var unit = (r.priceUnit === 'points') ? '积分' : '￥';
+      var price = (r.price !== null && r.price !== undefined && Number(r.price) > 0)
+        ? (unit + r.price) : '免费';
+      var sales = Number(r.sales || 0);
+      var soldTxt = sales >= 10000 ? (Math.round(sales / 1000) / 10) + '万' : sales;
+      var stock = Number(r.stock);
+      var lowStock = (stock >= 0 && stock > 0 && stock <= 5);
       return '<div class="mcm-shop-card" data-post-id="' + esc(r.id) + '">' +
-        '<img class="mcm-shop-cover mcm-lazy" data-src="' + esc(r.cover || '') + '" alt="">' +
+        '<div class="mcm-shop-cover-wrap">' +
+          '<img class="mcm-shop-cover mcm-lazy" data-src="' + esc(r.cover || '') + '" alt="">' +
+          (lowStock ? '<span class="mcm-shop-stock-tip">仅剩 ' + stock + ' 件</span>' : '') +
+        '</div>' +
         '<div class="mcm-shop-body">' +
           '<div class="mcm-shop-title">' + esc(r.title) + '</div>' +
+          '<div class="mcm-shop-sub">' + (sales > 0 ? '已售 ' + soldTxt : '新品上架') +
+            (lowStock ? ' · 库存紧张' : '') + '</div>' +
           '<div class="mcm-shop-foot">' +
-            '<span class="mcm-shop-price">' + (r.price ? '￥' + esc(r.price) : '免费') + '</span>' +
-            '<span class="mcm-shop-sales">' + (r.sales || 0) + '人买过</span>' +
+            '<span class="mcm-shop-price">' + price + '</span>' +
           '</div>' +
         '</div>' +
       '</div>';
+    }).join('') + '</div>';
+  }
+
+  /* 商城金刚区（快捷入口）：可后台配置，默认给一组常用入口 */
+  function shopCatsHtml() {
+    var items = (circleData && circleData.shopNav && circleData.shopNav.length) ? circleData.shopNav : [
+      { icon: 'fire',    label: '热卖榜',   url: '' },
+      { icon: 'star',    label: '新品',     url: '' },
+      { icon: 'shop',    label: '全部商品', url: '' },
+      { icon: 'inbox',   label: '我的订单', url: '' },
+      { icon: 'heart',   label: '我的收藏', url: '' }
+    ];
+    return '<div class="mcm-shop-nav">' + items.map(function (it) {
+      return '<button type="button" class="mcm-shop-nav-item" data-url="' + esc(it.url || '') + '">' +
+        '<span class="mcm-shop-nav-icon">' + MCM_ICON.resolve(it.icon || 'grid', 24) + '</span>' +
+        '<span class="mcm-shop-nav-label">' + esc(it.label) + '</span>' +
+      '</button>';
     }).join('') + '</div>';
   }
 
@@ -1319,8 +1347,60 @@
         }).join('');
     }
 
-    el.innerHTML = '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+    /* 商城轮播（来自插件配置或主题幻灯片） */
+    var slides = (circleData && circleData.shopSlides) ? circleData.shopSlides : [];
+    var bannerHtml = '';
+    if (slides.length) {
+      bannerHtml = '<div class="mcm-shop-banner" id="mcmShopBanner">' +
+        '<div class="mcm-shop-banner-track">' +
+          slides.map(function (sl) {
+            return '<div class="mcm-shop-banner-item" data-url="' + esc(sl.url || '') + '">' +
+              '<img class="mcm-shop-banner-img" src="' + esc(sl.img) + '" alt="">' +
+              (sl.text ? '<div class="mcm-shop-banner-strip"><span>' + esc(sl.text) + '</span></div>' : '') +
+            '</div>';
+          }).join('') +
+        '</div>' +
+        (slides.length > 1 ? '<div class="mcm-shop-banner-dots">' +
+          slides.map(function (_, i) { return '<span class="mcm-shop-banner-dot' + (i === 0 ? ' active' : '') + '"></span>'; }).join('') +
+        '</div>' : '') +
+      '</div>';
+    }
+
+    el.innerHTML = bannerHtml + shopCatsHtml() + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
     destroyCtrl('shop');
+
+    /* 轮播自动播放 + 点击跳转 */
+    if (slides.length > 1) {
+      (function () {
+        var box = qs('#mcmShopBanner', el);
+        if (!box) return;
+        var track = qs('.mcm-shop-banner-track', box);
+        var dots = qsa('.mcm-shop-banner-dot', box);
+        var idx = 0, timer = null;
+        var go = function (i) {
+          idx = (i + slides.length) % slides.length;
+          track.style.transform = 'translateX(-' + idx * 100 + '%)';
+          dots.forEach(function (d, k) { d.classList.toggle('active', k === idx); });
+        };
+        var start = function () { clearInterval(timer); timer = setInterval(function () { go(idx + 1); }, 4000); };
+        start();
+        /* 手势滑动 */
+        var sx = 0;
+        box.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; clearInterval(timer); }, { passive: true });
+        box.addEventListener('touchend', function (e) {
+          var dx = e.changedTouches[0].clientX - sx;
+          if (Math.abs(dx) > 40) go(idx + (dx < 0 ? 1 : -1));
+          start();
+        }, { passive: true });
+        /* 点击跳转 */
+        box.addEventListener('click', function (e) {
+          var it = e.target.closest('.mcm-shop-banner-item');
+          if (!it) return;
+          var u = it.getAttribute('data-url');
+          if (u) window.location.href = withClean(u);
+        });
+      })();
+    }
     shopCtrl = mountCtrl('shop', function () {
       return ListController(el, {
         emptyText: '商城暂无商品',
@@ -1329,19 +1409,9 @@
           return api(ACTIONS.list, { page: page, per_page: 10, type: 'shop', tax: shopCatId || '' });
         },
         render: function (rows) {
+          /* 统一走 shopGridHtml（之前这里内联了旧模板，导致商品卡增强不生效） */
           if (!rows.length) return stateHtml('empty', '商城暂无商品');
-          return '<div class="mcm-shop-grid">' + rows.map(function (r) {
-            return '<div class="mcm-shop-card" data-post-id="' + esc(r.id) + '">' +
-              '<img class="mcm-shop-cover mcm-lazy" data-src="' + esc(r.cover || '') + '" alt="">' +
-              '<div class="mcm-shop-body">' +
-                '<div class="mcm-shop-title">' + esc(r.title) + '</div>' +
-                '<div class="mcm-shop-foot">' +
-                  '<span class="mcm-shop-price">' + (r.price ? '￥' + esc(r.price) : '免费') + '</span>' +
-                  '<span class="mcm-shop-sales">' + (r.sales || 0) + '人买过</span>' +
-                '</div>' +
-              '</div>' +
-            '</div>';
-          }).join('') + '</div>';
+          return shopGridHtml(rows);
         },
         onOpen: function (item) { if (item && item.id) openReader(item.id); }
       });

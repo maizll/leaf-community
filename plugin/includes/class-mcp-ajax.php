@@ -624,6 +624,8 @@ class MCP_Ajax {
 			'banner'      => $banner,
 			'circles'     => $circles,          // 合并列表（向后兼容）
 			'channels'    => self::channels_payload($o),  // DIY 频道：前端据此渲染底部 Tab 与页面
+			'shopSlides'  => ($o['shop_banner_on'] ?? 1) ? self::shop_slides_payload($o) : array(),
+			'shopBannerOn'=> (bool)($o['shop_banner_on'] ?? 1),
 			'circleGroups'=> $groups,           // 分组：post / forum / shop 互不混淆
 			'homeTabs'    => $homeTabs,
 			'homeTabsOn'  => (bool)$o['home_tabs'],
@@ -1303,6 +1305,39 @@ class MCP_Ajax {
 		}
 		$active = function_exists('_pz') ? intval(_pz('bbs_home_tab_active_index', 1)) : 1;
 		self::ok(array('tabs' => $tabs, 'activeIndex' => $active, 'enabled' => (bool)(function_exists('_pz') ? _pz('bbs_s', true) : false)));
+	}
+
+	/**
+	 * 商城轮播：插件后台配了就用插件的；没配则读子比主题「幻灯片」小工具（跟随主题）。
+	 */
+	public static function shop_slides_payload($o) {
+		$out = array();
+		// ① 插件独立配置优先
+		if (!empty($o['shop_slides']) && is_array($o['shop_slides'])) {
+			foreach ($o['shop_slides'] as $r) {
+				$img = isset($r['img']) ? $r['img'] : '';
+				if (is_array($img)) $img = isset($img['url']) ? $img['url'] : '';
+				if (!$img) continue;
+				$out[] = array('img' => $img, 'text' => $r['title'] ?? '', 'url' => $r['url'] ?? '');
+			}
+		}
+		// ② 兜底：读子比幻灯片小工具（主题已有内容时自动跟随）
+		if (!$out) {
+			$widgets = get_option('widget_ui_slider', array());
+			foreach ((array)$widgets as $inst) {
+				if (!is_array($inst) || empty($inst['img_ids']) || !is_array($inst['img_ids'])) continue;
+				foreach ($inst['img_ids'] as $sl) {
+					if (!is_array($sl) || empty($sl['link'])) continue;
+					$out[] = array(
+						'img'  => $sl['link'],
+						'text' => isset($sl['title']) ? $sl['title'] : '',
+						'url'  => isset($sl['url']) ? $sl['url'] : '',
+					);
+				}
+				if ($out) break;   // 用第一个有内容的幻灯片实例
+			}
+		}
+		return $out;
 	}
 
 	/** DIY 频道：规范化 + 排序 + 补 key（未配置时给一套默认） */
