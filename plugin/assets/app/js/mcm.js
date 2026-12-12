@@ -1506,6 +1506,22 @@
               '</div>'
             ) : '') +
             '<h1 class="mcm-reader-title">' + esc(readerData.title) + '</h1>' +
+            /* 商品：价格区（实付价 + 划线原价 + 销量/库存） */
+            (readerData.shop ? (function (sh) {
+              var unit = sh.unit === 'points' ? '积分' : '￥';
+              var h = '<div class="mcm-shop-price-box">';
+              h += '<span class="mcm-shop-now">' + unit + esc(sh.price) + '</span>';
+              if (sh.origin_price) h += '<span class="mcm-shop-origin">' + unit + esc(sh.origin_price) + '</span>';
+              h += '<span class="mcm-shop-sales-txt">' + (sh.sales || 0) + ' 人已买</span>';
+              if (sh.stock >= 0) h += '<span class="mcm-shop-stock">库存 ' + sh.stock + '</span>';
+              h += '</div>';
+              if (sh.specs && sh.specs.length) {
+                h += '<div class="mcm-shop-specs">' + sh.specs.map(function (sp) {
+                  return '<span class="mcm-shop-spec">' + esc(sp.name) + (sp.stock >= 0 ? '（' + sp.stock + '）' : '') + '</span>';
+                }).join('') + '</div>';
+              }
+              return h;
+            })(readerData.shop) : '') +
             '<div class="mcm-reader-meta">' +
               '<span class="mcm-reader-time">' + esc(readerData.time) + ' · ' + esc(readerData.views || 0) + ' 阅读</span>' +
             '</div>' +
@@ -1521,6 +1537,7 @@
             '<button class="mcm-reader-act" id="mcmReaderLike">' + MCM_ICON.heart(22) + '<i>' + (readerData.likes || 0) + '</i></button>' +
             '<button class="mcm-reader-act" id="mcmReaderFav">' + MCM_ICON.star(22) + '<i>' + (readerData.fav || 0) + '</i></button>' +
             '<button class="mcm-reader-act" id="mcmReaderCmt">' + MCM_ICON.comment(22) + '<i>' + (readerData.comments || 0) + '</i></button>' +
+            (readerData.shop ? '<button class="mcm-shop-buy" id="mcmShopBuy">立即购买</button>' : '') +
           '</div>' +
         '</div>';
       var contentHost = qs('#mcmReaderContent');
@@ -1622,6 +1639,14 @@
     }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
   }
   qs('#mcmReaderBack').addEventListener('click', function () { history.back(); });
+
+  /* 商品：立即购买 → 打开子比原生商品页（加购/支付/优惠券/收货地址全在主题内，App 不重复实现） */
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#mcmShopBuy')) return;
+    var u = readerData && readerData.url;
+    if (u) window.location.href = withClean(u);
+    else toast('商品链接缺失');
+  });
 
   var replyTo = null;
   /* 阅读器评论区：常驻内联在正文下方（无需点击展开） */
@@ -2493,13 +2518,50 @@
     };
     body.addEventListener('input', function () { updateCount(); scheduleDraft(); });
     updateCount();
-    qs('#mcmEditorImage', host).addEventListener('click', function () {
-      body.focus();
-      pickAndUploadImage(function (url) {
-        document.execCommand('insertHTML', false, '<img src="' + url + '" alt="">');
-        updateCount();
+    /* 图片上传：直接内联触发，不依赖 pickAndUploadImage 的间接层（曾出现点了没反应） */
+    var imgBtn = qs('#mcmEditorImage', host);
+    if (imgBtn) {
+      imgBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'image/*';
+        inp.style.display = 'none';
+        (qs('.mcm-app') || document.body).appendChild(inp);
+        inp.addEventListener('change', function () {
+          var f = inp.files && inp.files[0];
+          if (!f) { inp.remove(); return; }
+          if (f.size > 8 * 1024 * 1024) { toast('图片不能超过 8MB'); inp.remove(); return; }
+          toast('图片上传中…');
+          var fd = new FormData();
+          fd.append('file', f);
+          fd.append('action', ACTIONS.upload);
+          fd.append('_mcp_nonce', window.MCM_NONCE || '');
+          fetchWithTimeout(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' }, 40000)
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+              if (res && res.code === 200 && res.data && res.data.url) {
+                body.focus();
+                try {
+                  document.execCommand('insertHTML', false, '<img src="' + res.data.url + '" alt="">');
+                } catch (err) {
+                  body.insertAdjacentHTML('beforeend', '<img src="' + res.data.url + '" alt="">');
+                }
+                updateCount();
+                toast('图片已插入');
+              } else {
+                toast((res && res.msg) || '上传失败（请确认已登录）');
+              }
+            })
+            .catch(function (err) {
+              toast(err && err.message === 'timeout' ? '上传超时，请重试' : '上传失败，请检查网络');
+            })
+            .then(function () { inp.remove(); });
+        });
+        inp.click();
       });
-    });
+    }
     return {
       html: function () { return body.innerHTML.trim(); },
       text: function () { return body.textContent.trim(); },

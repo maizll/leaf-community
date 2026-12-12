@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.9.0",
+    "version": "3.9.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "底部 + 按钮按当前页面决定发布类型（首页→文章/论坛→论坛帖/商城→商品）；发布页新增「用完整编辑器」入口，直达 WordPress 原生古腾堡编辑器（支持图片上传、区块、媒体库）"
+    "changelog": "新增商品详情页（实付价/划线原价/销量/库存/规格/立即购买，读子比 product_config 与 zib_shop_get_product_display_price）；修复编辑器图片按钮点击无反应（重写为直接触发文件选择 + 上传超时提示）"
   },
   "apk": {
     "versionCode": 40,

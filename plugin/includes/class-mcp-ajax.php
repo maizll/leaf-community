@@ -964,6 +964,34 @@ class MCP_Ajax {
 		$lv        = $author_id ? (int)get_user_meta($author_id, 'level', true) : 1;
 		if ($lv < 1 || $lv > 6) $lv = 1;
 
+		/* 商品（post_type=shop_product）：价格/原价/库存/销量/规格 */
+		$isShop = ($post->post_type === 'shop_product');
+		$shopInfo = null;
+		if ($isShop) {
+			$pcfg  = maybe_unserialize(get_post_meta($pid, 'product_config', true));
+			$pcfg  = is_array($pcfg) ? $pcfg : array();
+			$start = round((float)($pcfg['start_price'] ?? 0), 2);   // 原价
+			$disp  = function_exists('zib_shop_get_product_display_price')
+				? round((float)zib_shop_get_product_display_price($pid), 2) : $start; // 实付（含折扣）
+			$isPoints = (($pcfg['pay_modo'] ?? '') === 'points');
+			$sales = intval(get_post_meta($pid, 'sales_volume', true));
+			$stock = isset($pcfg['stock_all']) ? intval($pcfg['stock_all']) : -1;
+			$specs = array();
+			if (!empty($pcfg['stock_opts']) && is_array($pcfg['stock_opts'])) {
+				foreach ($pcfg['stock_opts'] as $sk => $sv) {
+					$specs[] = array('name' => (string)$sk, 'stock' => intval($sv));
+				}
+			}
+			$shopInfo = array(
+				'price'        => $disp > 0 ? $disp : $start,   // 实付价
+				'origin_price' => ($start > $disp && $start > 0) ? $start : 0, // 划线原价
+				'unit'         => $isPoints ? 'points' : 'money',
+				'sales'        => $sales,
+				'stock'        => $stock,                        // -1 表示不限/未设置
+				'specs'        => $specs,
+			);
+		}
+
 		/* 论坛帖专属字段（post_type=forum_post）：版块、类型、精华、投票 */
 		$isForum = ($post->post_type === 'forum_post');
 		$fPlate  = $isForum ? intval(get_post_meta($pid, 'plate_id', true)) : 0;
@@ -978,7 +1006,8 @@ class MCP_Ajax {
 
 		self::ok(array(
 			'id'       => $pid,
-			'type'     => $isForum ? 'forum_post' : 'post',
+			'type'     => $isShop ? 'shop_product' : ($isForum ? 'forum_post' : 'post'),
+			'shop'     => $shopInfo,
 			'forum'    => $isForum ? array(
 				'plate_id'   => $fPlate,
 				'plate_name' => $fPlateName,
