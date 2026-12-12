@@ -3266,6 +3266,8 @@
         '<div class="mcm-profile-actions">' +
           '<button class="mcm-secret-btn">保密</button>' +
           '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmSettingsBtn">设置</button>' +
+          /* 复用 .mcm-secret-btn 的样式（内边距/圆角），点击靠下面的专门分支拦截，
+             不会落到「资料隐私」弹窗。 */
           '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmProfileMsgBtn">消息</button>' +
         '</div>' +
         '</div>' +
@@ -3312,7 +3314,11 @@
             profileMine = (!isNaN(idx) && profileTabs[idx]) ? profileTabs[idx].mine : '';
             if (profileCtrl) profileCtrl.reload();
           }
-          if (e.target.closest('#mcmSettingsBtn')) { openSettings(); return; } /* 必须在 .mcm-secret-btn 分支之前（按钮同 class） */
+          /* 这些按钮必须排在 .mcm-secret-btn 之前判断：
+             它们历史上复用同一个 class，漏判就会打开错误的弹窗
+             （「消息」按钮之前就是被隐私弹窗接走的）。 */
+          if (e.target.closest('#mcmSettingsBtn')) { openSettings(); return; }
+          if (e.target.closest('#mcmProfileMsgBtn')) { showPage('message'); return; }
           if (e.target.closest('.mcm-secret-btn')) { openPrivacyModal(); return; }
           var uidRow = e.target.closest('.mcm-profile-uid-row');
           if (uidRow && userData && userData.uid) {

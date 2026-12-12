@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.21.3",
+    "version": "3.21.4",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "App 开屏广告请求提前（减少图标页等待）"
+    "changelog": "「消息」按钮误弹资料隐私：它与隐私按钮共用同一个 class，漏了专门分支"
   },
   "apk": {
-    "versionCode": 54,
-    "versionName": "3.3.0",
+    "versionCode": 55,
+    "versionName": "3.4.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复开屏广告没到秒就跳进 App（SPA 就绪时误关广告层）；广告请求提前到 onCreate 最前，减少图标页等待；广告覆盖时停掉底层图标动画；广告在页面就绪前返回时先缓存再挂载，不再丢失"
+    "changelog": "有开屏广告时不再加载图标页（先极简占位，有广告直接进广告，无广告才升级成品牌图标页）；修复「消息」按钮弹出资料隐私"
   }
 }
