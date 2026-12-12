@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>落叶社区</title>
 <!-- 子比主题 jQuery 已自带，无需重复引入；本 SPA 为原生 JS -->
-<link rel="stylesheet" href="css/mcm-tokens.min.css?v=3.21.4">
-<link rel="stylesheet" href="css/mcm.min.css?v=3.21.4" onerror="this.onerror=null;this.href='css/mcm.css?v=3.21.4'">
+<link rel="stylesheet" href="css/mcm-tokens.min.css?v=3.21.5">
+<link rel="stylesheet" href="css/mcm.min.css?v=3.21.5" onerror="this.onerror=null;this.href='css/mcm.css?v=3.21.5'">
 </head>
 <body class="mcm-body">
 <div class="mcm-app" id="mcmApp">
@@ -58,13 +58,10 @@
     <!-- 板块详情顶栏（透明浮于封面上，由页面自身渲染，这里留空壳） -->
     <div class="mcm-header-page" data-header="board" hidden></div>
 
-    <!-- 消息页顶栏 -->
+    <!-- 消息页顶栏（消息页不放搜索：这里只有私聊列表，搜索帖子没有意义） -->
     <div class="mcm-header-page mcm-header-msg" data-header="message" hidden>
       <h1 class="mcm-header-title">消息</h1>
       <button class="mcm-icon-btn mcm-me-btn" data-jump="me" aria-label="个人中心"><svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-      <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
-        <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
     </div>
 
     <!-- 聊天窗口顶栏 -->
@@ -215,9 +212,9 @@
   </nav>
 
 </div>
-<script>window.MCM_BUILD="3.21.4";</script>
+<script>window.MCM_BUILD="3.21.5";</script>
 <script src="js/mcm-icons.js"></script>
-<script src="js/mcm.min.js?v=3.21.4" onerror="var s=document.createElement('script');s.src='js/mcm.js?v=3.21.4';document.head.appendChild(s);"></script>
+<script src="js/mcm.min.js?v=3.21.5" onerror="var s=document.createElement('script');s.src='js/mcm.js?v=3.21.5';document.head.appendChild(s);"></script>
 <!-- min 失败已由上方 onerror 异步兜底；此处不再用 document.write 二次加载（否则 mcm.js 会执行两遍，事件重复绑定） -->
 </body>
 </html>

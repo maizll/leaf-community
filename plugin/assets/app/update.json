@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.21.4",
+    "version": "3.21.5",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "「消息」按钮误弹资料隐私：它与隐私按钮共用同一个 class，漏了专门分支"
+    "changelog": "顶栏「个人中心」图标改为动态显隐：底栏有「我的」频道时隐藏（避免重复），底栏删掉「我的」时才显示（保留兜底）；消息页去掉无意义的搜索图标"
   },
   "apk": {
-    "versionCode": 55,
-    "versionName": "3.4.0",
+    "versionCode": 56,
+    "versionName": "3.4.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "有开屏广告时不再加载图标页（先极简占位，有广告直接进广告，无广告才升级成品牌图标页）；修复「消息」按钮弹出资料隐私"
+    "changelog": "内置前端同步：顶栏个人中心图标按需显示、消息页去掉搜索"
   }
 }

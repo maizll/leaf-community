@@ -996,11 +996,32 @@
   function renderTabbar() {
     var bar = qs('#mcmTabbar');
     if (!bar) return;
+    try { syncHeaderMeBtn(); } catch (e0) { }
     try { _renderTabbarInner(bar); } catch (e) {
       /* 渲染失败时保留模板里已有的 Tab，避免整条底栏消失导致页面看起来空白 */
       if (window.console && console.warn) console.warn('[mcm] tabbar render failed: ' + (e && e.message ? e.message : e));
     }
   }
+  /**
+   * 顶栏的「个人中心」入口只在必要时出现。
+   *
+   * 【问题】底栏已经有「我的」频道时，顶栏再放一个小人图标是重复的。
+   * 当初加它是为了兜底（用户可能把底栏「我的」删掉）。
+   * 现在改成动态判断：
+   *   底栏有 me 频道   → 隐藏顶栏小人
+   *   底栏没有 me 频道 → 显示（否则用户进不去个人中心）
+   */
+  function syncHeaderMeBtn() {
+    var hasMe = false;
+    var list = (channelsData && channelsData.length) ? channelsData : [];
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].type === 'me') { hasMe = true; break; }
+    }
+    qsa('.mcm-me-btn').forEach(function (b) {
+      b.style.display = hasMe ? 'none' : '';
+    });
+  }
+
   function _renderTabbarInner(bar) {
     /* 兜底必须与服务端 channels_payload() 的默认四项完全一致。
        【旧实现】这里硬编码 5 个（含「消息」），服务端默认只有 4 个，
