@@ -2757,3 +2757,33 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 .mcm-app .mcm-shop-foot { margin-top: 6px; justify-content: flex-start; }
 .mcm-app .mcm-shop-price { font-size: 18px; }
+
+/* ---------- 商品相册（小红书式大图横滑） ---------- */
+.mcm-app .mcm-pg { position: relative; }
+.mcm-app .mcm-pg-track {
+  display: flex; overflow-x: auto; scroll-snap-type: x mandatory;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.mcm-app .mcm-pg-track::-webkit-scrollbar { display: none; }
+.mcm-app .mcm-pg-item { flex: 0 0 100%; scroll-snap-align: center; }
+.mcm-app .mcm-pg-item img {
+  width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block;
+  background: var(--mcm-bg-2, #f7f8fa);
+}
+.mcm-app .mcm-pg-idx {
+  position: absolute; right: 12px; bottom: 12px;
+  font-size: 12px; color: #fff; background: rgba(0,0,0,.45);
+  padding: 2px 9px; border-radius: 999px; line-height: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 商品底部双按钮 ---------- */
+.mcm-app .mcm-shop-bar { display: flex; gap: 8px; margin-left: auto; }
+.mcm-app .mcm-shop-bar-btn {
+  font-size: var(--mcm-f-14, 14px); font-weight: 600;
+  border: 1px solid var(--mcm-brand, #e11d48); background: var(--mcm-bg, #fff);
+  color: var(--mcm-brand, #e11d48);
+  border-radius: 999px; padding: 7px 16px; font-family: inherit;
+}
+.mcm-app .mcm-shop-bar-btn.primary { background: var(--mcm-brand, #e11d48); color: #fff; }
+.mcm-app .mcm-shop-bar-btn:active { opacity: .85; }

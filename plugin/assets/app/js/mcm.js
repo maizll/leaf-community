@@ -1512,6 +1512,7 @@
    * 方案：统一委托到顶栏容器 .mcm-header-reader，用 data-role 区分，打标记保证只绑一次。 */
   function bindReaderTopbarOnce() {
     var bar = qs('.mcm-header-reader');
+    if (!bar) return;   /* 元素不存在时直接返回，避免 null.addEventListener 中断整个阅读器渲染 */
     if (!bar || bar.dataset.bound === '1') return;
     bar.dataset.bound = '1';
     bar.addEventListener('click', function (e) {
@@ -1575,7 +1576,18 @@
 
       el.innerHTML =
         '<div class="mcm-reader">' +
-          (readerData.cover ? '<img class="mcm-reader-cover" src="' + esc(readerData.cover) + '" alt="">' : '') +
+          /* 商品：多图横滑相册（小红书式），普通文章仍用单封面 */
+          (readerData.shop && readerData.shop.gallery && readerData.shop.gallery.length
+            ? '<div class="mcm-pg" id="mcmPg"><div class="mcm-pg-track">' +
+                readerData.shop.gallery.map(function (g, gi) {
+                  return '<div class="mcm-pg-item"><img src="' + esc(g) + '" alt=""></div>';
+                }).join('') +
+              '</div>' +
+              (readerData.shop.gallery.length > 1
+                ? '<div class="mcm-pg-idx" id="mcmPgIdx">1/' + readerData.shop.gallery.length + '</div>'
+                : '') +
+              '</div>'
+            : (readerData.cover ? '<img class="mcm-reader-cover" src="' + esc(readerData.cover) + '" alt="">' : '')) +
           '<div class="mcm-reader-head">' +
             /* 论坛帖：版块面包屑 + 类型/精华标识（普通文章不显示） */
             (readerData.forum ? (
@@ -1614,18 +1626,22 @@
             '<span class="mcm-reader-input-ph" id="mcmReaderInputPh">' + MCM_ICON.edit(16) + ' 说点什么…</span>' +
             '<button class="mcm-reader-send" id="mcmReaderSend" hidden>发送</button>' +
           '</div>' +
-          '<div class="mcm-reader-actions">' +
-            '<button class="mcm-reader-act" id="mcmReaderLike">' + MCM_ICON.heart(22) + '<i>' + (readerData.likes || 0) + '</i></button>' +
+          '<div class="mcm-reader-actions' + (readerData.shop ? ' shop' : '') + '">' +
+            /* 商品页只保留收藏（点赞/评论在商品场景意义不大，也避免底部过挤） */
+            (readerData.shop ? '' : '<button class="mcm-reader-act" id="mcmReaderLike">' + MCM_ICON.heart(22) + '<i>' + (readerData.likes || 0) + '</i></button>') +
             '<button class="mcm-reader-act" id="mcmReaderFav">' + MCM_ICON.star(22) + '<i>' + (readerData.fav || 0) + '</i></button>' +
-            '<button class="mcm-reader-act" id="mcmReaderCmt">' + MCM_ICON.comment(22) + '<i>' + (readerData.comments || 0) + '</i></button>' +
-            (readerData.shop ? '<button class="mcm-shop-buy" id="mcmShopBuy">立即购买</button>' : '') +
+            (readerData.shop ? '' : '<button class="mcm-reader-act" id="mcmReaderCmt">' + MCM_ICON.comment(22) + '<i>' + (readerData.comments || 0) + '</i></button>') +
+            (readerData.shop ? '<div class="mcm-shop-bar">' +
+              '<button class="mcm-shop-bar-btn" id="mcmShopCart">加入购物车</button>' +
+              '<button class="mcm-shop-bar-btn primary" id="mcmShopBuy">立即购买</button>' +
+            '</div>' : '') +
           '</div>' +
         '</div>';
       var contentHost = qs('#mcmReaderContent');
       contentHost.appendChild(box);
       renderReaderBody(box);
       var like = qs('#mcmReaderLike');
-      like.addEventListener('click', function () {
+      if (like) like.addEventListener('click', function () {
         if (!isLogged()) { openLoginModal(); return; }
         var nEl = like.querySelector('i');
         like.classList.toggle('liked'); /* 乐观更新 */
@@ -1651,14 +1667,19 @@
       /* 可编辑 → 顶栏显示编辑入口（发布与编辑是两种操作，分开） */
       var ed = qs('#mcmReaderEdit');
       if (ed) { ed.hidden = !readerData.can_edit; }
-      qs('#mcmReaderCmt').addEventListener('click', function () { toggleReaderComments(); });
+      /* 商品页没有评论按钮，绑定前必须判空（否则 null.addEventListener 抛错，
+         导致整个阅读器渲染中断、显示「网络异常」） */
+      var cmtBtn = qs('#mcmReaderCmt');
+      if (cmtBtn) cmtBtn.addEventListener('click', function () { toggleReaderComments(); });
       /* 分享按钮在顶栏（见上方绑定） */
       /* 底部评论输入行：点击展开输入框，发送走 add_comment */
       var inputBar = qs('.mcm-reader-input');
       var ph = qs('#mcmReaderInputPh');
       var sendBtn = qs('#mcmReaderSend');
       var real = null;
-      inputBar.addEventListener('click', function () {
+      /* 输入栏可能不存在（商品页/精简布局），必须判空，否则 null.addEventListener
+         会让整个阅读器渲染中断并显示「网络异常」 */
+      if (inputBar && ph && sendBtn) inputBar.addEventListener('click', function () {
         if (real) { real.focus(); return; }
         if (!isLogged()) { openLoginModal(); return; }
         real = document.createElement('input');
@@ -1694,7 +1715,7 @@
           } else { toast(res.msg || '评论失败'); }
         }).catch(function () { toast('网络异常'); }).then(function () { sendBtn.disabled = false; });
       };
-      sendBtn.addEventListener('click', doSend);
+      if (sendBtn) sendBtn.addEventListener('click', doSend);
 
       var fav = qs('#mcmReaderFav');
       if (fav) fav.addEventListener('click', function () {
@@ -1717,9 +1738,24 @@
         qs('#mcmReaderContent').insertAdjacentHTML('beforeend',
           '<div class="mcm-empty">正文为空，可能是付费或需登录后查看</div>');
       }
-    }).catch(function () { el.innerHTML = stateHtml('error', '网络异常'); });
+    }).catch(function (err) {
+      /* 暴露真实原因，便于定位（渲染错误也会走这里） */
+      if (window.console && console.warn) console.warn('[mcm] reader failed: ' + (err && err.stack ? err.stack : err));
+      el.innerHTML = stateHtml('error', '网络异常');
+    });
   }
-  qs('#mcmReaderBack').addEventListener('click', function () { history.back(); });
+  qs('#mcmReaderBack') && qs('#mcmReaderBack').addEventListener('click', function () { history.back(); });
+
+  /* 商品相册：横滑时更新「1/N」索引 */
+  document.addEventListener('scroll', function (e) {
+    var pg = e.target && e.target.closest ? e.target.closest('#mcmPg .mcm-pg-track') : null;
+    if (!pg) return;
+    var idxEl = qs('#mcmPgIdx');
+    if (!idxEl) return;
+    var n = pg.children.length || 1;
+    var cur = Math.round(pg.scrollLeft / (pg.clientWidth || 1)) + 1;
+    idxEl.textContent = Math.min(n, Math.max(1, cur)) + '/' + n;
+  }, true);
 
   /* 商品：立即购买 → 打开子比原生商品页（加购/支付/优惠券/收货地址全在主题内，App 不重复实现） */
   document.addEventListener('click', function (e) {

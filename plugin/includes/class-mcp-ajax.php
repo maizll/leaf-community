@@ -1006,7 +1006,24 @@ class MCP_Ajax {
 					$specs[] = array('name' => (string)$sk, 'stock' => intval($sv));
 				}
 			}
+			/* 商品图集（小红书式大图轮播）：封面 + 相册 meta + 正文内图 */
+			$gallery = array();
+			$coverUrl = get_the_post_thumbnail_url($pid, 'large');
+			if ($coverUrl) $gallery[] = $coverUrl;
+			$galMeta = get_post_meta($pid, 'gallery', true);
+			if (is_array($galMeta)) {
+				foreach ($galMeta as $gid) {
+					$u = wp_get_attachment_image_url((int)$gid, 'large');
+					if ($u) $gallery[] = $u;
+				}
+			}
+			if (preg_match_all('/<img[^>]+src=["\']([^"\']+)["\']/i', (string)$post->post_content, $mm2)) {
+				foreach (array_slice($mm2[1], 0, 6) as $u) $gallery[] = $u;
+			}
+			$gallery = array_values(array_unique(array_filter($gallery)));
+
 			$shopInfo = array(
+				'gallery'      => $gallery,
 				'price'        => $disp > 0 ? $disp : $start,   // 实付价
 				'origin_price' => ($start > $disp && $start > 0) ? $start : 0, // 划线原价
 				'unit'         => $isPoints ? 'points' : 'money',
