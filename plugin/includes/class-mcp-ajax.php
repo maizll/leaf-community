@@ -485,6 +485,12 @@ class MCP_Ajax {
 			if ($a['sort'] !== $b['sort']) return $a['sort'] - $b['sort'];
 			return $b['count'] - $a['count'];
 		});
+		/* 有内容的分类排前面并限制数量：站点分类可能上百个，全部平铺会把页面撑爆 */
+		$withCount = array(); $noCount = array();
+		foreach ($boards as $b) {
+			if (intval($b['count'] ?? 0) > 0) $withCount[] = $b; else $noCount[] = $b;
+		}
+		$boards = array_slice(array_merge($withCount, $noCount), 0, 24);
 
 		// 公告（后台开关 + 内容）
 		$notice = null;
@@ -1123,36 +1129,64 @@ class MCP_Ajax {
 
 	/** DIY 频道：规范化 + 排序 + 补 key（未配置时给一套默认） */
 	public static function channels_payload($o) {
-		$rows = isset($o['channels']) && is_array($o['channels']) && $o['channels'] ? $o['channels'] : array(
-			array('on' => 1, 'name' => '首页', 'icon' => 'home', 'type' => 'feed', 'tax' => 0, 'sort' => 1),
+		$defaults = array(
+			array('on' => 1, 'name' => '首页', 'icon' => 'home', 'type' => 'feed',  'tax' => 0, 'sort' => 1),
 			array('on' => 1, 'name' => '论坛', 'icon' => 'chat', 'type' => 'forum', 'tax' => 0, 'sort' => 2),
-			array('on' => 1, 'name' => '商城', 'icon' => 'shop', 'type' => 'shop', 'tax' => 0, 'sort' => 3),
-			array('on' => 1, 'name' => '消息', 'icon' => 'bell', 'type' => 'msg', 'tax' => 0, 'sort' => 4),
-			array('on' => 1, 'name' => '我的', 'icon' => 'user', 'type' => 'me', 'tax' => 0, 'sort' => 5),
+			array('on' => 1, 'name' => '商城', 'icon' => 'shop', 'type' => 'shop',  'tax' => 0, 'sort' => 3),
+			array('on' => 1, 'name' => '消息', 'icon' => 'bell', 'type' => 'msg',   'tax' => 0, 'sort' => 4),
+			array('on' => 1, 'name' => '我的', 'icon' => 'user', 'type' => 'me',    'tax' => 0, 'sort' => 5),
 		);
-		$out = array(); $seen = array();
-		foreach ($rows as $i => $r) {
-			if (empty($r['on'])) continue;
-			$type = isset($r['type']) ? $r['type'] : 'feed';
-			$name = isset($r['name']) && $r['name'] !== '' ? $r['name'] : '频道';
-			// key 由类型 + 序号生成，保证稳定且唯一（系统频道固定 key）
-			$key = in_array($type, array('msg', 'me'), true) ? $type : ('ch' . ($i + 1));
-			if (isset($seen[$key])) $key .= '_' . $i;
-			$seen[$key] = 1;
-			$out[] = array(
-				'key'  => $key,
+		$rows = isset($o['channels']) && is_array($o['channels']) ? $o['channels'] : array();
+
+		/* 清洗：CSF repeater 首次保存会把字段默认值写成多行「新频道」，
+		   这类脏数据会让底部导航变成一排「新频道」。全部剔除。 */
+		$JUNK = array('新频道', '频道', '', 'New', 'new');
+		$clean = array();
+		foreach ($rows as $r) {
+			if (!is_array($r)) continue;
+			if (isset($r['on']) && !$r['on']) continue;              // 关闭的跳过
+			$name = isset($r['name']) ? trim((string)$r['name']) : '';
+			if (in_array($name, $JUNK, true)) continue;              // 垃圾名剔除
+			$type = isset($r['type']) ? (string)$r['type'] : '';
+			if (!in_array($type, array('feed', 'forum', 'shop', 'cat', 'msg', 'me'), true)) continue;
+			$clean[] = array(
 				'name' => $name,
-				'icon' => isset($r['icon']) ? $r['icon'] : 'grid',
+				'icon' => isset($r['icon']) && $r['icon'] !== '' ? (string)$r['icon'] : 'grid',
 				'type' => $type,
 				'tax'  => intval($r['tax'] ?? 0),
 				'sort' => intval($r['sort'] ?? 0),
 			);
 		}
+
+		/* 有效频道太少（未配置 / 全被剔除）→ 用默认五频道，保证 App 永远可用 */
+		if (count($clean) < 2) $clean = $defaults;
+
+		/* key 一律按类型重新生成（忽略库里可能存坏的 ch1/ch2），
+		   这样底部导航的 data-page 始终是 home/forum/shop/msg/me 这类语义值，
+		   原有交互、深链、书签都不会失效。 */
+		$base = array('feed' => 'home', 'forum' => 'forum', 'shop' => 'shop', 'msg' => 'msg', 'me' => 'me');
+		$out = array(); $seen = array();
+		foreach ($clean as $i => $r) {
+			$baseKey = $r['type'] === 'cat' ? ('cat' . intval($r['tax'])) : (isset($base[$r['type']]) ? $base[$r['type']] : ('ch' . ($i + 1)));
+			$key = $baseKey; $n = 1;
+			while (isset($seen[$key])) { $n++; $key = $baseKey . $n; }
+			$seen[$key] = 1;
+			$out[] = array(
+				'key'  => $key,
+				'name' => $r['name'],
+				'icon' => $r['icon'],
+				'type' => $r['type'],
+				'tax'  => $r['tax'],
+				'sort' => $r['sort'],
+			);
+		}
 		usort($out, function ($a, $b) { return $a['sort'] - $b['sort']; });
-		// 兜底：至少保留「我的」入口，避免全部关掉后无法进个人页
+
+		/* 兜底：必须有「我的」入口，否则用户进不去个人中心 */
 		$hasMe = false;
 		foreach ($out as $c) if ($c['type'] === 'me') $hasMe = true;
 		if (!$hasMe) $out[] = array('key' => 'me', 'name' => '我的', 'icon' => 'user', 'type' => 'me', 'tax' => 0, 'sort' => 99);
+
 		return $out;
 	}
 

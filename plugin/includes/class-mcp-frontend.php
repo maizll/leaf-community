@@ -102,7 +102,9 @@ class MCP_Frontend {
 			$css .= '--mcm-r-lg:' . (int)round($radius * 1.2) . 'px;';
 			$css .= '--mcm-r-xl:' . (int)round($radius * 1.5) . 'px;';
 		}
-		return $css;
+		/* 必须包在选择器里：裸的 --var:value; 是无效 CSS，浏览器会整条丢弃，
+		   导致「改了子比主题颜色，App 没跟着变」。作用域与 mcm-tokens.css 一致。 */
+		return $css === '' ? '' : '.mcm-app{' . $css . '}';
 	}
 
 	public static function app_shell() {

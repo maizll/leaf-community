@@ -762,20 +762,41 @@
 
   /* ---------------- DIY 频道：底部 Tab 与页面由后台配置驱动 ---------------- */
   var channelsData = null;
-  var SYSTEM_CH = { msg: 'message', me: 'profile' };   // 系统频道 → 内部页面
+  /* 频道 → 内部页面。已有页面（首页/论坛/商城/消息/我的）直接复用，
+     其余（如自定义分类频道）走动态页 ch_<key>，避免重复创建容器。 */
+  var SYSTEM_CH = {
+    msg: 'message', me: 'profile',
+    home: 'home', forum: 'forum', shop: 'shop'
+  };
+  function isChannelPage(name) {
+    if (!name) return false;
+    var list = (channelsData && channelsData.length) ? channelsData : null;
+    if (!list) return tabPages.indexOf(name) > -1;
+    for (var i = 0; i < list.length; i++) {
+      if (channelPage(list[i]) === name) return true;
+    }
+    return false;
+  }
   function channelPage(c) {
-    if (SYSTEM_CH[c.type]) return SYSTEM_CH[c.type];
-    return 'ch_' + c.key;                                // 内容频道：动态页
+    if (c.key && SYSTEM_CH[c.key]) return SYSTEM_CH[c.key];
+    if (SYSTEM_CH[c.type] && c.type !== 'feed') return SYSTEM_CH[c.type];
+    return 'ch_' + c.key;
   }
   function renderTabbar() {
     var bar = qs('#mcmTabbar');
     if (!bar) return;
-    var list = channelsData || [
-      { key: 'ch1', name: '首页', icon: 'home', type: 'feed' },
-      { key: 'ch2', name: '论坛', icon: 'chat', type: 'forum' },
-      { key: 'ch3', name: '商城', icon: 'shop', type: 'shop' },
-      { key: 'msg', name: '消息', icon: 'bell', type: 'msg' },
-      { key: 'me',  name: '我的', icon: 'user', type: 'me' }
+    try { _renderTabbarInner(bar); } catch (e) {
+      /* 渲染失败时保留模板里已有的 Tab，避免整条底栏消失导致页面看起来空白 */
+      if (window.console && console.warn) console.warn('[mcm] tabbar render failed', e);
+    }
+  }
+  function _renderTabbarInner(bar) {
+    var list = (channelsData && channelsData.length) ? channelsData : [
+      { key: 'home',  name: '首页', icon: 'home',  type: 'feed' },
+      { key: 'forum', name: '论坛', icon: 'chat',  type: 'forum' },
+      { key: 'shop',  name: '商城', icon: 'shop',  type: 'shop' },
+      { key: 'msg',   name: '消息', icon: 'bell',  type: 'msg' },
+      { key: 'me',    name: '我的', icon: 'user',  type: 'me' }
     ];
     /* 发布按钮固定插在中间（第 3 个位置前后） */
     var mid = Math.ceil(list.length / 2);
@@ -2614,7 +2635,9 @@
       !!qs('.mcm-header-page[data-header="' + name + '"]:not([hidden])');
     qs('.mcm-app').classList.toggle('mcm-no-header', !hasHeader);
     /* 非 Tab 页面必须真正不占位：visibility:hidden 仍会占 56px，导致底栏下方出现空白 */
-    var showTabbar = tabPages.indexOf(name) > -1;
+    /* 底栏显示条件：固定 Tab 页 或 任意频道页（DIY 后频道页名字不固定，
+       若只比对写死的 tabPages，点自定义频道会整条底栏消失 → 页面看起来空白） */
+    var showTabbar = tabPages.indexOf(name) > -1 || isChannelPage(name);
     var tabbar = qs('#mcmTabbar');
     tabbar.style.visibility = showTabbar ? 'visible' : 'hidden';
     tabbar.style.display = showTabbar ? '' : 'none';

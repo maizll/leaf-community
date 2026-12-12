@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.5.0",
+    "version": "3.5.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "DIY 频道系统：底部导航与页面完全由后台配置驱动（改名/换图标/调顺序/增删/换内容类型），不用改源码；外观（主色/圆角/深色）改为直接跟随子比主题，插件不再单独维护配色"
+    "changelog": "紧急修复：CSF 首次保存把默认值写成多行「新频道」导致底部导航异常；现自动清洗脏配置并回退默认五频道，频道 key 一律按类型重算（home/forum/shop），原有交互不再失效；板块列表限制 24 个避免页面被上百个分类撑爆"
   },
   "apk": {
     "versionCode": 40,
