@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.8.2",
+    "version": "3.9.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复「网络异常」：接口响应太慢被误判超时——get_circles 缓存改为全用户生效（原先登录用户每次重查 5 秒）、check_update 加 4 秒总预算（原 15 秒）、前端 fetch 加 25 秒超时控制"
+    "changelog": "底部 + 按钮按当前页面决定发布类型（首页→文章/论坛→论坛帖/商城→商品）；发布页新增「用完整编辑器」入口，直达 WordPress 原生古腾堡编辑器（支持图片上传、区块、媒体库）"
   },
   "apk": {
     "versionCode": 40,

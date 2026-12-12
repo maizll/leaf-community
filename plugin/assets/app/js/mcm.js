@@ -858,6 +858,7 @@
 
   /* ---------------- DIY 频道：底部 Tab 与页面由后台配置驱动 ---------------- */
   var channelsData = null;
+  var currentChannelType = 'feed';   // 当前所在频道的类型（feed/forum/shop/cat/msg/me）
   /* 频道 → 内部页面。已有页面（首页/论坛/商城/消息/我的）直接复用，
      其余（如自定义分类频道）走动态页 ch_<key>，避免重复创建容器。 */
   var SYSTEM_CH = {
@@ -915,8 +916,10 @@
     /* 重新绑定发布按钮 */
     var add = qs('#mcmAddBtn');
     if (add) add.addEventListener('click', function () {
-      if (userData && userData.logged) { openPublish(null); return; }
-      openLoginModal();
+      if (!isLogged()) { openLoginModal(); return; }
+      /* 按当前所在页面决定发布类型：首页→文章，论坛→论坛帖，商城→商品 */
+      var map = { feed: 'post', forum: 'forum', shop: 'shop', cat: 'post', msg: 'post', me: 'post' };
+      openPublish(null, map[currentChannelType] || 'post');
     });
   }
   function renderHomeTabs() {
@@ -2547,7 +2550,7 @@
   }
 
   /* 发布（新建）或 编辑（改已有） */
-  function openPublish(editing) {
+  function openPublish(editing, presetType) {
     if (!isLogged()) { openLoginModal(); return; }
     editingPost = editing || null;
     var el = qs('#mcmPagePublish');
@@ -2558,10 +2561,15 @@
     var pubMeta = null;
     el.innerHTML =
       '<div class="mcm-publish">' +
+        /* 精简顶部：直接用 WordPress 原生编辑器（古腾堡），功能最全 */
+        '<div class="mcm-pub-native" id="mcmPubNative" hidden>' +
+          '<span class="mcm-pub-native-txt">需要上传图片、插入区块？</span>' +
+          '<button type="button" class="mcm-pub-native-btn" id="mcmPubNativeBtn">用完整编辑器</button>' +
+        '</div>' +
         '<div class="mcm-pub-section" id="mcmPubTypeSec" hidden>' +
           '<div class="mcm-pub-label">发布类型</div>' +
           '<div class="mcm-pub-cat-list" id="mcmPubTypeList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
-          '<input type="hidden" id="mcmPubType" value="post">' +
+          '<input type="hidden" id="mcmPubType" value="' + esc(presetType || 'post') + '">' +
         '</div>' +
         '<div class="mcm-pub-section">' +
           '<input class="mcm-pub-title" id="mcmPubTitle" placeholder="标题（必填）" maxlength="80" value="' + esc(isEdit ? (editing.title || '') : (draft ? draft.title : '')) + '">' +
@@ -2693,6 +2701,16 @@
         };
         syncSections();
         typeList && typeList.addEventListener('click', function () { setTimeout(syncSections, 0); });
+
+        /* 原生编辑器入口 */
+        var nat = qs('#mcmPubNative', el), natBtn = qs('#mcmPubNativeBtn', el);
+        if (nat && pubMeta.editorUrls) {
+          nat.hidden = false;
+          natBtn.addEventListener('click', function () {
+            var u = pubMeta.editorUrls[curType()] || pubMeta.editorUrls['post'];
+            if (u) window.location.href = u;
+          });
+        }
       }
     }).catch(function () {
       /* 退化到只看分类 */
@@ -2861,9 +2879,14 @@
        否则新页创建在遍历之后，会停在 hidden 状态（表现为点了没内容）。 */
     if (name.indexOf('ch_') === 0 && channelsData) {
       for (var ci = 0; ci < channelsData.length; ci++) {
-        if ('ch_' + channelsData[ci].key === name) { renderChannel(channelsData[ci]); break; }
+        if ('ch_' + channelsData[ci].key === name) {
+          currentChannelType = channelsData[ci].type || 'feed';
+          renderChannel(channelsData[ci]); break;
+        }
       }
-    }
+    } else if (name === 'home') currentChannelType = 'feed';
+    else if (name === 'forum') currentChannelType = 'forum';
+    else if (name === 'shop') currentChannelType = 'shop';
     Object.keys(pageMap).forEach(function (k) {
       var pel = qs('#' + pageMap[k]);
       if (pel) pel.hidden = (k !== name);

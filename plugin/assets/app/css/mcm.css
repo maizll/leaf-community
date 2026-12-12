@@ -2633,3 +2633,18 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: var(--mcm-bg-2, #f7f8fa); border: 0;
   border-radius: var(--mcm-r-sm, 8px); padding: 10px 12px; font-family: inherit;
 }
+
+/* ---------- 发布页：原生编辑器入口 ---------- */
+.mcm-app .mcm-pub-native {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: 0 0 12px; padding: 10px 12px;
+  background: var(--mcm-bg-2, #f7f8fa);
+  border-radius: var(--mcm-r-sm, 8px);
+}
+.mcm-app .mcm-pub-native-txt { font-size: var(--mcm-f-13, 13px); color: var(--mcm-text-3, #6e747c); }
+.mcm-app .mcm-pub-native-btn {
+  flex: none; font-size: var(--mcm-f-13, 13px); font-weight: 600;
+  color: #fff; background: var(--mcm-brand, #e11d48);
+  border: 0; border-radius: 999px; padding: 6px 14px; font-family: inherit;
+}
+.mcm-app .mcm-pub-native-btn:active { opacity: .85; }

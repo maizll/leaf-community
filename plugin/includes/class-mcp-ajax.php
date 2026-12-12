@@ -1093,8 +1093,17 @@ class MCP_Ajax {
 			);
 		}
 
+		/* 原生编辑器入口：古腾堡/经典编辑器都走这个地址，功能最全（媒体库、区块、SEO 等） */
+		$editorUrls = array();
+		$map = array('post' => 'post', 'forum' => 'forum_post', 'shop' => 'shop_product');
+		foreach ($map as $k => $pt) {
+			if (!post_type_exists($pt)) continue;
+			$editorUrls[$k] = admin_url('post-new.php?post_type=' . $pt);
+		}
 		self::ok(apply_filters('mcp_publish_meta', array(
 			'types' => $types,
+			'editorUrls' => $editorUrls,   // 各类型的 WordPress 原生编辑器地址
+			'gutenberg'  => function_exists('use_block_editor_for_post_type') && use_block_editor_for_post_type('post'),
 			/* 论坛帖可选类型（子比 bbs_type） */
 			'bbsTypes' => array(
 				array('key' => '',         'label' => '普通帖'),
