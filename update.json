@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.2.0",
+    "version": "3.2.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "移除前端发布机制（整站即 H5，App 走 ?mcp_app=1 动态入口）；修复付费内容未脱敏与付费字段缺失；卡片视觉统一（封面 4:5、间距节奏、作者名不再被挤压）"
+    "changelog": "彻底清除前端发布残留：删除 do_sync / ajax_sync 及其钩子，所有后台跳转改指向 CSF 页面（此前跳向已删除的 mcp-update 会报无权访问）"
   },
   "apk": {
     "versionCode": 38,

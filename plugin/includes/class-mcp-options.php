@@ -345,7 +345,7 @@ document.addEventListener('click',function(e){
 						. '<p><b>当前版本</b>：v' . esc_html(MCP_VER) . '</p>'
 						. '<p><b>接口均值</b>：见下方诊断</p>'
 						. '<p><button type="button" class="button" id="mcp-clear-cache">清空列表缓存</button>'
-						. '<a class="button" style="margin-left:8px" href="' . esc_url(admin_url('admin.php?page=mcp-update')) . '">在线更新</a></p>'
+						. '</p>'
 						. '</div>',
 				),
 			),
@@ -396,7 +396,6 @@ document.addEventListener('click',function(e){
 		$o = is_array($o) ? $o : array();
 		$legacy = array(
 			'mcp_update_url'    => 'update_url',
-			'mcp_frontend_ver'  => 'frontend_ver',
 		);
 		foreach ($legacy as $old => $new) {
 			if (!isset($o[$new])) {

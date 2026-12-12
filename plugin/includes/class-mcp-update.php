@@ -24,7 +24,6 @@ class MCP_Update {
 
 	public static function init() {
 		add_action('admin_menu', array(__CLASS__, 'menu'), 20);
-		add_action('admin_post_mcp_update_sync', array(__CLASS__, 'do_sync'));   // 表单提交（无 JS 也能用）
 		add_action('admin_post_mcp_update_check', array(__CLASS__, 'do_check'));
 		add_action('admin_post_mcp_update_upgrade', array(__CLASS__, 'do_upgrade'));
 		// 手动上传插件 zip：彻底绕开"远程不可达 → 显示已是最新 → 无法升级"的死锁
@@ -34,7 +33,6 @@ class MCP_Update {
 		add_action('wp_ajax_nopriv_mobile_community_download_apk', array(__CLASS__, 'proxy_apk'));
 		add_action('wp_ajax_mcp_admin_check', array(__CLASS__, 'ajax_check'));
 		add_action('wp_ajax_mcp_admin_upgrade', array(__CLASS__, 'ajax_upgrade'));
-		add_action('wp_ajax_mcp_admin_sync', array(__CLASS__, 'ajax_sync'));
 		add_action('wp_ajax_mcp_admin_upload', array(__CLASS__, 'ajax_upload'));
 		add_action('wp_ajax_mcp_admin_cache_flush', array(__CLASS__, 'ajax_cache_flush'));
 		add_action('wp_ajax_mobile_community_check_update', array(__CLASS__, 'app_check'));
@@ -331,8 +329,6 @@ class MCP_Update {
 					'upload_notzip' => array('notice-error', '只接受 .zip 文件。'),
 					'upgraded' => array('notice-success', '一键升级完成。'),
 					'upgrade_fail' => array('notice-error', '一键升级失败，请改用下方「手动上传」。'),
-					'synced' => array('notice-success', '前端发布机制已移除（整站即 H5）。'),
-					'sync_fail' => array('notice-error', '前端发布已移除，无需此操作。'),
 				);
 				$detail = isset($_GET['mcp_detail']) ? sanitize_text_field(rawurldecode(wp_unslash($_GET['mcp_detail']))) : '';
 				if (isset($msgMap[$msg])): ?>
@@ -449,16 +445,6 @@ class MCP_Update {
 	}
 
 	/* ------------------------------------------------------------ 表单动作 */
-	public static function do_sync() {
-		if (!current_user_can('manage_options')) wp_die('权限不足');
-		check_admin_referer('mcp_update_sync');
-		wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'synced'), admin_url('admin.php')));
-		exit;
-		$r = array('ok' => true, 'msg' => '前端发布已移除');
-		wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => $r['ok'] ? 'synced' : 'sync_fail'), admin_url('admin.php')));
-		exit;
-	}
-
 	public static function do_check() {
 		if (!current_user_can('manage_options')) wp_die('权限不足');
 		check_admin_referer('mcp_update_check');
@@ -468,7 +454,7 @@ class MCP_Update {
 		delete_transient(self::CACHE_KEY);
 		$info = self::merged_info(true);
 		$msg  = $info ? 'checked' : 'unreachable';
-		wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => $msg), admin_url('admin.php')));
+		wp_safe_redirect(add_query_arg(array('page' => self::admin_page_slug(), 'mcp_msg' => $msg), admin_url('admin.php')));
 		exit;
 	}
 
@@ -476,7 +462,7 @@ class MCP_Update {
 		if (!current_user_can('manage_options')) wp_die('权限不足');
 		check_admin_referer('mcp_update_upgrade');
 		$r = self::upgrade_plugin();
-		$args = array('page' => 'mcp-update', 'mcp_msg' => $r['ok'] ? 'upgraded' : 'upgrade_fail');
+		$args = array('page' => self::admin_page_slug(), 'mcp_msg' => $r['ok'] ? 'upgraded' : 'upgrade_fail');
 		if (empty($r['ok']) && !empty($r['msg'])) $args['mcp_detail'] = rawurlencode((string)$r['msg']);
 		wp_safe_redirect(add_query_arg($args, admin_url('admin.php')));
 		exit;
@@ -619,6 +605,11 @@ class MCP_Update {
 		@rmdir($dir);
 	}
 
+	/** 后台落地页：CSF 可用时是 mcp_options，否则是旧的 mcp-panel 兜底页 */
+	public static function admin_page_slug() {
+		return class_exists('CSF') ? 'mcp_options' : 'mcp-panel';
+	}
+
 	/** 读取磁盘上插件文件的头部版本号（判断升级是否真的落地） */
 	public static function plugin_version_on_disk() {
 		$file = WP_PLUGIN_DIR . '/mobile-community-panel/mobile-community-panel.php';
@@ -635,21 +626,21 @@ class MCP_Update {
 		if (!current_user_can('manage_options')) wp_die('权限不足');
 		check_admin_referer('mcp_update_upload');
 		if (empty($_FILES['plugin_zip']['tmp_name'])) {
-			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_empty'), admin_url('admin.php')));
+			wp_safe_redirect(add_query_arg(array('page' => self::admin_page_slug(), 'mcp_msg' => 'upload_empty'), admin_url('admin.php')));
 			exit;
 		}
 		$f = $_FILES['plugin_zip'];
 		if (!preg_match('#\.zip$#i', (string)$f['name'])) {
-			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_notzip'), admin_url('admin.php')));
+			wp_safe_redirect(add_query_arg(array('page' => self::admin_page_slug(), 'mcp_msg' => 'upload_notzip'), admin_url('admin.php')));
 			exit;
 		}
 		if (!empty($f['error'])) {
-			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_fail'), admin_url('admin.php')));
+			wp_safe_redirect(add_query_arg(array('page' => self::admin_page_slug(), 'mcp_msg' => 'upload_fail'), admin_url('admin.php')));
 			exit;
 		}
 		$tmp = get_temp_dir() . 'mcp-upload-' . time() . '.zip';
 		if (!@move_uploaded_file($f['tmp_name'], $tmp)) {
-			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_fail'), admin_url('admin.php')));
+			wp_safe_redirect(add_query_arg(array('page' => self::admin_page_slug(), 'mcp_msg' => 'upload_fail'), admin_url('admin.php')));
 			exit;
 		}
 		WP_Filesystem();
@@ -662,7 +653,7 @@ class MCP_Update {
 			@unlink($tmp);
 			delete_transient(self::CACHE_KEY);
 	
-			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_ok',
+			wp_safe_redirect(add_query_arg(array('page' => self::admin_page_slug(), 'mcp_msg' => 'upload_ok',
 				'mcp_detail' => rawurlencode($direct['msg'] . '，请刷新页面')), admin_url('admin.php')));
 			exit;
 		}
@@ -691,7 +682,7 @@ class MCP_Update {
 		}
 		delete_transient(self::CACHE_KEY);
 
-		$args = array('page' => 'mcp-update', 'mcp_msg' => $ok ? 'upload_ok' : 'upload_fail');
+		$args = array('page' => self::admin_page_slug(), 'mcp_msg' => $ok ? 'upload_ok' : 'upload_fail');
 		if ($detail) $args['mcp_detail'] = rawurlencode($detail);
 		wp_safe_redirect(add_query_arg($args, admin_url('admin.php')));
 		exit;
@@ -757,15 +748,6 @@ class MCP_Update {
 		));
 	}
 
-	/** 重新发布前端（AJAX，无页面跳转） */
-	public static function ajax_sync() {
-		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
-		check_ajax_referer('mcp_admin_upd', 'nonce');
-		$r = array('ok' => true, 'msg' => '前端发布机制已移除：整站即 H5，App 直接读取插件内前端，无需发布');
-		if (empty($r['ok'])) wp_send_json_error($r['msg']);
-		wp_send_json_success(array('msg' => $r['msg']));
-	}
-
 	/** 清空列表缓存 */
 	public static function ajax_cache_flush() {
 		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
@@ -823,7 +805,6 @@ class MCP_Update {
 		// 远程不可达时仍返回本地副本，并在 source 字段标明来源，前端可提示用户
 		$data = array(
 			'plugin'       => MCP_VER,
-			'frontend'     => get_option('mcp_frontend_ver') ?: MCP_VER,
 			'pluginLatest' => ($info && isset($info['plugin']['version'])) ? (string)$info['plugin']['version'] : MCP_VER,
 			'apkVer'       => ($info && isset($info['apk']['versionName'])) ? (string)$info['apk']['versionName'] : '',
 			'update'       => $info,
