@@ -730,12 +730,14 @@
         if (opts.onLoaded) opts.onLoaded(res);
       }).catch(function () {
         if (destroyed) return;
-        /* 首次加载失败：不立刻报错，自动重试（网络抖动/首包慢很常见）。
-           期间保留骨架屏，用户看到的是「正在加载」而不是「网络异常」。 */
-        if (reset && !listHost.children.length && retryCount < 2) {
+        /* 首次加载失败：不报错，耐心重试。
+           原先是 2 次 / 共 1.8 秒就放弃——首包慢的站点刚好在这时弹「网络异常」，
+           用户一刷新又好了。现在改成 5 次递增间隔，总计约 12 秒，
+           期间只显示加载动画 + 骨架屏，绝不弹错误。 */
+        if (reset && !listHost.children.length && retryCount < 5) {
           retryCount++;
           state.loading = false;
-          renderFoot('loading');   // 重试期间保持加载态，不显示错误
+          renderFoot('loading');
           setTimeout(function () { if (!destroyed) load(true); }, 600 * retryCount);
           return;
         }
@@ -753,8 +755,10 @@
             }
           } catch (e) { }
         }
-        if (reset) listHost.innerHTML = '';
-        renderFoot('error', '网络异常');
+        /* 全部重试失败：保留骨架屏（不空白），只给一条重试提示 */
+        var sk2 = pageEl.querySelector('.mcm-skeleton');
+        if (!sk2 && reset) listHost.innerHTML = '';
+        renderFoot('error', '网络有点慢，点这里重试');
       }).then(function () { state.loading = false; });
     }
 

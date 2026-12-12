@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.10.0
+ * Version: 3.10.1
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
@@ -23,7 +23,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.10.0');
+define('MCP_VER', '3.10.1');
 define('MCP_FILE', __FILE__);                    // WordPress 更新机制需要插件主文件路径
 define('MCP_BASENAME', plugin_basename(__FILE__)); // 形如 mobile-community-panel/mobile-community-panel.php
 define('MCP_DIR', plugin_dir_path(__FILE__));

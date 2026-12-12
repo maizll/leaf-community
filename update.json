@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.10.0",
+    "version": "3.10.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "商城页电商化：顶部轮播（插件可配，留空自动读子比幻灯片）、金刚区快捷入口、商品卡增强（大价格/已售数/仅剩N件）；后台新增「商城轮播」配置，与主题组件联动但插件可独立控制"
+    "changelog": "修复冷启动弹「网络异常」：重试从 2 次/1.8 秒改为 5 次递增/约 12 秒，期间只显示骨架屏与加载动画不报错；最终失败文案改为「网络有点慢，点这里重试」且保留骨架屏不空白"
   },
   "apk": {
     "versionCode": 40,
