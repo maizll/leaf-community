@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.8.0",
+    "version": "3.8.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "新增论坛帖子详情页：版块面包屑、问答/投票/精华标签、投票选项与参与人数（读子比 forum_post 的 plate_id/bbs_type/essence/vote meta）；顺带补登录态统一与后台配置落地"
+    "changelog": "发布页补齐子比编辑器功能：摘要(desc)、论坛帖类型(普通/问答/投票 bbs_type)、隐藏内容(评论可见/登录可见/付费可见 hidecontent)、付费阅读(posts_zibpay 金额/积分)；后端 create_post 全部写入对应 meta"
   },
   "apk": {
     "versionCode": 40,

@@ -1088,6 +1088,18 @@ class MCP_Ajax {
 
 		self::ok(apply_filters('mcp_publish_meta', array(
 			'types' => $types,
+			/* 论坛帖可选类型（子比 bbs_type） */
+			'bbsTypes' => array(
+				array('key' => '',         'label' => '普通帖'),
+				array('key' => 'question', 'label' => '问答'),
+				array('key' => 'vote',     'label' => '投票'),
+			),
+			/* 隐藏内容类型（子比 hidecontent 短代码的 type） */
+			'hideTypes' => array(
+				array('key' => 'reply',   'label' => '评论可见'),
+				array('key' => 'logged',  'label' => '登录可见'),
+				array('key' => 'payshow', 'label' => '付费可见'),
+			),
 			'user'  => array('id' => get_current_user_id(), 'name' => wp_get_current_user()->display_name),
 			'limits' => array('title_max' => 80, 'rate' => '每小时 3 篇'),
 		)));
@@ -1595,6 +1607,39 @@ class MCP_Ajax {
 		// 论坛帖：子比用 meta plate_id 记录所属版块
 		if ($ptype === 'forum' && $cat) {
 			update_post_meta($pid, 'plate_id', $cat);
+		}
+
+		/* ---- 对齐子比编辑器的可选字段 ---- */
+		// 摘要（子比 desc）
+		$desc = isset($_REQUEST['desc']) ? sanitize_textarea_field(wp_unslash($_REQUEST['desc'])) : '';
+		if ($desc !== '') update_post_meta($pid, 'desc', $desc);
+
+		// 论坛帖类型（子比 bbs_type：空/普通 · question · vote）
+		if ($ptype === 'forum') {
+			$bbsType = isset($_REQUEST['bbs_type']) ? sanitize_key($_REQUEST['bbs_type']) : '';
+			if (in_array($bbsType, array('question', 'vote'), true)) {
+				update_post_meta($pid, 'bbs_type', $bbsType);
+			}
+		}
+
+		// 隐藏内容（子比 hidecontent 短代码）：追加到正文末尾
+		$hideType = isset($_REQUEST['hide_type']) ? sanitize_key($_REQUEST['hide_type']) : '';
+		$hideBody = isset($_REQUEST['hide_content']) ? trim((string)wp_unslash($_REQUEST['hide_content'])) : '';
+		if ($hideType && $hideBody !== '' && in_array($hideType, array('reply', 'logged', 'payshow'), true)) {
+			$sc = "
+
+[hidecontent type=\"" . $hideType . "\"]" . wp_kses_post($hideBody) . "[/hidecontent]";
+			wp_update_post(array('ID' => $pid, 'post_content' => $content . $sc));
+		}
+
+		// 付费阅读（子比 posts_zibpay）
+		$payAmount = isset($_REQUEST['pay_amount']) ? (float)$_REQUEST['pay_amount'] : 0;
+		if ($payAmount > 0 && $ptype !== 'shop') {
+			$payMode = isset($_REQUEST['pay_mode']) ? sanitize_key($_REQUEST['pay_mode']) : 'money';
+			$zb = array('pay_type' => '1', 'pay_modo' => ($payMode === 'points' ? 'points' : 'money'));
+			if ($payMode === 'points') $zb['points_price'] = intval($payAmount);
+			else $zb['pay_price'] = round($payAmount, 2);
+			update_post_meta($pid, 'posts_zibpay', $zb);
 		}
 		$attach = absint($_REQUEST['attach_id'] ?? 0);
 		if ($attach && get_post($attach) && get_post_meta($attach, '_wp_attachment_metadata', true)) {

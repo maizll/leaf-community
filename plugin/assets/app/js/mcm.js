@@ -2555,6 +2555,32 @@
           '<div class="mcm-pub-label">商品价格（元）</div>' +
           '<input class="mcm-pub-title" style="font-size:16px;font-weight:500" id="mcmPubPrice" type="number" min="0" step="0.01" placeholder="0.00" value="">' +
         '</div>' +
+        /* 摘要（对齐子比 desc） */
+        '<div class="mcm-pub-section">' +
+          '<div class="mcm-pub-label">摘要<span class="mcm-pub-label-sub">（选填，列表显示的简介）</span></div>' +
+          '<textarea class="mcm-pub-desc" id="mcmPubDesc" rows="2" maxlength="120" placeholder="一句话介绍这篇内容"></textarea>' +
+        '</div>' +
+        /* 论坛帖类型（问答/投票） */
+        '<div class="mcm-pub-section" id="mcmPubBbsSec" hidden>' +
+          '<div class="mcm-pub-label">帖子类型</div>' +
+          '<div class="mcm-pub-cat-list" id="mcmPubBbsList"></div>' +
+          '<input type="hidden" id="mcmPubBbsType" value="">' +
+        '</div>' +
+        /* 隐藏内容 */
+        '<div class="mcm-pub-section" id="mcmPubHideSec">' +
+          '<div class="mcm-pub-label">隐藏内容<span class="mcm-pub-label-sub">（选填）</span></div>' +
+          '<div class="mcm-pub-cat-list" id="mcmPubHideList"></div>' +
+          '<input type="hidden" id="mcmPubHideType" value="">' +
+          '<textarea class="mcm-pub-desc" id="mcmPubHideContent" rows="2" placeholder="需要满足条件才显示的内容，留空不生效"></textarea>' +
+        '</div>' +
+        /* 付费阅读 */
+        '<div class="mcm-pub-section" id="mcmPubPaySec" hidden>' +
+          '<div class="mcm-pub-label">付费阅读<span class="mcm-pub-label-sub">（选填，留空免费）</span></div>' +
+          '<div class="mcm-pub-pay-row">' +
+            '<select class="mcm-pub-select" id="mcmPubPayMode"><option value="money">金额（元）</option><option value="points">积分</option></select>' +
+            '<input class="mcm-pub-title" style="font-size:16px;font-weight:500;flex:1" id="mcmPubPayAmount" type="number" min="0" step="0.01" placeholder="0" value="">' +
+          '</div>' +
+        '</div>' +
         '<div class="mcm-pub-section mcm-pub-cover">' +
           '<div class="mcm-pub-label">封面图片<span class="mcm-pub-label-sub">（选填，展示在列表首图）</span></div>' +
           '<div class="mcm-pub-cover-box" id="mcmPubCoverBox">' +
@@ -2612,6 +2638,41 @@
         /* 商品类型才显示价格 */
         var needPrice = metaOf(curType()) && metaOf(curType()).need_price;
         if (needPrice) qs('#mcmPubPriceSec', el) && (qs('#mcmPubPriceSec', el).hidden = false);
+        /* 帖子类型：仅论坛帖显示问答/投票 */
+        var bbsList = qs('#mcmPubBbsList', el), bbsSec = qs('#mcmPubBbsSec', el);
+        if (bbsList && pubMeta.bbsTypes) {
+          bbsList.innerHTML = pubMeta.bbsTypes.map(function (b) {
+            return '<button type="button" class="mcm-pub-cat' + (b.key === '' ? ' on' : '') + '" data-bbs="' + esc(b.key) + '">' + esc(b.label) + '</button>';
+          }).join('');
+          bbsList.addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-bbs]'); if (!b) return;
+            qsa('[data-bbs]', bbsList).forEach(function (x) { x.classList.remove('on'); });
+            b.classList.add('on'); qs('#mcmPubBbsType', el).value = b.getAttribute('data-bbs');
+          });
+        }
+        /* 隐藏内容类型 */
+        var hideList = qs('#mcmPubHideList', el);
+        if (hideList && pubMeta.hideTypes) {
+          hideList.innerHTML = pubMeta.hideTypes.map(function (h) {
+            return '<button type="button" class="mcm-pub-cat" data-hide="' + esc(h.key) + '">' + esc(h.label) + '</button>';
+          }).join('');
+          hideList.addEventListener('click', function (ev) {
+            var b = ev.target.closest('[data-hide]'); if (!b) return;
+            var was = b.classList.contains('on');
+            qsa('[data-hide]', hideList).forEach(function (x) { x.classList.remove('on'); });
+            if (!was) { b.classList.add('on'); qs('#mcmPubHideType', el).value = b.getAttribute('data-hide'); }
+            else { qs('#mcmPubHideType', el).value = ''; }
+          });
+        }
+        /* 论坛帖显示帖子类型；文章/论坛帖显示付费设置 */
+        var syncSections = function () {
+          var t = curType();
+          if (bbsSec) bbsSec.hidden = (t !== 'forum');
+          var paySec = qs('#mcmPubPaySec', el);
+          if (paySec) paySec.hidden = (t === 'shop');   // 商品用单独价格字段
+        };
+        syncSections();
+        typeList && typeList.addEventListener('click', function () { setTimeout(syncSections, 0); });
       }
     }).catch(function () {
       /* 退化到只看分类 */
@@ -2686,7 +2747,13 @@
       err.textContent = '';
       var payload = {
         title: title, content: content, cat: cat, attach_id: attachId,
-        type: (qs('#mcmPubType', el) ? qs('#mcmPubType', el).value : 'post')
+        type: (qs('#mcmPubType', el) ? qs('#mcmPubType', el).value : 'post'),
+        desc: (qs('#mcmPubDesc', el) ? qs('#mcmPubDesc', el).value.trim() : ''),
+        bbs_type: (qs('#mcmPubBbsType', el) ? qs('#mcmPubBbsType', el).value : ''),
+        hide_type: (qs('#mcmPubHideType', el) ? qs('#mcmPubHideType', el).value : ''),
+        hide_content: (qs('#mcmPubHideContent', el) ? qs('#mcmPubHideContent', el).value.trim() : ''),
+        pay_mode: (qs('#mcmPubPayMode', el) ? qs('#mcmPubPayMode', el).value : 'money'),
+        pay_amount: (qs('#mcmPubPayAmount', el) ? qs('#mcmPubPayAmount', el).value : '')
       };
       if (qs('#mcmPubPrice', el) && payload.type === 'shop') payload.price = qs('#mcmPubPrice', el).value || 0;
       var call = isEdit
