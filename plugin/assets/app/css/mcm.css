@@ -3305,3 +3305,23 @@ button.mcm-icon-btn, button.mcm-tab-item {
   width: 100%; height: 100%; object-fit: cover; display: block;
 }
 .mcm-app .mcm-cover-pick { margin-bottom: 8px; }
+
+/* ---------- 论坛「版块」栏目：按版块分类分组 ---------- */
+.mcm-app .mcm-plate-group { margin-bottom: 4px; }
+.mcm-app .mcm-plate-group-title {
+  display: flex; align-items: center; gap: 6px;
+  padding: 14px var(--mcm-gutter, 14px) 6px;
+  font-size: var(--mcm-f-14, 14px);
+  font-weight: 600;
+  color: var(--mcm-text, #16181c);
+}
+.mcm-app .mcm-plate-group-count {
+  font-size: 11px; font-weight: 500;
+  color: var(--mcm-text-4, #8d939b);
+  background: var(--mcm-bg-2, #f5f6f8);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.mcm-app .mcm-board-card-icon img {
+  width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
+}

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.22.0",
+    "version": "3.23.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "个人页背景图新增「从相册选择上传」+ 预览（原先只能填图片链接，App 里根本没法传图）"
+    "changelog": "论坛「版块」栏目完整列出版块：新增专用接口，直接调用子比主题的 zib_bbs_get_plate_cats_orderby / zib_bbs_get_plate_query，按版块分类分组，不受圈子页 boards 上限影响"
   },
   "apk": {
-    "versionCode": 57,
-    "versionName": "3.5.0",
+    "versionCode": 58,
+    "versionName": "3.5.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复 App 内所有图片上传失效：WebView 缺少 WebChromeClient.onShowFileChooser，<input type=\"file\"> 点不开选择器；补上读图片权限（含 Android 13+ 的 READ_MEDIA_IMAGES）"
+    "changelog": "内置前端同步：论坛版块栏目按分类分组完整显示"
   }
 }

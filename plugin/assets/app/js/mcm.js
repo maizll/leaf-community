@@ -56,7 +56,8 @@
     appLogin: 'mobile_community_app_login',
     appLogout: 'mobile_community_app_logout',
     getNonce: 'mobile_community_get_nonce',
-    forumTabs: 'mobile_community_get_forum_tabs'
+    forumTabs: 'mobile_community_get_forum_tabs',
+    forumPlates: 'mobile_community_get_forum_plates'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -1660,33 +1661,55 @@
          【问题】此前所有栏目都按帖子列表渲染，点「版块」看到的还是一堆帖子，
          用户会以为「版块没显示」。 */
       if (forumCurTab && forumCurTab.type === 'plate') {
-        var fgroups = (circleData && circleData.circleGroups) ? circleData.circleGroups : null;
-        var boards = fgroups ? (fgroups.forum || []) : ((circleData && circleData.boards) || []);
         var host = qs('.mcm-list-host', el);
         var foot = qs('.mcm-list-foot', el);
-        if (host) host.__mcmBoardGridBound = false;   /* 每次重建都重新绑 */
-        if (!boards.length) {
-          if (host) host.innerHTML = stateHtml('empty', '还没有版块');
-        } else {
-          if (host) host.innerHTML = '<div class="mcm-board-grid">' + boards.map(function (b) {
-            return '<button type="button" class="mcm-board-card" data-circle-id="' + esc(b.id) + '"' +
-              ' data-url="' + esc(b.url || '') + '" data-cat-id="' + esc(b.cat_id || b.tax || 0) + '"' +
-              ' data-src="' + esc(b.src || 'forum') + '">' +
-              '<span class="mcm-board-card-icon">' + MCM_ICON.resolve(b.icon || 'chat', 22) + '</span>' +
-              '<span class="mcm-board-card-name">' + esc(b.name || '') + '</span>' +
-              (Number(b.count) > 0 ? '<span class="mcm-board-card-count">' + esc(b.count) + ' 帖</span>' : '') +
-            '</button>';
-          }).join('') + '</div>';
-        }
+        if (host) host.__mcmBoardGridBound = false;
+        if (host) host.innerHTML = skeletonHtml();
         if (foot) foot.innerHTML = '';
-        /* 点击进入版块页 */
-        if (!host || host.__mcmBoardGridBound) return;
-        host.__mcmBoardGridBound = true;
-        host.addEventListener('click', function (e) {
-          var c = e.target.closest('.mcm-board-card');
-          if (!c) return;
-          openBoard(c.getAttribute('data-circle-id'), c.getAttribute('data-url'),
-            c.getAttribute('data-cat-id'), c.getAttribute('data-src'));
+        /* 专用接口：直连 plate / plate_cat，不受 get_circles 的 boards 上限影响。
+           子比主题的版块栏目也是这么做的（按版块分类分组 -> 组内列版块）。 */
+        api(ACTIONS.forumPlates, {}).then(function (res) {
+          var h2 = qs('.mcm-list-host', el);
+          if (!h2) return;
+          if (!res || res.code !== 200) { h2.innerHTML = skeletonHtml(); return; }
+          var d = res.data || {};
+          var groups = d.groups || [];
+          if (!d.enabled) { h2.innerHTML = stateHtml('empty', '站点未启用论坛版块'); return; }
+          if (!groups.length) { h2.innerHTML = stateHtml('empty', '还没有版块'); return; }
+
+          var html = '';
+          for (var gi = 0; gi < groups.length; gi++) {
+            var g = groups[gi];
+            var pv = g.plates || [];
+            if (!pv.length) continue;
+            html += '<div class="mcm-plate-group">' +
+              '<div class="mcm-plate-group-title">' + esc(g.name || '') +
+                '<span class="mcm-plate-group-count">' + pv.length + '</span></div>' +
+              '<div class="mcm-board-grid">' +
+              pv.map(function (b) {
+                return '<button type="button" class="mcm-board-card" data-plate="' + esc(b.id) + '"' +
+                  ' data-url="' + esc(b.url || '') + '">' +
+                  '<span class="mcm-board-card-icon">' +
+                    (b.cover ? '<img src="' + esc(b.cover) + '" alt="">' : MCM_ICON.resolve('chat', 22)) +
+                  '</span>' +
+                  '<span class="mcm-board-card-name">' + esc(b.name || '') + '</span>' +
+                  (Number(b.count) > 0 ? '<span class="mcm-board-card-count">' + esc(b.count) + ' 帖</span>' : '') +
+                '</button>';
+              }).join('') +
+              '</div></div>';
+          }
+          h2.innerHTML = html || stateHtml('empty', '还没有版块');
+          if (h2.__mcmPlateBound) return;
+          h2.__mcmPlateBound = true;
+          h2.addEventListener('click', function (e) {
+            var c = e.target.closest('.mcm-board-card');
+            if (!c) return;
+            openBoard('forum_' + c.getAttribute('data-plate'), c.getAttribute('data-url'),
+              c.getAttribute('data-plate'), 'forum');
+          });
+        }).catch(function () {
+          var h3 = qs('.mcm-list-host', el);
+          if (h3) h3.innerHTML = skeletonHtml();
         });
         return;
       }
