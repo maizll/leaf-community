@@ -45,6 +45,8 @@ window.MCM_ICON = (function () {
     /* 消息类 */
     comment: function (s) { return wrap('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.4 3.8A.6.6 0 0 1 4 19.3z"/>', s); },
     heart: function (s) { return wrap('<path d="M12 20.5C7 17 3.5 14 3.5 10.5A4.2 4.2 0 0 1 7.7 6.2 4.6 4.6 0 0 1 12 8.8a4.6 4.6 0 0 1 4.3-2.6 4.2 4.2 0 0 1 4.2 4.3c0 3.5-3.5 6.5-8.5 10z"/>', s); },
+    /* 视频播放三角（列表页视频封面用） */
+    play: function (s) { return wrap('<path d="M8 5.2v13.6L19 12z" stroke-linejoin="round"/>', s); },
     bell: function (s) { return wrap('<path d="M12 3a6 6 0 0 1 6 6v4l1.5 3h-15L6 13V9a6 6 0 0 1 6-6z"/><path d="M10 18.5a2 2 0 0 0 4 0"/>', s); },
     at: function (s) { return wrap('<circle cx="12" cy="12" r="3.2"/><path d="M15.2 8.8v4.7a2.6 2.6 0 0 0 5.2 0V12a8.4 8.4 0 1 0-3.4 6.7"/>', s); },
     share: function (s) { return wrap('<path d="M14 5h5v5"/><path d="M19 5l-8 8"/><path d="M19 13v5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18V7a1.5 1.5 0 0 1 1.5-1.5H11"/>', s); },

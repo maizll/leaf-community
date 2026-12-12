@@ -568,55 +568,204 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 
 /* ============================================================
-   7. 板块详情页
+   7. 板块详情页（参考葫芦侠版块列表页的信息结构 · 麦麦品牌配色）
    ============================================================ */
-.mcm-app .mcm-board-hero { position: relative; color: var(--mcm-bg); }
-.mcm-app .mcm-board-bg { width: 100%; height: 150px; object-fit: cover; display: block; }
-.mcm-app .mcm-board-hero-mask {
-  position: absolute; inset: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, .18), rgba(0, 0, 0, .58));
+/* 版块头：图标 + 名称 + 热度/话题/帖子 + 参与头像 */
+.mcm-app .mcm-board-head {
+  position: relative;
+  padding: var(--mcm-s4) var(--mcm-gutter) var(--mcm-s3);
+  background: var(--mcm-bg);
+  overflow: hidden;
 }
-.mcm-app .mcm-board-info {
-  position: absolute;
-  left: var(--mcm-gutter); bottom: var(--mcm-s3); right: var(--mcm-gutter);
-  display: flex; align-items: flex-end; gap: var(--mcm-s3);
+/* 顶部暖色晕染：品牌柔粉渐隐到白，保持「暖、圆润」的品牌感 */
+.mcm-app .mcm-board-head::before {
+  content: "";
+  position: absolute; left: 0; right: 0; top: 0; height: 104px;
+  background: linear-gradient(180deg, var(--mcm-brand-soft), rgba(255, 255, 255, 0));
+  opacity: .5;
+  pointer-events: none;
 }
+.mcm-app .mcm-board-head-main {
+  position: relative;
+  display: flex; align-items: center; gap: var(--mcm-s3);
+}
+.mcm-app .mcm-board-head.has-back { padding-top: var(--mcm-s3); }
 .mcm-app .mcm-board-icon {
   width: 52px; height: 52px;
-  border-radius: var(--mcm-r-md);
+  border-radius: var(--mcm-r-lg);
   display: flex; align-items: center; justify-content: center;
-  font-size: var(--mcm-f-22);
-  background: rgba(255, 255, 255, .22);
+  background: var(--mcm-brand-soft);
   flex: none;
-  border: 1px solid rgba(255, 255, 255, .4);
-  box-shadow: var(--mcm-sh-pill);
+  box-shadow: var(--mcm-sh-1);
 }
-.mcm-app .mcm-board-icon .mcm-ic { width: 28px; height: 28px; color: var(--mcm-bg); }
-.mcm-app .mcm-board-name { font-size: var(--mcm-f-18); font-weight: 700; }
-.mcm-app .mcm-board-desc { font-size: var(--mcm-f-12); opacity: .88; margin-top: var(--mcm-s1); }
-.mcm-app .mcm-board-bar {
-  display: flex;
-  align-items: center;
-  padding: var(--mcm-s3) var(--mcm-gutter);
-  gap: var(--mcm-s3);
+.mcm-app .mcm-board-icon .mcm-ic { width: 26px; height: 26px; color: var(--mcm-text); }
+.mcm-app .mcm-board-head-txt { min-width: 0; flex: 1; }
+.mcm-app .mcm-board-name {
+  font-size: var(--mcm-f-18); font-weight: 700; color: var(--mcm-text);
+  line-height: 1.3;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.mcm-app .mcm-board-count { font-size: var(--mcm-f-13); color: var(--mcm-text-3); flex: 1; }
-.mcm-app .mcm-signin-btn {
-  border: 0;
-  background: var(--mcm-brand);
-  color: var(--mcm-bg);
-  font-size: var(--mcm-f-13);
-  font-weight: 600;
-  padding: var(--mcm-s2) var(--mcm-s5);
+.mcm-app .mcm-board-desc {
+  font-size: var(--mcm-f-12); color: var(--mcm-text-3);
+  margin-top: 2px; line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mcm-app .mcm-board-stats {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--mcm-s1) var(--mcm-s3);
+  margin-top: var(--mcm-s1);
+  font-size: var(--mcm-f-12);
+}
+.mcm-app .mcm-board-stats:empty { display: none; }
+.mcm-app .mcm-board-stat {
+  display: inline-flex; align-items: baseline; gap: 3px;
+  color: var(--mcm-text-3);
+}
+.mcm-app .mcm-board-stat i { font-style: normal; }
+.mcm-app .mcm-board-stat b { font-weight: 600; color: var(--mcm-text); font-variant-numeric: tabular-nums; }
+/* 参与用户头像：一排 4 个，叠压 + 白描边 */
+.mcm-app .mcm-board-users {
+  position: relative;
+  display: flex; align-items: center;
+  margin-top: var(--mcm-s3);
+  padding-left: 2px;
+}
+.mcm-app .mcm-board-users[hidden] { display: none; }
+.mcm-app .mcm-board-user {
+  width: 26px; height: 26px;
   border-radius: var(--mcm-r-full);
-  cursor: pointer;
-  font-family: inherit;
-  transition: background var(--mcm-dur-fast) var(--mcm-ease);
+  object-fit: cover; flex: none;
+  margin-left: -8px;
+  border: 2px solid var(--mcm-bg);
+  background: var(--mcm-bg-3);
 }
-.mcm-app .mcm-signin-btn:active { background: var(--mcm-brand-press); }
-.mcm-app .mcm-signin-btn.done { background: var(--mcm-bg-3); color: var(--mcm-text-3); }
+.mcm-app .mcm-board-user:first-child { margin-left: 0; }
+/* 版块头返回钮（顶栏已有返回入口时不会渲染）：独占一行、左上角，不压版块图标 */
+.mcm-app .mcm-board-back {
+  position: relative;
+  z-index: 3;
+  display: flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px;
+  margin: 0 0 var(--mcm-s2) -6px;
+  padding: 0;
+  border-radius: var(--mcm-r-full);
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid var(--mcm-line);
+  color: var(--mcm-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mcm-app .mcm-board-back .mcm-svg { width: 20px; height: 20px; color: var(--mcm-text); }
+.mcm-app .mcm-board-back:active { background: var(--mcm-bg-3); }
 
-/* 排序 Tab：横向可滚 + 选中品牌色下划线 */
+/* 功能行：达人堂 | 签到 */
+.mcm-app .mcm-board-tools {
+  display: flex; align-items: center;
+  padding: var(--mcm-s2) var(--mcm-gutter);
+  background: var(--mcm-bg);
+  border-top: 1px solid var(--mcm-line);
+}
+.mcm-app .mcm-board-tool {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; justify-content: center;
+  gap: var(--mcm-s2);
+  padding: var(--mcm-s1) 0;
+  background: none; border: 0; outline: 0;
+  font-family: inherit; font-size: var(--mcm-f-14); color: var(--mcm-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity var(--mcm-dur-fast) var(--mcm-ease);
+}
+.mcm-app .mcm-board-tool:active { opacity: .6; }
+.mcm-app .mcm-board-tool-ic {
+  width: 28px; height: 28px; flex: none;
+  border-radius: var(--mcm-r-full);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--mcm-bg);
+}
+.mcm-app .mcm-board-tool-ic.talent { background: var(--mcm-brand); }
+.mcm-app .mcm-board-tool-ic.checkin { background: var(--mcm-accent-orange); }
+.mcm-app .mcm-board-tool-ic .mcm-ic { width: 16px; height: 16px; }
+.mcm-app .mcm-board-tool-split { width: 1px; height: 22px; flex: none; background: var(--mcm-line-2); }
+
+/* 公告 / 置顶区：彩色标签 + 单行截断标题 */
+.mcm-app .mcm-board-pins {
+  background: var(--mcm-bg);
+  border-radius: var(--mcm-r-md);
+  box-shadow: var(--mcm-sh-1);
+  padding: var(--mcm-s1) var(--mcm-s3);
+  margin: var(--mcm-s3) var(--mcm-gutter) 0;
+}
+.mcm-app .mcm-board-pin {
+  display: flex; align-items: center; gap: var(--mcm-s2);
+  min-height: 34px; padding: 5px 0;
+}
+.mcm-app .mcm-board-pin.is-link { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mcm-app .mcm-board-pin.is-link:active { opacity: .7; }
+.mcm-app .mcm-board-pin + .mcm-board-pin { border-top: 1px solid var(--mcm-line); }
+.mcm-app .mcm-pin-tag {
+  flex: none;
+  display: inline-flex; align-items: center;
+  height: 18px; padding: 0 6px;
+  border-radius: var(--mcm-r-xs);
+  font-size: var(--mcm-f-11); font-weight: 600; line-height: 1;
+  color: var(--mcm-bg);
+}
+.mcm-app .mcm-pin-tag.notice { background: var(--mcm-brand); }
+.mcm-app .mcm-pin-tag.top { background: var(--mcm-accent-orange); }
+.mcm-app .mcm-board-pin-title {
+  flex: 1; min-width: 0;
+  font-size: var(--mcm-f-13); color: var(--mcm-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* 卡片标题里的公告/置顶标签 */
+.mcm-app .mcm-thread-title .mcm-pin-tag { margin-right: 6px; vertical-align: 1px; }
+
+/* 子标签栏：横向可滚 + 选中品牌色下划线 */
+.mcm-app .mcm-board-subs {
+  display: flex;
+  gap: var(--mcm-s5);
+  padding: 0 var(--mcm-gutter);
+  margin-top: var(--mcm-s2);
+  background: var(--mcm-bg);
+  border-bottom: 1px solid var(--mcm-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.mcm-app .mcm-board-subs::-webkit-scrollbar { display: none; }
+.mcm-app .mcm-board-sub {
+  position: relative;
+  font-size: var(--mcm-f-14);
+  color: var(--mcm-text-3);
+  padding: var(--mcm-s3) 0;
+  white-space: nowrap;
+  flex: none;
+  cursor: pointer;
+  /* 重置浏览器默认按钮样式（否则出现灰色方块边框） */
+  background: none;
+  border: 0;
+  outline: 0;
+  font-family: inherit;
+  line-height: inherit;
+  -webkit-appearance: none;
+  appearance: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--mcm-dur-fast) var(--mcm-ease);
+}
+.mcm-app .mcm-board-sub:active { color: var(--mcm-text-2); }
+.mcm-app .mcm-board-sub.active { color: var(--mcm-brand); font-weight: 600; }
+.mcm-app .mcm-board-sub.active::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: var(--mcm-r-full);
+  background: var(--mcm-brand);
+}
+
+/* 论坛页排序 Tab：横向可滚 + 选中品牌色下划线 */
 .mcm-app .mcm-board-tabs {
   display: flex;
   gap: var(--mcm-s5);
@@ -657,21 +806,6 @@ button.mcm-icon-btn, button.mcm-tab-item {
   border-radius: var(--mcm-r-full);
   background: var(--mcm-brand);
 }
-/* 板块页返回浮钮 */
-.mcm-app .mcm-board-back {
-  position: absolute;
-  top: var(--mcm-s3); left: var(--mcm-s3);
-  width: 36px; height: 36px;
-  border-radius: var(--mcm-r-full);
-  background: rgba(0, 0, 0, .35);
-  border: 0;
-  display: flex; align-items: center; justify-content: center;
-  z-index: 3;
-  cursor: pointer;
-  padding: 0;
-}
-.mcm-app .mcm-board-back .mcm-svg { width: 20px; height: 20px; color: var(--mcm-bg); }
-.mcm-app .mcm-board-back:active { background: rgba(0, 0, 0, .5); }
 
 /* ============================================================
    8. 消息页
@@ -1360,28 +1494,42 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 
 /* 评论区（常驻内联，紧接正文下方） */
+/* ---------- 评论区（参考小红书：正文与评论用灰色分割带明确区隔） ----------
+   【问题】此前 border-top: 0 且无背景色，评论区与正文直接连成一片，
+   看不出哪里是文章结束、哪里是评论开始。 */
 .mcm-app .mcm-cmtsec {
-  margin: 0 calc(-1 * var(--mcm-gutter));
-  padding: var(--mcm-s4) var(--mcm-gutter) var(--mcm-s2);
+  margin: 20px calc(-1 * var(--mcm-gutter)) 0;
+  padding: 0 var(--mcm-gutter) var(--mcm-s2);
   border-top: 0;
+  position: relative;
+}
+/* 顶部灰色分割带：负 margin 铺满屏宽，与正文形成明确区隔 */
+.mcm-app .mcm-cmtsec::before {
+  content: '';
+  display: block;
+  height: 9px;
+  margin: 0 calc(-1 * var(--mcm-gutter)) 16px;
+  background: var(--mcm-bg-2, #f2f3f5);
 }
 .mcm-app .mcm-cmt-title {
-  font-size: var(--mcm-f-13);
-  font-weight: 400;
-  color: var(--mcm-text-3);
-  padding: 0 0 var(--mcm-gutter);
+  font-size: var(--mcm-f-15, 15px);
+  font-weight: 600;
+  color: var(--mcm-text, #16181c);
+  padding: 0 0 14px;
   border-top: 0;
   margin: 0;
 }
-.mcm-app .mcm-cmt-title b { color: var(--mcm-text); font-weight: 600; }
-.mcm-app .mcm-cmt-list { display: flex; flex-direction: column; gap: var(--mcm-s4); }
+.mcm-app .mcm-cmt-title b { color: var(--mcm-text, #16181c); font-weight: 700; }
+.mcm-app .mcm-cmt-list { display: flex; flex-direction: column; gap: 0; }
+/* 每条评论之间用细分隔线 */
 .mcm-app .mcm-cmt-item {
   display: flex;
   gap: var(--mcm-s3);
   align-items: flex-start;
-  padding: 0;
-  border-bottom: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--mcm-line, #ebedf0);
 }
+.mcm-app .mcm-cmt-item:last-child { border-bottom: 0; }
 .mcm-app .mcm-cmt-avatar {
   width: 30px; height: 30px;
   border-radius: var(--mcm-r-full);
@@ -1470,7 +1618,7 @@ button.mcm-icon-btn, button.mcm-tab-item {
   gap: var(--mcm-s2);
   margin: 0;
   padding: 0 var(--mcm-s1) 0 var(--mcm-s3);
-  height: 32px;
+  height: 36px;
   border-radius: var(--mcm-r-full);
   background: var(--mcm-bg-3);
 }
@@ -1485,16 +1633,27 @@ button.mcm-icon-btn, button.mcm-tab-item {
   white-space: nowrap;
 }
 .mcm-app .mcm-reader-input-ph .mcm-ic { width: 15px; height: 15px; color: var(--mcm-text-4); }
+/* 评论输入框。
+   【问题】此前没有显式高度，input 默认高度只由 font-size 决定（13px 字 → 约 17px 高），
+   文字上下几乎没有余量，点开后看起来「只剩一点点、看不到写的内容」。
+   现在给固定高度 + 行高垂直居中 + 字号放大到移动端可读的 15px。 */
 .mcm-app .mcm-reader-input-real {
   flex: 1;
   min-width: 0;
+  height: 28px;
+  line-height: 28px;
+  padding: 0 8px;
   border: 0;
   outline: none;
   background: none;
-  font-size: var(--mcm-f-13);
+  font-size: var(--mcm-f-15, 15px);
   color: var(--mcm-text);
   font-family: inherit;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
 }
+.mcm-app .mcm-reader-input-real::placeholder { color: var(--mcm-text-4, #8d939b); }
 .mcm-app .mcm-reader-send {
   border: 0;
   background: var(--mcm-brand);
@@ -2027,6 +2186,22 @@ button.mcm-icon-btn, button.mcm-tab-item {
   align-items: center;
   justify-content: center;
 }
+
+/* ---------- 弹层容器基础样式 ----------
+   【重要】此前 .mcm-modal 完全没有样式定义，只有遮罩 .mcm-modal-mask。
+   结果是购买面板的表单控件直接散落在灰色遮罩上，没有白底容器、没有宽度约束、
+   没有圆角 —— 这就是「显示不正常」的原因。 */
+.mcm-app .mcm-modal {
+  position: relative;
+  width: calc(100% - 40px);
+  max-width: 420px;
+  max-height: 82vh;
+  overflow-y: auto;
+  background: var(--mcm-bg, #fff);
+  border-radius: var(--mcm-r-lg, 14px);
+  box-shadow: 0 12px 40px rgba(16, 24, 40, .22);
+  -webkit-overflow-scrolling: touch;
+}
 .mcm-app .mcm-login-mask {
   align-items: flex-start !important;
   justify-content: center;
@@ -2167,6 +2342,8 @@ button.mcm-icon-btn, button.mcm-tab-item {
   margin: calc(-1 * var(--mcm-s1)) 0 0;
 }
 .mcm-app .mcm-login-err[hidden] { display: none !important; }
+/* 内容为空时不显示 —— 否则会渲染成一个空白圆角条（购买面板底部的残留白块） */
+.mcm-app .mcm-login-err:empty { display: none; }
 .mcm-app .mcm-login-submit {
   width: 100%;
   height: 46px;
@@ -2750,9 +2927,19 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-shop-bar-btn:active { opacity: .85; }
 
 /* ---------- App 内购买面板 ---------- */
+/* 购买面板：贴底抽屉式，移动端更好用 */
 .mcm-app .mcm-buy-modal {
-  max-height: 86vh; overflow-y: auto;
+  width: 100%;
+  max-width: 100%;
+  max-height: 88vh;
+  margin-top: auto;
+  border-radius: 16px 16px 0 0;
   padding: 0 0 4px;
+  box-shadow: 0 -8px 32px rgba(16, 24, 40, .2);
+}
+/* 购买面板的遮罩改为贴底对齐 */
+.mcm-app .mcm-modal-mask:has(.mcm-buy-modal) {
+  align-items: flex-end;
 }
 .mcm-app .mcm-buy-h {
   display: flex; align-items: center; gap: 10px;
@@ -2789,7 +2976,10 @@ button.mcm-icon-btn, button.mcm-tab-item {
   border-radius: 8px; padding: 9px 11px; margin-bottom: 8px;
 }
 .mcm-app .mcm-buy-in:focus { outline: 0; border-color: var(--mcm-brand, #e11d48); background: var(--mcm-bg, #fff); }
-.mcm-app .mcm-buy-textarea { resize: vertical; line-height: 1.5; }
+.mcm-app .mcm-buy-textarea {
+  resize: none;          /* 移动端不该出现桌面端的拖拽手柄 */
+  line-height: 1.5;
+}
 .mcm-app .mcm-buy-foot {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   padding: 10px 14px 14px; border-top: 1px solid var(--mcm-line, #ebedf0);
@@ -2846,81 +3036,102 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: var(--mcm-brand-soft, #ffd6de);
 }
 
-/* ---------- 论坛帖子卡（对齐子比 zib_bbs_get_posts_list） ---------- */
+/* ---------- 论坛帖子卡（参考葫芦侠信息密度 · 麦麦品牌配色） ----------
+   标题两行 →「楼主说」摘要 → 一排配图（最多 3 张，第 3 张带「N图」角标）
+   → 底部：头像 + 昵称 + 时间 ／ 浏览 + 回复 */
 .mcm-app .mcm-thread-list { padding: 8px var(--mcm-gutter, 14px) 10px; }
 .mcm-app .mcm-thread:first-child { margin-top: 0; }
 .mcm-app .mcm-thread {
   background: var(--mcm-bg, #fff);
   border-radius: var(--mcm-r-md, 12px);
-  padding: 12px 13px 11px;
+  padding: 12px 13px 10px;
   margin-bottom: 9px;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(16,24,40,.04);
+  box-shadow: var(--mcm-sh-1, 0 1px 3px rgba(16, 24, 40, .06));
 }
 .mcm-app .mcm-thread:active { opacity: .92; }
 
-/* 作者卡 */
-.mcm-app .mcm-thread-user {
-  display: flex; align-items: center; gap: 7px; margin-bottom: 9px;
-}
-.mcm-app .mcm-thread-avatar {
-  width: 24px; height: 24px; border-radius: 50%;
-  object-fit: cover; flex: none;
-  background: var(--mcm-bg-2, #f7f8fa);
-}
-.mcm-app .mcm-thread-avatar-ph { display: block; background: var(--mcm-brand-soft, #ffd6de); }
-.mcm-app .mcm-thread-name {
-  font-size: var(--mcm-f-13, 13px); color: var(--mcm-text-2, #4a4f57);
-  font-weight: 500; max-width: 46%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}
-.mcm-app .mcm-thread-time { font-size: 12px; color: var(--mcm-text-4, #8d939b); }
-
-/* 封面 */
-/* 主体：左文右图 */
-.mcm-app .mcm-thread-body {
-  display: flex; gap: 10px; align-items: flex-start;
-}
-.mcm-app .mcm-thread-text { flex: 1; min-width: 0; }
-/* 封面：右侧缩略图（子比列表卡的形态，不做全宽大图） */
-.mcm-app .mcm-thread-cover {
-  flex: none; width: 92px; height: 92px; object-fit: cover;
-  border-radius: var(--mcm-r-sm, 8px); display: block;
-  background: var(--mcm-bg-2, #f7f8fa);
-}
-
-/* 标题 / 摘要 */
+/* 标题：两行截断 */
 .mcm-app .mcm-thread-title {
-  font-size: var(--mcm-f-16, 16px); font-weight: 600;
+  font-size: var(--mcm-f-15, 15px); font-weight: 600;
   color: var(--mcm-text, #16181c); line-height: 1.45;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.mcm-app .mcm-thread-desc {
-  font-size: var(--mcm-f-14, 14px); color: var(--mcm-text-3, #6e747c);
-  line-height: 1.55; margin-top: 6px;
+/* 「楼主说」摘要：两行截断 */
+.mcm-app .mcm-thread-quote {
+  margin-top: 6px;
+  font-size: var(--mcm-f-13, 13px); color: var(--mcm-text-3, #6e747c);
+  line-height: 1.55;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.mcm-app .mcm-thread-quote-tag {
+  display: inline-block; margin-right: 6px;
+  font-size: var(--mcm-f-11, 11px); font-weight: 600; line-height: 18px;
+  padding: 0 6px; border-radius: var(--mcm-r-full, 999px);
+  color: var(--mcm-brand, #e11d48); background: var(--mcm-brand-soft, #ffd6de);
+}
 
-/* 底部：版块 + 操作元 */
+/* 配图：最多 3 张一排（1:1），第 3 张右下角「N图」角标 */
+.mcm-app .mcm-thread-imgs {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 6px; margin-top: 9px;
+}
+.mcm-app .mcm-thread-img {
+  position: relative; display: block;
+  padding-top: 100%;            /* 1:1 占位：老 WebView 不支持 aspect-ratio */
+  border-radius: var(--mcm-r-sm, 8px);
+  overflow: hidden;
+  background: var(--mcm-bg-2, #f5f6f8);
+}
+.mcm-app .mcm-thread-img img {
+  position: absolute; left: 0; top: 0;
+  width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.mcm-app .mcm-thread-img-more {
+  position: absolute; right: 0; bottom: 0;
+  padding: 2px 6px;
+  font-size: var(--mcm-f-11, 11px); font-style: normal; line-height: 1.4;
+  color: #fff; background: rgba(16, 24, 40, .62);
+  border-top-left-radius: var(--mcm-r-sm, 8px);
+}
+
+/* 底部：作者 / 时间 ／ 浏览 + 回复 */
 .mcm-app .mcm-thread-foot {
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; margin-top: 10px;
 }
+.mcm-app .mcm-thread-who {
+  display: flex; align-items: center; gap: 6px;
+  min-width: 0; flex: 1;
+}
+.mcm-app .mcm-thread-avatar {
+  width: 20px; height: 20px; border-radius: 50%;
+  object-fit: cover; flex: none;
+  background: var(--mcm-bg-2, #f5f6f8);
+}
+.mcm-app .mcm-thread-avatar-ph { display: block; background: var(--mcm-brand-soft, #ffd6de); }
+.mcm-app .mcm-thread-name {
+  font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-2, #4a4f58);
+  font-weight: 500; max-width: 46%;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mcm-app .mcm-thread-time { font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-4, #8d939b); flex: none; }
+.mcm-app .mcm-thread-metas {
+  display: flex; align-items: center; gap: 10px; flex: none;
+  font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-4, #8d939b);
+}
 .mcm-app .mcm-thread-plate {
-  flex: none; max-width: 45%;
+  flex: none; max-width: 132px;   /* 百分比上限会随右侧元信息宽度抖动，改成固定上限：让昵称先收缩 */
   font-size: 12px; color: var(--mcm-brand, #e11d48);
   background: var(--mcm-brand-soft, #ffd6de);
   padding: 2px 9px; border-radius: 999px; line-height: 18px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .mcm-app .mcm-thread-plate-none {
-  color: var(--mcm-text-4, #8d939b); background: var(--mcm-bg-2, #f7f8fa);
-}
-.mcm-app .mcm-thread-metas {
-  display: flex; align-items: center; gap: 10px;
-  font-size: 12px; color: var(--mcm-text-4, #8d939b);
+  color: var(--mcm-text-4, #8d939b); background: var(--mcm-bg-2, #f5f6f8);
 }
 .mcm-app .mcm-thread-topic { color: var(--mcm-brand, #e11d48); }
 .mcm-app .mcm-thread-stat {
@@ -2937,3 +3148,63 @@ button.mcm-icon-btn, button.mcm-tab-item {
 
 /* 轮播图片加载失败：隐藏该张，避免裂图 */
 .mcm-app .mcm-banner-broken { display: none; }
+
+/* 购买面板的错误提示：空则不占位 */
+.mcm-app .mcm-buy-modal .mcm-login-err:empty { display: none; }
+
+/* 购买面板图片加载失败：隐藏裂图占位 */
+.mcm-app .mcm-buy-img.mcm-img-fail { visibility: hidden; }
+
+/* ---------- 九宫格配图 ---------- */
+.mcm-app .mcm-thread-imgs { display: grid; gap: 4px; margin-top: 8px; }
+.mcm-app .mcm-thread-imgs.n1 { grid-template-columns: 1fr; }
+.mcm-app .mcm-thread-imgs.n1 .mcm-thread-img {
+  width: 100%; max-height: 260px; aspect-ratio: auto;
+}
+.mcm-app .mcm-thread-imgs.n1 img { width: 100%; height: auto; max-height: 260px; object-fit: cover; }
+.mcm-app .mcm-thread-imgs.n2 { grid-template-columns: repeat(2, 1fr); }
+.mcm-app .mcm-thread-imgs.n3 { grid-template-columns: repeat(3, 1fr); }
+.mcm-app .mcm-thread-imgs.n4 { grid-template-columns: repeat(2, 1fr); }
+.mcm-app .mcm-thread-imgs.n9 { grid-template-columns: repeat(3, 1fr); }
+.mcm-app .mcm-thread-img {
+  position: relative; display: block; overflow: hidden;
+  border-radius: var(--mcm-r-sm, 8px);
+  background: var(--mcm-bg-2, #f7f8fa);
+  aspect-ratio: 1 / 1;
+}
+.mcm-app .mcm-thread-img img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+}
+.mcm-app .mcm-thread-img-more {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .45);
+  color: #fff; font-size: 18px; font-weight: 600; font-style: normal;
+}
+
+/* ---------- 视频（列表页直接播放） ---------- */
+.mcm-app .mcm-thread-video {
+  position: relative; margin-top: 8px;
+  border-radius: var(--mcm-r-sm, 8px);
+  overflow: hidden; background: #000;
+  aspect-ratio: 16 / 9;
+}
+.mcm-app .mcm-thread-video-poster {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  opacity: .92;
+}
+.mcm-app .mcm-thread-video-play {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  width: 54px; height: 54px; border-radius: 50%;
+  background: rgba(0, 0, 0, .5);
+  border: 2px solid rgba(255, 255, 255, .9);
+  color: #fff; display: flex; align-items: center; justify-content: center;
+  padding: 0; cursor: pointer;
+}
+.mcm-app .mcm-thread-video-play svg { fill: #fff; stroke: #fff; }
+.mcm-app .mcm-thread-video.playing .mcm-thread-video-poster,
+.mcm-app .mcm-thread-video.playing .mcm-thread-video-play { display: none; }
+.mcm-app .mcm-thread-video video {
+  width: 100%; height: 100%; display: block; background: #000;
+}

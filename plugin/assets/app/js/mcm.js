@@ -1297,41 +1297,125 @@
     }
   }
   /* 列表式帖子（论坛/分类） */
-  /* 论坛帖子卡：结构对齐子比 zib_bbs_get_posts_list
-     （作者卡 → 封面 → 标题 → 摘要/图片 → 版块按钮 + 操作元） */
-  function forumListHtml(rows) {
-    return '<div class="mcm-thread-list">' + rows.map(function (r) {
-      var hasCover = !!r.cover;
-      return '<div class="mcm-thread" data-post-id="' + esc(r.id) + '">' +
-        /* 作者卡 */
-        '<div class="mcm-thread-user">' +
-          (r.avatar
-            ? '<img class="mcm-thread-avatar mcm-lazy" data-src="' + esc(r.avatar) + '" alt="">'
-            : '<span class="mcm-thread-avatar mcm-thread-avatar-ph"></span>') +
-          '<span class="mcm-thread-name">' + esc(r.user || '') + '</span>' +
-          (r.time ? '<span class="mcm-thread-time">' + esc(r.time) + '</span>' : '') +
-        '</div>' +
-        /* 主体：左文右图（有封面时）／纯文字（无封面时） */
-        '<div class="mcm-thread-body">' +
-          '<div class="mcm-thread-text">' +
-            '<div class="mcm-thread-title">' + esc(r.title) + '</div>' +
-            (r.desc ? '<div class="mcm-thread-desc">' + esc(r.desc) + '</div>' : '') +
-          '</div>' +
-          (hasCover ? '<img class="mcm-thread-cover mcm-lazy" data-src="' + esc(r.cover) + '" alt="">' : '') +
-        '</div>' +
-        /* 底部：版块按钮 + 操作元 */
-        '<div class="mcm-thread-foot">' +
-          (r.plate_name
-            ? '<span class="mcm-thread-plate">' + esc(r.plate_name) + '</span>'
-            : '<span class="mcm-thread-plate mcm-thread-plate-none">未分类</span>') +
-          '<span class="mcm-thread-metas">' +
-            (r.topic ? '<span class="mcm-thread-topic">#' + esc(r.topic) + '#</span>' : '') +
-            '<span class="mcm-thread-stat">' + MCM_ICON.comment(14) + (r.comments || 0) + '</span>' +
-            '<span class="mcm-thread-stat">' + MCM_ICON.eye(14) + (r.views || 0) + '</span>' +
-          '</span>' +
-        '</div>' +
-      '</div>';
-    }).join('') + '</div>';
+  /* ============================================================
+     论坛帖子卡（参考葫芦侠的信息密度，按「麦麦」品牌重做）
+       标题两行 →「楼主说」摘要 → 一排配图（最多 3 张，第 3 张带「N图」角标）
+       → 底部：头像 + 昵称 + 时间 ／ 浏览 + 回复
+     opts.inBoard = true：已经在版块页里，不再重复显示版块徽章与话题
+     ============================================================ */
+  /* 数字缩写：12345 → 1.2万；3230000000 → 32.3亿（版块头热度/话题用） */
+  function fmtCount(n) {
+    n = Number(n);
+    if (!isFinite(n) || n < 0) return '';
+    if (n >= 1e8) return (Math.round(n / 1e7) / 10) + '亿';
+    if (n >= 1e4) return (Math.round(n / 1e3) / 10) + '万';
+    return String(Math.round(n));
+  }
+  /* 取第一个有效数字：后端字段名不统一时的兼容层 */
+  function pickNum(o, keys) {
+    if (!o) return null;
+    for (var i = 0; i < keys.length; i++) {
+      var v = o[keys[i]];
+      if (v === null || v === undefined || v === '' || v === false) continue;
+      var n = Number(v);
+      if (isFinite(n)) return n;
+    }
+    return null;
+  }
+  /* 行的置顶/公告标记：兼容多种字段名；后端没给就返回 ''（整块公告区不渲染） */
+  function rowPinKind(r) {
+    if (!r) return '';
+    var isNotice = r.is_notice || r.notice || r.is_announce || r.announce || r.bbs_notice;
+    if (isNotice && String(isNotice) !== '0' && isNotice !== false) return 'notice';
+    var isTop = r.is_top || r.top || r.sticky || r.is_sticky || r.pinned || r.bbs_top;
+    if (isTop && String(isTop) !== '0' && isTop !== false) return 'top';
+    return '';
+  }
+  /* 配图：优先后端图组，退化为封面；imgCount 只用来算「N图」角标 */
+  function threadImgs(r) {
+    var out = [];
+    var raw = r.images || r.img_list || r.pics || r.gallery;
+    if (raw && raw.length) {
+      for (var i = 0; i < raw.length; i++) {
+        var it = raw[i];
+        var u = (typeof it === 'string') ? it : (it && (it.url || it.src || it.img)) || '';
+        if (u) out.push(u);
+      }
+    }
+    if (!out.length && (r.cover || r.thumb)) out.push(r.cover || r.thumb);
+    return out;
+  }
+  var THREAD_SAY = '楼主说';   /* 摘要标签文案（改文案只改这里） */
+  /* 九宫格：1 张单图 / 2-3 张一行 / 4 张 2×2 / 5-9 张 3×3；超过 9 张第 9 位显示「+N」 */
+  function threadGridHtml(imgs, total) {
+    var n = Math.min(imgs.length, 9);
+    if (!n) return '';
+    var cls = 'n' + (n === 1 ? '1' : (n === 2 ? '2' : (n === 3 ? '3' : (n === 4 ? '4' : '9'))));
+    var h = '<div class="mcm-thread-imgs ' + cls + '">';
+    for (var i = 0; i < n; i++) {
+      var rest = total - i;
+      var more = (i === n - 1 && total > n);
+      h += '<span class="mcm-thread-img">' +
+        '<img class="mcm-lazy" data-src="' + esc(imgs[i]) + '" alt="">' +
+        (more ? '<i class="mcm-thread-img-more">+' + (rest - 1) + '</i>' : '') +
+        '</span>';
+    }
+    return h + '</div>';
+  }
+
+  /* 视频：列表页直接播放，不跳详情 */
+  function threadVideoHtml(v, poster) {
+    if (!v || !v.url) return '';
+    var pos = v.poster || poster || '';
+    return '<div class="mcm-thread-video" data-video-src="' + esc(v.url) + '">' +
+      (pos ? '<img class="mcm-thread-video-poster mcm-lazy" data-src="' + esc(pos) + '" alt="">' : '') +
+      '<button type="button" class="mcm-thread-video-play" aria-label="播放">' +
+        MCM_ICON.resolve('play', 30) +
+      '</button>' +
+    '</div>';
+  }
+
+  function threadCardHtml(r, opts) {
+    opts = opts || {};
+    var imgs = threadImgs(r);
+    var total = Math.max(imgs.length, parseInt(r.imgCount, 10) || 0);
+    /* 有视频就不显示九宫格 —— 视频优先，避免列表过长 */
+    var vid = r.video && r.video.url ? r.video : null;
+    var pin = rowPinKind(r);
+    var cmt = pickNum(r, ['comments', 'comment_count', 'reply_count', 'replies']);
+    var h = '<div class="mcm-thread" data-post-id="' + esc(r.id) + '">';
+    h += '<div class="mcm-thread-title">' +
+      (pin ? '<span class="mcm-pin-tag ' + pin + '">' + (pin === 'notice' ? '公告' : '置顶') + '</span>' : '') +
+      esc(r.title) + '</div>';
+    if (r.desc) h += '<div class="mcm-thread-quote"><span class="mcm-thread-quote-tag">' + THREAD_SAY + '</span>' + esc(r.desc) + '</div>';
+    if (vid) {
+      h += threadVideoHtml(vid, imgs[0] || r.cover || '');
+    } else if (imgs.length) {
+      h += threadGridHtml(imgs, total);
+    }
+    h += '<div class="mcm-thread-foot">' +
+      '<span class="mcm-thread-who">' +
+        (r.avatar
+          ? '<img class="mcm-thread-avatar mcm-lazy" data-src="' + esc(r.avatar) + '" data-name="' + esc(r.user || '') + '" alt="">'
+          : '<span class="mcm-thread-avatar mcm-thread-avatar-ph"></span>') +
+        '<span class="mcm-thread-name">' + esc(r.user || '') + '</span>' +
+        (r.time ? '<span class="mcm-thread-time">' + esc(r.time) + '</span>' : '') +
+      '</span>' +
+      '<span class="mcm-thread-metas">' +
+        (!opts.inBoard
+          ? (r.plate_name
+              ? '<span class="mcm-thread-plate">' + esc(r.plate_name) + '</span>'
+              : '<span class="mcm-thread-plate mcm-thread-plate-none">未分类</span>')
+          : '') +
+        (!opts.inBoard && r.topic ? '<span class="mcm-thread-topic">#' + esc(r.topic) + '#</span>' : '') +
+        '<span class="mcm-thread-stat">' + MCM_ICON.eye(14) + esc(r.views || 0) + '</span>' +
+        '<span class="mcm-thread-stat">' + MCM_ICON.comment(14) + (cmt === null ? 0 : cmt) + '</span>' +
+      '</span>' +
+    '</div>';
+    return h + '</div>';
+  }
+  function forumListHtml(rows, opts) {
+    return '<div class="mcm-thread-list">' + rows.map(function (r) { return threadCardHtml(r, opts); }).join('') + '</div>';
   }
   /* 商品网格 */
   function shopGridHtml(rows) {
@@ -1436,6 +1520,36 @@
       }).join('') + '</div>';
     }).catch(function () { el.innerHTML = skeletonHtml(); retryUntil(openOrders, 600); });
   }
+
+  /* 列表页视频：点击就地播放，同一时间只允许一个在播 */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.mcm-thread-video-play');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();          /* 不要触发卡片点击进详情 */
+    var box = btn.closest('.mcm-thread-video');
+    if (!box) return;
+    var src = box.getAttribute('data-video-src');
+    if (!src) return;
+
+    /* 暂停其它正在播放的视频 */
+    qsa('.mcm-thread-video.playing video').forEach(function (v) {
+      try { v.pause(); } catch (err) { }
+      var ob = v.closest('.mcm-thread-video');
+      if (ob) { ob.classList.remove('playing'); v.parentNode.removeChild(v); }
+    });
+
+    var video = document.createElement('video');
+    video.src = src;
+    video.controls = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.setAttribute('preload', 'auto');
+    video.className = 'mcm-thread-video-el';
+    box.appendChild(video);
+    box.classList.add('playing');
+    try { video.play(); } catch (err) { }
+  }, true);
 
   /* 刷新商城列表（保持当前分类，只换排序） */
   function refreshShop() {
@@ -1658,62 +1772,308 @@
   var boardTabs = ['最新', '最热', '最多回复', '最多浏览'];
   var boardCtrl = null;
   var BOARD_SORTS = { '最新': 'latest', '最热': 'comment', '最多回复': 'comment', '最多浏览': 'views' };
-  function openBoard(circleId, circleUrl, catId, src) {
+
+  /* ============================================================
+     版块页（参考葫芦侠社区的版块列表页，按「麦麦」品牌重做）
+       版块头（图标 + 名称 + 热度/话题/帖子 + 参与头像）
+       → 功能行（达人堂 | 签到）
+       → 公告/置顶区（彩色标签，单行截断）
+       → 子标签栏（横向滚动，选中带下划线）
+       → 帖子卡片列表
+     数据源：get_circles 的 boards（原始项）+ circles（合并项）。
+     字段缺失一律优雅降级：没有热度就不显示热度，没有头像就不显示头像行，
+     没有子分类就退回排序 Tab，公告/置顶一条都没有就整块不渲染 —— 绝不渲染空壳。
+     ============================================================ */
+  var boardState = null;   /* 当前版块页运行态：meta / info / subs / 当前子标签 */
+
+  /* boards 里找原始项：先按 id，再按 src + tax */
+  function boardRaw(circleId, meta) {
+    var list = (circleData && circleData.boards) || [];
+    var i, b;
+    for (i = 0; i < list.length; i++) { if (String(list[i].id) === String(circleId)) return list[i]; }
+    for (i = 0; i < list.length; i++) {
+      b = list[i];
+      if (String(b.src || '') === String(meta.src || '') && String(b.tax || b.cat_id || 0) === String(meta.tax || 0)) return b;
+    }
+    return null;
+  }
+  /* 版块补充信息：circles 合并项打底，boards 原始项覆盖 */
+  function boardInfo(circleId, meta) {
+    var found = null;
+    var all = ((circleData && circleData.circles) || []).concat((circleData && circleData.boards) || []);
+    for (var i = 0; i < all.length; i++) { if (String(all[i].id) === String(circleId)) { found = all[i]; break; } }
+    var raw = boardRaw(circleId, meta);
+    var info = {};
+    var k;
+    for (k in found) { if (Object.prototype.hasOwnProperty.call(found, k)) info[k] = found[k]; }
+    for (k in raw) { if (Object.prototype.hasOwnProperty.call(raw, k)) info[k] = raw[k]; }
+    info._found = found;
+    return info;
+  }
+  /* 参与用户头像：兼容字符串数组与对象数组 */
+  function boardAvatars(info) {
+    var raw = info.avatars || info.users || info.members || info.user_avatars || [];
+    var out = [];
+    if (!raw || !raw.length) return out;
+    for (var i = 0; i < raw.length; i++) {
+      var it = raw[i];
+      var url = (typeof it === 'string') ? it : (it && (it.avatar || it.url || it.src || it.img)) || '';
+      if (url) out.push({ url: url, name: (it && it.name) || '' });
+    }
+    return out;
+  }
+  /* 子分类：兼容字符串数组与对象数组；返回 {key,name,tax,param,value} */
+  function boardSubs(info) {
+    var raw = info.subs || info.sub_cats || info.subcats || info.children || info.sub_tags || info.tags || [];
+    var out = [];
+    if (!raw || !raw.length) return out;
+    for (var i = 0; i < raw.length; i++) {
+      var s = raw[i];
+      if (!s) continue;
+      var isStr = (typeof s === 'string');
+      var name = isStr ? s : (s.name || s.title || '');
+      if (!name) continue;
+      out.push({
+        key: isStr ? String(i) : String(s.id || s.key || s.tax || i),
+        name: name,
+        tax: isStr ? null : (s.tax !== undefined ? s.tax : (s.cat_id !== undefined ? s.cat_id : null)),
+        param: isStr ? '' : (s.param || ''),
+        value: isStr ? '' : (s.value !== undefined ? s.value : '')
+      });
+    }
+    return out;
+  }
+  /* 版块头 */
+  function boardHeadHtml(meta, info, avatars, needBack) {
+    var stat = function (label, val, id) {
+      if (val === null || val === undefined || val === '') return '';
+      return '<span class="mcm-board-stat"><i>' + label + '</i><b' + (id ? ' id="' + id + '"' : '') + '>' + esc(fmtCount(val)) + '</b></span>';
+    };
+    var stats = stat('热度', info.heat) + stat('话题', info.topics) + stat('帖子', info.posts, 'mcmBoardPosts');
+    var h = '<div class="mcm-board-head' + (needBack ? ' has-back' : '') + '">';
+    /* 顶栏（主代理负责）里已经有返回箭头时不再重复画一个 */
+    if (needBack) {
+      h += '<button class="mcm-board-back" data-back="1" aria-label="返回"><svg viewBox="0 0 24 24" class="mcm-svg"><polyline points="15 5 8 12 15 19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>';
+    }
+    h += '<div class="mcm-board-head-main">' +
+      '<span class="mcm-board-icon" style="background:' + esc(meta.color || 'var(--mcm-brand-soft)') + '">' + MCM_ICON.resolve(meta.icon, 26) + '</span>' +
+      '<div class="mcm-board-head-txt">' +
+        '<div class="mcm-board-name">' + esc(meta.name) + '</div>' +
+        (meta.desc ? '<div class="mcm-board-desc">' + esc(meta.desc) + '</div>' : '') +
+        '<div class="mcm-board-stats" id="mcmBoardStats">' + stats + '</div>' +
+      '</div>' +
+    '</div>';
+    h += '<div class="mcm-board-users" id="mcmBoardUsers"' + (avatars.length ? '' : ' hidden') + '>' +
+      avatars.slice(0, 4).map(function (u) {
+        return '<img class="mcm-board-user mcm-lazy" data-src="' + esc(u.url) + '" data-name="' + esc(u.name) + '" alt="">';
+      }).join('') + '</div>';
+    return h + '</div>';
+  }
+  /* 功能行：达人堂 | 签到 */
+  function boardToolsHtml() {
+    return '<div class="mcm-board-tools">' +
+      '<button type="button" class="mcm-board-tool" data-tool="talent">' +
+        '<span class="mcm-board-tool-ic talent">' + MCM_ICON.star(16) + '</span>' +
+        '<span class="mcm-board-tool-tx">达人堂</span></button>' +
+      '<i class="mcm-board-tool-split" aria-hidden="true"></i>' +
+      '<button type="button" class="mcm-board-tool" data-tool="checkin">' +
+        '<span class="mcm-board-tool-ic checkin">' + MCM_ICON.clock(16) + '</span>' +
+        '<span class="mcm-board-tool-tx">签到</span></button>' +
+    '</div>';
+  }
+  /* 公告/置顶区：站点公告（get_circles.notice）+ 带置顶/公告标记的帖子；一条都没有就不渲染 */
+  function boardPinsHtml(rows, notice) {
+    var pins = [];
+    if (notice && notice.text) pins.push({ kind: 'notice', title: notice.text, id: '', url: notice.url || '' });
+    (rows || []).forEach(function (r) {
+      var k = rowPinKind(r);
+      if (k) pins.push({ kind: k, title: r.title || '', id: r.id, url: '' });
+    });
+    if (!pins.length) return '';
+    return '<div class="mcm-board-pins">' + pins.map(function (p) {
+      var attrs = p.id ? ' data-post-id="' + esc(p.id) + '"' : (p.url ? ' data-url="' + esc(p.url) + '"' : '');
+      return '<div class="mcm-board-pin' + (p.id || p.url ? ' is-link' : '') + '"' + attrs + '>' +
+        '<span class="mcm-pin-tag ' + p.kind + '">' + (p.kind === 'notice' ? '公告' : '置顶') + '</span>' +
+        '<span class="mcm-board-pin-title">' + esc(p.title) + '</span>' +
+      '</div>';
+    }).join('') + '</div>';
+  }
+  /* 子标签栏（横向滚动 + 选中下划线） */
+  /* 排序栏：始终渲染，与子分类栏并存 */
+  function boardSortsHtml(sorts, activeKey) {
+    return '<div class="mcm-board-subs mcm-board-sorts" id="mcmBoardSorts">' + sorts.map(function (s) {
+      /* 同时带 mcm-board-tab 类：兼容旧样式与既有选择器 */
+      return '<button type="button" class="mcm-board-sub mcm-board-tab' + (String(s.key) === String(activeKey) ? ' active' : '') + '"'
+        + ' data-sort-key="' + esc(s.key) + '" data-sort="' + esc(s.sort || '') + '">' + esc(s.name) + '</button>';
+    }).join('') + '</div>';
+  }
+
+  function boardSubsHtml(subs, activeKey) {
+    return '<div class="mcm-board-subs" id="mcmBoardSubs">' + subs.map(function (s) {
+      return '<button type="button" class="mcm-board-sub' + (String(s.key) === String(activeKey) ? ' active' : '') +
+        '" data-sub="' + esc(s.key) + '">' + esc(s.name) + '</button>';
+    }).join('') + '</div>';
+  }
+  /* 版块头随数据回填：帖子数用列表 total；boards 没给头像时用首屏作者头像顶上 */
+  function syncBoardHead(items, total) {
     var el = qs('#mcmPageBoard');
-    /* 【API】板块详情信息：当前由 circles 数据带出名称/图标；封面用默认渐变占位 */
-    var meta = { name: '板块', icon: 'grid', src: 'cat', tax: 0 };
-    if (circleData && circleData.circles) {
-      var found = circleData.circles.filter(function (c) { return String(c.id) === String(circleId); })[0];
-      if (found) {
-        meta.name = found.name;
-        meta.icon = found.icon || 'grid';
-        meta.src  = found.src || src || 'cat';
-        meta.tax  = parseInt(found.tax || found.cat_id || catId || 0, 10) || 0;
+    var st = boardState;
+    if (!el || !st) return;
+    var box = qs('#mcmBoardStats', el);
+    /* 帖子数：boards 的 count 优先（版块真实总量），没有才用列表 total（当前子标签下的条数） */
+    var posts = st.info.posts;
+    if (posts === null || posts === undefined) {
+      posts = (total !== null && total !== undefined && isFinite(Number(total)) && Number(total) > 0) ? Number(total) : null;
+    }
+    if (box && posts !== null && posts !== undefined) {
+      var node = qs('#mcmBoardPosts', box);
+      if (!node) {
+        box.insertAdjacentHTML('beforeend', '<span class="mcm-board-stat"><i>帖子</i><b id="mcmBoardPosts"></b></span>');
+        node = qs('#mcmBoardPosts', box);
+      }
+      if (node) node.textContent = fmtCount(posts);
+    }
+    if (!st.avatarsFromApi && !st.avatarsDone && items && items.length) {
+      var seen = {}, list = [];
+      for (var i = 0; i < items.length && list.length < 4; i++) {
+        var r = items[i], u = r && r.avatar;
+        if (!u || seen[u]) continue;
+        seen[u] = 1; list.push({ url: u, name: r.user || '' });
+      }
+      if (list.length) {
+        var host = qs('#mcmBoardUsers', el);
+        if (host) {
+          host.innerHTML = list.map(function (x) {
+            return '<img class="mcm-board-user mcm-lazy" data-src="' + esc(x.url) + '" data-name="' + esc(x.name) + '" alt="">';
+          }).join('');
+          host.hidden = false;
+          bindLazy(host);
+          st.avatarsDone = true;
+        }
       }
     }
-    el.innerHTML =
-      '<div class="mcm-board-hero">' +
-        '<button class="mcm-board-back" data-back="1" aria-label="返回"><svg viewBox="0 0 24 24" class="mcm-svg"><polyline points="15 5 8 12 15 19" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
-        '<div class="mcm-board-bg" style="background:linear-gradient(120deg,#8fb5f0,#b78de0 55%,#e08fae)"></div>' +
-        '<div class="mcm-board-hero-mask"></div>' +
-        '<div class="mcm-board-info">' +
-          '<span class="mcm-board-icon">' + esc(meta.icon) + '</span>' +
-          '<span><div class="mcm-board-name">' + esc(meta.name) + '</div></span>' +
-        '</div>' +
-      '</div>' +
-      '<div class="mcm-board-bar"><span class="mcm-board-count">帖子列表</span>' +
-        '<button class="mcm-signin-btn">签到</button></div>' +
-      '<div class="mcm-board-tabs">' +
-        boardTabs.map(function (t, i) { return '<span class="mcm-board-tab' + (i === 0 ? ' active' : '') + '">' + t + '</span>'; }).join('') +
-      '</div>';
+  }
+
+  function openBoard(circleId, circleUrl, catId, src) {
+    var el = qs('#mcmPageBoard');
+    /* 【API】板块详情信息：circles / boards 带出名称、图标、颜色与扩展字段 */
+    var meta = { id: circleId, name: '板块', icon: 'grid', color: '', desc: '', src: src || 'cat', tax: 0, url: circleUrl || '' };
+    var info = boardInfo(circleId, meta);
+    var found = info._found;
+    if (found) {
+      meta.name = found.name || meta.name;
+      meta.icon = found.icon || meta.icon;
+      meta.src  = found.src || src || 'cat';
+      meta.tax  = parseInt(found.tax || found.cat_id || catId || 0, 10) || 0;
+      meta.color = found.color || '';
+      meta.desc = info.desc || found.desc || '';
+      meta.url = found.url || meta.url;
+    }
+    info.heat   = pickNum(info, ['heat', 'hot', 'heat_num', 'heat_count', 'hot_num']);
+    info.topics = pickNum(info, ['topics', 'topic_count', 'topic_num', 'topicCount']);
+    info.posts  = pickNum(info, ['count', 'posts', 'post_count', 'post_num']);
+    if (info.posts !== null && !(info.posts > 0)) info.posts = null;   /* 0 视为未提供，改用列表 total */
+    var avatars = boardAvatars(info);
+    /* 子标签：有子分类就显示子分类（首项「全部」），否则退回排序 Tab —— 同一位置、同一形态 */
+    /* 子分类与排序是两个独立维度，必须并存。
+       【问题】旧实现「有子分类就完全不渲染排序」，导致有子分类的版块无法排序。
+       现在：子分类栏（有才显示）+ 排序栏（始终显示）分开渲染。 */
+    var subs = boardSubs(info);
+    if (subs.length) {
+      subs.unshift({ key: '__all', name: '全部', tax: meta.tax, param: '', value: '' });
+    }
+    var sorts = boardTabs.map(function (t) {
+      return { key: 'sort_' + t, name: t, tax: null, sort: BOARD_SORTS[t], param: '', value: '', isSort: true };
+    });
+    boardState = {
+      meta: meta, info: info, subs: subs, sorts: sorts,
+      sub: subs.length ? subs[0] : null, sort: sorts[0],
+      avatarsFromApi: avatars.length > 0, avatarsDone: false
+    };
+    /* 顶栏已有返回入口就不再重复画浮钮 */
+    var hdr = qs('.mcm-header-page[data-header="board"]');
+    var needBack = !(hdr && hdr.querySelector('[data-back], [aria-label*="返回"], .mcm-header-back, [data-jump="back"]'));
+    var notice = (circleData && circleData.notice && circleData.notice.text) ? circleData.notice : null;
+    /* 分类板块 → type=post + tax=分类ID；论坛版块 → type=forum + tax=plate_id（后端按 plate_id meta 过滤） */
+    var listType = (meta.src === 'forum') ? 'forum' : ((meta.src === 'shop') ? 'shop' : 'post');
+
+    el.innerHTML = boardHeadHtml(meta, info, avatars, needBack) + boardToolsHtml()
+      + (subs.length ? boardSubsHtml(subs, subs[0].key) : '')
+      + boardSortsHtml(sorts, sorts[0].key);
+    bindLazy(el);
     // 重建板块页：先移除上一任控制器的列表/页脚容器，防止反复进出累积 DOM
     qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
     boardCtrl = mountCtrl('board', function () { return ListController(el, {
       emptyText: '该板块暂无帖子',
       request: function (page) {
-        var tab = qs('.mcm-board-tab.active', el).textContent;
-        /* 【API】get_list：tax=板块真实分类 ID（circles 返回 cat_id），最热按评论排序 */
-        /* 分类板块 → type=post + tax=分类ID；论坛版块 → type=forum + tax=plate_id（后端按 plate_id meta 过滤） */
-        var listType = (meta.src === 'forum') ? 'forum' : ((meta.src === 'shop') ? 'shop' : 'post');
-        return api(ACTIONS.list, { page: page, per_page: 10, type: listType, tax: meta.tax || '', sort: BOARD_SORTS[tab] || '' });
+        var sub = (boardState && boardState.sub) || {};
+        var srt = (boardState && boardState.sort) || {};
+        /* 【API】get_list：tax=板块真实分类 ID（circles 返回 cat_id）
+           子分类决定 tax，排序栏决定 sort —— 两个维度独立生效 */
+        var params = { page: page, per_page: 10, type: listType,
+          tax: (sub.tax !== null && sub.tax !== undefined) ? sub.tax : (meta.tax || ''),
+          sort: srt.sort || '' };
+        if (sub.param) params[sub.param] = sub.value;   /* 子分类自带参数名时透传 */
+        return api(ACTIONS.list, params);
       },
-      render: function (items) { return waterfallHtml(items); },
-      cacheKey: 'board:' + circleId + ':' + (qs('.mcm-board-tab.active', el) ? qs('.mcm-board-tab.active', el).textContent : ''),
+      render: function (items) {
+        syncBoardHead(items, null);
+        var pinned = [], rest = [];
+        items.forEach(function (r) { (rowPinKind(r) ? pinned : rest).push(r); });
+        var h = boardPinsHtml(pinned, notice);
+        if (rest.length) {
+          h += (listType === 'forum') ? forumListHtml(rest, { inBoard: true })
+            : (listType === 'shop' ? shopGridHtml(rest) : waterfallHtml(rest));
+        }
+        return h || stateHtml('empty', '该板块暂无帖子');
+      },
+      cacheKey: function () { return 'board:' + circleId + ':' + ((boardState && boardState.sub && boardState.sub.key) || ''); },
+      onLoaded: function (res) { syncBoardHead(res.data, res.total); },
       onOpen: function (item) { openReader(item.id); }
     }); });
     /* 事件委托 + 幂等标记：反复打开板块页不累积监听器 */
     if (!el.__mcmBoardBound) {
       el.__mcmBoardBound = true;
       el.addEventListener('click', function (e) {
-        var t = e.target.closest('.mcm-board-tab');
-        if (t && !t.classList.contains('active')) {
-          qsa('.mcm-board-tab', el).forEach(function (x) { x.classList.remove('active'); });
-          t.classList.add('active');
+        var s = e.target.closest('.mcm-board-sub');
+        if (s) {
+          var st = boardState;
+          if (!st) return;
+          /* 排序栏：只改 sort，不动子分类 */
+          var sortKey = s.getAttribute('data-sort-key');
+          if (sortKey) {
+            if (st.sort && String(st.sort.key) === String(sortKey)) return;
+            for (var j = 0; j < st.sorts.length; j++) {
+              if (String(st.sorts[j].key) === String(sortKey)) { st.sort = st.sorts[j]; break; }
+            }
+            qsa('#mcmBoardSorts .mcm-board-sub', el).forEach(function (x) { x.classList.toggle('active', x === s); });
+            if (boardCtrl) boardCtrl.reload();
+            return;
+          }
+          /* 子分类栏：只改 tax/param，不动排序 */
+          var key = s.getAttribute('data-sub');
+          if (String(st.sub && st.sub.key) === String(key)) return;
+          for (var i = 0; i < st.subs.length; i++) {
+            if (String(st.subs[i].key) === String(key)) { st.sub = st.subs[i]; break; }
+          }
+          qsa('#mcmBoardSubs .mcm-board-sub', el).forEach(function (x) { x.classList.toggle('active', x === s); });
           if (boardCtrl) boardCtrl.reload();
+          return;
         }
-        var b = e.target.closest('.mcm-signin-btn');
-        if (b) {
-          b.classList.add('done'); b.textContent = '已签到'; toast('签到成功'); /* 【API】签到请求占位 */
+        var tool = e.target.closest('.mcm-board-tool');
+        if (tool) {
+          /* 【API】checkin：走子比原生签到；达人堂暂无后端，给可见反馈 */
+          if (tool.getAttribute('data-tool') === 'checkin') doCheckin();
+          else toast('达人堂即将开放');
+          return;
+        }
+        var pin = e.target.closest('.mcm-board-pin');
+        if (pin) {
+          var pid = pin.getAttribute('data-post-id');
+          if (pid) { openReader(pid); return; }
+          var u = pin.getAttribute('data-url');
+          if (u) { window.location.href = withClean(u); return; }
+          toast('公告暂无详情链接');
         }
       });
     }
@@ -2030,6 +2390,13 @@
         '<div class="mcm-login-err" id="mcmBuyErr"></div>' +
       '</div>';
     mountOverlay(m, 'mcmBuyMask');
+
+    /* 图片加载失败：隐藏裂图占位，避免面板顶部出现一个破损图标 */
+    var buyImg = qs('.mcm-buy-img', m);
+    if (buyImg) {
+      buyImg.addEventListener('error', function () { buyImg.classList.add('mcm-img-fail'); });
+      if (buyImg.complete && buyImg.naturalWidth === 0) buyImg.classList.add('mcm-img-fail');
+    }
 
     var price = Number(sh.price) || 0;
     var updTotal = function () {
@@ -3383,6 +3750,13 @@
 
   function showPage(name, noPush) {
     currentPage = name;
+    /* 切换页面时关掉与原页面绑定的浮层。
+       【问题】购买面板是独立挂在 .mcm-app 上的 DOM，不随页面切换消失，
+       退出商品页后它仍然盖在新页面上 —— 表现为「退出商品页面了它都没关闭」。 */
+    ['mcmBuyMask'].forEach(function (id) {
+      var o = document.getElementById(id);
+      if (o && o.parentNode) o.parentNode.removeChild(o);
+    });
     /* DIY 频道页可能尚未创建：先按需创建，再统一设置可见性，
        否则新页创建在遍历之后，会停在 hidden 状态（表现为点了没内容）。 */
     if (name.indexOf('ch_') === 0 && channelsData) {

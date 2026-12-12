@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.17.0",
+    "version": "3.18.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复轮播图加载与刷新：恢复商城轮播渲染（含自动播放/手势/点击跳转/裂图兜底）；图片地址加版本参数绕过 uploads 的 4 小时缓存，后台换图立即生效"
+    "changelog": "论坛帖子九宫格配图（1/2/3/4/9 张自适应）+ 视频列表页直接播放；后端补 comments/置顶/公告/版块统计字段；版块页子分类与排序并存；评论区按小红书风格加灰色分割带；App 改名「麦麦」+ 新绿底金穗图标 + 启动页摇摆动画；修复评论输入框只有 17px 高"
   },
   "apk": {
-    "versionCode": 45,
-    "versionName": "2.8.0",
+    "versionCode": 46,
+    "versionName": "2.9.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内置前端同步到 3.17.0：商城轮播恢复显示、图片缓存失效逻辑"
+    "changelog": "改名「麦麦」+ 全新绿底金穗自适应图标；启动页图标摇摆/呼吸动画；内置前端同步到 3.18.0"
   }
 }
