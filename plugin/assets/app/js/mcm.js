@@ -1124,22 +1124,27 @@
         try { cacheSet('channels', circleData.channels); } catch (e2) { }
         try { renderTabbar(); } catch (e) { }
       }
-      var banner = (circleData.banner || []);
+      /* 轮播：只渲染真正有图的项。没图就不显示轮播区，
+         绝不渲染空的渐变色块（那看起来就是「图片加载不出来」）。 */
+      var banner = (circleData.banner || []).filter(function (b) { return b && b.img; });
       var circles = (circleData.circles || circleData.boards || []);
-      el.innerHTML =
-        '<div class="mcm-banner"><div class="mcm-banner-track">' +
-          banner.map(function (b) {
-            return '<div class="mcm-banner-item">' +
-              (b.img ? '<img class="mcm-banner-img" src="' + esc(b.img) + '" alt="">' : '<div class="mcm-banner-img" style="background:linear-gradient(120deg,#f7c873,#e8927c 55%,#7d5a8c)"></div>') +
-              '<div class="mcm-banner-strip"><span class="mcm-banner-text">' + esc(b.text) + '</span></div>' +
-            '</div>';
-          }).join('') +
-        '</div>' +
-        (banner.length > 1 ? '<div class="mcm-banner-dots">' + banner.map(function (_, i) {
-          return '<span class="mcm-banner-dot' + (i === 0 ? ' active' : '') + '"></span>';
-        }).join('') + '</div>' : '') +
-        '</div>' +
-        circleGroupsHTML(circleData.circleGroups, circles);
+      var bannerHtml = '';
+      if (banner.length) {
+        bannerHtml =
+          '<div class="mcm-banner"><div class="mcm-banner-track">' +
+            banner.map(function (b) {
+              return '<div class="mcm-banner-item" data-url="' + esc(b.url || '') + '">' +
+                '<img class="mcm-banner-img" src="' + esc(b.img) + '" alt="">' +
+                (b.text ? '<div class="mcm-banner-strip"><span class="mcm-banner-text">' + esc(b.text) + '</span></div>' : '') +
+              '</div>';
+            }).join('') +
+          '</div>' +
+          (banner.length > 1 ? '<div class="mcm-banner-dots">' + banner.map(function (_, i) {
+            return '<span class="mcm-banner-dot' + (i === 0 ? ' active' : '') + '"></span>';
+          }).join('') + '</div>' : '') +
+          '</div>';
+      }
+      el.innerHTML = bannerHtml + circleGroupsHTML(circleData.circleGroups, circles);
       circlesHomeHTML = el.innerHTML;
       /* 多图轮播：自动播 + 手动滑 + 圆点可点 */
       if (banner.length > 1) {
@@ -1159,12 +1164,29 @@
         }, { passive: true });
         dots.forEach(function (dt, i) { dt.addEventListener('click', function () { go(i); }); });
       }
+      /* 图片加载失败：隐藏该张，避免露出裂图；若全部失败则整块移除 */
+      qsa('.mcm-banner-img', el).forEach(function (im) {
+        im.addEventListener('error', function () {
+          var item = im.closest('.mcm-banner-item');
+          if (item) item.classList.add('mcm-banner-broken');
+          if (!qsa('.mcm-banner-img:not(.mcm-banner-broken)', el).length) {
+            var w = qs('.mcm-banner', el);
+            if (w && w.parentNode) w.parentNode.removeChild(w);
+          }
+        });
+      });
     });
     if (!el.__circlesBound) {
       el.__circlesBound = true;
       el.addEventListener('click', function (e) {
         var c = e.target.closest('.mcm-circle-card');
         if (c) openBoard(c.getAttribute('data-circle-id'), c.getAttribute('data-url'), c.getAttribute('data-cat-id'), c.getAttribute('data-src'));
+        /* 轮播点击跳转 */
+        var bi = e.target.closest('.mcm-banner-item');
+        if (bi) {
+          var u = bi.getAttribute('data-url');
+          if (u) window.location.href = withClean(u);
+        }
       });
     }
     circleTabs.addEventListener('click', function (e) {
@@ -3350,6 +3372,11 @@
       var key = j.getAttribute('data-jump');
       if (key === 'chat-more') toast('更多设置对接中');
       else if (key === 'search') openSearchModal();
+      /* 顶栏个人中心固定入口：底栏「我的」被删掉时仍可进入 */
+      else if (key === 'me') {
+        if (!isLogged()) { openLoginModal(); return; }
+        showPage('profile');
+      }
     }
   });
   /* 站内搜索：弹窗输入 → /?s=关键词 净化视图（App 内打开） */

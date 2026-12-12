@@ -15,8 +15,9 @@
   <header class="mcm-header" id="mcmHeader">
     <!-- 首页顶栏 -->
     <div class="mcm-header-page mcm-header-home" data-header="home">
-      <button class="mcm-icon-btn" id="mcmMenuBtn" aria-label="菜单">
-        <span class="mcm-hamburger"></span>
+      <!-- 个人中心固定入口：底栏「我的」被删掉时仍可进入（原汉堡按钮无任何 JS 处理，是死按钮） -->
+      <button class="mcm-icon-btn mcm-me-btn" data-jump="me" aria-label="个人中心">
+        <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
       <nav class="mcm-tabnav" id="mcmHomeTabs"><!-- JS 渲染：关注(登录可见) + 网站真实分类 --></nav>
       <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
@@ -27,6 +28,7 @@
     <!-- 论坛顶栏 -->
     <div class="mcm-header-page" data-header="forum" hidden>
       <h1 class="mcm-header-title">论坛</h1>
+      <button class="mcm-icon-btn mcm-me-btn" data-jump="me" aria-label="个人中心"><svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
         <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
@@ -35,6 +37,7 @@
     <!-- 商城顶栏 -->
     <div class="mcm-header-page mcm-header-circles" data-header="shop" hidden>
       <nav class="mcm-tabnav" id="mcmShopTabs"></nav>
+      <button class="mcm-icon-btn mcm-me-btn" data-jump="me" aria-label="个人中心"><svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
         <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
@@ -58,6 +61,7 @@
     <!-- 消息页顶栏 -->
     <div class="mcm-header-page mcm-header-msg" data-header="message" hidden>
       <h1 class="mcm-header-title">消息</h1>
+      <button class="mcm-icon-btn mcm-me-btn" data-jump="me" aria-label="个人中心"><svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
       <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
         <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>

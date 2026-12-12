@@ -2921,3 +2921,10 @@ button.mcm-icon-btn, button.mcm-tab-item {
 
 /* 骨架屏内联版：页面级失败时用它顶替内容区（不显示任何错误文字） */
 .mcm-app .mcm-skeleton-inline { padding: 10px var(--mcm-gutter, 14px); }
+
+/* ---------- 顶栏个人中心固定入口 ---------- */
+.mcm-app .mcm-me-btn { flex: none; }
+.mcm-app .mcm-me-btn:active { opacity: .7; }
+
+/* 轮播图片加载失败：隐藏该张，避免裂图 */
+.mcm-app .mcm-banner-broken { display: none; }
