@@ -1969,6 +1969,17 @@ button.mcm-icon-btn, button.mcm-tab-item {
   font-weight: 700;
   box-shadow: var(--mcm-sh-pill);
 }
+/* 左右两组等分 + 中间按钮绝对居中：频道数奇偶都不影响对称 */
+.mcm-app .mcm-tabbar-side {
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.mcm-app .mcm-tabbar-left  { justify-content: flex-end; }   /* 靠向中间按钮 */
+.mcm-app .mcm-tabbar-right { justify-content: flex-start; }
+.mcm-app .mcm-tabbar-side .mcm-tab-item { flex: 1 1 0; }
+/* 按钮预留固定宽度，左右两组等分剩余空间 → 按钮始终在正中央 */
 .mcm-app .mcm-tab-add {
   width: 46px; height: 46px;
   border-radius: var(--mcm-r-full);
@@ -1978,7 +1989,7 @@ button.mcm-icon-btn, button.mcm-tab-item {
   align-items: center;
   justify-content: center;
   flex: none;
-  margin: 0 var(--mcm-s2);
+  margin: 0 6px;
   box-shadow: var(--mcm-sh-3);
   position: relative;
   z-index: 30;

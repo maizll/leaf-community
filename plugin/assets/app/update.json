@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.5.1",
+    "version": "3.5.2",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "紧急修复：CSF 首次保存把默认值写成多行「新频道」导致底部导航异常；现自动清洗脏配置并回退默认五频道，频道 key 一律按类型重算（home/forum/shop），原有交互不再失效；板块列表限制 24 个避免页面被上百个分类撑爆"
+    "changelog": "底部导航改为左右等分+发布按钮绝对居中（偏差0px，频道数奇偶都居中）；修复预加载在变量初始化前执行导致底栏渲染失败；请求失败时不再清空已有内容"
   },
   "apk": {
     "versionCode": 40,

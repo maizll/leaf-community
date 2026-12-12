@@ -156,7 +156,9 @@ document.addEventListener('click',function(e){
 			'fields' => array(
 				array(
 					'type'    => 'subheading',
-					'content' => '底部导航与页面完全由下面这份列表驱动。改名、换图标、调顺序、增删频道都不用改代码。'
+					'content' => '<b>建议配置偶数个频道（2 / 4 / 6 个）</b>：底部中间的发布按钮固定绝对居中，'
+						. '偶数时左右完全等分对称；奇数时按钮仍在正中，但两侧数量会差一个。<br>'
+						. '底部导航与页面完全由下面这份列表驱动。改名、换图标、调顺序、增删频道都不用改代码。'
 						. '<br><b>类型</b>：<code>feed</code>=内容流(瀑布流) · <code>forum</code>=列表式帖子 · <code>shop</code>=商品网格 · <code>cat</code>=指定分类 · <code>msg</code>=消息 · <code>me</code>=我的',
 				),
 				array(

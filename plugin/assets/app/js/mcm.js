@@ -253,6 +253,19 @@
   }
 
   /* App 环境标记：WebView 用它判断 SPA 是否真正加载成功（防 404/白屏全点死） */
+  /* 预加载：先用上次缓存渲染频道与首页，避免每次打开都白屏等接口 */
+  /* 注意：这里只定义，真正执行放到 IIFE 末尾（所有 var/函数都已就绪），
+     否则会因 SYSTEM_CH / renderTabbar 等还未初始化而抛错（曾导致底栏渲染失败）。 */
+  function preloadFromCache() {
+    var ch = cacheGet('channels', 7 * 24 * 3600 * 1000);
+    if (ch && ch.length) {
+      channelsData = ch;
+      try { renderTabbar(); } catch (e) { }
+    }
+    /* 首页列表交给 ListController 的 SWR：命中缓存先画、再静默刷新。
+       这里不再插入卡片，避免缓存内容与真实数据叠加渲染两份。 */
+  }
+
   window.__MCM_APP__ = true;
 
   var heartSvg = '<svg class="mcm-heart" viewBox="0 0 24 24"><path d="M12 20.5C7 17 3.5 14 3.5 10.5A4.2 4.2 0 0 1 7.7 6.2 4.6 4.6 0 0 1 12 8.8a4.6 4.6 0 0 1 4.3-2.6 4.2 4.2 0 0 1 4.2 4.3c0 3.5-3.5 6.5-8.5 10z"/></svg>';
@@ -639,9 +652,30 @@
         }
       }
       renderFoot('loading');
-      opts.request(state.page).then(function (res) {
+      var __req;
+      try { __req = opts.request(state.page); }
+      catch (e) { __req = Promise.reject(e); }
+      __req.then(function (res) {
         if (destroyed) return;
-        if (!res || res.code !== 200) { renderFoot('error', res && res.msg); if (reset) listHost.innerHTML = ''; return; }
+        if (!res || res.code !== 200) {
+          /* 兜底：请求失败且列表为空时，直接把缓存画出来（弱网/断网也不空白） */
+          if (reset && !listHost.children.length && opts.cacheKey) {
+            try {
+              var ck = (typeof opts.cacheKey === 'function') ? opts.cacheKey() : opts.cacheKey;
+              var cc = cacheGet(ck, 7 * 24 * 3600 * 1000);
+              if (cc && cc.length) {
+                state.items = cc;
+                listHost.innerHTML = opts.render(cc);
+                bindLazy(listHost);
+                renderFoot('error', '当前网络不佳，显示上次内容');
+                return;
+              }
+            } catch (e) { }
+          }
+          if (reset && !listHost.children.length) listHost.innerHTML = '';
+          renderFoot('error', (res && res.msg) || '网络异常');
+          return;
+        }
         var items = Array.isArray(res.data) ? res.data : (res.data && res.data.chats) || [];
         state.items = reset ? items : state.items.concat(items);
         state.hasMore = !!res.has_more;
@@ -657,6 +691,20 @@
         if (opts.onLoaded) opts.onLoaded(res);
       }).catch(function () {
         if (destroyed) return;
+        /* 请求抛错/超时：先用缓存兜底，实在没有才显示错误 */
+        if (reset && !listHost.children.length && opts.cacheKey) {
+          try {
+            var ck2 = (typeof opts.cacheKey === 'function') ? opts.cacheKey() : opts.cacheKey;
+            var cc2 = cacheGet(ck2, 7 * 24 * 3600 * 1000);
+            if (cc2 && cc2.length) {
+              state.items = cc2;
+              listHost.innerHTML = opts.render(cc2);
+              bindLazy(listHost);
+              renderFoot('error', '当前网络不佳，显示上次内容');
+              return;
+            }
+          } catch (e) { }
+        }
         if (reset) listHost.innerHTML = '';
         renderFoot('error', '网络异常');
       }).then(function () { state.loading = false; });
@@ -787,7 +835,7 @@
     if (!bar) return;
     try { _renderTabbarInner(bar); } catch (e) {
       /* 渲染失败时保留模板里已有的 Tab，避免整条底栏消失导致页面看起来空白 */
-      if (window.console && console.warn) console.warn('[mcm] tabbar render failed', e);
+      if (window.console && console.warn) console.warn('[mcm] tabbar render failed: ' + (e && e.message ? e.message : e));
     }
   }
   function _renderTabbarInner(bar) {
@@ -798,18 +846,21 @@
       { key: 'msg',   name: '消息', icon: 'bell',  type: 'msg' },
       { key: 'me',    name: '我的', icon: 'user',  type: 'me' }
     ];
-    /* 发布按钮固定插在中间（第 3 个位置前后） */
-    var mid = Math.ceil(list.length / 2);
-    var html = '';
-    list.forEach(function (c, i) {
-      if (i === mid) html += '<button class="mcm-tab-add" id="mcmAddBtn" aria-label="发布">' +
-        '<svg viewBox="0 0 24 24" class="mcm-tab-svg"><line x1="12" y1="6" x2="12" y2="18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><line x1="6" y1="12" x2="18" y2="12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
-      html += '<button class="mcm-tab-item" data-page="' + esc(channelPage(c)) + '">' +
+    /* 左右两组 + 中间发布按钮绝对居中：无论频道数是奇是偶，+ 永远在正中间，
+       视觉上两侧对称（不再出现「左 2 右 3」这种错位）。 */
+    var half = Math.floor(list.length / 2);
+    var left  = list.slice(0, half);
+    var right = list.slice(half);          // 奇数时右侧多一个，但 + 仍居中
+    var item = function (c) {
+      return '<button class="mcm-tab-item" data-page="' + esc(channelPage(c)) + '">' +
         '<span class="mcm-tab-svg">' + MCM_ICON.resolve(c.icon || 'grid', 22) + '</span>' +
         '<span class="mcm-tab-label">' + esc(c.name) + '</span></button>';
-    });
-    if (mid >= list.length) html += '<button class="mcm-tab-add" id="mcmAddBtn" aria-label="发布">' +
+    };
+    var addBtn = '<button class="mcm-tab-add" id="mcmAddBtn" aria-label="发布">' +
       '<svg viewBox="0 0 24 24" class="mcm-tab-svg"><line x1="12" y1="6" x2="12" y2="18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><line x1="6" y1="12" x2="18" y2="12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></button>';
+    var html = '<div class="mcm-tabbar-side mcm-tabbar-left">' + left.map(item).join('') + '</div>' +
+               addBtn +
+               '<div class="mcm-tabbar-side mcm-tabbar-right">' + right.map(item).join('') + '</div>';
     bar.innerHTML = html;
     /* 底部 Tab 数量影响宽度：3~6 个都均分 */
     bar.style.setProperty('--mcm-tab-count', list.length + 1);
@@ -858,7 +909,10 @@
         return stateHtml('empty', '暂无帖子');
       },
       request: function (page) {
-        var tab = qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab');
+        /* 防御：配置未加载（离线/弱网）时 tab 元素可能不存在，
+           不能直接 getAttribute（会同步抛错，导致缓存兜底与错误态都走不到）。 */
+        var tabEl = qs('.mcm-tabnav-item.active', homeTabs);
+        var tab = tabEl ? tabEl.getAttribute('data-tab') : 'recommend';
         var cfg = null;
         homeTabsData.forEach(function (t) { if (t.key === tab) cfg = t; });
         if (!cfg) cfg = { type: 'post', tax: '' };
@@ -869,7 +923,14 @@
         return api(ACTIONS.list, { page: page, per_page: 10, type: cfg.type, tax: cfg.tax });
       },
       render: function (items) { return waterfallHtml(items); },
-      cacheKey: function () { return 'home:' + qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab'); },
+      cacheKey: function () {
+        /* 防御：配置未加载（离线/弱网）时 tab 元素可能不存在，
+           此时退回默认 key，仍能命中缓存，不至于整页空白。 */
+        try {
+          var act = qs('.mcm-tabnav-item.active', homeTabs);
+          return 'home:' + (act ? act.getAttribute('data-tab') : 'recommend');
+        } catch (e) { return 'home:recommend'; }
+      },
       onOpen: function (item) { openReader(item.id); }
     }); });
     homeTabs.addEventListener('click', function (e) {
@@ -915,6 +976,7 @@
       /* DIY 频道：后台配置优先，收到后立即重建底部导航 */
       if (circleData.channels && circleData.channels.length) {
         channelsData = circleData.channels;
+        try { cacheSet('channels', circleData.channels); } catch (e2) { }
         try { renderTabbar(); } catch (e) { }
       }
       var banner = (circleData.banner || []);
@@ -2761,6 +2823,9 @@
   safeInit(initCircles);
   safeInit(initMessage);
   safeInit(initProfile);
+  /* 预加载缓存（此刻所有 var/函数都已初始化，安全） */
+  try { preloadFromCache(); } catch (e) { }
+
   /* 调试钩子：?mcm_page=xxx 直开指定页；?mcm_login=1 直开登录弹窗 */
   var startPage = qp('mcm_page');
   if (startPage && pageMap[startPage]) showPage(startPage);
