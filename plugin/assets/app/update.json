@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.6.0",
+    "version": "3.7.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "论坛页改为读取子比主题的真实栏目配置（bbs_home_tab）：关注/综合/版块/热门/精华/问答/投票/最新回复，与网站 /论坛 页面完全一致，支持 orderby/filter/bbs_type 筛选；新增首屏骨架屏，加载前先出结构，失败自动重试2次不再立刻报网络异常"
+    "changelog": "设置面板重构：删除 22 个纯摆设字段（从未被读取），保留的每一项都真正生效——功能开关关闭时接口直接 403 拒绝、维护模式输出真实维护页、发布类型白名单、搜索开关；在线更新页面重写为卡片式"
   },
   "apk": {
     "versionCode": 40,

@@ -138,6 +138,26 @@ class MCP_Frontend {
 		}
 		// 注入写操作 nonce：SPA 对 评论/发帖 等写接口自动携带（服务端 verify_write_nonce 校验）
 		$html = str_replace('</head>', '<script>window.MCM_NONCE=' . json_encode(wp_create_nonce('mcp_write')) . ';</script></head>', $html);
+		/* 维护模式：直接输出维护页（App 内所有页面都被挡住，网站不受影响） */
+		$opts = mcp_get_opt();
+		if (!empty($opts['maintain_on'])) {
+			$txt = !empty($opts['maintain_text']) ? $opts['maintain_text'] : '系统维护中，请稍后再来';
+			nocache_headers();
+			header('Content-Type: text/html; charset=utf-8');
+			header('Cache-Control: no-cache');
+			echo '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">'
+				. '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+				. '<title>维护中</title><style>'
+				. 'html,body{height:100%;margin:0}body{display:flex;align-items:center;justify-content:center;'
+				. 'background:#f7f8fa;font-family:-apple-system,"PingFang SC",sans-serif;padding:24px;box-sizing:border-box}'
+				. '.box{text-align:center;max-width:420px}.icon{font-size:44px;line-height:1;margin-bottom:16px}'
+				. 'h1{font-size:19px;color:#16181c;margin:0 0 10px;font-weight:600}'
+				. 'p{font-size:15px;color:#6e747c;line-height:1.7;margin:0;white-space:pre-wrap}'
+				. '</style></head><body><div class="box"><div class="icon">🛠</div><h1>维护中</h1><p>'
+				. esc_html($txt) . '</p></div></body></html>';
+			exit;
+		}
+
 		/* 外观跟随子比主题：主色/圆角/深色模式直接读主题配置，插件不另存一套 */
 		$themeCss = self::theme_vars_css();
 		if ($themeCss !== '') {

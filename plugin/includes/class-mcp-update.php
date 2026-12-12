@@ -211,45 +211,86 @@ class MCP_Update {
 	/** CSF 内嵌面板（不注册独立页面；不使用 form，避免嵌在 CSF form 内） */
 	public static function render_panel() {
 		if (!current_user_can('manage_options')) return '';
-		$info   = self::merged_info(false);   // 用瞬态缓存，避免每次渲染都联网（否则保存会卡死）
+		$info   = self::merged_info(false);
 		$plugin = isset($info['plugin']) ? $info['plugin'] : array('version' => '', 'changelog' => '');
 		$apk    = isset($info['apk']) ? $info['apk'] : array('versionCode' => 0, 'versionName' => '');
-		$hasNew = !empty($plugin['version']) && version_compare($plugin['version'], MCP_VER, '>');
 		$onDisk = self::plugin_version_on_disk();
-		$src    = isset($info['_source']) ? $info['_source'] : '不可达';
+		$local  = $onDisk ?: MCP_VER;
+		$remote = !empty($plugin['version']) ? (string)$plugin['version'] : '';
+		$hasNew = $remote && version_compare($remote, $local, '>');
+		$reach  = !empty($remote);
 
 		ob_start(); ?>
 		<div class="mcp-upd">
-			<p style="margin:0 0 10px"><b>插件升级走 WordPress 原生流程</b>：到 <a href="<?php echo esc_url(admin_url('plugins.php')); ?>">插件 → 已安装插件</a>，本插件一行会显示「有新版本可用」，点「现在更新」即可。下载、解压、替换文件全部由 WordPress 完成。</p>
-			<div class="mcp-upd-row">
-				<div class="mcp-upd-k">已安装插件</div>
-				<div class="mcp-upd-v"><b>v<?php echo esc_html($onDisk ?: MCP_VER); ?></b>
-					<?php if (!empty($plugin['version'])): ?>
-						<?php if ($hasNew): ?><span class="mcp-tag mcp-tag-new">可升级 v<?php echo esc_html($plugin['version']); ?></span>
-						<?php else: ?><span class="mcp-tag mcp-tag-ok">已是最新</span><?php endif; ?>
+
+			<!-- 插件版本 -->
+			<div class="mcp-upd-card">
+				<div class="mcp-upd-card-h">插件</div>
+				<div class="mcp-upd-ver-row">
+					<span class="mcp-upd-ver">v<?php echo esc_html($local); ?></span>
+					<?php if (!$reach): ?>
+						<span class="mcp-tag mcp-tag-warn">无法检查更新</span>
+					<?php elseif ($hasNew): ?>
+						<span class="mcp-tag mcp-tag-new">有新版本 v<?php echo esc_html($remote); ?></span>
+					<?php else: ?>
+						<span class="mcp-tag mcp-tag-ok">已是最新</span>
 					<?php endif; ?>
 				</div>
+				<?php if ($hasNew): ?>
+					<div class="mcp-upd-actions">
+						<a class="button button-primary" href="<?php echo esc_url(admin_url('plugins.php')); ?>">去插件页更新</a>
+					</div>
+					<p class="mcp-upd-hint">点「去插件页更新」后，在本插件那一行点「现在更新」。下载与替换由 WordPress 完成。</p>
+				<?php elseif ($reach): ?>
+					<p class="mcp-upd-hint">当前已是最新版本。</p>
+				<?php else: ?>
+					<p class="mcp-upd-hint">服务器无法访问更新源（GitHub 及其镜像均不可达）。可用下方「手动上传」离线升级。</p>
+				<?php endif; ?>
 			</div>
-			<div class="mcp-upd-row">
-				<div class="mcp-upd-k">安卓客户端</div>
-				<div class="mcp-upd-v"><b>v<?php echo esc_html($apk['versionName'] ?: '-'); ?></b>
-					<span class="mcp-tag">code <?php echo intval($apk['versionCode']); ?></span></div>
+
+			<!-- 安卓客户端 -->
+			<div class="mcp-upd-card">
+				<div class="mcp-upd-card-h">安卓客户端</div>
+				<div class="mcp-upd-ver-row">
+					<span class="mcp-upd-ver">v<?php echo esc_html($apk['versionName'] ?: '—'); ?></span>
+					<?php if (!empty($apk['versionCode'])): ?><span class="mcp-tag">build <?php echo intval($apk['versionCode']); ?></span><?php endif; ?>
+				</div>
+				<p class="mcp-upd-hint">客户端在 App 内「我的 → 检查更新」中下载安装。</p>
 			</div>
-			<div class="mcp-upd-row">
-				<div class="mcp-upd-k">取数来源</div>
-				<div class="mcp-upd-v"><code><?php echo esc_html($src); ?></code></div>
+
+			<!-- 检查 -->
+			<div class="mcp-upd-actions">
+				<button type="button" class="button" id="mcpUpdCheck">重新检查</button>
+				<span class="mcp-upd-msg" id="mcpUpdMsg"></span>
 			</div>
-			<div class="mcp-upd-btns">
-				<a class="button button-primary" href="<?php echo esc_url(admin_url('plugins.php')); ?>">去插件页更新</a>
-				<button type="button" class="button" id="mcpUpdCheck">重新检查版本</button>
+
+			<!-- 离线兜底 -->
+			<div class="mcp-upd-card">
+				<div class="mcp-upd-card-h">手动上传升级</div>
+				<p class="mcp-upd-hint">服务器完全连不上 GitHub 时用这个，走 WordPress 原生安装器。</p>
+				<div class="mcp-upd-upload">
+					<input type="file" id="mcpUpdFile" accept=".zip">
+					<button type="button" class="button" id="mcpUpdUpload">上传并升级</button>
+				</div>
+				<span class="mcp-upd-msg" id="mcpUpdUpMsg"></span>
 			</div>
-			<div class="mcp-upd-msg" id="mcpUpdMsg"></div>
-			<hr>
-			<p><b>离线兜底：手动上传 zip</b>（服务器完全无法访问 GitHub 时用，走 WordPress 原生安装器）</p>
-			<p><input type="file" id="mcpUpdFile" accept=".zip">
-				<button type="button" class="button" id="mcpUpdUpload">上传并升级</button></p>
-			<div class="mcp-upd-msg" id="mcpUpdUpMsg"></div>
+
 		</div>
+		<style>
+		.mcp-upd{max-width:760px}
+		.mcp-upd-card{background:#fff;border:1px solid #e3e5e8;border-radius:8px;padding:16px 18px;margin:0 0 14px}
+		.mcp-upd-card-h{font-size:13px;font-weight:600;color:#50575e;margin:0 0 10px;letter-spacing:.02em}
+		.mcp-upd-ver-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+		.mcp-upd-ver{font-size:20px;font-weight:700;color:#1d2327;font-variant-numeric:tabular-nums}
+		.mcp-tag{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:10px;background:#f0f0f1;color:#50575e}
+		.mcp-tag-new{background:#fcf0f1;color:#b32d2e;font-weight:600}
+		.mcp-tag-ok{background:#edfaef;color:#007017}
+		.mcp-tag-warn{background:#fcf9e8;color:#8a6d00}
+		.mcp-upd-hint{margin:10px 0 0;font-size:13px;color:#646970;line-height:1.6}
+		.mcp-upd-actions{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
+		.mcp-upd-upload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+		.mcp-upd-msg{font-size:13px}
+		</style>
 		<?php return ob_get_clean();
 	}
 

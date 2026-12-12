@@ -130,18 +130,22 @@ document.addEventListener('click',function(e){
 	private static function section_basic() {
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_basic',
-			'title'  => '开关与外观',
+			'title'  => '开关',
 			'fields' => array(
 				array(
 					'id' => 'enabled', 'type' => 'switcher', 'title' => '启用移动端面板',
-					'desc' => '关闭后 App 与 ?mcp_app=1 入口均停用', 'default' => 1,
+					'desc' => '关闭后 ?mcp_app=1 入口停用（App 内 H5 打不开）', 'default' => 1,
 					'sanitize' => 'absint',
 				),
 				array(
-					'type'    => 'subheading',
-					'content' => '<b>外观跟随子比主题</b>：主色、圆角、深色模式全部直接读取子比主题设置'
-						. '（主题设置 → 外观 / 配色），App 不再单独维护一套，避免两处不一致。'
-						. '要改颜色请到子比主题设置里改。',
+					'id' => 'maintain_on', 'type' => 'switcher', 'title' => '维护模式',
+					'desc' => '开启后 App 内所有页面显示维护提示（后台与网站不受影响）', 'default' => 0,
+					'sanitize' => 'absint',
+				),
+				array(
+					'id' => 'maintain_text', 'type' => 'textarea', 'title' => '维护提示文案',
+					'default' => '系统维护中，请稍后再来', 'dependency' => array('maintain_on', '==', '1'),
+					'sanitize' => 'sanitize_textarea_field',
 				),
 			),
 		));
@@ -149,17 +153,16 @@ document.addEventListener('click',function(e){
 
 	/* ---------------------------------------------------------- 前端 */
 	private static function section_front() {
-		/* DIY 频道：底部 Tab 与页面由这份配置驱动 */
+		/* DIY 频道 */
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_front',
 			'title'  => '频道（DIY）',
 			'fields' => array(
 				array(
 					'type'    => 'subheading',
-					'content' => '<b>建议配置偶数个频道（2 / 4 / 6 个）</b>：底部中间的发布按钮固定绝对居中，'
-						. '偶数时左右完全等分对称；奇数时按钮仍在正中，但两侧数量会差一个。<br>'
-						. '底部导航与页面完全由下面这份列表驱动。改名、换图标、调顺序、增删频道都不用改代码。'
-						. '<br><b>类型</b>：<code>feed</code>=内容流(瀑布流) · <code>forum</code>=列表式帖子 · <code>shop</code>=商品网格 · <code>cat</code>=指定分类 · <code>msg</code>=消息 · <code>me</code>=我的',
+					'content' => '<b>建议配置偶数个频道（2 / 4 / 6 个）</b>：中间发布按钮绝对居中，偶数时左右完全等分对称。'
+						. '<br>改名、换图标、调顺序、增删频道都不用改代码。<br>'
+						. '<b>类型</b>：<code>feed</code>=内容流(瀑布流) · <code>forum</code>=论坛栏目 · <code>shop</code>=商品网格 · <code>cat</code>=指定分类 · <code>msg</code>=消息 · <code>me</code>=我的',
 				),
 				array(
 					'id'     => 'channels',
@@ -180,14 +183,14 @@ document.addEventListener('click',function(e){
 						array('id' => 'type', 'type' => 'select', 'title' => '类型', 'default' => 'feed',
 							'options' => array(
 								'feed'  => '内容流（瀑布流）',
-								'forum' => '列表式帖子',
+								'forum' => '论坛栏目（读子比论坛设置）',
 								'shop'  => '商品网格',
 								'cat'   => '指定分类内容流',
 								'msg'   => '消息（系统）',
 								'me'    => '我的（系统）',
 							),
 							'sanitize' => 'sanitize_key'),
-						array('id' => 'tax', 'type' => 'text', 'title' => '分类ID', 'desc' => '仅「指定分类内容流」需要填写', 'default' => '', 'sanitize' => 'absint'),
+						array('id' => 'tax', 'type' => 'text', 'title' => '分类ID', 'desc' => '仅「指定分类内容流」需要', 'default' => '', 'sanitize' => 'absint'),
 						array('id' => 'sort', 'type' => 'number', 'title' => '排序', 'default' => 1, 'min' => 1, 'max' => 99, 'sanitize' => 'absint'),
 					),
 					'sanitize' => function ($v) {
@@ -211,78 +214,40 @@ document.addEventListener('click',function(e){
 			),
 		));
 
+		/* 列表体验（这几项前端确实读取） */
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_front',
-			'title'  => '列表与交互',
+			'title'  => '列表体验',
 			'fields' => array(
-				array(
-					'id' => 'per_page', 'type' => 'number', 'title' => '每页条数',
-					'default' => 10, 'min' => 5, 'max' => 30,
-					'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'lazy', 'type' => 'switcher', 'title' => '图片懒加载', 'default' => 1,
-					'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'pull_refresh', 'type' => 'switcher', 'title' => '下拉刷新', 'default' => 1,
-					'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'home_tabs', 'type' => 'switcher', 'title' => '首页显示顶部分类',
-					'desc' => '关闭后首页只显示「推荐」一个 Tab', 'default' => 1,
-					'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'empty_text_home', 'type' => 'text', 'title' => '首页空态文案',
-					'default' => '还没有内容', 'sanitize' => 'sanitize_text_field',
-				),
-				array(
-					'id' => 'empty_text_msg', 'type' => 'text', 'title' => '消息空态文案',
-					'default' => '暂无私聊消息', 'sanitize' => 'sanitize_text_field',
-				),
+				array('id' => 'per_page', 'type' => 'number', 'title' => '每页条数', 'default' => 10, 'min' => 5, 'max' => 30, 'sanitize' => 'absint'),
+				array('id' => 'lazy', 'type' => 'switcher', 'title' => '图片懒加载', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'pull_refresh', 'type' => 'switcher', 'title' => '下拉刷新', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'home_tabs', 'type' => 'switcher', 'title' => '首页显示分类 Tab', 'desc' => '关闭后首页只显示「推荐」', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'gap', 'type' => 'number', 'title' => '卡片间距(px)', 'default' => 10, 'min' => 4, 'max' => 30, 'sanitize' => 'absint'),
 			),
 		));
 
+		/* 公告 */
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_front',
 			'title'  => '公告',
 			'fields' => array(
-				array(
-					'id' => 'notice_on', 'type' => 'switcher', 'title' => '显示公告横幅',
-					'desc' => '显示在圈子页顶部', 'default' => 0, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'notice_content', 'type' => 'text', 'title' => '公告文字',
-					'default' => '', 'sanitize' => 'sanitize_text_field',
-				),
-				array(
-					'id' => 'notice_url', 'type' => 'text', 'title' => '公告跳转链接',
-					'desc' => '可留空', 'default' => '', 'sanitize' => 'esc_url_raw',
-				),
+				array('id' => 'notice_on', 'type' => 'switcher', 'title' => '显示公告横幅', 'desc' => '显示在圈子页顶部', 'default' => 0, 'sanitize' => 'absint'),
+				array('id' => 'notice_content', 'type' => 'text', 'title' => '公告文字', 'default' => '', 'dependency' => array('notice_on', '==', '1'), 'sanitize' => 'sanitize_text_field'),
+				array('id' => 'notice_url', 'type' => 'text', 'title' => '公告跳转链接', 'desc' => '可留空', 'default' => '', 'dependency' => array('notice_on', '==', '1'), 'sanitize' => 'esc_url_raw'),
 			),
 		));
 
+		/* 接口地址 */
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_front',
 			'title'  => '接口地址',
 			'fields' => array(
-				array(
-					'id' => 'api_mode', 'type' => 'select', 'title' => '地址模式',
-					'default' => 'local',
-					'options' => array(
-						'local'  => '本站 admin-ajax（推荐）',
-						'proxy'  => 'Nginx 代理路径',
-						'custom' => '自定义完整地址',
-					),
-					'sanitize' => function ($v) { return in_array($v, array('local', 'proxy', 'custom'), true) ? $v : 'local'; },
-				),
-				array(
-					'id' => 'api_base', 'type' => 'text', 'title' => '自定义接口地址',
-					'desc' => '仅「自定义完整地址」模式生效', 'default' => '',
-					'dependency' => array('api_mode', '==', 'custom'),
-					'sanitize' => 'esc_url_raw',
-				),
+				array('id' => 'api_mode', 'type' => 'select', 'title' => '地址模式', 'default' => 'local',
+					'options' => array('local' => '本站 admin-ajax（推荐）', 'proxy' => 'Nginx 代理路径', 'custom' => '自定义完整地址'),
+					'sanitize' => function ($v) { return in_array($v, array('local', 'proxy', 'custom'), true) ? $v : 'local'; }),
+				array('id' => 'api_base', 'type' => 'text', 'title' => '自定义接口地址', 'default' => '',
+					'dependency' => array('api_mode', '==', 'custom'), 'sanitize' => 'esc_url_raw'),
 			),
 		));
 	}
@@ -291,42 +256,17 @@ document.addEventListener('click',function(e){
 	private static function section_publish() {
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_publish',
-			'title'  => '发布能力',
+			'title'  => '发布',
 			'fields' => array(
-				array(
-					'id' => 'feat_publish', 'type' => 'switcher', 'title' => '允许 App 内发布',
-					'default' => 1, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'publish_types', 'type' => 'checkbox', 'title' => '开放哪些类型',
-					'desc' => '仅当站点启用了对应模块时才生效（论坛需子比论坛、商品需子比商城）',
-					'default' => array('post' => 1),
+				array('id' => 'feat_publish', 'type' => 'switcher', 'title' => '允许 App 内发布', 'desc' => '关闭后发布按钮隐藏且接口拒绝', 'default' => 1, 'sanitize' => 'absint'),
+				array('id' => 'publish_types', 'type' => 'checkbox', 'title' => '开放类型',
+					'desc' => '仅当站点启用了对应模块时才生效', 'default' => array('post' => 1),
 					'options' => array('post' => '文章', 'forum' => '论坛帖', 'shop' => '商品'),
 					'sanitize' => function ($v) {
-						$allow = array('post', 'forum', 'shop');
-						$out = array();
+						$allow = array('post', 'forum', 'shop'); $out = array();
 						foreach ((array)$v as $k => $on) if ($on && in_array($k, $allow, true)) $out[$k] = 1;
 						return $out ? $out : array('post' => 1);
-					},
-				),
-				array(
-					'id' => 'rate_post', 'type' => 'number', 'title' => '发帖频率上限（次/小时）',
-					'default' => 3, 'min' => 1, 'max' => 60, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'min_lv_publish', 'type' => 'number', 'title' => '发帖最低等级',
-					'desc' => '0 = 不限制', 'default' => 0, 'min' => 0, 'max' => 6, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'audit_post', 'type' => 'select', 'title' => '新帖状态',
-					'default' => 'auto',
-					'options' => array('auto' => '按用户权限自动判定', 'pending' => '一律待审核'),
-					'sanitize' => function ($v) { return in_array($v, array('auto', 'pending'), true) ? $v : 'auto'; },
-				),
-				array(
-					'id' => 'upload_max_mb', 'type' => 'number', 'title' => '单图大小上限(MB)',
-					'default' => 5, 'min' => 1, 'max' => 50, 'sanitize' => 'absint',
-				),
+					}),
 			),
 		));
 	}
@@ -337,49 +277,17 @@ document.addEventListener('click',function(e){
 			'parent' => 'mcp_control',
 			'title'  => '功能开关',
 			'fields' => array(
+				array(
+					'type'    => 'subheading',
+					'content' => '关闭后：前端隐藏入口 <b>且</b> 对应接口直接拒绝，不是只藏起来。'
+						. '<br>审核 / 等级 / 敏感词等规则请用子比主题自带的用户权限设置，这里不重复。',
+				),
 				array('id' => 'feat_comment', 'type' => 'switcher', 'title' => '允许评论', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'feat_like',    'type' => 'switcher', 'title' => '允许点赞', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'feat_fav',     'type' => 'switcher', 'title' => '允许收藏', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'feat_follow',  'type' => 'switcher', 'title' => '允许关注', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'feat_dm',      'type' => 'switcher', 'title' => '允许私信', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'feat_search',  'type' => 'switcher', 'title' => '允许搜索', 'default' => 1, 'sanitize' => 'absint'),
-			),
-		));
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_control',
-			'title'  => '频率与审核',
-			'fields' => array(
-				array('id' => 'rate_comment', 'type' => 'number', 'title' => '评论频率（次/分钟）', 'default' => 20, 'min' => 1, 'max' => 120, 'sanitize' => 'absint'),
-				array('id' => 'rate_dm',      'type' => 'number', 'title' => '私信频率（次/分钟）', 'default' => 30, 'min' => 1, 'max' => 120, 'sanitize' => 'absint'),
-				array('id' => 'audit_comment', 'type' => 'switcher', 'title' => '评论需审核', 'default' => 0, 'sanitize' => 'absint'),
-				array('id' => 'min_lv_comment', 'type' => 'number', 'title' => '评论最低等级', 'default' => 0, 'min' => 0, 'max' => 6, 'sanitize' => 'absint'),
-				array(
-					'id' => 'word_filter', 'type' => 'textarea', 'title' => '敏感词（每行一个）',
-					'default' => '',
-					'sanitize' => function ($v) {
-						$lines = preg_split('/\\r\\n|\\r|\\n/', (string)$v);
-						$out = array();
-						foreach ($lines as $l) { $l = sanitize_text_field($l); if ($l !== '') $out[] = $l; }
-						return implode("\n", array_slice($out, 0, 500));
-					},
-				),
-				array(
-					'id' => 'word_filter_action', 'type' => 'select', 'title' => '命中敏感词时',
-					'default' => 'pending',
-					'options' => array('pending' => '转为待审核', 'reject' => '直接拒绝'),
-					'sanitize' => function ($v) { return in_array($v, array('pending', 'reject'), true) ? $v : 'pending'; },
-				),
-			),
-		));
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_control',
-			'title'  => '维护模式',
-			'fields' => array(
-				array('id' => 'maintain_on', 'type' => 'switcher', 'title' => '开启维护模式', 'default' => 0, 'sanitize' => 'absint'),
-				array('id' => 'maintain_text', 'type' => 'textarea', 'title' => '维护提示文案', 'default' => '系统维护中，请稍后再来', 'sanitize' => 'sanitize_textarea_field'),
-				array('id' => 'cache_on', 'type' => 'switcher', 'title' => '列表缓存', 'desc' => '仅对未登录访客生效', 'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'cache_ttl', 'type' => 'number', 'title' => '缓存时长(秒)', 'default' => 300, 'min' => 0, 'max' => 3600, 'sanitize' => 'absint'),
-				array('id' => 'debug', 'type' => 'switcher', 'title' => '调试模式', 'desc' => '正式环境请关闭', 'default' => 0, 'sanitize' => 'absint'),
 			),
 		));
 	}

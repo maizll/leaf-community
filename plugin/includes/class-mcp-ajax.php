@@ -133,6 +133,8 @@ class MCP_Ajax {
 
 	/* ================================================================ 1/2. 资源列表 */
 	public static function get_list() {
+		// 搜索开关：仅在带关键词时校验
+		if (!empty($_REQUEST['s'])) self::require_feat('feat_search', '搜索');
 		self::$t0 = microtime(true);
 		$o = mcp_get_opt();
 		$p = self::params(array(
@@ -825,6 +827,7 @@ class MCP_Ajax {
 
 	/* ================================================================ App 消息：发送私信（接子比 ZibMsg） */
 	public static function send_msg() {
+		self::require_feat('feat_dm', '私信');
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('请先登录', 401);
 		MCP_Security::verify_write_nonce();
@@ -1094,6 +1097,7 @@ class MCP_Ajax {
 	}
 
 	public static function add_comment() {
+		self::require_feat('feat_comment', '评论');
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('请先登录', 401);
 		MCP_Security::verify_write_nonce();
@@ -1143,6 +1147,7 @@ class MCP_Ajax {
 
 	/* ================================================================ App 功能：点赞落库（切换式，与子比 like meta 同源） */
 	public static function like_post() {
+		self::require_feat('feat_like', '点赞');
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('登录后才能点赞', 401);
 		MCP_Security::verify_write_nonce();
@@ -1264,6 +1269,15 @@ class MCP_Ajax {
 		if (!$hasMe) $out[] = array('key' => 'me', 'name' => '我的', 'icon' => 'user', 'type' => 'me', 'tax' => 0, 'sort' => 99);
 
 		return $out;
+	}
+
+	/**
+	 * 功能开关守卫：后台关闭某项时，接口直接拒绝（不是只在前端藏按钮）。
+	 * $feat 与 mcp_defaults() 的 feat_* 键一一对应。
+	 */
+	private static function require_feat($feat, $label) {
+		$o = mcp_get_opt();
+		if (empty($o[$feat])) self::err('站点已关闭' . $label, 403);
 	}
 
 	/* ================================================================ 子比原生：资料隐私（privacy user meta） */
@@ -1412,6 +1426,7 @@ class MCP_Ajax {
 
 	/* ================================================================ 收藏（子比 favorite-posts） */
 	public static function favorite_post() {
+		self::require_feat('feat_fav', '收藏');
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('登录后才能收藏', 401);
 		MCP_Security::verify_write_nonce();
@@ -1425,6 +1440,7 @@ class MCP_Ajax {
 
 	/* ================================================================ 关注用户（子比 follow-user / followed-user） */
 	public static function follow_user() {
+		self::require_feat('feat_follow', '关注');
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('登录后才能关注', 401);
 		MCP_Security::verify_write_nonce();
@@ -1497,6 +1513,16 @@ class MCP_Ajax {
 
 	/* ================================================================ App 原生化：发布帖子 */
 	public static function create_post() {
+		self::require_feat('feat_publish', '发布');
+		/* 发布类型白名单：后台开放哪些类型，就只能发哪些 */
+		$reqType = isset($_REQUEST['type']) ? sanitize_key($_REQUEST['type']) : 'post';
+		$allowTypes = (array)mcp_get_opt('publish_types');
+		$allowKeys = array();
+		foreach ($allowTypes as $k => $v) if ($v) $allowKeys[] = $k;
+		if (!$allowKeys) $allowKeys = array('post');
+		if (!in_array($reqType, $allowKeys, true)) {
+			self::err('站点未开放该发布类型', 403);
+		}
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('请先登录', 401);
 		MCP_Security::verify_write_nonce();
