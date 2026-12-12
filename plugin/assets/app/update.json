@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.20.0",
+    "version": "3.20.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件更新主动提醒：后台任意页面顶部显示更新横幅 + 左侧菜单「插件」红点角标，不用再进插件页手动检测；缓存 TTL 900→300 秒、镜像超时 5→3 秒，检测更快更稳"
+    "changelog": "修复 App 图标显示为黑色：自适应图标前景层变换错误导致麦穗几乎不可见（非透明占比仅 1.7%），并改用深墨绿底 + 放大亮金麦穗"
   },
   "apk": {
-    "versionCode": 48,
-    "versionName": "3.1.0",
+    "versionCode": 49,
+    "versionName": "3.2.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 启动 4 秒后自动检查更新，发现新版主动弹提示（可「稍后再说」记住该版本不再打扰）；修复更新弹窗「稍后再说」按钮无响应"
+    "changelog": "修复图标全黑问题；自适应图标前景层修正（麦穗完整居中）；深墨绿底 + 放大亮金麦穗，小尺寸下也清晰"
   }
 }
