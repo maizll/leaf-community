@@ -3325,3 +3325,159 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-board-card-icon img {
   width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
 }
+
+/* =========================================================
+   「我的」页三套布局模板
+   ========================================================= */
+.mcm-app .mcm-profile-head {
+  position: relative;
+  background: var(--mcm-bg, #fff);
+}
+
+/* ---------- 沉浸式：背景图铺满 + 白色浮层卡片 ---------- */
+.mcm-app .mcm-ph-immersive {
+  min-height: 168px;
+  background-size: cover;
+  background-position: center;
+  background-color: #d8dde5;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 14px 0;
+}
+.mcm-app .mcm-ph-shade {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,.12) 0%, rgba(0,0,0,.42) 100%);
+}
+.mcm-app .mcm-ph-card {
+  position: relative;
+  display: flex; align-items: center; gap: 12px;
+  width: 100%;
+  background: var(--mcm-bg, #fff);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: -22px;                 /* 压在背景与内容之间，制造浮层感 */
+  box-shadow: 0 4px 16px rgba(16,24,40,.10);
+}
+.mcm-app .mcm-ph-card .mcm-profile-avatar {
+  flex: none; width: 58px; height: 58px; border-radius: 50%;
+  object-fit: cover;
+}
+.mcm-app .mcm-ph-info { flex: 1; min-width: 0; }
+.mcm-app .mcm-ph-info .mcm-ph-name {
+  font-size: 17px; font-weight: 700; color: var(--mcm-text, #16181c);
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 3px;
+}
+.mcm-app .mcm-profile-uid { font-size: 11px; color: var(--mcm-text-4, #8d939b); }
+.mcm-app .mcm-ph-stats {
+  display: flex; gap: 18px; margin-top: 8px;
+}
+.mcm-app .mcm-ps { display: flex; flex-direction: column; align-items: flex-start; }
+.mcm-app .mcm-ps b { font-size: 15px; font-weight: 700; color: var(--mcm-text, #16181c); line-height: 1.2; }
+.mcm-app .mcm-ps i { font-size: 11px; font-style: normal; color: var(--mcm-text-4, #8d939b); }
+
+/* 沉浸式的卡片是负边距浮出的，下面的功能行要留出空间 */
+.mcm-app .mcm-ph-immersive + .mcm-profile-tools { padding-top: 34px; }
+
+/* ---------- 居中式：渐变底 + 头像居中 ---------- */
+.mcm-app .mcm-ph-centered { padding: 0 0 4px; }
+.mcm-app .mcm-ph-centered .mcm-ph-bg {
+  height: 92px;
+  background: linear-gradient(135deg, #FFE1EA 0%, #FFD3E1 45%, #F6E7FF 100%);
+}
+.mcm-app .mcm-ph-centered .mcm-ph-body {
+  display: flex; flex-direction: column; align-items: center;
+  margin-top: -34px;
+  padding: 0 14px 8px;
+}
+.mcm-app .mcm-ph-avatar-wrap .mcm-profile-avatar {
+  width: 72px; height: 72px; border-radius: 50%;
+  border: 3px solid var(--mcm-bg, #fff);
+  object-fit: cover; display: block;
+  box-shadow: 0 2px 10px rgba(16,24,40,.12);
+}
+.mcm-app .mcm-ph-centered .mcm-ph-name {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 17px; font-weight: 700;
+  color: var(--mcm-text, #16181c);
+  margin-top: 8px;
+}
+.mcm-app .mcm-ph-centered .mcm-ph-uid-row { margin-top: 3px; }
+.mcm-app .mcm-ph-centered .mcm-ph-stats {
+  display: flex; gap: 34px; margin-top: 12px;
+}
+.mcm-app .mcm-ph-centered .mcm-ps { align-items: center; }
+.mcm-app .mcm-ph-centered .mcm-ps i { margin-top: 2px; }
+
+/* ---------- 极简式：紧凑，一屏看更多 ---------- */
+.mcm-app .mcm-ph-compact {
+  padding: 14px var(--mcm-gutter, 14px) 12px;
+}
+.mcm-app .mcm-ph-row { display: flex; align-items: center; gap: 12px; }
+.mcm-app .mcm-ph-compact .mcm-profile-avatar {
+  flex: none; width: 52px; height: 52px; border-radius: 50%; object-fit: cover;
+}
+.mcm-app .mcm-ph-compact .mcm-ph-name {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 16px; font-weight: 700; color: var(--mcm-text, #16181c);
+  margin-bottom: 3px;
+}
+.mcm-app .mcm-ph-compact .mcm-ph-stats {
+  display: flex; gap: 22px;
+  margin-top: 12px; padding-top: 11px;
+  border-top: 1px solid var(--mcm-line, #eceef1);
+}
+.mcm-app .mcm-ph-compact .mcm-ps { flex-direction: row; align-items: baseline; gap: 4px; }
+.mcm-app .mcm-ph-compact .mcm-ps b { font-size: 14px; }
+.mcm-app .mcm-ph-compact .mcm-ps i { font-size: 12px; }
+
+/* ---------- 功能行（四个图标按钮） ---------- */
+.mcm-app .mcm-profile-tools {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 12px var(--mcm-gutter, 14px) 10px;
+}
+.mcm-app .mcm-ptool {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  background: none; border: 0; padding: 6px 2px;
+  font-family: inherit; cursor: pointer;
+  color: var(--mcm-text-2, #4b5563);
+  border-radius: var(--mcm-r-md, 12px);
+}
+.mcm-app .mcm-ptool:active { background: var(--mcm-bg-2, #f5f6f8); }
+.mcm-app .mcm-ptool i { font-size: 11px; font-style: normal; color: var(--mcm-text-4, #8d939b); }
+.mcm-app .mcm-ptool svg { width: 20px; height: 20px; }
+
+/* ---------- 布局切换弹窗 ---------- */
+.mcm-app .mcm-tpl-row {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; padding: 10px; margin-bottom: 8px;
+  background: var(--mcm-bg-2, #f5f6f8);
+  border: 2px solid transparent;
+  border-radius: var(--mcm-r-md, 12px);
+  font-family: inherit; text-align: left; cursor: pointer;
+}
+.mcm-app .mcm-tpl-row.active { border-color: var(--mcm-brand, #e11d48); background: var(--mcm-brand-soft, #ffd6de); }
+.mcm-app .mcm-tpl-demo {
+  flex: none; width: 44px; height: 34px; border-radius: 6px;
+  background: var(--mcm-bg, #fff);
+  border: 1px solid var(--mcm-line, #eceef1);
+  position: relative;
+}
+.mcm-app .mcm-tpl-demo-immersive::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 16px;
+  background: linear-gradient(135deg, #cbd5e1, #94a3b8); border-radius: 6px 6px 0 0;
+}
+.mcm-app .mcm-tpl-demo-centered::before {
+  content: ''; position: absolute; left: 50%; top: 6px; width: 16px; height: 16px;
+  margin-left: -8px; border-radius: 50%; background: #f87171;
+}
+.mcm-app .mcm-tpl-demo-compact::before {
+  content: ''; position: absolute; left: 5px; top: 6px; width: 14px; height: 14px;
+  border-radius: 50%; background: #94a3b8;
+}
+.mcm-app .mcm-tpl-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mcm-app .mcm-tpl-info b { font-size: 14px; color: var(--mcm-text, #16181c); }
+.mcm-app .mcm-tpl-info i { font-size: 11px; font-style: normal; color: var(--mcm-text-4, #8d939b); margin-top: 2px; }
+.mcm-app .mcm-tpl-check { font-size: 16px; color: var(--mcm-brand, #e11d48); font-weight: 700; }

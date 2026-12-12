@@ -3332,8 +3332,127 @@
     { label: '赞', mine: 'liked' }
   ];
   var profileCtrl = null;
+
+  /* --------------------------------------------------------------
+     「我的」页布局模板
+     大厂常见三种结构，用户可在设置里切换，后端配置作为默认值：
+       immersive  沉浸式：背景图 + 浮层白卡（小红书/抖音）
+       centered   居中式：渐变底 + 头像居中 + 数据三栏（微博/B站）
+       compact    极简式：白底紧凑列表（支付宝/微信）
+     -------------------------------------------------------------- */
+  var PROFILE_TPL = [
+    { key: 'immersive', name: '沉浸式', desc: '背景图铺满，信息浮在卡片上' },
+    { key: 'centered',  name: '居中式', desc: '头像居中，数据居中排列' },
+    { key: 'compact',   name: '极简式', desc: '紧凑列表，一屏看更多' }
+  ];
+  function profileTpl() {
+    try {
+      var v = localStorage.getItem('mcm_profile_tpl');
+      if (v && /^(immersive|centered|compact)$/.test(v)) return v;
+    } catch (e) { }
+    /* 必须走 window.MCM_BOOT_CFG：这是注入到 window 上的全局对象，
+       直接写 MCM_BOOT_CFG 在严格模式下会 ReferenceError，把整个「我的」页打断。 */
+    var bc = window.MCM_BOOT_CFG || {};
+    var d = bc.profileTpl || 'immersive';
+    return /^(immersive|centered|compact)$/.test(d) ? d : 'immersive';
+  }
+  function setProfileTpl(k) {
+    try { localStorage.setItem('mcm_profile_tpl', k); } catch (e) { }
+  }
   var profileMine = '';
   var userData = null;
+  /**
+   * 「我的」页头部：按模板渲染。
+   * @param u      用户资料
+   * @param stats  数据项 [{n,label}]
+   * @param opts   {isSelf}
+   */
+  function profileHeadHtml(u, stats, tpl) {
+    var avatar = u.avatar
+      ? '<img class="mcm-profile-avatar" src="' + esc(u.avatar) + '" data-name="' + esc(u.name || '') + '" alt="">'
+      : '<span class="mcm-profile-avatar mcm-avatar-fallback">' + MCM_ICON.user(30) + '</span>';
+    var lv = lvTag(u.lv);
+    var uidRow = u.logged
+      ? '<span class="mcm-profile-uid">落叶号 ' + esc(u.uid) + '</span>'
+      : '<span class="mcm-profile-uid">登录后查看落叶号</span>';
+    var statHtml = stats.map(function (x) {
+      return '<span class="mcm-ps"><b>' + esc(x.n || 0) + '</b><i>' + x.label + '</i></span>';
+    }).join('');
+
+    if (tpl === 'centered') {
+      /* 居中式：渐变底 + 头像居中 + 数据三栏 */
+      return '<div class="mcm-profile-head mcm-ph-centered">' +
+        '<div class="mcm-ph-bg"></div>' +
+        '<div class="mcm-ph-body">' +
+          '<div class="mcm-ph-avatar-wrap">' + avatar + '</div>' +
+          '<div class="mcm-ph-name">' + esc(u.name || '未登录') + lv + '</div>' +
+          '<div class="mcm-ph-uid-row">' + uidRow + '</div>' +
+          '<div class="mcm-ph-stats">' + statHtml + '</div>' +
+        '</div>' +
+      '</div>';
+    }
+
+    if (tpl === 'compact') {
+      /* 极简式：头像左、信息右，数据一行，占用高度最小 */
+      return '<div class="mcm-profile-head mcm-ph-compact">' +
+        '<div class="mcm-ph-row">' +
+          avatar +
+          '<div class="mcm-ph-info">' +
+            '<div class="mcm-ph-name">' + esc(u.name || '未登录') + lv + '</div>' +
+            uidRow +
+          '</div>' +
+        '</div>' +
+        '<div class="mcm-ph-stats">' + statHtml + '</div>' +
+      '</div>';
+    }
+
+    /* 沉浸式（默认）：背景图铺满 + 白色浮层卡片 */
+    var bg = (u.bg || '');
+    return '<div class="mcm-profile-head mcm-ph-immersive"' +
+        (bg ? ' style="background-image:url(&quot;' + esc(bg) + '&quot;)"' : '') + '>' +
+      '<div class="mcm-ph-shade"></div>' +
+      '<div class="mcm-ph-card">' +
+        avatar +
+        '<div class="mcm-ph-info">' +
+          '<div class="mcm-ph-name">' + esc(u.name || '未登录') + lv + '</div>' +
+          uidRow +
+          '<div class="mcm-ph-stats">' + statHtml + '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  /** 「我的」页布局切换：三套模板，选完立即重绘并记住 */
+  function openProfileTplModal() {
+    var cur = profileTpl();
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask';
+    m.id = 'mcmTplModal';
+    m.innerHTML = '<div class="mcm-login-modal">' +
+      '<div class="mcm-login-title">页面布局</div>' +
+      '<p class="mcm-login-sub">选一个你喜欢的「我的」页样式</p>' +
+      PROFILE_TPL.map(function (t) {
+        return '<button type="button" class="mcm-tpl-row' + (t.key === cur ? ' active' : '') + '" data-tpl="' + t.key + '">' +
+          '<span class="mcm-tpl-demo mcm-tpl-demo-' + t.key + '"></span>' +
+          '<span class="mcm-tpl-info"><b>' + esc(t.name) + '</b><i>' + esc(t.desc) + '</i></span>' +
+          '<span class="mcm-tpl-check">' + (t.key === cur ? '✓' : '') + '</span>' +
+        '</button>';
+      }).join('') +
+      '<button class="mcm-login-cancel" id="mcmTplClose">关闭</button>' +
+    '</div>';
+    mountOverlay(m, m.id);
+    qs('#mcmTplClose').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) {
+      if (e.target === m) { m.remove(); return; }
+      var b = e.target.closest('[data-tpl]');
+      if (!b) return;
+      setProfileTpl(b.getAttribute('data-tpl'));
+      m.remove();
+      initProfile();
+      toast('已切换为「' + (PROFILE_TPL.filter(function (x) { return x.key === profileTpl(); })[0] || {}).name + '」');
+    });
+  }
+
   function initProfile() {
     var el = qs('#mcmPageProfile');
     el.innerHTML = stateHtml('loading');
@@ -3345,36 +3464,20 @@
       var stats = [
         { n: u.likes, label: '获赞' }, { n: u.follow, label: '关注' }, { n: u.fans, label: '粉丝' }
       ];
+      var tpl = profileTpl();
       el.innerHTML =
-        '<div class="mcm-profile-card">' +
-        '<div class="mcm-profile-head">' +
-          (u.avatar ? '<img class="mcm-profile-avatar" src="' + esc(u.avatar) + '" data-name="' + esc(u.name) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
-                    : '<span class="mcm-profile-avatar mcm-avatar-fallback">' + MCM_ICON.user(30) + '</span>') +
-          '<div class="mcm-profile-stats">' +
-            stats.map(function (s) {
-              return '<div class="mcm-stat"><div class="mcm-stat-num">' + esc(s.n || 0) + '</div><div class="mcm-stat-label">' + s.label + '</div></div>';
-            }).join('') +
-          '</div>' +
-        '</div>' +
-        '<div class="mcm-profile-name-row"><span class="mcm-profile-name">' + esc(u.name || '未登录') + '</span>' + lvTag(u.lv) + '</div>' +
-        (u.logged
-          ? '<div class="mcm-profile-uid-row">落叶号: ' + esc(u.uid) +
-            '<svg class="mcm-copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></div>'
-          : '<div class="mcm-profile-uid-row">登录后查看落叶号</div>') +
-        '<div class="mcm-profile-actions">' +
-          '<button class="mcm-secret-btn">保密</button>' +
-          '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmSettingsBtn">设置</button>' +
-          /* 复用 .mcm-secret-btn 的样式（内边距/圆角），点击靠下面的专门分支拦截，
-             不会落到「资料隐私」弹窗。 */
-          '<button class="mcm-secret-btn mcm-ghost-btn" id="mcmProfileMsgBtn">消息</button>' +
-        '</div>' +
+        profileHeadHtml(u, stats, tpl) +
+        /* 功能行用图标按钮，不再把三个文字按钮堆在头像下面 */
+        '<div class="mcm-profile-tools">' +
+          '<button class="mcm-ptool" data-ptool="msg">' + MCM_ICON.chat(20) + '<i>消息</i></button>' +
+          '<button class="mcm-ptool" data-ptool="secret">' + MCM_ICON.lock(20) + '<i>隐私</i></button>' +
+          '<button class="mcm-ptool" data-ptool="theme">' + MCM_ICON.grid(20) + '<i>布局</i></button>' +
+          '<button class="mcm-ptool" data-ptool="settings">' + MCM_ICON.edit(20) + '<i>设置</i></button>' +
         '</div>' +
         '<div class="mcm-profile-tabs">' +
           '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +
           profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab" data-idx="' + profileTabs.indexOf(t) + '">' + t.label + '</span>'; }).join('') +
         '</div>';
-      var pmsg = qs('#mcmProfileMsgBtn');
-      if (pmsg) pmsg.addEventListener('click', function () { showPage('message'); });
       if (u.logged) {
         profileCtrl = mountCtrl('profile', function () { return ListController(el, {
           emptyText: '还没有发布作品',
@@ -3404,6 +3507,16 @@
       if (!el.__mcmProfileBound) {
         el.__mcmProfileBound = true;
         el.addEventListener('click', function (e) {
+          /* 功能行：消息 / 隐私 / 布局 / 设置 */
+          var pt = e.target.closest('[data-ptool]');
+          if (pt) {
+            var k = pt.getAttribute('data-ptool');
+            if (k === 'msg') { showPage('message'); return; }
+            if (k === 'secret') { openPrivacyModal(); return; }
+            if (k === 'theme') { openProfileTplModal(); return; }
+            if (k === 'settings') { openSettings(); return; }
+            return;
+          }
           var t = e.target.closest('.mcm-profile-tab');
           if (t && !t.classList.contains('active')) {
             qsa('.mcm-profile-tab', el).forEach(function (x) { x.classList.remove('active'); });

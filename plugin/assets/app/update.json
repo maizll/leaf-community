@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.24.0",
+    "version": "3.25.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "列表缓存升级为真正的 SWR：过期缓存也先渲染（不再白等网络）；论坛/商城/版块列表全部接入缓存（按栏目/分类/排序分别缓存）；启动后空闲预取其他频道，切过去秒开；断网也能看已缓存内容"
+    "changelog": "「我的」页重做：三套布局模板（沉浸式/居中式/极简式），App 内「我的 → 布局」随时切换，后台可配默认值；三个文字按钮改为四个图标功能入口，结构更清爽"
   },
   "apk": {
-    "versionCode": 59,
-    "versionName": "3.5.2",
+    "versionCode": 60,
+    "versionName": "3.6.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内置前端同步：全列表 SWR 缓存 + 频道预取，越用越快，离线可读"
+    "changelog": "内置前端同步：我的页三套布局模板"
   }
 }
