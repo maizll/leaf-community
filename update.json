@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.13.0",
+    "version": "3.14.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "彻底移除「网络异常 点击重试」页面：stateHtml(error) 改渲染骨架屏、底部 error 态改加载动画、重试按钮及其处理代码全部删除；列表/阅读器/订单/评论失败后无限自动重试（退避上限 8 秒），永不放弃；修复 renderFoot(none) 落进空态误显示「暂无内容」"
+    "changelog": "新增 App 开屏广告位（后台可配图片/链接/文案，接口 mobile_community_splash_ad）"
   },
   "apk": {
-    "versionCode": 43,
-    "versionName": "2.6.1",
+    "versionCode": 44,
+    "versionName": "2.7.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "启动页布局修复：应用名贴屏幕左边缘（LinearLayout 默认 MATCH_PARENT 导致）、转圈过小（26dp→30dp）、新增「正在加载…」提示"
+    "changelog": "全新可爱落叶图标；启动页美化（暖色背景+标语+加载动画）；底部开屏广告位"
   }
 }
