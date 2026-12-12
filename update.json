@@ -5,9 +5,9 @@
     "changelog": "彻底移除「网络异常 点击重试」页面：stateHtml(error) 改渲染骨架屏、底部 error 态改加载动画、重试按钮及其处理代码全部删除；列表/阅读器/订单/评论失败后无限自动重试（退避上限 8 秒），永不放弃；修复 renderFoot(none) 落进空态误显示「暂无内容」"
   },
   "apk": {
-    "versionCode": 42,
-    "versionName": "2.6.0",
+    "versionCode": 43,
+    "versionName": "2.6.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "在线更新补全：下载完成后自动调起系统安装（自带 ContentProvider，不依赖 AndroidX）；修复启动页从未生效（重复 setContentView 把它覆盖了）"
+    "changelog": "启动页布局修复：应用名贴屏幕左边缘（LinearLayout 默认 MATCH_PARENT 导致）、转圈过小（26dp→30dp）、新增「正在加载…」提示"
   }
 }
