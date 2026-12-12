@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.7.1",
+    "version": "3.7.2",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "在线更新页精简：删除自定义更新源、更新源探测表、死代码 probe_mirrors；手动上传收进折叠区。修复弹层挂载到 body 导致 .mcm-app 前缀样式失效（裸 HTML、可重复叠加）"
+    "changelog": "修复登录后部分页面仍要求登录（消息页用独立 msgIsLogin 变量，登录后没进过消息页就一直是 false）；后台配置真正落地：卡片间距/首页分类Tab/下拉刷新现在改了立即生效"
   },
   "apk": {
     "versionCode": 40,

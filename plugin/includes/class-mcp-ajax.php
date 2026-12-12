@@ -598,11 +598,9 @@ class MCP_Ajax {
 			'circleGroups'=> $groups,           // 分组：post / forum / shop 互不混淆
 			'homeTabs'    => $homeTabs,
 			'homeTabsOn'  => (bool)$o['home_tabs'],
-			'radius'      => intval($o['radius']),
 			'gap'         => intval($o['gap']),
 			'lazy'        => (bool)$o['lazy'],
 			'pullRefresh' => (bool)$o['pull_refresh'],
-			'accent'      => $o['accent'],
 			'placeholder' => $o['placeholder'] ?: '',
 			'postUrl'     => $postUrl,
 			'cartNonce'   => is_user_logged_in() ? wp_create_nonce('cart_add') : '', // 子比原生 cart_add nonce

@@ -766,7 +766,7 @@
       if (destroyed) return;
       var like = e.target.closest('.mcm-card-like');
       if (like) {
-        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (!isLogged()) { openLoginModal(); return; }
         like.classList.toggle('liked');
         toast(like.classList.contains('liked') ? '已点赞' : '已取消点赞');
         /* 【API】like_post：失败回滚 */
@@ -902,6 +902,11 @@
   function renderHomeTabs() {
     var host = qs('#mcmHomeTabs');
     if (!host) return;
+    /* 后台「首页显示分类 Tab」关闭时只留「推荐」一个 */
+    if (window.MCM_HOME_TABS_ON === false) {
+      host.innerHTML = '<span class="mcm-tabnav-item active" data-tab="recommend">推荐</span>';
+      return;
+    }
     var list = [];
     if (userData && userData.logged) list.push({ key: 'follow', label: '关注', type: 'post', tax: 'follow' });
     list = list.concat(homeTabsData);
@@ -930,7 +935,7 @@
       emptyText: '暂无帖子',
       emptyHtml: function () {
         var tab = qs('.mcm-tabnav-item.active', homeTabs).getAttribute('data-tab');
-        if (tab === 'follow' && !(userData && userData.logged)) {
+        if (tab === 'follow' && !isLogged()) {
           return '<div class="mcm-empty"><div class="mcm-empty-icon">' + MCM_ICON.eye(40) + '</div>登录后查看关注作者的动态' +
             '<button class="mcm-login-btn" id="mcmTabFollowLogin" style="margin-top:12px">立即登录</button></div>';
         }
@@ -944,7 +949,7 @@
         var cfg = null;
         homeTabsData.forEach(function (t) { if (t.key === tab) cfg = t; });
         if (!cfg) cfg = { type: 'post', tax: '' };
-        if (tab === 'follow' && !(userData && userData.logged)) {
+        if (tab === 'follow' && !isLogged()) {
           return Promise.resolve({ code: 200, msg: 'success', data: [], has_more: false, total: 0 });
         }
         /* 【API】get_list：type 区分内容源；tax=follow 由插件按关注作者过滤 */
@@ -1001,6 +1006,21 @@
     api(ACTIONS.circles, {}).catch(function () { return { code: 0, msg: '网络异常，请重试' }; }).then(function (res) {
       if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg); return; }
       circleData = res.data || {};
+      /* 后台配置实际落地（此前下发但前端从未读取，导致「改了后台没反应」） */
+      try {
+        if (circleData.gap) document.documentElement.style.setProperty('--mcm-gap', circleData.gap + 'px');
+        if (circleData.lazy === false) {
+          /* 关闭懒加载：直接把 data-src 全部还原为 src */
+          document.querySelectorAll('img.mcm-lazy[data-src]').forEach(function (im) {
+            if (!im.src || im.src.indexOf('data:') === 0) im.src = im.getAttribute('data-src');
+          });
+        }
+        window.MCM_PULL_REFRESH = circleData.pullRefresh !== false;
+        window.MCM_HOME_TABS_ON = circleData.homeTabsOn !== false;
+        /* 配置可能晚于首页初始化到达：重新渲染一次分类 Tab，否则开关不生效 */
+        try { if (typeof renderHomeTabs === 'function') renderHomeTabs(); } catch (e4) { }
+      } catch (e3) { }
+
       /* DIY 频道：后台配置优先，收到后立即重建底部导航 */
       if (circleData.channels && circleData.channels.length) {
         channelsData = circleData.channels;
@@ -1393,7 +1413,7 @@
     bar.addEventListener('click', function (e) {
       var followBtn = e.target.closest('#mcmReaderFollow');
       if (followBtn) {
-        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (!isLogged()) { openLoginModal(); return; }
         if (followBtn.dataset.busy) return;
         followBtn.dataset.busy = '1';
         /* 【API】follow_user：写子比 follow-user/followed-user + 触发 do_action('follow-user') */
@@ -1475,7 +1495,7 @@
       renderReaderBody(box);
       var like = qs('#mcmReaderLike');
       like.addEventListener('click', function () {
-        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (!isLogged()) { openLoginModal(); return; }
         var nEl = like.querySelector('i');
         like.classList.toggle('liked'); /* 乐观更新 */
         nEl.textContent = (parseInt(nEl.textContent, 10) || 0) + (like.classList.contains('liked') ? 1 : -1);
@@ -1509,7 +1529,7 @@
       var real = null;
       inputBar.addEventListener('click', function () {
         if (real) { real.focus(); return; }
-        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (!isLogged()) { openLoginModal(); return; }
         real = document.createElement('input');
         real.className = 'mcm-reader-input-real';
         real.placeholder = '说点什么…';
@@ -1547,7 +1567,7 @@
 
       var fav = qs('#mcmReaderFav');
       if (fav) fav.addEventListener('click', function () {
-        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (!isLogged()) { openLoginModal(); return; }
         if (fav.dataset.busy) return;
         fav.dataset.busy = '1';
         /* 【API】favorite_post：写子比 favorite-posts + 触发 do_action('favorite-posts') */
@@ -1777,7 +1797,7 @@
   }
   /** 设置个人页背景图：上传或填链接，存 user meta */
   function setCover() {
-    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    if (!isLogged()) { openLoginModal(); return; }
     var m = document.createElement('div');
     m.className = 'mcm-modal-mask';
     m.id = 'mcmCoverModal';
@@ -1807,7 +1827,7 @@
   }
   /* 退出登录：清会话 + 重建 nonce（用户 ID 变回 0，旧 nonce 失效） */
   function doLogout() {
-    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    if (!isLogged()) { openLoginModal(); return; }
     apiWrite(ACTIONS.appLogout, {}).then(function () {
       /* 无论接口返回如何，本地状态一律重置，避免"退了还显示已登录" */
       userData = { logged: false, name: '', avatar: '', id: 0 };
@@ -1826,7 +1846,7 @@
 
   /* 子比原生：签到 */
   function doCheckin() {
-    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    if (!isLogged()) { openLoginModal(); return; }
     toast('签到中…');
     /* 【API】checkin：调 zib_user_checkin，积分与 user_checkined 钩子全部生效 */
     apiWrite(ACTIONS.checkin, {}).then(function (res) {
@@ -1839,7 +1859,7 @@
 
   /* 子比原生：资料隐私（privacy user meta） */
   function openPrivacyModal() {
-    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    if (!isLogged()) { openLoginModal(); return; }
     var cur = (userData.privacy && typeof userData.privacy === 'object') ? userData.privacy : {};
     var m = document.createElement('div');
     m.className = 'mcm-modal-mask'; m.id = 'mcmPrivacyModal';
@@ -1878,7 +1898,7 @@
 
   /* 子比原生：自定义头像（custom_avatar meta） */
   function openAvatarModal() {
-    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    if (!isLogged()) { openLoginModal(); return; }
     var m = document.createElement('div');
     m.className = 'mcm-modal-mask'; m.id = 'mcmAvatarModal';
     m.innerHTML = '<div class="mcm-login-modal">' +
@@ -1942,7 +1962,7 @@
   /* ================= 页面：用户关系列表（获赞/关注/粉丝，子比真实数据） ================= */
   var userListCtrl = null;
   function openUserList(type, label) {
-    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    if (!isLogged()) { openLoginModal(); return; }
     var el = qs('#mcmPageUserList');
     qs('#mcmUserListTitle').textContent = label || '列表';
     el.innerHTML = stateHtml('loading');
@@ -2033,7 +2053,7 @@
       }); });
       var af = qs('#mcmAuthorFollow');
       if (af) af.addEventListener('click', function () {
-        if (!(userData && userData.logged)) { openLoginModal(); return; }
+        if (!isLogged()) { openLoginModal(); return; }
         if (af.dataset.busy) return;
         af.dataset.busy = '1';
         /* 【API】follow_user：子比 follow-user/followed-user + do_action('follow-user') */
@@ -2068,8 +2088,11 @@
   }
 
   /* ================= 页面：消息 ================= */
-  var msgIsLogin = false;
   var msgUnread = {};
+  /* 登录态单一来源：一律以 userData.logged 为准。
+     曾经用独立变量 msgIsLogin，只在 initMessage 里赋值，
+     导致「已经登录但没进过消息页」时进消息页仍弹登录。 */
+  function isLogged() { return !!(userData && userData.logged); }
   /* 消息分类：严格对应子比 zib_message 的真实 type，一个分类一份数据，不重复映射
      posts=内容互动（评论/回复/投稿） | like=赞与关注 | system=系统与订单 */
   var msgNavDef = [
@@ -2084,7 +2107,7 @@
     api(ACTIONS.msg, {}).catch(function () { return { code: 0, msg: '网络异常，请重试' }; }).then(function (res) {
       if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg); return; }
       var d = res.data || {};
-      msgIsLogin = !!d.isLogin;
+      /* 接口回包只用于兜底同步登录态，不作为唯一来源 */
       var chats = d.chats || [];
       el.innerHTML =
         '<div class="mcm-msg-nav">' +
@@ -2196,7 +2219,7 @@
     send.addEventListener('click', function () {
       var text = input.value.trim();
       if (!text) return;
-      if (!(userData && userData.logged)) { openLoginModal(); return; }
+      if (!isLogged()) { openLoginModal(); return; }
       send.disabled = true;
       /* 【API】send_msg：写入子比私信表（ZibMsg::add） */
       apiWrite(ACTIONS.sendMsg, { to: peer.id, content: text }).then(function (res) {
@@ -2475,7 +2498,7 @@
 
   /* 发布（新建）或 编辑（改已有） */
   function openPublish(editing) {
-    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    if (!isLogged()) { openLoginModal(); return; }
     editingPost = editing || null;
     var el = qs('#mcmPagePublish');
     var isEdit = !!editing;
@@ -2659,7 +2682,7 @@
   /* ================= 页面：消息分类列表（获赞/评论/粉丝/提到我/通知） ================= */
   var msgListCtrl = null;
   function openMsgList(cat, label) {
-    if (!(msgIsLogin)) { openLoginModal(); return; }
+    if (!isLogged()) { openLoginModal(); return; }
     var el = qs('#mcmPageMsgList');
     qs('#mcmMsgListTitle').textContent = label;
     qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });

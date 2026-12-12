@@ -273,7 +273,7 @@ button.mcm-icon-btn, button.mcm-tab-item {
    ============================================================ */
 .mcm-app .mcm-waterfall {
   display: flex;
-  gap: 10px;
+  gap: var(--mcm-gap, 10px);
   padding: 10px var(--mcm-gutter) 4px;
   align-items: flex-start;
 }
@@ -281,7 +281,7 @@ button.mcm-icon-btn, button.mcm-tab-item {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;          /* 与容器左右间距 10 保持同一节奏（原 12 与 gap 8 冲突） */
+  gap: var(--mcm-gap, 10px);   /* 由后台「卡片间距」控制 */
   min-width: 0;
 }
 .mcm-app .mcm-card {
