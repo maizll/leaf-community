@@ -201,8 +201,28 @@
       var raw = localStorage.getItem('mcm_cache:' + key);
       if (!raw) return null;
       var o = JSON.parse(raw);
-      if (!o || Date.now() - o.t > (ttl || 300000)) return null;
+      if (!o) return null;
+      if (Date.now() - o.t > (ttl || 300000)) return null;
       return o.d;
+    } catch (e) { return null; }
+  }
+
+  /**
+   * 过期也返回（SWR 的关键）。
+   *
+   * 【为什么需要】cacheGet 一过期就返回 null，列表就只能干等网络 ——
+   * 用户隔了半天再打开 App，缓存明明还在本地却完全用不上。
+   * 正确做法：先用旧数据显示（不白屏），同时后台请求新数据覆盖。
+   *
+   * @returns {data, age} 或 null
+   */
+  function cacheGetStale(key) {
+    try {
+      var raw = localStorage.getItem('mcm_cache:' + key);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || !o.d) return null;
+      return { data: o.d, age: Date.now() - (o.t || 0) };
     } catch (e) { return null; }
   }
   function cacheSet(key, data) {
@@ -781,7 +801,21 @@
       state.loading = true;
       if (reset) {
         state.page = 1; state.hasMore = true; foot.innerHTML = '';
-        /* SWR：命中缓存先画（秒开），随后请求真实数据覆盖 */
+        /* SWR 第一步：任何缓存（含过期的）先画出来，绝不让用户对着空白等网络。
+           注意用的变量/函数必须和下面这段一致（listHost / opts.render / bindLazy），
+           否则会抛 ReferenceError 把整个列表初始化打断。 */
+        if (opts.cacheKey) {
+          try {
+            var ck0 = (typeof opts.cacheKey === 'function') ? opts.cacheKey() : opts.cacheKey;
+            var stale = ck0 ? cacheGetStale(ck0) : null;
+            if (stale && stale.data && stale.data.length && !listHost.children.length) {
+              state.items = stale.data;
+              listHost.innerHTML = opts.render(stale.data);
+              bindLazy(listHost);
+            }
+          } catch (e) { }
+        }
+        /* SWR：命中新鲜缓存也先画（秒开），随后请求真实数据覆盖 */
         if (opts.cacheKey) {
           try {
             var c = cacheGet(typeof opts.cacheKey === 'function' ? opts.cacheKey() : opts.cacheKey);
@@ -1717,6 +1751,8 @@
       forumCtrl = mountCtrl('forum', function () {
         return ListController(el, {
           emptyText: '这个栏目还没有帖子',
+          /* 按栏目缓存：切回看过的栏目直接出内容 */
+          cacheKey: function () { return 'forum:' + ((forumCurTab && forumCurTab.key) || 'all'); },
           request: function (page) {
             /* 【API】get_list：按子比栏目配置请求（type/orderby/filter/bbs_type 与网站 /论坛 一致） */
             var t = forumCurTab || {};
@@ -1876,6 +1912,8 @@
     shopCtrl = mountCtrl('shop', function () {
       return ListController(el, {
         emptyText: '商城暂无商品',
+        /* 按「分类 + 排序」缓存：切回看过的组合直接出内容 */
+        cacheKey: function () { return 'shop:' + (shopCatId || 0) + ':' + (shopSort || 'all'); },
         request: function (page) {
           /* 【API】get_list type=shop：子比商城商品 */
           /* 排序直接传子比的 key：date / views / favorite_count / score / sales_volume */
@@ -4073,10 +4111,53 @@
   /* 预加载缓存（此刻所有 var/函数都已初始化，安全） */
   try { preloadFromCache(); } catch (e) { }
 
+  /**
+   * 空闲预取：首页稳定后，把其他频道的首屏数据悄悄拉一遍存进缓存。
+   * 用户切过去时直接命中缓存秒开，不用等网络 —— 这是正规 App 的常规做法。
+   *
+   * 用 requestIdleCallback（不支持就延时 3 秒），保证不影响首页首屏。
+   */
+  function prefetchChannels() {
+    if (window.__mcmPrefetched) return;
+    window.__mcmPrefetched = true;
+    var targets = [
+      { k: 'forum:synthesis', p: { page: 1, per_page: 15, type: 'forum' } },
+      { k: 'shop:0:all', p: { page: 1, per_page: 10, type: 'shop' } },
+      { k: 'forumplates', p: null }   /* 版块列表单独处理 */
+    ];
+    var run = function () {
+      targets.forEach(function (t) {
+        var key = 'mcm_cache:' + t.k;
+        try {
+          var old = localStorage.getItem(key);
+          if (old) {
+            var o = JSON.parse(old);
+            /* 5 分钟内的缓存不重复拉，省流量 */
+            if (o && Date.now() - (o.t || 0) < 300000) return;
+          }
+        } catch (e) { }
+        if (!t.p) return;
+        api(ACTIONS.list, t.p).then(function (res) {
+          if (res && res.code === 200 && res.data && res.data.length) {
+            cacheSet(t.k, res.data);
+          }
+        }).catch(function () { });
+      });
+    };
+    try {
+      if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 5000 });
+      else setTimeout(run, 3000);
+    } catch (e) { setTimeout(run, 3000); }
+  }
+
   /* 启动 4 秒后静默检查更新：不打扰启动，只在真有新版本时主动弹提示。
      只在原生 App 里做（浏览器访问时 localAppInfo().code 为 0，会直接跳过）。 */
   try {
     setTimeout(function () { try { autoCheckUpdate(); } catch (e) { } }, 4000);
+  } catch (e) { }
+  /* 首页稳定后预取其他频道，切过去秒开 */
+  try {
+    setTimeout(function () { try { prefetchChannels(); } catch (e) { } }, 2500);
   } catch (e) { }
 
   /* 调试钩子：允许自动化/控制台直接打开帖子详情（供验证与排障） */
