@@ -298,16 +298,22 @@ document.addEventListener('click',function(e){
 	private static function section_publish() {
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_publish',
-			'title'  => '发布',
+			'title'  => '发布权限与类型',
 			'fields' => array(
 				array('id' => 'feat_publish', 'type' => 'switcher', 'title' => '允许 App 内发布', 'desc' => '关闭后发布按钮隐藏且接口拒绝', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'publish_types', 'type' => 'checkbox', 'title' => '开放类型',
-					'desc' => '仅当站点启用了对应模块时才生效', 'default' => array('post' => 1),
+					'desc' => '仅当站点启用了对应模块时才生效',
+					/* CSF checkbox 用 in_array(key, value) 判断选中，value 必须是扁平数组，
+					   写成 array('post'=>1) 会导致永远不勾选 */
+					'default' => array('post'),
 					'options' => array('post' => '文章', 'forum' => '论坛帖', 'shop' => '商品'),
 					'sanitize' => function ($v) {
 						$allow = array('post', 'forum', 'shop'); $out = array();
-						foreach ((array)$v as $k => $on) if ($on && in_array($k, $allow, true)) $out[$k] = 1;
-						return $out ? $out : array('post' => 1);
+						foreach ((array)$v as $val) {
+							$val = is_string($val) ? $val : (string)$val;
+							if (in_array($val, $allow, true)) $out[] = $val;
+						}
+						return $out ? array_values(array_unique($out)) : array('post');
 					}),
 			),
 		));

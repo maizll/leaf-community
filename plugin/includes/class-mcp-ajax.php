@@ -1664,9 +1664,13 @@ class MCP_Ajax {
 		self::require_feat('feat_publish', '发布');
 		/* 发布类型白名单：后台开放哪些类型，就只能发哪些 */
 		$reqType = isset($_REQUEST['type']) ? sanitize_key($_REQUEST['type']) : 'post';
+		/* publish_types 可能是扁平数组（新版）或关联数组（旧版存量），两种都兼容 */
 		$allowTypes = (array)mcp_get_opt('publish_types');
 		$allowKeys = array();
-		foreach ($allowTypes as $k => $v) if ($v) $allowKeys[] = $k;
+		foreach ($allowTypes as $k => $v) {
+			if (is_string($k)) { if ($v) $allowKeys[] = $k; }   // array('post'=>1)
+			elseif (is_string($v)) { $allowKeys[] = $v; }        // array('post')
+		}
 		if (!$allowKeys) $allowKeys = array('post');
 		if (!in_array($reqType, $allowKeys, true)) {
 			self::err('站点未开放该发布类型', 403);

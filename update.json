@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.10.2",
+    "version": "3.10.3",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "商品详情页按小红书风格重做（多图横滑相册+索引、价格区、规格、底部加购/立即购买）；修复商品页打不开——精简底栏后点赞/评论/输入栏按钮不存在但代码仍绑定事件，null.addEventListener 中断整个渲染并显示「网络异常」"
+    "changelog": "修复后台「开放类型」三个复选框始终不勾选（CSF checkbox 要求扁平数组，原先用关联数组导致 in_array 判断永远为假）；后台抽屉「发布」父子同名改为「发布权限与类型」"
   },
   "apk": {
     "versionCode": 40,
