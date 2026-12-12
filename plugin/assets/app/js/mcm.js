@@ -291,6 +291,23 @@
   /* 注意：这里只定义，真正执行放到 IIFE 末尾（所有 var/函数都已就绪），
      否则会因 SYSTEM_CH / renderTabbar 等还未初始化而抛错（曾导致底栏渲染失败）。 */
   function preloadFromCache() {
+    /* 优先用服务端内联的配置（window.MCM_BOOT_CFG）：首屏不用等 get_circles 那 3-5 秒 */
+    try {
+      var bc = window.MCM_BOOT_CFG;
+      if (bc && bc.channels && bc.channels.length) {
+        channelsData = bc.channels;
+        circleData = circleData || {};
+        circleData.channels = bc.channels;
+        if (bc.gap) document.documentElement.style.setProperty('--mcm-gap', bc.gap + 'px');
+        window.MCM_HOME_TABS_ON = bc.homeTabsOn !== false;
+        window.MCM_PULL_REFRESH = bc.pullRefresh !== false;
+        if (bc.shopNav) circleData.shopNav = bc.shopNav;
+        if (bc.shopSlides) circleData.shopSlides = bc.shopSlides;
+        cacheSet('channels', bc.channels);
+        try { renderTabbar(); } catch (e0) { }
+      }
+    } catch (e1) { }
+
     var ch = cacheGet('channels', 7 * 24 * 3600 * 1000);
     if (ch && ch.length) {
       channelsData = ch;

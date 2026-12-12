@@ -137,7 +137,29 @@ class MCP_Frontend {
 			$html = str_replace('<script src="' . $base . 'js/mcm-icons.js', '<script>window.MCM_BUILD="' . MCP_VER . '";</script><script src="' . $base . 'js/mcm-icons.js', $html);
 		}
 		// 注入写操作 nonce：SPA 对 评论/发帖 等写接口自动携带（服务端 verify_write_nonce 校验）
-		$html = str_replace('</head>', '<script>window.MCM_NONCE=' . json_encode(wp_create_nonce('mcp_write')) . ';</script></head>', $html);
+		/* 首屏配置直接内联进 HTML：省掉一次 get_circles 请求（线上要 3-5 秒）。
+		   前端启动时若发现 window.MCM_BOOT_CFG 有值，就不再等接口即可渲染底栏与首屏。 */
+		$bootCfg = '';
+		if (class_exists('MCP_Ajax')) {
+			try {
+				$o = mcp_get_opt();
+				$bootCfg = array(
+					'channels' => MCP_Ajax::channels_payload($o),
+					'gap'      => intval($o['gap'] ?? 10),
+					'lazy'     => (bool)($o['lazy'] ?? 1),
+					'per_page' => intval($o['per_page'] ?? 10),
+					'homeTabsOn'  => (bool)($o['home_tabs'] ?? 1),
+					'pullRefresh' => (bool)($o['pull_refresh'] ?? 1),
+					'shopNav'  => MCP_Ajax::shop_nav_payload($o),
+					'shopSlides' => ($o['shop_banner_on'] ?? 1) ? MCP_Ajax::shop_slides_payload($o) : array(),
+					'isLogin'  => is_user_logged_in(),
+				);
+			} catch (Exception $e) { $bootCfg = ''; }
+		}
+		$inject = '<script>window.MCM_NONCE=' . json_encode(wp_create_nonce('mcp_write')) . ';';
+		if ($bootCfg) $inject .= 'window.MCM_BOOT_CFG=' . wp_json_encode($bootCfg) . ';';
+		$inject .= '</script>';
+		$html = str_replace('</head>', $inject . '</head>', $html);
 		/* 维护模式：直接输出维护页（App 内所有页面都被挡住，网站不受影响） */
 		$opts = mcp_get_opt();
 		if (!empty($opts['maintain_on'])) {

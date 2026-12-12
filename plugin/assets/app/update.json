@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.11.0",
+    "version": "3.11.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "商城金刚区接上真实功能：热卖榜按销量排序、新品按最新、全部重置、我的订单/我的收藏跳转；选中态高亮；后台新增「商城金刚区」可自定义名称/图标/动作/排序"
+    "changelog": "首屏配置内联进 HTML（window.MCM_BOOT_CFG）：底栏与商城配置随页面一起到达，不再等 get_circles 那 3-5 秒；App 新增原生启动页，WebView 初始化到 SPA 就绪之间不再白屏"
   },
   "apk": {
     "versionCode": 40,
