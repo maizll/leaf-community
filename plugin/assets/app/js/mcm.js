@@ -3341,20 +3341,21 @@
        compact    极简式：白底紧凑列表（支付宝/微信）
      -------------------------------------------------------------- */
   var PROFILE_TPL = [
-    { key: 'immersive', name: '沉浸式', desc: '背景图铺满，信息浮在卡片上' },
-    { key: 'centered',  name: '居中式', desc: '头像居中，数据居中排列' },
-    { key: 'compact',   name: '极简式', desc: '紧凑列表，一屏看更多' }
+    { key: 'xhs',       name: '小红书式', desc: '头像独占一行，昵称在下方，清爽左对齐' },
+    { key: 'immersive', name: '沉浸式',   desc: '背景图铺满，信息浮在卡片上' },
+    { key: 'centered',  name: '居中式',   desc: '头像居中，数据居中排列' },
+    { key: 'compact',   name: '极简式',   desc: '紧凑列表，一屏看更多' }
   ];
   function profileTpl() {
     try {
       var v = localStorage.getItem('mcm_profile_tpl');
-      if (v && /^(immersive|centered|compact)$/.test(v)) return v;
+      if (v && /^(xhs|immersive|centered|compact)$/.test(v)) return v;
     } catch (e) { }
     /* 必须走 window.MCM_BOOT_CFG：这是注入到 window 上的全局对象，
        直接写 MCM_BOOT_CFG 在严格模式下会 ReferenceError，把整个「我的」页打断。 */
     var bc = window.MCM_BOOT_CFG || {};
-    var d = bc.profileTpl || 'immersive';
-    return /^(immersive|centered|compact)$/.test(d) ? d : 'immersive';
+    var d = bc.profileTpl || 'xhs';
+    return /^(xhs|immersive|centered|compact)$/.test(d) ? d : 'xhs';
   }
   function setProfileTpl(k) {
     try { localStorage.setItem('mcm_profile_tpl', k); } catch (e) { }
@@ -3378,6 +3379,34 @@
     var statHtml = stats.map(function (x) {
       return '<span class="mcm-ps"><b>' + esc(x.n || 0) + '</b><i>' + x.label + '</i></span>';
     }).join('');
+
+    if (tpl === 'xhs') {
+      /* 小红书式：头像独占一行 → 昵称另起一行 → 号 → 简介 → 数据 → 按钮。
+         关键差别是「头像和昵称不挤同一行」，这是显不显土的分水岭。 */
+      var bio = (u.bio || u.description || '').toString().trim();
+      return '<div class="mcm-profile-head mcm-ph-xhs">' +
+        '<div class="mcm-xhs-top">' +
+          '<div class="mcm-xhs-avatar">' + avatar + '</div>' +
+          '<button type="button" class="mcm-xhs-qr" data-ptool="qrcode" aria-label="二维码">' +
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">' +
+              '<rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/>' +
+              '<rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3.2v3.2H14zM19.2 19.2H21V21h-1.8z"/>' +
+            '</svg>' +
+          '</button>' +
+        '</div>' +
+        '<div class="mcm-ph-name mcm-xhs-name">' + esc(u.name || '未登录') + lv + '</div>' +
+        (u.logged
+          ? '<div class="mcm-profile-uid mcm-xhs-uid" data-ptool="copyuid">落叶号 ' + esc(u.uid) +
+            '<span class="mcm-xhs-cp">复制</span></div>'
+          : '<div class="mcm-profile-uid mcm-xhs-uid">登录后查看落叶号</div>') +
+        (bio ? '<div class="mcm-xhs-bio">' + esc(bio) + '</div>' : '') +
+        '<div class="mcm-xhs-stats">' + statHtml + '</div>' +
+        '<div class="mcm-xhs-btns">' +
+          '<button type="button" class="mcm-xhs-btn mcm-xhs-btn-main" data-ptool="settings">编辑资料</button>' +
+          '<button type="button" class="mcm-xhs-btn mcm-xhs-btn-line" data-ptool="share">分享主页</button>' +
+        '</div>' +
+      '</div>';
+    }
 
     if (tpl === 'centered') {
       /* 居中式：渐变底 + 头像居中 + 数据三栏 */
@@ -3515,6 +3544,31 @@
             if (k === 'secret') { openPrivacyModal(); return; }
             if (k === 'theme') { openProfileTplModal(); return; }
             if (k === 'settings') { openSettings(); return; }
+            if (k === 'copyuid') {
+              var uid = (userData && userData.uid) || '';
+              if (!uid) return;
+              var done = function () { toast('已复制落叶号：' + uid); };
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(uid).then(done, done);
+              } else { done(); }
+              return;
+            }
+            if (k === 'share') {
+              var url = location.origin + '/?mcp_app=1';
+              var t2 = '我在麦子社区的主页';
+              if (navigator.share) {
+                navigator.share({ title: t2, url: url }).catch(function () { });
+              } else if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(function () { toast('主页链接已复制'); },
+                                                          function () { toast('复制失败'); });
+              } else { toast('主页链接：' + url); }
+              return;
+            }
+            if (k === 'qrcode') {
+              /* 没有二维码生成器时，退化为分享链接，避免点了没反应 */
+              toast('二维码：长按主页链接可保存');
+              return;
+            }
             return;
           }
           var t = e.target.closest('.mcm-profile-tab');

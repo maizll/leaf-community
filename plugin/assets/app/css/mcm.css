@@ -1078,7 +1078,10 @@ button.mcm-icon-btn, button.mcm-tab-item {
   box-shadow: var(--mcm-sh-1);
   border-bottom: 1px solid var(--mcm-line);
 }
-.mcm-app .mcm-profile-head { display: flex; align-items: center; padding: 0; }
+/* 旧版「我的」页把 head 设成 flex（头像+数据左右分栏）。
+   现在四套模板各自在内部处理布局，这里必须是普通块级，
+   否则 .mcm-ph-xhs 的子元素会全部横向排列、按钮被挤成 30px。 */
+.mcm-app .mcm-profile-head { display: block; padding: 0; }
 .mcm-app .mcm-profile-avatar {
   width: 60px; height: 60px;
   border-radius: var(--mcm-r-full);
@@ -3481,3 +3484,104 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-tpl-info b { font-size: 14px; color: var(--mcm-text, #16181c); }
 .mcm-app .mcm-tpl-info i { font-size: 11px; font-style: normal; color: var(--mcm-text-4, #8d939b); margin-top: 2px; }
 .mcm-app .mcm-tpl-check { font-size: 16px; color: var(--mcm-brand, #e11d48); font-weight: 700; }
+
+/* =========================================================
+   小红书式「我的」页（模板 xhs，默认）
+   规格按设计稿：头像 68px / 昵称 19px 700 / 数据 15.5px 700
+   ========================================================= */
+.mcm-app .mcm-ph-xhs {
+  padding: 2px 16px 0;
+  background: var(--mcm-bg, #fff);
+}
+
+/* 头像独占一行，二维码在右侧 —— 昵称另起一行是这个模板的关键 */
+.mcm-app .mcm-xhs-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+/* flex 容器里必须 flex:none，否则会被右侧二维码挤扁（曾出现 14x68 的怪状） */
+.mcm-app .mcm-xhs-avatar { flex: none; }
+.mcm-app .mcm-xhs-avatar .mcm-profile-avatar,
+.mcm-app .mcm-xhs-avatar .mcm-avatar-fallback {
+  width: 68px; height: 68px; border-radius: 50%;
+  object-fit: cover; display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 8px rgba(16,24,40,.10);
+  flex: none;
+}
+.mcm-app .mcm-xhs-qr {
+  background: none; border: 0; padding: 4px; margin: -2px -4px 0 0;
+  color: #b8bdc4; cursor: pointer;
+}
+.mcm-app .mcm-xhs-qr svg { width: 19px; height: 19px; display: block; }
+
+/* 昵称：19px 700，紧贴头像下方 */
+.mcm-app .mcm-xhs-name {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 19px; font-weight: 700; line-height: 1.25;
+  color: var(--mcm-text, #111);
+  letter-spacing: -.2px;
+  margin-top: 13px;
+}
+
+/* 落叶号：11.5px 灰 + 复制小标签 */
+.mcm-app .mcm-xhs-uid {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 11.5px; color: #a3a8b0;
+  margin-top: 5px;
+  cursor: pointer;
+}
+.mcm-app .mcm-xhs-cp {
+  background: #f6f7f9; border-radius: 3px;
+  padding: 1px 5px; font-size: 10px; color: #a3a8b0;
+}
+
+/* 简介：12.5px 行高 1.6，最多两行 */
+.mcm-app .mcm-xhs-bio {
+  font-size: 12.5px; color: #5d6570; line-height: 1.6;
+  margin-top: 9px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 数据行：数字 15.5px 700 + 标签 11.5px 灰，间距 24px */
+.mcm-app .mcm-ph-xhs .mcm-xhs-stats {
+  display: flex; gap: 24px; margin-top: 13px;
+}
+/* 必须显式写 row：沉浸式模板给 .mcm-ps 设了 flex-direction:column，
+   不覆盖会变成「数字在上、标签在下」的纵向排列（小红书是横向一行）。 */
+.mcm-app .mcm-ph-xhs .mcm-ps {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+}
+.mcm-app .mcm-ph-xhs .mcm-ps b {
+  font-size: 15.5px; font-weight: 700; color: var(--mcm-text, #111);
+  font-variant-numeric: tabular-nums; letter-spacing: -.2px;
+}
+.mcm-app .mcm-ph-xhs .mcm-ps i {
+  font-size: 11.5px; font-style: normal; color: #a3a8b0;
+}
+
+/* 两个等宽按钮：高 32px，圆角 16px */
+.mcm-app .mcm-xhs-btns { display: flex; gap: 9px; margin-top: 15px; width: 100%; }
+.mcm-app .mcm-xhs-btn {
+  flex: 1 1 0; min-width: 0;
+  height: 32px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12.5px; font-weight: 600; font-family: inherit;
+  border: 0; cursor: pointer;
+}
+.mcm-app .mcm-xhs-btn:active { opacity: .82; }
+.mcm-app .mcm-xhs-btn-main { background: #f4f5f7; color: #111; }
+.mcm-app .mcm-xhs-btn-line {
+  background: #fff; color: #111; border: 1px solid #e5e7ea;
+}
+
+/* 小红书式下，四个功能图标收得更轻，不抢主视觉 */
+.mcm-app .mcm-ph-xhs + .mcm-profile-tools {
+  padding: 10px 16px 4px;
+}
+.mcm-app .mcm-ph-xhs + .mcm-profile-tools .mcm-ptool svg { width: 18px; height: 18px; }
+.mcm-app .mcm-ph-xhs + .mcm-profile-tools .mcm-ptool i { font-size: 10.5px; }
