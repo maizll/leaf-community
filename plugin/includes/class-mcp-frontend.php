@@ -4,9 +4,10 @@ if (!defined('ABSPATH')) exit;
 
 class MCP_Frontend {
 	public static function init() {
-		add_action('wp_enqueue_scripts', array(__CLASS__, 'assets'), 99);
-		add_action('wp_footer', array(__CLASS__, 'shell'), 99);
-		// App 在线模式入口：?mcp_app=1 直接输出独立 SPA（WebView 同源加载，Cookie/登录态可用）
+		/* 已移除对前台页面的全局注入（wp_enqueue_scripts / wp_footer）。
+		   旧行为会在每个移动端页面注入 mcp-panel.css/js + 浮动 Tab 栏 + 发布按钮，
+		   会改变站点正常页面结构与视觉，与「不影响主站运行」相冲突。
+		   现在只保留 ?mcp_app=1 的独立入口，其余页面插件完全不介入。 */
 		add_action('template_redirect', array(__CLASS__, 'app_shell'), 1);
 	}
 
@@ -75,7 +76,9 @@ class MCP_Frontend {
 	 *  私聊/我的等登录态接口直接可用；旧版 nopriv nonce 闸门已移除（只读接口公开访问，
 	 *  nonce 对无会话的 App 本地壳没有意义，写入类操作仍走子比自身 nonce）。 */
 	public static function app_shell() {
-		if (!isset($_GET['mcp_app'])) return;
+		/* 只认 mcp_app=1：避免 URL 上误带该参数（?mcp_app=0）时覆盖正常页面 */
+		if (!isset($_GET['mcp_app']) || (string)$_GET['mcp_app'] !== '1') return;
+		if (is_admin() || wp_doing_ajax() || wp_doing_cron() || (defined('REST_REQUEST') && REST_REQUEST)) return;
 		// 注意：App 入口不受面板 enabled 开关影响，保证 App 永远可用
 		$file = MCP_DIR . 'assets/app/index.html';
 		if (!is_readable($file)) return;

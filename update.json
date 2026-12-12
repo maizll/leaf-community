@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.2.1",
+    "version": "3.2.2",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "彻底清除前端发布残留：删除 do_sync / ajax_sync 及其钩子，所有后台跳转改指向 CSF 页面（此前跳向已删除的 mcp-update 会报无权访问）"
+    "changelog": "移除对前台页面的全局注入（wp_footer 浮动 Tab 栏 + wp_enqueue_scripts 资源），插件不再介入站点任何正常页面；H5 入口收紧为只认 mcp_app=1 并排除 admin/ajax/cron/rest"
   },
   "apk": {
     "versionCode": 38,
