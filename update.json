@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.19.0",
+    "version": "3.20.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "开屏广告支持后台配置展示时长（0-15 秒，0 表示只能手动跳过），接口新增 secs 字段"
+    "changelog": "插件更新主动提醒：后台任意页面顶部显示更新横幅 + 左侧菜单「插件」红点角标，不用再进插件页手动检测；缓存 TTL 900→300 秒、镜像超时 5→3 秒，检测更快更稳"
   },
   "apk": {
-    "versionCode": 47,
-    "versionName": "3.0.0",
+    "versionCode": 48,
+    "versionName": "3.1.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "全新深色高级图标；修复启动页动画不动（两次 startAnimation 互相覆盖，改用 AnimationSet）；启动页底色改纯白；开屏广告改全屏 + 倒计时跳过 + 自动进入，广告请求超时收紧到 2.5s"
+    "changelog": "App 启动 4 秒后自动检查更新，发现新版主动弹提示（可「稍后再说」记住该版本不再打扰）；修复更新弹窗「稍后再说」按钮无响应"
   }
 }

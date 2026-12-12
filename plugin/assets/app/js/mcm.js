@@ -469,17 +469,42 @@
     } catch (e) { }
     return { code: 0, name: 'web', platform: 'browser' };
   }
+  /**
+   * 启动时自动检查更新（不弹窗、不打扰）：
+   * 发现新版本且用户没忽略过，就主动弹更新提示。
+   * 用户点「稍后」会记住该版本，同一版本不再骚扰。
+   */
+  function autoCheckUpdate() {
+    var local = localAppInfo();
+    var ignored = '';
+    try { ignored = localStorage.getItem('mcm_update_skip') || ''; } catch (e) { }
+    api(ACTIONS.update, {}).then(function (res) {
+      if (!res || res.code !== 200) return;
+      var d = res.data || {};
+      var apk = (d.update && d.update.apk) || null;
+      if (!apk || !apk.url) return;
+      /* 原生环境才比较 versionCode；浏览器里 local.code 为 0，不打扰 */
+      if (!local.code) return;
+      if (!(apk.versionCode > local.code)) return;
+      if (ignored && ignored === String(apk.versionName)) return;   /* 用户忽略过这一版 */
+      openUpdateDialog(d, local, apk, true);
+    }).catch(function () { /* 静默失败，绝不打扰 */ });
+  }
+
+  /* 手动检查更新（设置页按钮） */
   function checkAppUpdate() {
     toast('检查更新中…');
-    /* 【API】check_update：插件读取 /app/update.json（或远程源）返回三端版本 */
     api(ACTIONS.update, {}).then(function (res) {
       if (res.code !== 200) { toast('更新服务不可用'); return; }
       var d = res.data || {};
       var apk = (d.update && d.update.apk) || null;
-      var local = localAppInfo();
-      var apkLine = apk
-        ? ('最新 v' + apk.versionName + '（' + (apk.versionCode > local.code ? '可更新' : '已是最新') + '）')
-        : '更新源未配置';
+      openUpdateDialog(d, localAppInfo(), apk, false);
+    }).catch(function () { toast('检查失败，请稍后再试'); });
+  }
+
+  /* 渲染更新弹窗。isAuto=true 表示启动时自动检测触发的（标题文案不同） */
+  function openUpdateDialog(d, local, apk, isAuto) {
+    (function () {
       var canUpdate = apk && apk.url && (local.code ? apk.versionCode > local.code : true);
       var pluginNew = !!(d.pluginLatest && d.plugin && d.pluginLatest !== d.plugin);
       var m = document.createElement('div');
@@ -488,7 +513,7 @@
       m.innerHTML = '<div class="mcm-update-modal">' +
         '<div class="mcm-update-head">' +
           '<div class="mcm-update-logo">' + MCM_ICON.leaf(26) + '</div>' +
-          '<div class="mcm-update-title">落叶社区</div>' +
+          '<div class="mcm-update-title">麦麦</div>' +
         '</div>' +
         '<div class="mcm-update-ver-row">' +
           '<span class="mcm-update-ver">v' + esc(local.name || '—') + '</span>' +
@@ -506,10 +531,22 @@
         (canUpdate
           ? '<button class="mcm-update-btn mcm-update-btn-primary" id="mcmUpdateDl">下载新版 v' + esc(apk.versionName) + '</button>'
           : '<button class="mcm-update-btn" id="mcmUpdateClose">关闭</button>') +
-        (canUpdate ? '<button class="mcm-update-link" id="mcmUpdateClose">稍后再说</button>' : '') +
+        (canUpdate ? '<button class="mcm-update-link" id="mcmUpdateLater">稍后再说</button>' : '') +
       '</div>';
       mountOverlay(m, m.id);
-      qs('#mcmUpdateClose').addEventListener('click', function () { m.remove(); });
+      /* 两个按钮互斥渲染：有更新时只有「稍后再说」，已最新时只有「关闭」。
+         必须判空 —— 否则 qs 拿到 null 调 addEventListener 会抛错，
+         后面的「稍后再说」绑定就永远执行不到（关不掉弹窗、也记不住忽略）。 */
+      var closeBtn = qs('#mcmUpdateClose');
+      if (closeBtn) closeBtn.addEventListener('click', function () { m.remove(); });
+      /* 自动检测弹出来的，「稍后再说」要把这一版记下来，同一版本不再打扰 */
+      var laterBtn = qs('#mcmUpdateLater');
+      if (laterBtn) laterBtn.addEventListener('click', function () {
+        if (isAuto && apk && apk.versionName) {
+          try { localStorage.setItem('mcm_update_skip', String(apk.versionName)); } catch (e) { }
+        }
+        m.remove();
+      });
       m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
       var dl = qs('#mcmUpdateDl');
       if (dl) dl.addEventListener('click', function () {
@@ -560,7 +597,7 @@
           if (tries > 1200) clearInterval(timer); // 最长约 10 分钟
         }, 500);
       });
-    }).catch(function () { toast('网络异常'); });
+    })();
   }
 
   /* ================= App 内登录弹窗（不离开 App，wp_signon 静默种 Cookie） ================= */
@@ -2607,7 +2644,7 @@
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
           { icon: 'grid', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
           { icon: 'share', label: '检查更新', desc: '当前 v' + (u.name ? '' : '') + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
-          { icon: 'inbox', label: '关于落叶社区', desc: '版本与备案信息', act: function () { showAbout(); } }
+          { icon: 'inbox', label: '关于麦麦', desc: '版本与备案信息', act: function () { showAbout(); } }
         ].concat(u.logged ? [
           { icon: 'logout', label: '退出登录', desc: '切换账号或退出当前账号', act: function () { doLogout(); }, danger: true }
         ] : [])
@@ -2837,7 +2874,7 @@
     var m = document.createElement('div');
     m.className = 'mcm-modal-mask'; m.id = 'mcmAboutModal';
     m.innerHTML = '<div class="mcm-login-modal">' +
-      '<div class="mcm-login-title">关于落叶社区</div>' +
+      '<div class="mcm-login-title">关于麦麦</div>' +
       '<div class="mcm-update-meta">' +
         '<div><span>客户端版本</span><b>v' + esc(v.name || '—') + ' (' + (v.code || 0) + ')</b></div>' +
         '<div><span>前端构建</span><b>' + esc(window.MCM_BUILD || '未知') + '</b></div>' +
@@ -3913,6 +3950,12 @@
   safeInit(initProfile);
   /* 预加载缓存（此刻所有 var/函数都已初始化，安全） */
   try { preloadFromCache(); } catch (e) { }
+
+  /* 启动 4 秒后静默检查更新：不打扰启动，只在真有新版本时主动弹提示。
+     只在原生 App 里做（浏览器访问时 localAppInfo().code 为 0，会直接跳过）。 */
+  try {
+    setTimeout(function () { try { autoCheckUpdate(); } catch (e) { } }, 4000);
+  } catch (e) { }
 
   /* 调试钩子：允许自动化/控制台直接打开帖子详情（供验证与排障） */
   try { window.__mcmOpenReader = openReader; window.__mcmIsLogged = isLogged; } catch (e) { }
