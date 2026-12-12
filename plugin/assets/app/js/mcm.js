@@ -54,7 +54,8 @@
     updatePost: 'mobile_community_update_post',
     appLogin: 'mobile_community_app_login',
     appLogout: 'mobile_community_app_logout',
-    getNonce: 'mobile_community_get_nonce'
+    getNonce: 'mobile_community_get_nonce',
+    forumTabs: 'mobile_community_get_forum_tabs'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -634,6 +635,7 @@
 
     function renderFoot(kind, text) { foot.innerHTML = stateHtml(kind, text); }
 
+    var retryCount = 0;
     function load(reset) {
       if (destroyed || state.loading) return;
       state.loading = true;
@@ -684,6 +686,10 @@
         else if (state.hasMore) renderFoot('none');
         else renderFoot('end');
         bindLazy(listHost);
+        retryCount = 0;
+        /* 真实数据已渲染 → 移除首屏骨架屏（在此之前保留，避免中间空白） */
+        var sk = pageEl.querySelector('.mcm-skeleton');
+        if (sk && sk.parentNode) sk.parentNode.removeChild(sk);
         state.page++;
         if (reset && opts.cacheKey && state.items.length) {
           cacheSet(typeof opts.cacheKey === 'function' ? opts.cacheKey() : opts.cacheKey, state.items);
@@ -691,6 +697,15 @@
         if (opts.onLoaded) opts.onLoaded(res);
       }).catch(function () {
         if (destroyed) return;
+        /* 首次加载失败：不立刻报错，自动重试（网络抖动/首包慢很常见）。
+           期间保留骨架屏，用户看到的是「正在加载」而不是「网络异常」。 */
+        if (reset && !listHost.children.length && retryCount < 2) {
+          retryCount++;
+          state.loading = false;
+          renderFoot('loading');   // 重试期间保持加载态，不显示错误
+          setTimeout(function () { if (!destroyed) load(true); }, 600 * retryCount);
+          return;
+        }
         /* 请求抛错/超时：先用缓存兜底，实在没有才显示错误 */
         if (reset && !listHost.children.length && opts.cacheKey) {
           try {
@@ -1155,61 +1170,68 @@
   /* ================= 页面：论坛（版块导航 + 列表式帖子，不用瀑布流） =================
      参考贴吧/NGA：顶部版块横向切换，下方是「标题 + 作者 + 回复/浏览」的单列列表。 */
   var forumCtrl = null;
-  var forumCatId = 0;
+  var forumTabsData = null;     // 子比 bbs_home_tab 配置
+  var forumCurTab = null;
   function initForum() {
     var el = qs('#mcmPageForum');
-    var groups = (circleData && circleData.circleGroups) ? circleData.circleGroups : null;
-    var plates = groups ? (groups.forum || []) : [];
-    /* 没有论坛版块时，退化为用文章分类，避免空页 */
-    if (!plates.length && groups) plates = (groups.post || []).slice(0, 8);
 
-    if (!forumCatId && plates.length) forumCatId = plates[0].tax || 0;
+    var build = function () {
+      var tabs = forumTabsData || [{ key: 'synthesis', title: '综合', type: 'synthesis' }];
+      if (!forumCurTab) forumCurTab = tabs[0];
 
-    var nav = plates.map(function (p) {
-      return '<button class="mcm-board-tab' + (String(p.tax) === String(forumCatId) ? ' active' : '') +
-        '" data-tax="' + esc(p.tax) + '">' + esc(p.name) + '</button>';
-    }).join('');
+      var nav = tabs.map(function (t, i) {
+        return '<button class="mcm-board-tab' + (forumCurTab && t.key === forumCurTab.key ? ' active' : '') +
+          '" data-ftab="' + esc(t.key) + '" data-idx="' + i + '">' + esc(t.title) + '</button>';
+      }).join('');
 
-    el.innerHTML =
-      (plates.length ? '<div class="mcm-board-tabs">' + nav + '</div>' : '') +
-      '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+      el.innerHTML = '<div class="mcm-board-tabs">' + nav + '</div>' +
+        '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
 
-    destroyCtrl('forum');
-    forumCtrl = mountCtrl('forum', function () {
-      return ListController(qs('#mcmPageForum'), {
-        emptyText: '这个版块还没有帖子',
-        request: function (page) {
-          /* 【API】get_list：论坛帖按版块 tax 过滤，走 forum 类型 */
-          return api(ACTIONS.list, { page: page, per_page: 15, type: 'forum', tax: forumCatId || '', sort: 'latest' });
-        },
-        render: function (rows) {
-          if (!rows.length) return stateHtml('empty', '这个版块还没有帖子');
-          return '<div class="mcm-thread-list">' + rows.map(function (r) {
-            return '<div class="mcm-thread" data-post-id="' + esc(r.id) + '">' +
-              (r.avatar ? '<img class="mcm-thread-avatar mcm-lazy" data-src="' + esc(r.avatar) + '" alt="">' : '') +
-              '<div class="mcm-thread-main">' +
-                '<div class="mcm-thread-title">' + esc(r.title) + '</div>' +
-                '<div class="mcm-thread-meta">' +
-                  '<span>' + esc(r.user || '') + '</span>' +
-                  (r.time ? '<span>' + esc(r.time) + '</span>' : '') +
-                  '<span class="mcm-thread-stat">' + MCM_ICON.comment(13) + (r.comments || 0) + '</span>' +
-                  '<span class="mcm-thread-stat">' + MCM_ICON.eye(13) + (r.views || 0) + '</span>' +
-                '</div>' +
-              '</div>' +
-            '</div>';
-          }).join('') + '</div>';
-        },
-        onOpen: function (item) { if (item && item.id) openReader(item.id); }
+      destroyCtrl('forum');
+      forumCtrl = mountCtrl('forum', function () {
+        return ListController(el, {
+          emptyText: '这个栏目还没有帖子',
+          request: function (page) {
+            /* 【API】get_list：按子比栏目配置请求（type/orderby/filter/bbs_type 与网站 /论坛 一致） */
+            var t = forumCurTab || {};
+            var params = { page: page, per_page: 15, type: 'forum' };
+            if (t.orderby) params.sort = t.orderby;
+            if (t.filter && t.filter.length) params.filter = t.filter.join(',');
+            if (t.bbs_type && t.bbs_type.length) params.bbs_type = t.bbs_type.join(',');
+            if (t.type === 'follow') params.tax = 'follow';
+            return api(ACTIONS.list, params);
+          },
+          render: function (rows) {
+            if (!rows.length) return stateHtml('empty', '这个栏目还没有帖子');
+            return forumListHtml(rows);
+          },
+          onOpen: function (item) { if (item && item.id) openReader(item.id); }
+        });
       });
-    });
+    };
 
-    /* 版块切换：只重载列表，不重建页面 */
+    /* 首次：拉取子比栏目配置，再渲染 */
+    if (!forumTabsData) {
+      api(ACTIONS.forumTabs, { action: ACTIONS.forumTabs }).then(function (res) {
+        if (res && res.code === 200 && res.data && res.data.tabs && res.data.tabs.length) {
+          forumTabsData = res.data.tabs;
+          var ai = parseInt(res.data.activeIndex, 10) || 1;
+          forumCurTab = forumTabsData[Math.min(ai - 1, forumTabsData.length - 1)] || forumTabsData[0];
+        }
+        build();
+      }).catch(function () { build(); });
+    } else {
+      build();
+    }
+
+    /* 栏目切换 */
     if (!el.__mcmForumBound) {
       el.__mcmForumBound = true;
       el.addEventListener('click', function (e) {
         var tab = e.target.closest('.mcm-board-tab');
         if (!tab) return;
-        forumCatId = parseInt(tab.getAttribute('data-tax'), 10) || 0;
+        var idx = parseInt(tab.getAttribute('data-idx'), 10) || 0;
+        if (forumTabsData && forumTabsData[idx]) forumCurTab = forumTabsData[idx];
         qsa('#mcmPageForum .mcm-board-tab').forEach(function (t) { t.classList.remove('active'); });
         tab.classList.add('active');
         if (forumCtrl) forumCtrl.reload();

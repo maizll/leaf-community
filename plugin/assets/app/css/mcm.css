@@ -2523,3 +2523,40 @@ button.mcm-icon-btn, button.mcm-tab-item {
   color: var(--mcm-brand, #e11d48); font-variant-numeric: tabular-nums;
 }
 .mcm-app .mcm-shop-sales { font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-3, #6e747c); }
+
+/* ---------- 首屏骨架屏（加载前先给结构，消除白屏等待感） ---------- */
+.mcm-app .mcm-skeleton-wrap { padding: 10px var(--mcm-gutter, 14px); }
+.mcm-app .mcm-skeleton-grid { display: flex; gap: 10px; align-items: flex-start; }
+.mcm-app .mcm-skeleton-col { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mcm-app .mcm-sk-card {
+  background: var(--mcm-bg, #fff);
+  border-radius: var(--mcm-r-md, 12px);
+  overflow: hidden;
+  box-shadow: var(--mcm-sh-1, 0 1px 2px rgba(16,24,40,.06));
+}
+.mcm-app .mcm-sk-cover {
+  width: 100%; aspect-ratio: 4 / 5;
+  background: var(--mcm-bg-3, #eef0f3);
+  animation: mcm-sk-pulse 1.4s ease-in-out infinite;
+}
+.mcm-app .mcm-sk-cover.tall { aspect-ratio: 3 / 4; }
+.mcm-app .mcm-sk-line {
+  height: 12px; margin: 10px 10px 0; border-radius: 6px;
+  background: var(--mcm-bg-3, #eef0f3);
+  animation: mcm-sk-pulse 1.4s ease-in-out infinite;
+}
+.mcm-app .mcm-sk-line.short { width: 62%; }
+.mcm-app .mcm-sk-foot {
+  height: 22px; margin: 10px; border-radius: 11px;
+  background: var(--mcm-bg-3, #eef0f3);
+  animation: mcm-sk-pulse 1.4s ease-in-out infinite;
+}
+@keyframes mcm-sk-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: .55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mcm-app .mcm-sk-cover,
+  .mcm-app .mcm-sk-line,
+  .mcm-app .mcm-sk-foot { animation: none; }
+}

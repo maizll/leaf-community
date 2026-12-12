@@ -50,6 +50,8 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_set_avatar', array(__CLASS__, 'set_avatar'));
 		add_action('wp_ajax_mobile_community_checkin', array(__CLASS__, 'user_checkin'));
 		add_action('wp_ajax_mobile_community_get_user_list', array(__CLASS__, 'get_user_list'));
+		add_action('wp_ajax_mobile_community_get_forum_tabs', array(__CLASS__, 'get_forum_tabs'));
+		add_action('wp_ajax_nopriv_mobile_community_get_forum_tabs', array(__CLASS__, 'get_forum_tabs'));
 		add_action('wp_ajax_nopriv_mobile_community_like_post', array(__CLASS__, 'like_post'));
 		add_action('wp_ajax_mobile_community_upload_image', array(__CLASS__, 'upload_image'));
 		add_action('wp_ajax_mobile_community_update_post', array(__CLASS__, 'update_post'));
@@ -144,7 +146,15 @@ class MCP_Ajax {
 		$rawTax  = trim((string)$p['tax']);
 		$tax     = absint($p['tax']);
 		$kw      = sanitize_text_field(wp_unslash($p['s']));
-		$sort    = in_array($p['sort'], array('latest', 'comment', 'views'), true) ? $p['sort'] : '';
+		/* 排序：兼容子比论坛栏目的 orderby（views / modified / last_reply / comment） */
+		$sortMap = array(
+			'latest' => 'date', 'comment' => 'comment', 'views' => 'views',
+			'modified' => 'modified', 'last_reply' => 'last_reply',
+		);
+		$sort = isset($sortMap[$p['sort']]) ? $p['sort'] : '';
+		/* 子比论坛栏目筛选：essence(精华) / vote(投票) / question(问答) */
+		$bbsFilter = isset($_REQUEST['filter']) ? array_filter(array_map('sanitize_key', explode(',', (string)$_REQUEST['filter']))) : array();
+		$bbsType   = isset($_REQUEST['bbs_type']) ? array_filter(array_map('sanitize_key', explode(',', (string)$_REQUEST['bbs_type']))) : array();
 		$minP    = $p['min_price'] !== '' && is_numeric($p['min_price']) ? (float)$p['min_price'] : null;
 		$maxP    = $p['max_price'] !== '' && is_numeric($p['max_price']) ? (float)$p['max_price'] : null;
 		$inStock = !empty($p['in_stock']);
@@ -198,6 +208,25 @@ class MCP_Ajax {
 		}
 		if ($sort === 'comment') $args['orderby'] = 'comment_count'; // App 板块「最热」
 		if ($sort === 'views') { $args['meta_key'] = 'views'; $args['orderby'] = 'meta_value_num'; } // 按浏览量
+		if ($sort === 'modified') $args['orderby'] = 'modified';       // 子比论坛：精华/问答按更新
+		if ($sort === 'last_reply') {                                   // 子比论坛：最新回复
+			$args['orderby'] = 'comment_date';
+			$args['order'] = 'DESC';
+		}
+		/* 子比论坛栏目筛选：essence(精华) / vote(投票) / question(问答类型) → 对应 post meta */
+		$mq = array();
+		foreach ($bbsFilter as $f) {
+			if ($f === 'essence') $mq[] = array('key' => 'essence', 'value' => '1', 'compare' => '=');
+			elseif ($f === 'vote') $mq[] = array('key' => 'bbs_type', 'value' => 'vote', 'compare' => 'LIKE');
+		}
+		foreach ($bbsType as $bt) {
+			$mq[] = array('key' => 'bbs_type', 'value' => $bt, 'compare' => 'LIKE');
+		}
+		if ($mq) {
+			$mq['relation'] = 'AND';
+			$existing = isset($args['meta_query']) && is_array($args['meta_query']) ? $args['meta_query'] : array();
+			$args['meta_query'] = $existing ? array_merge(array('relation' => 'AND'), $existing, $mq) : $mq;
+		}
 		switch ($type) {
 			case 'pay':
 				// 子比实证：付费内容在 posts_zibpay meta
@@ -1125,6 +1154,53 @@ class MCP_Ajax {
 		// 复用子比原生：user meta = like-posts，计数 meta = like，并触发 do_action('like-posts')
 		$r = self::zibll_toggle('like-posts', 'like', $pid);
 		self::ok(array('liked' => $r['active'], 'count' => $r['count']));
+	}
+
+	/**
+	 * 论坛首页栏目：直接读子比主题的 bbs_home_tab 配置，
+	 * 与网站 /论坛 页面的 Tab 完全一致（含跟随/综合/版块/热门/精华/问答/投票/最新回复）。
+	 */
+	public static function get_forum_tabs() {
+		self::$t0 = microtime(true);
+		$tabs = array();
+		if (function_exists('_pz')) {
+			$cfg = _pz('bbs_home_tab', array());
+			if (!is_array($cfg)) $cfg = array();
+			// ① 固定栏目：follow / synthesis / plate
+			foreach (array('follow' => '关注', 'synthesis' => '综合', 'plate' => '版块') as $k => $defaultTitle) {
+				if (!empty($cfg[$k])) {
+					$tabs[] = array(
+						'key'   => $k,
+						'title' => !empty($cfg[$k]['title']) ? $cfg[$k]['title'] : $defaultTitle,
+						'type'  => $k,
+					);
+				}
+			}
+			// ② 可排序子栏目：tabs[]（热门/精华/问答/投票/最新回复…）
+			if (!empty($cfg['tabs']) && is_array($cfg['tabs'])) {
+				foreach ($cfg['tabs'] as $i => $t) {
+					if (!is_array($t)) continue;
+					$tabs[] = array(
+						'key'      => 'tab' . ($i + 1),
+						'title'    => isset($t['title']) ? (string)$t['title'] : ('栏目' . ($i + 1)),
+						'type'     => 'posts',
+						'style'    => isset($t['style']) ? (string)$t['style'] : 'detail',
+						'orderby'  => isset($t['orderby']) ? (string)$t['orderby'] : 'modified',
+						'filter'   => isset($t['filter']) && is_array($t['filter']) ? array_values($t['filter']) : array(),
+						'bbs_type' => isset($t['bbs_type']) && is_array($t['bbs_type']) ? array_values($t['bbs_type']) : array(),
+					);
+				}
+			}
+		}
+		// 主题未启用论坛时给最小可用集合，避免前端空
+		if (!$tabs) {
+			$tabs = array(
+				array('key' => 'synthesis', 'title' => '综合', 'type' => 'synthesis'),
+				array('key' => 'posts', 'title' => '最新', 'type' => 'posts', 'orderby' => 'modified', 'filter' => array(), 'bbs_type' => array()),
+			);
+		}
+		$active = function_exists('_pz') ? intval(_pz('bbs_home_tab_active_index', 1)) : 1;
+		self::ok(array('tabs' => $tabs, 'activeIndex' => $active, 'enabled' => (bool)(function_exists('_pz') ? _pz('bbs_s', true) : false)));
 	}
 
 	/** DIY 频道：规范化 + 排序 + 补 key（未配置时给一套默认） */

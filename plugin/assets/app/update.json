@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.5.2",
+    "version": "3.6.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "底部导航改为左右等分+发布按钮绝对居中（偏差0px，频道数奇偶都居中）；修复预加载在变量初始化前执行导致底栏渲染失败；请求失败时不再清空已有内容"
+    "changelog": "论坛页改为读取子比主题的真实栏目配置（bbs_home_tab）：关注/综合/版块/热门/精华/问答/投票/最新回复，与网站 /论坛 页面完全一致，支持 orderby/filter/bbs_type 筛选；新增首屏骨架屏，加载前先出结构，失败自动重试2次不再立刻报网络异常"
   },
   "apk": {
     "versionCode": 40,
