@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.21.5",
+    "version": "3.22.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "顶栏「个人中心」图标改为动态显隐：底栏有「我的」频道时隐藏（避免重复），底栏删掉「我的」时才显示（保留兜底）；消息页去掉无意义的搜索图标"
+    "changelog": "个人页背景图新增「从相册选择上传」+ 预览（原先只能填图片链接，App 里根本没法传图）"
   },
   "apk": {
-    "versionCode": 56,
-    "versionName": "3.4.1",
+    "versionCode": 57,
+    "versionName": "3.5.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内置前端同步：顶栏个人中心图标按需显示、消息页去掉搜索"
+    "changelog": "修复 App 内所有图片上传失效：WebView 缺少 WebChromeClient.onShowFileChooser，<input type=\"file\"> 点不开选择器；补上读图片权限（含 Android 13+ 的 READ_MEDIA_IMAGES）"
   }
 }

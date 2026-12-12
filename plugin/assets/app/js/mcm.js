@@ -2808,12 +2808,28 @@
     m.id = 'mcmCoverModal';
     m.innerHTML = '<div class="mcm-login-modal">' +
       '<div class="mcm-login-title">个人页背景图</div>' +
-      '<input class="mcm-login-input" id="mcmCoverUrl" placeholder="图片链接（留空则恢复默认）" value="' + esc((userData && userData.bg) || '') + '">' +
+      /* 预览：选完图立刻能看到效果 */
+      '<div class="mcm-cover-preview" id="mcmCoverPreview">' +
+        ((userData && userData.bg) ? '<img src="' + esc(userData.bg) + '" alt="">' : '<span>暂无背景图</span>') +
+      '</div>' +
+      /* 上传按钮：之前只有「填链接」，App 里根本没法传图 */
+      '<button type="button" class="mcm-login-submit mcm-cover-pick" id="mcmCoverPick">从相册选择上传</button>' +
+      '<input class="mcm-login-input" id="mcmCoverUrl" placeholder="或直接填图片链接（留空恢复默认）" value="' + esc((userData && userData.bg) || '') + '">' +
       '<div class="mcm-login-err" id="mcmCoverErr"></div>' +
       '<button class="mcm-login-submit" id="mcmCoverSave">保存</button>' +
       '<button class="mcm-login-cancel" id="mcmCoverCancel">取消</button>' +
     '</div>';
     mountOverlay(m, m.id);
+
+    /* 相册选图 → 上传 → 填回输入框并预览 */
+    qs('#mcmCoverPick').addEventListener('click', function () {
+      pickAndUploadImage(function (url) {
+        qs('#mcmCoverUrl').value = url;
+        var pv = qs('#mcmCoverPreview');
+        if (pv) pv.innerHTML = '<img src="' + esc(url) + '" alt="">';
+        toast('已上传，点「保存」生效');
+      });
+    });
     qs('#mcmCoverCancel').addEventListener('click', function () { m.remove(); });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
     qs('#mcmCoverSave').addEventListener('click', function () {
