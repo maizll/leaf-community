@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.2.2",
+    "version": "3.2.3",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "移除对前台页面的全局注入（wp_footer 浮动 Tab 栏 + wp_enqueue_scripts 资源），插件不再介入站点任何正常页面；H5 入口收紧为只认 mcp_app=1 并排除 admin/ajax/cron/rest"
+    "changelog": "修复在线更新跳转「无权访问」：任何指向已删页面（mcp-panel/mcp-update/mcp-options/mcp-settings）的访问都自动跳到当前真实页面，覆盖旧版残留跳转与旧书签"
   },
   "apk": {
     "versionCode": 38,

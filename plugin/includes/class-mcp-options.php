@@ -41,12 +41,23 @@ document.addEventListener('click',function(e){
 		wp_add_inline_script('jquery', $js);
 	}
 
-	/** 旧菜单 slug 自动跳转到新 slug */
+	/**
+	 * 旧/已删菜单 slug 自动跳到当前真实页面。
+	 * 覆盖：mcp-panel（旧设置页）、mcp-update（已并入 CSF 的更新页）。
+	 * 这样即使旧版本代码里还有指向它们的 wp_safe_redirect、旧书签、
+	 * 或第三方插件残留链接，也不会出现「抱歉，您无权访问此页面」。
+	 */
 	public static function legacy_redirect() {
 		if (empty($_GET['page'])) return;
-		if ($_GET['page'] !== 'mcp-panel') return;
+		$legacy = array('mcp-panel', 'mcp-update', 'mcp-options', 'mcp-settings');
+		if (!in_array($_GET['page'], $legacy, true)) return;
 		if (!current_user_can('manage_options')) return;
-		wp_safe_redirect(admin_url('admin.php?page=' . self::KEY));
+
+		// 目标页必须在当前环境真实存在，否则回退到兜底页
+		$target = class_exists('CSF') ? self::KEY : 'mcp-panel';
+		// 若目标就是当前 slug，避免自跳死循环
+		if ($_GET['page'] === $target) return;
+		wp_safe_redirect(add_query_arg('page', $target, admin_url('admin.php')));
 		exit;
 	}
 
