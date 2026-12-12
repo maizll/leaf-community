@@ -1384,18 +1384,32 @@
   }
   var THREAD_SAY = '楼主说';   /* 摘要标签文案（改文案只改这里） */
   /* 九宫格：1 张单图 / 2-3 张一行 / 4 张 2×2 / 5-9 张 3×3；超过 9 张第 9 位显示「+N」 */
+  /**
+   * 帖子配图排列（按用户要求）：
+   *   1-3 张  → 全部横向显示
+   *   4-8 张  → 只显示前 3 张，第 3 张右下角标「N张」总数
+   *   9 张及以上 → 3×3 九宫格，第 9 张标「+N」
+   */
   function threadGridHtml(imgs, total) {
-    var n = Math.min(imgs.length, 9);
-    if (!n) return '';
-    /* ≤3 张：横向 n 列；≥4 张：九宫格 3 列（类名用真实张数，CSS 里 n4-n9 都是 3 列） */
-    var cls = 'n' + (n <= 3 ? n : n);
+    var real = Math.min(imgs.length, total || imgs.length);
+    if (!real) return '';
+    var show, cls, badge = '';
+    if (real <= 3) {
+      show = real; cls = 'n' + real;
+    } else if (real < 9) {
+      show = 3;    cls = 'n3';          /* 4-8 张：只露 3 张，靠角标提示还有 */
+      badge = real + '张';
+    } else {
+      show = 9;    cls = 'n9';
+      if (real > 9) badge = '+' + (real - 9);
+      else badge = real + '张';
+    }
     var h = '<div class="mcm-thread-imgs ' + cls + '">';
-    for (var i = 0; i < n; i++) {
-      var rest = total - i;
-      var more = (i === n - 1 && total > n);
+    for (var i = 0; i < show; i++) {
+      var isLast = (i === show - 1);
       h += '<span class="mcm-thread-img">' +
         '<img class="mcm-lazy" data-src="' + esc(imgs[i]) + '" alt="">' +
-        (more ? '<i class="mcm-thread-img-more">+' + (rest - 1) + '</i>' : '') +
+        (isLast && badge ? '<i class="mcm-thread-img-more">' + badge + '</i>' : '') +
         '</span>';
     }
     return h + '</div>';
