@@ -2733,6 +2733,14 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: none; border: 0; padding: 4px 0; font-family: inherit; cursor: pointer;
 }
 .mcm-app .mcm-shop-nav-item:active { opacity: .7; }
+.mcm-app .mcm-shop-nav-item.on .mcm-shop-nav-icon {
+  background: var(--mcm-brand, #e11d48);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(225,29,72,.28);
+}
+.mcm-app .mcm-shop-nav-item.on .mcm-shop-nav-label {
+  color: var(--mcm-brand, #e11d48); font-weight: 600;
+}
 .mcm-app .mcm-shop-nav-icon {
   width: 40px; height: 40px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;

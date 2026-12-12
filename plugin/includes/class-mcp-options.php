@@ -304,6 +304,67 @@ document.addEventListener('click',function(e){
 			),
 		));
 
+		/* 商城金刚区（快捷入口） */
+		CSF::createSection(self::KEY, array(
+			'parent' => 'mcp_front',
+			'title'  => '商城金刚区',
+			'fields' => array(
+				array(
+					'type'    => 'subheading',
+					'content' => '商城页轮播下方的快捷入口。每个入口可选<b>筛选商品</b>（按销量/最新/分类）或<b>跳转链接</b>。'
+						. '留空则使用默认五项（热卖榜/新品/全部商品/我的订单/我的收藏）。',
+				),
+				array(
+					'id'     => 'shop_nav',
+					'type'   => 'repeater',
+					'title'  => '快捷入口',
+					'button_title' => '添加入口',
+					'max'    => 10,
+					'fields' => array(
+						array('id' => 'icon', 'type' => 'select', 'title' => '图标', 'default' => 'grid',
+							'options' => array(
+								'fire' => '火焰(热卖)', 'star' => '星标(新品)', 'shop' => '购物袋(全部)',
+								'inbox' => '收件箱(订单)', 'heart' => '爱心(收藏)', 'grid' => '网格',
+								'eye' => '眼睛', 'compass' => '罗盘', 'book' => '书本', 'bell' => '铃铛',
+							),
+							'sanitize' => 'sanitize_key'),
+						array('id' => 'name', 'type' => 'text', 'title' => '名称', 'default' => '新入口', 'sanitize' => 'sanitize_text_field'),
+						array('id' => 'action', 'type' => 'select', 'title' => '动作', 'default' => 'filter',
+							'options' => array(
+								'filter_hot'  => '筛选：热卖（按销量）',
+								'filter_new'  => '筛选：新品（按最新）',
+								'filter_all'  => '筛选：全部商品',
+								'go_orders'   => '跳转：我的订单',
+								'go_fav'      => '跳转：我的收藏',
+								'link'        => '跳转：自定义链接',
+							),
+							'sanitize' => 'sanitize_key'),
+						array('id' => 'url', 'type' => 'text', 'title' => '自定义链接', 'desc' => '仅「跳转：自定义链接」需要', 'default' => '', 'sanitize' => 'esc_url_raw'),
+						array('id' => 'sort', 'type' => 'number', 'title' => '排序', 'default' => 1, 'min' => 1, 'max' => 99, 'sanitize' => 'absint'),
+					),
+					'sanitize' => function ($v) {
+						$acts = array('filter_hot', 'filter_new', 'filter_all', 'go_orders', 'go_fav', 'link');
+						$out = array();
+						foreach ((array)$v as $r) {
+							if (!is_array($r)) continue;
+							$name = sanitize_text_field($r['name'] ?? '');
+							if ($name === '' || $name === '新入口') continue;
+							$act = isset($r['action']) && in_array($r['action'], $acts, true) ? $r['action'] : 'filter_all';
+							$out[] = array(
+								'icon'   => sanitize_key($r['icon'] ?? 'grid'),
+								'name'   => $name,
+								'action' => $act,
+								'url'    => esc_url_raw($r['url'] ?? ''),
+								'sort'   => absint($r['sort'] ?? 0),
+							);
+						}
+						usort($out, function ($a, $b) { return $a['sort'] - $b['sort']; });
+						return $out;
+					},
+				),
+			),
+		));
+
 		/* 商城轮播：插件可独立控制，同时支持读取主题幻灯片作为兜底 */
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_front',

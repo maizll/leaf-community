@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.10.5",
+    "version": "3.11.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "「开放类型」复选框改为三个独立开关（文章/论坛帖/商品）——checkbox 存在勾选保存后刷新又变回未勾选的问题，switcher 存 0/1 不会出错；发布页类型选择器也会按开关过滤，未开放的模块不再出现"
+    "changelog": "商城金刚区接上真实功能：热卖榜按销量排序、新品按最新、全部重置、我的订单/我的收藏跳转；选中态高亮；后台新增「商城金刚区」可自定义名称/图标/动作/排序"
   },
   "apk": {
     "versionCode": 40,

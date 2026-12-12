@@ -1245,21 +1245,60 @@
     }).join('') + '</div>';
   }
 
-  /* 商城金刚区（快捷入口）：可后台配置，默认给一组常用入口 */
+  /* 商城金刚区（快捷入口）：每项带真实动作，后台可配置 */
   function shopCatsHtml() {
     var items = (circleData && circleData.shopNav && circleData.shopNav.length) ? circleData.shopNav : [
-      { icon: 'fire',    label: '热卖榜',   url: '' },
-      { icon: 'star',    label: '新品',     url: '' },
-      { icon: 'shop',    label: '全部商品', url: '' },
-      { icon: 'inbox',   label: '我的订单', url: '' },
-      { icon: 'heart',   label: '我的收藏', url: '' }
+      { icon: 'fire',  name: '热卖榜',   action: 'filter_hot' },
+      { icon: 'star',  name: '新品',     action: 'filter_new' },
+      { icon: 'shop',  name: '全部商品', action: 'filter_all' },
+      { icon: 'inbox', name: '我的订单', action: 'go_orders' },
+      { icon: 'heart', name: '我的收藏', action: 'go_fav' }
     ];
     return '<div class="mcm-shop-nav">' + items.map(function (it) {
-      return '<button type="button" class="mcm-shop-nav-item" data-url="' + esc(it.url || '') + '">' +
-        '<span class="mcm-shop-nav-icon">' + MCM_ICON.resolve(it.icon || 'grid', 24) + '</span>' +
-        '<span class="mcm-shop-nav-label">' + esc(it.label) + '</span>' +
+      var on = (it.action === 'filter_' + (shopSort || 'all')) ? ' on' : '';
+      return '<button type="button" class="mcm-shop-nav-item' + on + '" data-action="' + esc(it.action || 'filter_all') + '" data-url="' + esc(it.url || '') + '">' +
+        '<span class="mcm-shop-nav-icon">' + MCM_ICON.resolve(it.icon || 'grid', 22) + '</span>' +
+        '<span class="mcm-shop-nav-label">' + esc(it.name || '') + '</span>' +
       '</button>';
     }).join('') + '</div>';
+  }
+
+  /* 金刚区点击：筛选商品 / 跳转 */
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('.mcm-shop-nav-item');
+    if (!btn) return;
+    var act = btn.getAttribute('data-action') || 'filter_all';
+    var url = btn.getAttribute('data-url') || '';
+    if (act === 'filter_hot') { shopSort = 'hot'; refreshShop(); }
+    else if (act === 'filter_new') { shopSort = 'new'; refreshShop(); }
+    else if (act === 'filter_all') { shopSort = ''; refreshShop(); }
+    else if (act === 'go_orders') {
+      /* 我的订单：子比订单在用户中心，跳原生页（登录后可用） */
+      if (!isLogged()) { openLoginModal(); return; }
+      if (url) window.location.href = withClean(url);
+      else toast('订单页请在网站「个人中心 → 订单」查看');
+    }
+    else if (act === 'go_fav') {
+      if (!isLogged()) { openLoginModal(); return; }
+      showPage('profile');
+      setTimeout(function () {
+        var tabs = qsa('#mcmPageProfile .mcm-profile-tab');
+        for (var i = 0; i < tabs.length; i++) {
+          if (tabs[i].textContent.indexOf('收藏') > -1) { tabs[i].click(); break; }
+        }
+      }, 400);
+    }
+    else if (act === 'link' && url) window.location.href = withClean(url);
+  });
+
+  /* 刷新商城列表（保持当前分类，只换排序） */
+  function refreshShop() {
+    var el = qs('#mcmPageShop');
+    if (!el) return;
+    /* 重渲染金刚区高亮态 */
+    var nav = qs('.mcm-shop-nav', el);
+    if (nav) nav.outerHTML = shopCatsHtml();
+    if (shopCtrl) shopCtrl.reload();
   }
 
   /* ================= 页面：论坛（版块导航 + 列表式帖子，不用瀑布流） =================
@@ -1337,6 +1376,7 @@
   /* ================= 页面：商城（分类 + 商品双列网格） ================= */
   var shopCtrl = null;
   var shopCatId = 0;
+  var shopSort = '';   // ''=全部 | hot=热卖 | new=新品
   function initShop() {
     var el = qs('#mcmPageShop');
     var groups = (circleData && circleData.circleGroups) ? circleData.circleGroups : null;
@@ -1410,7 +1450,9 @@
         emptyText: '商城暂无商品',
         request: function (page) {
           /* 【API】get_list type=shop：子比商城商品 */
-          return api(ACTIONS.list, { page: page, per_page: 10, type: 'shop', tax: shopCatId || '' });
+          /* sort: hot=按销量 / new=按最新（对应子比商品的销量与发布时间） */
+          var sortParam = shopSort === 'hot' ? 'sales' : (shopSort === 'new' ? 'latest' : '');
+          return api(ACTIONS.list, { page: page, per_page: 10, type: 'shop', tax: shopCatId || '', sort: sortParam });
         },
         render: function (rows) {
           /* 统一走 shopGridHtml（之前这里内联了旧模板，导致商品卡增强不生效） */

@@ -154,6 +154,8 @@ class MCP_Ajax {
 			'modified' => 'modified', 'last_reply' => 'last_reply',
 		);
 		$sort = isset($sortMap[$p['sort']]) ? $p['sort'] : '';
+		/* 商城「热卖榜」按销量排（sales_volume meta） */
+		$isSalesSort = (isset($p['sort']) && $p['sort'] === 'sales');
 		/* 子比论坛栏目筛选：essence(精华) / vote(投票) / question(问答) */
 		$bbsFilter = isset($_REQUEST['filter']) ? array_filter(array_map('sanitize_key', explode(',', (string)$_REQUEST['filter']))) : array();
 		$bbsType   = isset($_REQUEST['bbs_type']) ? array_filter(array_map('sanitize_key', explode(',', (string)$_REQUEST['bbs_type']))) : array();
@@ -231,6 +233,7 @@ class MCP_Ajax {
 		if ($sort === 'comment') $args['orderby'] = 'comment_count'; // App 板块「最热」
 		if ($sort === 'views') { $args['meta_key'] = 'views'; $args['orderby'] = 'meta_value_num'; } // 按浏览量
 		if ($sort === 'modified') $args['orderby'] = 'modified';       // 子比论坛：精华/问答按更新
+		if ($isSalesSort) { $args['meta_key'] = 'sales_volume'; $args['orderby'] = 'meta_value_num'; $args['order'] = 'DESC'; }
 		if ($sort === 'last_reply') {                                   // 子比论坛：最新回复
 			$args['orderby'] = 'comment_date';
 			$args['order'] = 'DESC';
@@ -625,6 +628,7 @@ class MCP_Ajax {
 			'circles'     => $circles,          // 合并列表（向后兼容）
 			'channels'    => self::channels_payload($o),  // DIY 频道：前端据此渲染底部 Tab 与页面
 			'shopSlides'  => ($o['shop_banner_on'] ?? 1) ? self::shop_slides_payload($o) : array(),
+			'shopNav'     => self::shop_nav_payload($o),
 			'shopBannerOn'=> (bool)($o['shop_banner_on'] ?? 1),
 			'circleGroups'=> $groups,           // 分组：post / forum / shop 互不混淆
 			'homeTabs'    => $homeTabs,
@@ -1366,6 +1370,35 @@ class MCP_Ajax {
 			}
 		}
 		return $out;
+	}
+
+	/** 商城金刚区：后台配置优先，未配置给默认五项（每项带真实动作） */
+	public static function shop_nav_payload($o) {
+		$rows = isset($o['shop_nav']) && is_array($o['shop_nav']) ? $o['shop_nav'] : array();
+		$list = array();
+		foreach ($rows as $r) {
+			if (!is_array($r)) continue;
+			$name = trim((string)($r['name'] ?? ''));
+			if ($name === '' || $name === '新入口') continue;
+			$list[] = array(
+				'icon'   => $r['icon'] ?? 'grid',
+				'name'   => $name,
+				'action' => $r['action'] ?? 'filter_all',
+				'url'    => $r['url'] ?? '',
+				'sort'   => intval($r['sort'] ?? 0),
+			);
+		}
+		if (!$list) {
+			$list = array(
+				array('icon' => 'fire',  'name' => '热卖榜',   'action' => 'filter_hot', 'url' => '', 'sort' => 1),
+				array('icon' => 'star',  'name' => '新品',     'action' => 'filter_new', 'url' => '', 'sort' => 2),
+				array('icon' => 'shop',  'name' => '全部商品', 'action' => 'filter_all', 'url' => '', 'sort' => 3),
+				array('icon' => 'inbox', 'name' => '我的订单', 'action' => 'go_orders',  'url' => '', 'sort' => 4),
+				array('icon' => 'heart', 'name' => '我的收藏', 'action' => 'go_fav',     'url' => '', 'sort' => 5),
+			);
+		}
+		usort($list, function ($a, $b) { return $a['sort'] - $b['sort']; });
+		return $list;
 	}
 
 	/** DIY 频道：规范化 + 排序 + 补 key（未配置时给一套默认） */
