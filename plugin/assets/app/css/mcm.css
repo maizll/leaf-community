@@ -1944,7 +1944,10 @@ button.mcm-icon-btn, button.mcm-tab-item {
   z-index: 10;
 }
 .mcm-app .mcm-tab-item {
-  flex: 1;
+  flex: 1 1 0;
+  /* min-width:0 是关键 —— 没有它，flex 项无法收缩到内容宽度以下，
+     频道数变多（后台放宽到 10 个）时底栏会横向溢出、边缘 Tab 被裁。 */
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1954,13 +1957,19 @@ button.mcm-icon-btn, button.mcm-tab-item {
   transition: color var(--mcm-dur-fast) var(--mcm-ease);
 }
 .mcm-app .mcm-tab-item:active { opacity: .65; }
-.mcm-app .mcm-tab-svg { width: 22px; height: 22px; }
+.mcm-app .mcm-tab-svg { width: 22px; height: 22px; flex: none; }
 .mcm-app .mcm-tab-label {
   font-size: var(--mcm-f-12);
   line-height: 1;
   border-radius: var(--mcm-r-full);
   padding: var(--mcm-s1) var(--mcm-s3);
   transition: background var(--mcm-dur-fast) var(--mcm-ease);
+  /* 频道多时文字不折行、不撑破，窄则省略 */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 .mcm-app .mcm-tab-item.active { color: var(--mcm-text); }
 .mcm-app .mcm-tab-item.active .mcm-tab-label {

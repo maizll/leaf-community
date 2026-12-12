@@ -292,10 +292,15 @@
   /* 注意：这里只定义，真正执行放到 IIFE 末尾（所有 var/函数都已就绪），
      否则会因 SYSTEM_CH / renderTabbar 等还未初始化而抛错（曾导致底栏渲染失败）。 */
   function preloadFromCache() {
-    /* 优先用服务端内联的配置（window.MCM_BOOT_CFG）：首屏不用等 get_circles 那 3-5 秒 */
+    /* 优先级：服务端内联配置（最新） > localStorage 缓存（可能过期）。
+       【重要】旧实现先用 MCM_BOOT_CFG 渲染，紧接着又从 localStorage 读回旧值覆盖它，
+       导致后台改了频道后 App 冷启动仍显示最多 7 天前的旧配置 —— 表现为「删不掉/改不了」。
+       现在内联配置存在时直接 return，不再读缓存。 */
+    var usedInline = false;
     try {
       var bc = window.MCM_BOOT_CFG;
-      if (bc && bc.channels && bc.channels.length) {
+      if (bc && bc.channels) {
+        usedInline = true;
         channelsData = bc.channels;
         circleData = circleData || {};
         circleData.channels = bc.channels;
@@ -304,15 +309,18 @@
         window.MCM_PULL_REFRESH = bc.pullRefresh !== false;
         if (bc.shopNav) circleData.shopNav = bc.shopNav;
         if (bc.shopSlides) circleData.shopSlides = bc.shopSlides;
-        cacheSet('channels', bc.channels);
+        cacheSet('channels', bc.channels);   /* 同步刷新缓存，避免下次读到旧值 */
         try { renderTabbar(); } catch (e0) { }
       }
     } catch (e1) { }
 
-    var ch = cacheGet('channels', 7 * 24 * 3600 * 1000);
-    if (ch && ch.length) {
-      channelsData = ch;
-      try { renderTabbar(); } catch (e) { }
+    if (!usedInline) {
+      /* 只有服务端没内联（老版本插件/异常）才退回本地缓存 */
+      var ch = cacheGet('channels', 7 * 24 * 3600 * 1000);
+      if (ch && ch.length) {
+        channelsData = ch;
+        try { renderTabbar(); } catch (e) { }
+      }
     }
     /* 首页列表交给 ListController 的 SWR：命中缓存先画、再静默刷新。
        这里不再插入卡片，避免缓存内容与真实数据叠加渲染两份。 */
@@ -957,11 +965,13 @@
     }
   }
   function _renderTabbarInner(bar) {
+    /* 兜底必须与服务端 channels_payload() 的默认四项完全一致。
+       【旧实现】这里硬编码 5 个（含「消息」），服务端默认只有 4 个，
+       两边不一致会让「接口没返回时」底栏凭空多出一个频道。 */
     var list = (channelsData && channelsData.length) ? channelsData : [
       { key: 'home',  name: '首页', icon: 'home',  type: 'feed' },
       { key: 'forum', name: '论坛', icon: 'chat',  type: 'forum' },
       { key: 'shop',  name: '商城', icon: 'shop',  type: 'shop' },
-      { key: 'msg',   name: '消息', icon: 'bell',  type: 'msg' },
       { key: 'me',    name: '我的', icon: 'user',  type: 'me' }
     ];
     /* 左右两组 + 中间发布按钮绝对居中：无论频道数是奇是偶，+ 永远在正中间，

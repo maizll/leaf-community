@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.15.0",
+    "version": "3.16.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复频道删除无效（去掉强制补回「我的」+ 回退条件放宽到 0 个）+ 顶栏新增固定个人中心入口；新增首页轮播配置（原先轮播图加载不出来是因为后端只下发空图片的公告，前端渲染成渐变色块）；轮播裂图自动隐藏"
+    "changelog": "修复「后台改了 App 不生效」的缓存根因：前端 localStorage 不再覆盖服务端内联配置、CSF 保存自动清配置与列表缓存；发布类型开关全关真正生效（不再强制放行文章）；商城金刚区新增后台配置；修复 nonce 校验失败时调用 private 方法导致崩溃；后台预览回退条件与接口对齐；底栏支持 10 频道不溢出"
   },
   "apk": {
     "versionCode": 44,

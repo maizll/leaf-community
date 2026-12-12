@@ -206,10 +206,8 @@
       <svg viewBox="0 0 24 24" class="mcm-tab-svg"><path d="M4 7h16l-1.4 11.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8L4 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 7a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <span class="mcm-tab-label">商城</span>
     </button>
-    <button class="mcm-tab-item" data-page="message">
-      <svg viewBox="0 0 24 24" class="mcm-tab-svg"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3.5V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-      <span class="mcm-tab-label">消息</span>
-    </button>
+    <!-- 静态兜底：与服务端默认四项一致（首页/论坛/商城/我的），消息在个人中心行内。
+         原先这里有 5 个（含消息），与服务端 4 个不一致，且奇数个底栏不对称。 -->
     <button class="mcm-tab-item" data-page="profile">
       <svg viewBox="0 0 24 24" class="mcm-tab-svg"><circle cx="12" cy="8.5" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 20c1.2-3.5 4-5 7-5s5.8 1.5 7 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
       <span class="mcm-tab-label">我的</span>
