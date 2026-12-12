@@ -868,6 +868,34 @@ class MCP_Ajax {
 		$content = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', (string)$content);
 		$content = preg_replace('/\son\w+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $content); // 清除事件属性
 
+		/* 付费内容：与 card_item 同一套判定（子比 posts_zibpay + zibpay_is_paid） */
+		$zb        = get_post_meta($pid, 'posts_zibpay', true);
+		$zb        = is_string($zb) ? maybe_unserialize($zb) : $zb;
+		$payType   = is_array($zb) ? ($zb['pay_type'] ?? 'no') : 'no';
+		$hasPay    = ($payType && $payType !== 'no');
+		$payMode   = is_array($zb) ? ($zb['pay_modo'] ?? '') : '';
+		$payPrice  = 0;
+		$priceUnit = 'money';
+		if ($hasPay) {
+			if ($payMode === 'points') { $payPrice = intval($zb['points_price'] ?? 0); $priceUnit = 'points'; }
+			else { $payPrice = round((float)($zb['pay_price'] ?? 0), 2); }
+		}
+		$unlocked = 1;
+		if ($hasPay) {
+			$unlocked = (function_exists('zibpay_is_paid') && zibpay_is_paid($pid, get_current_user_id())) ? 1 : 0;
+		}
+		$isVip = 0;
+		if ($hasPay && function_exists('zibpay_is_paid')) {
+			$paid   = zibpay_is_paid($pid, get_current_user_id());
+			$isVip  = (is_array($paid) && !empty($paid['paid_type']) && in_array($paid['paid_type'], array('vip1', 'vip2'), true)) ? 1 : 0;
+		}
+		if ($hasPay && !$unlocked) {
+			// 未购买：正文整体替换为付费提示，绝不返回任何正文片段
+			$priceText = $priceUnit === 'points' ? ($payPrice . ' 积分') : ('￥' . $payPrice);
+			$content = '<div class="hidden-box"><div class="hidden-text">付费内容 · ' . esc_html($priceText) . '</div>'
+				. '<p style="text-align:center;padding:12px 0">购买后即可查看全文</p></div>';
+		}
+
 		$cats = wp_get_post_categories($pid);
 		$author_id = (int)$post->post_author;
 		$author    = $author_id ? get_userdata($author_id) : null;
@@ -891,6 +919,11 @@ class MCP_Ajax {
 			'content'  => $content,
 			'can_edit' => (int)(current_user_can('edit_post', $pid) || (is_user_logged_in() && get_current_user_id() === $author_id)),
 			'cat_id'   => (int)($cats[0] ?? 0),
+			'pay'      => $hasPay ? 1 : 0,
+			'unlocked' => (int)$unlocked,
+			'price'    => $payPrice,
+			'price_unit' => $priceUnit,
+			'vip'      => $isVip,
 		));
 	}
 

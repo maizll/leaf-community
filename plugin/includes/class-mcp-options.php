@@ -32,7 +32,6 @@ function say(el,t,ok){var n=document.getElementById(el);if(!n)return;n.textConte
 document.addEventListener('click',function(e){
  var t=e.target;
  if(t.id==='mcpUpdCheck'){say('mcpUpdMsg','检查中…',true);post('mcp_admin_check').then(function(r){say('mcpUpdMsg',r.success?('最新版本 '+(r.data&&r.data.latest||'')+(r.data&&r.data.has?'（有新版）':'（已是最新）')):(r.data||'失败'),r.success);}).catch(function(){say('mcpUpdMsg','网络异常',false);});}
- if(t.id==='mcpUpdSync'){say('mcpUpdMsg','发布中…',true);post('mcp_admin_sync').then(function(r){say('mcpUpdMsg',r.success?((r.data&&r.data.msg)||'已发布'):(r.data||'失败'),r.success);}).catch(function(){say('mcpUpdMsg','网络异常',false);});}
  if(t.id==='mcpUpdGo'){t.disabled=true;say('mcpUpdMsg','升级中，请稍候…',true);post('mcp_admin_upgrade').then(function(r){say('mcpUpdMsg',r.success?'升级完成，请刷新页面':(r.data||'升级失败'),r.success);if(!r.success)t.disabled=false;}).catch(function(){say('mcpUpdMsg','网络异常',false);t.disabled=false;});}
  if(t.id==='mcpUpdUpload'){var f=document.getElementById('mcpUpdFile');if(!f||!f.files[0]){say('mcpUpdUpMsg','请先选择 zip 文件',false);return;}
   say('mcpUpdUpMsg','上传升级中…',true);var d=new FormData();d.append('action','mcp_admin_upload');d.append('nonce',N);d.append('file',f.files[0]);

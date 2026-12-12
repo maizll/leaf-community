@@ -163,7 +163,7 @@ class MCP_Update {
 
 	/** 本地 update.json（插件自带/已发布到 /app/） */
 	public static function local_info() {
-		$paths = array(ABSPATH . 'app/update.json', MCP_DIR . 'assets/app/update.json');
+		$paths = array(MCP_DIR . 'assets/app/update.json');
 		foreach ($paths as $p) {
 			if (is_readable($p)) {
 				$d = json_decode((string)file_get_contents($p), true);
@@ -245,7 +245,6 @@ class MCP_Update {
 					<?php echo $hasNew ? '一键升级到 v' . esc_html($plugin['version']) : '无需升级'; ?>
 				</button>
 				<button type="button" class="button" id="mcpUpdCheck">重新检查</button>
-				<button type="button" class="button" id="mcpUpdSync">重新发布前端</button>
 			</div>
 			<div class="mcp-upd-msg" id="mcpUpdMsg"></div>
 			<hr>
@@ -322,33 +321,18 @@ class MCP_Update {
 					<p class="description">客户端在「我的 → 检查更新」中自行下载安装。</p>
 				</div>
 
-				<div class="mcm-update-card">
-					<div class="mcm-update-card-h">
-						<span class="dashicons dashicons-admin-links"></span>
-						前端发布
-					</div>
-					<div class="mcm-update-ver">
-						已发布版本 <code><?php echo esc_html(get_option('mcp_frontend_ver') ?: '未发布'); ?></code>
-					</div>
-					<p class="description">插件升级时自动把内置前端发布到站点根目录 <code>/app/</code>。</p>
-					<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
-						<input type="hidden" name="action" value="mcp_update_sync">
-						<?php wp_nonce_field('mcp_update_sync'); ?>
-						<button class="button">重新发布前端</button>
-					</form>
-				</div>
 			</div>
 
 			<?php $msg = isset($_GET['mcp_msg']) ? sanitize_key($_GET['mcp_msg']) : '';
 				$msgMap = array(
-					'upload_ok' => array('notice-success', '手动上传升级成功，前端已重新发布。'),
+					'upload_ok' => array('notice-success', '手动上传升级成功。'),
 					'upload_fail' => array('notice-error', '上传升级失败：请确认压缩包是标准插件包（含 mobile-community-panel/ 目录）。'),
 					'upload_empty' => array('notice-error', '没有选择文件。'),
 					'upload_notzip' => array('notice-error', '只接受 .zip 文件。'),
 					'upgraded' => array('notice-success', '一键升级完成。'),
 					'upgrade_fail' => array('notice-error', '一键升级失败，请改用下方「手动上传」。'),
-					'synced' => array('notice-success', '前端已重新发布到 /app/。'),
-					'sync_fail' => array('notice-error', '前端发布失败，请检查站点根目录是否可写。'),
+					'synced' => array('notice-success', '前端发布机制已移除（整站即 H5）。'),
+					'sync_fail' => array('notice-error', '前端发布已移除，无需此操作。'),
 				);
 				$detail = isset($_GET['mcp_detail']) ? sanitize_text_field(rawurldecode(wp_unslash($_GET['mcp_detail']))) : '';
 				if (isset($msgMap[$msg])): ?>
@@ -426,12 +410,6 @@ class MCP_Update {
 				<code><?php echo esc_html(admin_url('admin-ajax.php?action=mobile_community_download_apk')); ?></code>
 			</p>
 
-			<h2>前端发布（可选）</h2>
-			<div class="notice notice-info inline" style="margin:8px 0 12px;padding:10px 14px;max-width:900px;">
-				<p style="margin:0 0 6px;"><b>App 已经不依赖这里了。</b>新版客户端直接读取插件目录里的前端（<code>?mcp_app=1</code>），永远是最新版本，不需要复制文件。</p>
-				<p style="margin:0;">仅在「用浏览器 / PC 访问 <code>/app/</code>」这一场景下才需要发布。之前的「界面不更新」问题正是由这里复制半更新引起，现已不再影响 App。</p>
-			</div>
-
 			<h2>更新源</h2>
 			<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
 				<input type="hidden" name="action" value="mcp_update_check">
@@ -474,7 +452,9 @@ class MCP_Update {
 	public static function do_sync() {
 		if (!current_user_can('manage_options')) wp_die('权限不足');
 		check_admin_referer('mcp_update_sync');
-		$r = mcp_sync_frontend();
+		wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'synced'), admin_url('admin.php')));
+		exit;
+		$r = array('ok' => true, 'msg' => '前端发布已移除');
 		wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => $r['ok'] ? 'synced' : 'sync_fail'), admin_url('admin.php')));
 		exit;
 	}
@@ -536,7 +516,7 @@ class MCP_Update {
 		if (!empty($direct['ok'])) {
 			@unlink($tmp);
 			delete_transient(self::CACHE_KEY);
-			if (function_exists('mcp_sync_frontend')) { mcp_sync_frontend(); update_option('mcp_sync_ver', MCP_VER); }
+
 			return array('ok' => true, 'msg' => $direct['msg'] . '，请刷新页面');
 		}
 		// 直接覆盖失败 → 再试 WordPress 升级器
@@ -561,9 +541,8 @@ class MCP_Update {
 		if (version_compare($onDisk, $latest, '<')) {
 			return array('ok' => false, 'msg' => '升级未生效：磁盘版本仍是 v' . $onDisk . '，目标 v' . $latest . '。请检查插件目录写权限，或改用「手动上传升级」');
 		}
-		// 升级后刷新缓存并发布前端
+		// 升级后刷新版本缓存（前端直接读插件目录，无需发布）
 		delete_transient(self::CACHE_KEY);
-		if (function_exists('mcp_sync_frontend')) { mcp_sync_frontend(); update_option('mcp_sync_ver', MCP_VER); }
 		return array('ok' => true, 'msg' => '升级完成');
 	}
 
@@ -682,7 +661,7 @@ class MCP_Update {
 		if (!empty($direct['ok'])) {
 			@unlink($tmp);
 			delete_transient(self::CACHE_KEY);
-			if (function_exists('mcp_sync_frontend')) mcp_sync_frontend();
+	
 			wp_safe_redirect(add_query_arg(array('page' => 'mcp-update', 'mcp_msg' => 'upload_ok',
 				'mcp_detail' => rawurlencode($direct['msg'] . '，请刷新页面')), admin_url('admin.php')));
 			exit;
@@ -711,7 +690,7 @@ class MCP_Update {
 			else { $detail = ''; }
 		}
 		delete_transient(self::CACHE_KEY);
-		if ($ok && function_exists('mcp_sync_frontend')) mcp_sync_frontend();
+
 		$args = array('page' => 'mcp-update', 'mcp_msg' => $ok ? 'upload_ok' : 'upload_fail');
 		if ($detail) $args['mcp_detail'] = rawurlencode($detail);
 		wp_safe_redirect(add_query_arg($args, admin_url('admin.php')));
@@ -782,7 +761,7 @@ class MCP_Update {
 	public static function ajax_sync() {
 		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
 		check_ajax_referer('mcp_admin_upd', 'nonce');
-		$r = function_exists('mcp_sync_frontend') ? mcp_sync_frontend() : array('ok' => false, 'msg' => '同步函数缺失');
+		$r = array('ok' => true, 'msg' => '前端发布机制已移除：整站即 H5，App 直接读取插件内前端，无需发布');
 		if (empty($r['ok'])) wp_send_json_error($r['msg']);
 		wp_send_json_success(array('msg' => $r['msg']));
 	}

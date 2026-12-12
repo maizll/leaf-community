@@ -44,12 +44,11 @@ const n = (h.match(/MCM_BUILD/g) || []).length;
 console.log('index.html 已按模板生成 · 构建号 ' + '$BUILD_VER' + ' · MCM_BUILD 出现 ' + n + ' 次');
 "
 
-# 3) 同步到全部交付副本（工作副本、插件、上传包、仓库插件、仓库 app-spa、APK 内置）
+# 3) 同步到交付副本（整站即 H5，不再发布到 /app/ 静态目录）
+#    保留 3 处：插件内（?mcp_app=1 动态入口读取）、仓库插件、APK 内置
 TARGETS="
 /root/app/mobile-community-panel/assets/app
-/root/app/app-upload/app
 /root/app/leaf-community-repo/plugin/assets/app
-/root/app/leaf-community-repo/app-spa
 /root/app/mobile-community-app/assets/www
 "
 for DEST in $TARGETS; do
@@ -79,9 +78,8 @@ for DEST in $TARGETS; do
     exit 1
   fi
 done
-echo "交付副本一致性校验通过（5 处）"
-rm -f /root/app/app-upload/app-upload.zip
-cd /root/app/app-upload && zip -qr app-upload.zip app
+echo "交付副本一致性校验通过（3 处）"
+# app-upload.zip 已废弃：整站即 H5，无需手工上传 app 目录
 
 # 4) 同步版本清单到插件内（保证本地副本与插件版本一致）
 cp "$SRC/update.json" /root/app/mobile-community-panel/assets/app/update.json 2>/dev/null || true

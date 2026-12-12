@@ -18,7 +18,9 @@
    * ============================================================ */
   var API_CONFIG = {
     API_MODE: 'direct',
-    BASE_URL:  'https://www.maizll.com',
+    /* 默认同源（空串 = 相对路径）：H5 与接口同域，部署到任何域名都无需改代码。
+       需要指向其他后端时用 ?api_base=https://other.com 覆盖，或改这一行。 */
+    BASE_URL:  '',
     PROXY_BASE: '/mcm-api',
     USE_MOCK: false            // 后端插件已就绪：直连真实接口；离线调试可临时改 true
   };
@@ -266,6 +268,20 @@
     if (o.v) h += '<span class="mcm-badge-v"><i>V</i></span>';
     if (o.audit) h += '<span class="mcm-badge-audit">审</span>';
     if (o.official) h += '<span class="mcm-badge-official">官方</span>';
+    /* 付费/会员角标（子比 posts_zibpay）：已解锁显示「已购」灰标，未解锁显示价格 */
+    if (o.pay) {
+      if (o.unlocked) {
+        h += '<span class="mcm-badge-paid">已购</span>';
+      } else {
+        var pr = (o.price !== null && o.price !== undefined) ? Number(o.price) : 0;
+        var label;
+        if (o.price_unit === 'points') label = pr > 0 ? (pr + '积分') : '积分';
+        else label = pr > 0 ? ('￥' + pr) : '付费';
+        h += '<span class="mcm-badge-pay">' + label + '</span>';
+      }
+    } else if (o.vip) {
+      h += '<span class="mcm-badge-vip">VIP</span>';
+    }
     return h;
   }
 
@@ -279,7 +295,7 @@
         '<div class="mcm-card-foot">' +
           (p.avatar ? '<img class="mcm-card-avatar mcm-lazy" decoding="async" data-src="' + esc(p.avatar) + '" data-name="' + esc(p.user) + '" alt="">' : '') +
           '<span class="mcm-card-user">' + esc(p.user) + '</span>' +
-          lvTag(p.lv_num || p.lv) + optBadges(p) +
+          optBadges(p) +
           '<span class="mcm-card-like" data-pid="' + esc(p.id) + '">' + heartSvg + '<i>' + (p.likes || 0) + '</i></span>' +
         '</div>' +
       '</div></div>';
