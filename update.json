@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.21.2",
+    "version": "3.21.3",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "帖子配图排列改为：1-3 张全显示、4-8 张只显示前 3 张并在第 3 张右下角标「N张」、9 张以上九宫格（超过 9 张标「+N」）"
+    "changelog": "App 开屏广告请求提前（减少图标页等待）"
   },
   "apk": {
-    "versionCode": 53,
-    "versionName": "3.2.4",
+    "versionCode": 54,
+    "versionName": "3.3.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内置前端同步：配图 4-8 张只显示前 3 张 + 数量角标"
+    "changelog": "修复开屏广告没到秒就跳进 App（SPA 就绪时误关广告层）；广告请求提前到 onCreate 最前，减少图标页等待；广告覆盖时停掉底层图标动画；广告在页面就绪前返回时先缓存再挂载，不再丢失"
   }
 }
