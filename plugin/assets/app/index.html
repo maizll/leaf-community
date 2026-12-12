@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>落叶社区</title>
 <!-- 子比主题 jQuery 已自带，无需重复引入；本 SPA 为原生 JS -->
-<link rel="stylesheet" href="css/mcm-tokens.min.css?v=3.3.1">
-<link rel="stylesheet" href="css/mcm.min.css?v=3.3.1" onerror="this.onerror=null;this.href='css/mcm.css?v=3.3.1'">
+<link rel="stylesheet" href="css/mcm-tokens.min.css?v=3.4.0">
+<link rel="stylesheet" href="css/mcm.min.css?v=3.4.0" onerror="this.onerror=null;this.href='css/mcm.css?v=3.4.0'">
 </head>
 <body class="mcm-body">
 <div class="mcm-app" id="mcmApp">
@@ -19,6 +19,22 @@
         <span class="mcm-hamburger"></span>
       </button>
       <nav class="mcm-tabnav" id="mcmHomeTabs"><!-- JS 渲染：关注(登录可见) + 网站真实分类 --></nav>
+      <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
+        <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <!-- 论坛顶栏 -->
+    <div class="mcm-header-page" data-header="forum" hidden>
+      <h1 class="mcm-header-title">论坛</h1>
+      <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
+        <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <!-- 商城顶栏 -->
+    <div class="mcm-header-page mcm-header-circles" data-header="shop" hidden>
+      <nav class="mcm-tabnav" id="mcmShopTabs"></nav>
       <button class="mcm-icon-btn" data-jump="search" aria-label="搜索">
         <svg viewBox="0 0 24 24" class="mcm-svg"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.5" y1="16.5" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
@@ -146,6 +162,8 @@
     <div class="mcm-page" id="mcmPageAuthor" hidden></div>
     <div class="mcm-page" id="mcmPageSettings" hidden></div>
     <div class="mcm-page" id="mcmPageUserList" hidden></div>
+    <div class="mcm-page" id="mcmPageForum" hidden></div>
+    <div class="mcm-page" id="mcmPageShop" hidden></div>
 
     <!-- 下拉刷新指示器 -->
     <div class="mcm-pull-refresh" id="mcmPullRefresh"><span class="mcm-spinner"></span><span class="mcm-pull-text">下拉刷新</span></div>
@@ -157,12 +175,16 @@
       <svg viewBox="0 0 24 24" class="mcm-tab-svg"><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
       <span class="mcm-tab-label">首页</span>
     </button>
-    <button class="mcm-tab-item" data-page="circles">
-      <svg viewBox="0 0 24 24" class="mcm-tab-svg"><circle cx="9" cy="9" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="16.5" cy="14" r="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
-      <span class="mcm-tab-label">圈子</span>
+    <button class="mcm-tab-item" data-page="forum">
+      <svg viewBox="0 0 24 24" class="mcm-tab-svg"><path d="M4 5h16v10H9l-5 4V5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="8" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      <span class="mcm-tab-label">论坛</span>
     </button>
     <button class="mcm-tab-add" id="mcmAddBtn" aria-label="发布">
       <svg viewBox="0 0 24 24" class="mcm-tab-svg"><line x1="12" y1="6" x2="12" y2="18" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><line x1="6" y1="12" x2="18" y2="12" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </button>
+    <button class="mcm-tab-item" data-page="shop">
+      <svg viewBox="0 0 24 24" class="mcm-tab-svg"><path d="M4 7h16l-1.4 11.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8L4 7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 7a3 3 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <span class="mcm-tab-label">商城</span>
     </button>
     <button class="mcm-tab-item" data-page="message">
       <svg viewBox="0 0 24 24" class="mcm-tab-svg"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3.5V6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
@@ -175,9 +197,9 @@
   </nav>
 
 </div>
-<script>window.MCM_BUILD="3.3.1";</script>
+<script>window.MCM_BUILD="3.4.0";</script>
 <script src="js/mcm-icons.js"></script>
-<script src="js/mcm.min.js?v=3.3.1" onerror="var s=document.createElement('script');s.src='js/mcm.js?v=3.3.1';document.head.appendChild(s);"></script>
+<script src="js/mcm.min.js?v=3.4.0" onerror="var s=document.createElement('script');s.src='js/mcm.js?v=3.4.0';document.head.appendChild(s);"></script>
 <!-- min 失败已由上方 onerror 异步兜底；此处不再用 document.write 二次加载（否则 mcm.js 会执行两遍，事件重复绑定） -->
 </body>
 </html>

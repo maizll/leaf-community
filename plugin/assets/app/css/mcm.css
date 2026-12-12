@@ -635,6 +635,14 @@ button.mcm-icon-btn, button.mcm-tab-item {
   white-space: nowrap;
   flex: none;
   cursor: pointer;
+  /* 重置浏览器默认按钮样式（论坛页用 <button> 渲染，否则出现灰色方块边框） */
+  background: none;
+  border: 0;
+  outline: 0;
+  font-family: inherit;
+  line-height: inherit;
+  -webkit-appearance: none;
+  appearance: none;
   transition: color var(--mcm-dur-fast) var(--mcm-ease);
 }
 .mcm-app .mcm-board-tab:active { color: var(--mcm-text-2); }
@@ -2448,3 +2456,59 @@ button.mcm-icon-btn, button.mcm-tab-item {
   border-radius: 4px; font-size: 11px; font-weight: 600; line-height: 1;
   color: #8a6d00; background: linear-gradient(135deg, #ffe9a8, #ffd45e); flex: none;
 }
+
+/* ---------- 论坛：单列帖子列表（不用瀑布流，参考贴吧/NGA） ---------- */
+.mcm-app .mcm-thread-list { padding: 0 0 8px; }
+.mcm-app .mcm-thread {
+  display: flex; gap: 10px; padding: 13px 14px;
+  border-bottom: 1px solid var(--mcm-line, #ebedf0);
+  cursor: pointer;
+}
+.mcm-app .mcm-thread:active { background: var(--mcm-bg-2, #f7f8fa); }
+.mcm-app .mcm-thread-avatar {
+  width: 38px; height: 38px; border-radius: 50%; object-fit: cover;
+  flex: none; background: var(--mcm-bg-3, #eef0f3);
+}
+.mcm-app .mcm-thread-main { flex: 1; min-width: 0; }
+.mcm-app .mcm-thread-title {
+  font-size: var(--mcm-f-15, 15px); font-weight: 500; color: var(--mcm-text, #16181c);
+  line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mcm-app .mcm-thread-meta {
+  display: flex; align-items: center; gap: 10px; margin-top: 6px;
+  font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-3, #6e747c);
+}
+.mcm-app .mcm-thread-stat { display: inline-flex; align-items: center; gap: 3px; }
+.mcm-app .mcm-thread-stat svg { width: 13px; height: 13px; }
+
+/* ---------- 商城：双列商品网格 ---------- */
+.mcm-app .mcm-shop-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  padding: 10px var(--mcm-gutter, 14px) 12px;
+}
+.mcm-app .mcm-shop-card {
+  background: var(--mcm-bg, #fff); border-radius: var(--mcm-r-md, 12px);
+  overflow: hidden; box-shadow: var(--mcm-sh-1);
+  cursor: pointer;
+}
+.mcm-app .mcm-shop-card:active { transform: scale(.985); }
+.mcm-app .mcm-shop-cover {
+  width: 100%; aspect-ratio: 1 / 1; object-fit: cover;
+  display: block; background: var(--mcm-bg-2, #f7f8fa);
+}
+.mcm-app .mcm-shop-body { padding: 8px 9px 10px; }
+.mcm-app .mcm-shop-title {
+  font-size: var(--mcm-f-14, 14px); color: var(--mcm-text, #16181c);
+  line-height: 1.4;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mcm-app .mcm-shop-foot {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-top: 7px; gap: 6px;
+}
+.mcm-app .mcm-shop-price {
+  font-size: var(--mcm-f-16, 16px); font-weight: 700;
+  color: var(--mcm-brand, #e11d48); font-variant-numeric: tabular-nums;
+}
+.mcm-app .mcm-shop-sales { font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-3, #6e747c); }

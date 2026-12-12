@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.3.1",
+    "version": "3.4.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "板块按类型分组（主页文章分类/论坛版块/商城分类互不混淆），id 改为稳定值；消息点击改在 App 内打开不再跳网页；移除「在网页中查看全文」；新增退出登录"
+    "changelog": "频道重构：底部改为 首页/论坛/商城/消息/我的 五频道；论坛独立页（版块切换+列表式帖子，不用瀑布流）；商城独立页（分类+双列商品）；板块按类型分组不再混淆"
   },
   "apk": {
-    "versionCode": 38,
-    "versionName": "2.2.0",
+    "versionCode": 39,
+    "versionName": "2.3.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "H5 同源直连（换域名无需改代码）；付费角标与解锁状态；卡片视觉统一"
+    "changelog": "五频道结构：首页/论坛/商城 各自独立，论坛改列表式，商城双列网格"
   }
 }

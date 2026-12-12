@@ -928,6 +928,129 @@
     return html || sec('暂无板块', []);
   }
 
+  /* ================= 页面：论坛（版块导航 + 列表式帖子，不用瀑布流） =================
+     参考贴吧/NGA：顶部版块横向切换，下方是「标题 + 作者 + 回复/浏览」的单列列表。 */
+  var forumCtrl = null;
+  var forumCatId = 0;
+  function initForum() {
+    var el = qs('#mcmPageForum');
+    var groups = (circleData && circleData.circleGroups) ? circleData.circleGroups : null;
+    var plates = groups ? (groups.forum || []) : [];
+    /* 没有论坛版块时，退化为用文章分类，避免空页 */
+    if (!plates.length && groups) plates = (groups.post || []).slice(0, 8);
+
+    if (!forumCatId && plates.length) forumCatId = plates[0].tax || 0;
+
+    var nav = plates.map(function (p) {
+      return '<button class="mcm-board-tab' + (String(p.tax) === String(forumCatId) ? ' active' : '') +
+        '" data-tax="' + esc(p.tax) + '">' + esc(p.name) + '</button>';
+    }).join('');
+
+    el.innerHTML =
+      (plates.length ? '<div class="mcm-board-tabs">' + nav + '</div>' : '') +
+      '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+
+    destroyCtrl('forum');
+    forumCtrl = mountCtrl('forum', function () {
+      return ListController(qs('#mcmPageForum'), {
+        emptyText: '这个版块还没有帖子',
+        request: function (page) {
+          /* 【API】get_list：论坛帖按版块 tax 过滤，走 forum 类型 */
+          return api(ACTIONS.list, { page: page, per_page: 15, type: 'forum', tax: forumCatId || '', sort: 'latest' });
+        },
+        render: function (rows) {
+          if (!rows.length) return stateHtml('empty', '这个版块还没有帖子');
+          return '<div class="mcm-thread-list">' + rows.map(function (r) {
+            return '<div class="mcm-thread" data-post-id="' + esc(r.id) + '">' +
+              (r.avatar ? '<img class="mcm-thread-avatar mcm-lazy" data-src="' + esc(r.avatar) + '" alt="">' : '') +
+              '<div class="mcm-thread-main">' +
+                '<div class="mcm-thread-title">' + esc(r.title) + '</div>' +
+                '<div class="mcm-thread-meta">' +
+                  '<span>' + esc(r.user || '') + '</span>' +
+                  (r.time ? '<span>' + esc(r.time) + '</span>' : '') +
+                  '<span class="mcm-thread-stat">' + MCM_ICON.comment(13) + (r.comments || 0) + '</span>' +
+                  '<span class="mcm-thread-stat">' + MCM_ICON.eye(13) + (r.views || 0) + '</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          }).join('') + '</div>';
+        },
+        onOpen: function (item) { if (item && item.id) openReader(item.id); }
+      });
+    });
+
+    /* 版块切换：只重载列表，不重建页面 */
+    if (!el.__mcmForumBound) {
+      el.__mcmForumBound = true;
+      el.addEventListener('click', function (e) {
+        var tab = e.target.closest('.mcm-board-tab');
+        if (!tab) return;
+        forumCatId = parseInt(tab.getAttribute('data-tax'), 10) || 0;
+        qsa('#mcmPageForum .mcm-board-tab').forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        if (forumCtrl) forumCtrl.reload();
+      });
+    }
+  }
+
+  /* ================= 页面：商城（分类 + 商品双列网格） ================= */
+  var shopCtrl = null;
+  var shopCatId = 0;
+  function initShop() {
+    var el = qs('#mcmPageShop');
+    var groups = (circleData && circleData.circleGroups) ? circleData.circleGroups : null;
+    var cats = groups ? (groups.shop || []) : [];
+
+    /* 顶栏分类 Tab（横向滚动） */
+    var tabsEl = qs('#mcmShopTabs');
+    if (tabsEl) {
+      tabsEl.innerHTML = '<span class="mcm-tabnav-item' + (!shopCatId ? ' active' : '') + '" data-tax="0">全部</span>' +
+        cats.map(function (c) {
+          return '<span class="mcm-tabnav-item' + (String(c.tax) === String(shopCatId) ? ' active' : '') + '" data-tax="' + esc(c.tax) + '">' + esc(c.name) + '</span>';
+        }).join('');
+    }
+
+    el.innerHTML = '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+    destroyCtrl('shop');
+    shopCtrl = mountCtrl('shop', function () {
+      return ListController(el, {
+        emptyText: '商城暂无商品',
+        request: function (page) {
+          /* 【API】get_list type=shop：子比商城商品 */
+          return api(ACTIONS.list, { page: page, per_page: 10, type: 'shop', tax: shopCatId || '' });
+        },
+        render: function (rows) {
+          if (!rows.length) return stateHtml('empty', '商城暂无商品');
+          return '<div class="mcm-shop-grid">' + rows.map(function (r) {
+            return '<div class="mcm-shop-card" data-post-id="' + esc(r.id) + '">' +
+              '<img class="mcm-shop-cover mcm-lazy" data-src="' + esc(r.cover || '') + '" alt="">' +
+              '<div class="mcm-shop-body">' +
+                '<div class="mcm-shop-title">' + esc(r.title) + '</div>' +
+                '<div class="mcm-shop-foot">' +
+                  '<span class="mcm-shop-price">' + (r.price ? '￥' + esc(r.price) : '免费') + '</span>' +
+                  '<span class="mcm-shop-sales">' + (r.sales || 0) + '人买过</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>';
+          }).join('') + '</div>';
+        },
+        onOpen: function (item) { if (item && item.id) openReader(item.id); }
+      });
+    });
+
+    if (tabsEl && !tabsEl.__mcmShopBound) {
+      tabsEl.__mcmShopBound = true;
+      tabsEl.addEventListener('click', function (e) {
+        var t = e.target.closest('.mcm-tabnav-item');
+        if (!t) return;
+        shopCatId = parseInt(t.getAttribute('data-tax'), 10) || 0;
+        qsa('#mcmShopTabs .mcm-tabnav-item').forEach(function (x) { x.classList.remove('active'); });
+        t.classList.add('active');
+        if (shopCtrl) shopCtrl.reload();
+      });
+    }
+  }
+
   /* ================= 页面：板块详情 ================= */
   /* 板块排序 Tab：只保留后端真正支持的排序（latest/comment/views），
      不再摆「置顶/推荐/精选/获赞」这类点了却拉同一份数据的假 Tab。 */
@@ -2325,8 +2448,9 @@
                   message: 'mcmPageMessage', chat: 'mcmPageChat', profile: 'mcmPageProfile',
                   reader: 'mcmPageReader', search: 'mcmPageSearch',
                   publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor',
-                  settings: 'mcmPageSettings', userlist: 'mcmPageUserList' };
-  var tabPages = ['home', 'circles', 'message', 'profile'];
+                  settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
+                  forum: 'mcmPageForum', shop: 'mcmPageShop' };
+  var tabPages = ['home', 'forum', 'shop', 'message', 'profile'];
   var currentPage = 'home';
 
   function showPage(name, noPush) {
@@ -2345,6 +2469,9 @@
     tabbar.style.display = showTabbar ? '' : 'none';
     qsa('.mcm-tab-item').forEach(function (t) { t.classList.toggle('active', t.getAttribute('data-page') === name); });
     qs('#mcmContent').scrollTop = 0;
+    /* 频道页按需初始化（首次进入才建控制器，避免启动时并发请求） */
+    if (name === 'forum' && !forumCtrl) initForum();
+    if (name === 'shop' && !shopCtrl) initShop();
     /* 写入历史栈：Android 返回键走 popstate 逐级回退（聊天→消息、板块→圈子、其余→首页） */
     if (!noPush) { try { history.pushState({ page: name }, '', location.href); } catch (e) { } }
   }
