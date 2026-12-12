@@ -162,11 +162,29 @@ class MCP_Ajax {
 		$inStock = !empty($p['in_stock']);
 
 		// ---- 缓存 key（仅游客/未个性化参数时启用，登录用户实时查）----
-		$cacheable = $o['cache_on'] && !is_user_logged_in() && !$inStock && $minP === null && $maxP === null && $kw === '';
-		$ck = 'mcp_list_' . md5($type . '|' . $rawTax . '|' . $page . '|' . $perPage);
+		/* 缓存对所有用户生效：列表基础数据与登录态无关（只有 unlocked/fav 是个性化的）。
+		   原先排除登录用户，导致登录后每次首屏都要跑完整 WP_Query，线上 2.4 秒。 */
+		$cacheable = $o['cache_on'] && !$inStock && $minP === null && $maxP === null && $kw === '';
+		$ck = 'mcp_list_' . md5($type . '|' . $rawTax . '|' . $page . '|' . $perPage . '|' . $sort
+			. '|' . implode(',', $bbsFilter) . '|' . implode(',', $bbsType));
 		if ($cacheable && ($hit = get_transient($ck)) !== false) {
 			self::$cache_hit = true;
-			self::ok($hit['data'], $hit['has_more'], $hit['total']);
+			$rows = isset($hit['data']) ? $hit['data'] : array();
+			/* 命中缓存后补个性化字段（付费解锁 / 是否已收藏），保证登录用户结果正确 */
+			if (is_user_logged_in() && $rows) {
+				$uid = get_current_user_id();
+				$favIds = array_map('intval', (array)get_user_meta($uid, 'favorite-posts', true));
+				foreach ($rows as &$row) {
+					$rid = intval($row['id'] ?? 0);
+					if (!$rid) continue;
+					$row['isFav'] = in_array($rid, $favIds, true) ? 1 : 0;
+					if (!empty($row['pay']) && function_exists('zibpay_is_paid')) {
+						$row['unlocked'] = zibpay_is_paid($rid, $uid) ? 1 : 0;
+					}
+				}
+				unset($row);
+			}
+			self::ok($rows, isset($hit['has_more']) ? $hit['has_more'] : false, isset($hit['total']) ? $hit['total'] : 0);
 			return;
 		}
 
@@ -174,7 +192,9 @@ class MCP_Ajax {
 		$args = array(
 			'post_type' => 'post', 'post_status' => 'publish',
 			'posts_per_page' => $perPage, 'paged' => $page,
-			'ignore_sticky_posts' => true, 'no_found_rows' => false,
+			/* no_found_rows=true 省掉一次全表 COUNT（首页/列表不需要精确总数，只看有没有下一页）
+			   —— 这是 get_list 从 2.4s 降下来的关键之一 */
+			'ignore_sticky_posts' => true, 'no_found_rows' => true,
 		);
 		if ($kw !== '') $args['s'] = $kw; // App 原生搜索
 		// 我的页：按子比真实 user meta 过滤（收藏 favorite-posts / 点赞 like-posts）
@@ -194,7 +214,7 @@ class MCP_Ajax {
 			foreach ($q->posts as $p2) {
 				$rows[] = self::card_item($p2, $type);
 			}
-			self::ok($rows, ($page < 5 && $q->max_num_pages > $page), (int)$q->found_posts);
+			self::ok($rows, (count($q->posts) >= $perPage), (int)$q->found_posts);
 		}
 		if ($mine === 'fav' || $mine === 'liked') {
 			$uid = get_current_user_id();
@@ -277,8 +297,10 @@ class MCP_Ajax {
 			if ($item === null) continue; // 接口层过滤（价格区间/库存不符合的商城商品丢弃）
 			$items[] = $item;
 		}
-		$total    = (int)$q->found_posts;
-		$has_more = $page < (int)$q->max_num_pages;
+		/* no_found_rows=true 时 found_posts/max_num_pages 恒为 0，
+		   改用「本页是否取满」判断还有没有下一页（够用且省掉 COUNT） */
+		$total    = count($items);
+		$has_more = (count($q->posts) >= $perPage);
 		wp_reset_postdata();
 
 		// 协议约定：data 为平铺数组（App 端直接遍历；面板 JS 已同步改为遍历 data）

@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.9.2",
+    "version": "3.9.3",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复商城商品、论坛帖子点击没反应：列表点击判断漏了 .mcm-shop-card 与 .mcm-thread 两种卡片类型，只有文章卡能点"
+    "changelog": "修复首次打开加载不出来（必须下拉刷新）：首屏改并行请求（原来等分类配置回来才拉列表，串行 3-5 秒）；列表缓存对所有用户生效并补个性化字段；get_list 关闭全表 COUNT 省一次查询；App 备选地址不再指向已废弃的 /app/"
   },
   "apk": {
     "versionCode": 40,

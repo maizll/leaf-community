@@ -955,7 +955,9 @@
     }).catch(function () { renderHomeTabs(); return homeTabsData; });
   }
   function initHome() {
-    loadHomeTabs().then(function () {
+    /* 并行：立刻用默认「推荐」拉列表，同时后台取分类配置。
+       原先是串行（先等 get_cats 再请求 get_list），首屏要 3~5 秒，
+       慢网直接超时显示空白，必须下拉刷新才出来。 */
     homeCtrl = mountCtrl('home', function () { return ListController(qs('#mcmPageHome'), {
       emptyText: '暂无帖子',
       emptyHtml: function () {
@@ -991,6 +993,10 @@
       },
       onOpen: function (item) { openReader(item.id); }
     }); });
+    /* 分类配置并行加载：回来后只更新 Tab，不打断已发出的列表请求 */
+    loadHomeTabs().then(function () {
+      try { renderHomeTabs(); } catch (e) { }
+    });
     homeTabs.addEventListener('click', function (e) {
       var t = e.target.closest('.mcm-tabnav-item');
       if (!t || t.classList.contains('active')) return;
@@ -998,7 +1004,6 @@
       t.classList.add('active');
       homeCtrl.reload();
     });
-    });   /* end loadHomeTabs().then */
   }
 
   /* ================= 页面：圈子 ================= */
