@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.25.0",
+    "version": "3.26.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "「我的」页重做：三套布局模板（沉浸式/居中式/极简式），App 内「我的 → 布局」随时切换，后台可配默认值；三个文字按钮改为四个图标功能入口，结构更清爽"
+    "changelog": "后台设置按「App 页面」重组：基础/首页/论坛/商城/我的/App/系统，共 7 个 tab；「我的」页布局从中独立成组；论坛 tab 说明栏目直接读主题配置；删除 4 个空的旧 tab"
   },
   "apk": {
     "versionCode": 60,
