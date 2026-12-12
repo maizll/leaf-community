@@ -1387,7 +1387,8 @@
   function threadGridHtml(imgs, total) {
     var n = Math.min(imgs.length, 9);
     if (!n) return '';
-    var cls = 'n' + (n === 1 ? '1' : (n === 2 ? '2' : (n === 3 ? '3' : (n === 4 ? '4' : '9'))));
+    /* ≤3 张：横向 n 列；≥4 张：九宫格 3 列（类名用真实张数，CSS 里 n4-n9 都是 3 列） */
+    var cls = 'n' + (n <= 3 ? n : n);
     var h = '<div class="mcm-thread-imgs ' + cls + '">';
     for (var i = 0; i < n; i++) {
       var rest = total - i;

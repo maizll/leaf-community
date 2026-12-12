@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.20.1",
+    "version": "3.20.2",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复 App 图标显示为黑色：自适应图标前景层变换错误导致麦穗几乎不可见（非透明占比仅 1.7%），并改用深墨绿底 + 放大亮金麦穗"
+    "changelog": "修正帖子配图排列规则：≤3 张横向一行，≥4 张统一 3 列九宫格（原来 4 张做成了 2×2）；单张图按原图比例显示，不再裁成方块并留出大片空白"
   },
   "apk": {
-    "versionCode": 49,
-    "versionName": "3.2.0",
+    "versionCode": 50,
+    "versionName": "3.2.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复图标全黑问题；自适应图标前景层修正（麦穗完整居中）；深墨绿底 + 放大亮金麦穗，小尺寸下也清晰"
+    "changelog": "内置前端同步：帖子配图排列规则修正、单图按原比例显示"
   }
 }
