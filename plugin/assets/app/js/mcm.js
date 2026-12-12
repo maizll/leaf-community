@@ -1435,6 +1435,7 @@
     });
   }
 
+  /* 调试钩子：?mcm_page= 之类之外，允许 console/自动化直接打开帖子（不影响正常逻辑） */
   function openReader(postId) {
     var el = qs('#mcmPageReader');
     el.innerHTML = stateHtml('loading');
@@ -1472,6 +1473,15 @@
         '<div class="mcm-reader">' +
           (readerData.cover ? '<img class="mcm-reader-cover" src="' + esc(readerData.cover) + '" alt="">' : '') +
           '<div class="mcm-reader-head">' +
+            /* 论坛帖：版块面包屑 + 类型/精华标识（普通文章不显示） */
+            (readerData.forum ? (
+              '<div class="mcm-forum-crumb">' +
+                (readerData.forum.plate_name ? '<span class="mcm-forum-plate" data-plate="' + esc(readerData.forum.plate_id) + '">' + esc(readerData.forum.plate_name) + '</span>' : '') +
+                (readerData.forum.bbs_type === 'question' ? '<span class="mcm-forum-tag q">问答</span>' : '') +
+                (readerData.forum.bbs_type === 'vote' ? '<span class="mcm-forum-tag v">投票</span>' : '') +
+                (readerData.forum.essence ? '<span class="mcm-forum-tag e">精华</span>' : '') +
+              '</div>'
+            ) : '') +
             '<h1 class="mcm-reader-title">' + esc(readerData.title) + '</h1>' +
             '<div class="mcm-reader-meta">' +
               '<span class="mcm-reader-time">' + esc(readerData.time) + ' · ' + esc(readerData.views || 0) + ' 阅读</span>' +
@@ -1609,6 +1619,26 @@
     });
     /* 视频：点击全屏播放（原生 video 标签） */
     qsa('video', box).forEach(function (v) { v.addEventListener('click', function () { v.play(); }); });
+    /* 论坛投票帖：在正文后渲染投票选项（子比 vote meta） */
+    try {
+      var fv = (readerData && readerData.forum && readerData.forum.vote) ? readerData.forum.vote : null;
+      if (fv && fv.options && fv.options.length && !box.querySelector('.mcm-vote')) {
+        var voted = fv.voted || null;
+        var total = 0;
+        fv.options.forEach(function (o) { total += (o.count || 0); });
+        var vh = '<div class="mcm-vote"><div class="mcm-vote-h">投票 · 共 ' + total + ' 人参与</div>';
+        fv.options.forEach(function (o, i) {
+          var pct = total ? Math.round((o.count || 0) * 100 / total) : 0;
+          vh += '<div class="mcm-vote-opt' + (voted !== null ? ' done' : '') + '" data-idx="' + i + '">' +
+            '<div class="mcm-vote-bar" style="width:' + (voted !== null ? pct : 0) + '%"></div>' +
+            '<span class="mcm-vote-txt">' + esc(o.text || o.title || '') + '</span>' +
+            (voted !== null ? '<span class="mcm-vote-pct">' + pct + '%</span>' : '') +
+          '</div>';
+        });
+        box.insertAdjacentHTML('beforeend', vh + '</div>');
+      }
+    } catch (e5) { }
+
     /* 「评论可见」隐藏块：点击提示去评论（对齐子比：点击滚动到评论框） */
     qsa('[reply-show]', box).forEach(function (h) {
       h.style.cursor = 'pointer';
@@ -2888,6 +2918,9 @@
   safeInit(initProfile);
   /* 预加载缓存（此刻所有 var/函数都已初始化，安全） */
   try { preloadFromCache(); } catch (e) { }
+
+  /* 调试钩子：允许自动化/控制台直接打开帖子详情（供验证与排障） */
+  try { window.__mcmOpenReader = openReader; window.__mcmIsLogged = isLogged; } catch (e) { }
 
   /* 调试钩子：?mcm_page=xxx 直开指定页；?mcm_login=1 直开登录弹窗 */
   var startPage = qp('mcm_page');

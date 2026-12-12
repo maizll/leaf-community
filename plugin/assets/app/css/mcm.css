@@ -2560,3 +2560,58 @@ button.mcm-icon-btn, button.mcm-tab-item {
   .mcm-app .mcm-sk-line,
   .mcm-app .mcm-sk-foot { animation: none; }
 }
+
+/* ---------- 论坛帖详情：版块面包屑 + 类型标签 ---------- */
+.mcm-app .mcm-forum-crumb {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.mcm-app .mcm-forum-plate {
+  font-size: var(--mcm-f-13, 13px); font-weight: 600;
+  color: var(--mcm-brand, #e11d48);
+  background: var(--mcm-brand-soft, #ffd6de);
+  padding: 2px 9px; border-radius: 10px; line-height: 18px;
+}
+.mcm-app .mcm-forum-tag {
+  font-size: 12px; padding: 2px 7px; border-radius: 4px; line-height: 18px;
+}
+.mcm-app .mcm-forum-tag.q { color: #0a6fb8; background: #e5f2fb; }
+.mcm-app .mcm-forum-tag.v { color: #8a5f00; background: #fdf3dc; }
+.mcm-app .mcm-forum-tag.e { color: #b32d2e; background: #fdeaea; font-weight: 600; }
+
+/* ---------- 论坛投票 ---------- */
+.mcm-app .mcm-vote {
+  margin: 16px 0; padding: 14px;
+  background: var(--mcm-bg-2, #f7f8fa);
+  border-radius: var(--mcm-r-md, 12px);
+}
+.mcm-app .mcm-vote-h {
+  font-size: var(--mcm-f-13, 13px); color: var(--mcm-text-3, #6e747c);
+  margin-bottom: 10px;
+}
+.mcm-app .mcm-vote-opt {
+  position: relative;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px; margin-bottom: 8px;
+  background: var(--mcm-bg, #fff);
+  border: 1px solid var(--mcm-line, #ebedf0);
+  border-radius: var(--mcm-r-sm, 8px);
+  overflow: hidden; cursor: pointer;
+}
+.mcm-app .mcm-vote-opt:last-child { margin-bottom: 0; }
+.mcm-app .mcm-vote-opt:active { opacity: .85; }
+.mcm-app .mcm-vote-bar {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--mcm-brand-soft, #ffd6de);
+  transition: width .3s var(--mcm-ease, ease);
+  z-index: 0;
+}
+.mcm-app .mcm-vote-txt {
+  position: relative; z-index: 1;
+  font-size: var(--mcm-f-15, 15px); color: var(--mcm-text, #16181c);
+}
+.mcm-app .mcm-vote-pct {
+  position: relative; z-index: 1;
+  font-size: var(--mcm-f-13, 13px); color: var(--mcm-text-3, #6e747c);
+  font-variant-numeric: tabular-nums;
+}

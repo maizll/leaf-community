@@ -957,8 +957,28 @@ class MCP_Ajax {
 		$lv        = $author_id ? (int)get_user_meta($author_id, 'level', true) : 1;
 		if ($lv < 1 || $lv > 6) $lv = 1;
 
+		/* 论坛帖专属字段（post_type=forum_post）：版块、类型、精华、投票 */
+		$isForum = ($post->post_type === 'forum_post');
+		$fPlate  = $isForum ? intval(get_post_meta($pid, 'plate_id', true)) : 0;
+		$fType   = $isForum ? (string)get_post_meta($pid, 'bbs_type', true) : '';
+		$fEssence= $isForum ? (int)get_post_meta($pid, 'essence', true) : 0;
+		$fVote   = $isForum ? get_post_meta($pid, 'vote', true) : null;
+		$fPlateName = '';
+		if ($fPlate) {
+			$pl = get_post($fPlate);
+			if ($pl) $fPlateName = $pl->post_title;
+		}
+
 		self::ok(array(
 			'id'       => $pid,
+			'type'     => $isForum ? 'forum_post' : 'post',
+			'forum'    => $isForum ? array(
+				'plate_id'   => $fPlate,
+				'plate_name' => $fPlateName,
+				'bbs_type'   => $fType,      // question=问答 / vote=投票 / 空=普通
+				'essence'    => $fEssence,
+				'vote'       => is_array($fVote) ? $fVote : null,
+			) : null,
 			'title'    => get_the_title($post),
 			'url'      => get_permalink($post),
 			'author_id'=> $author_id,
