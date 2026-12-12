@@ -810,18 +810,28 @@ button.mcm-icon-btn, button.mcm-tab-item {
 /* ============================================================
    8. 消息页
    ============================================================ */
+/* 消息页顶部三个入口：均分三等份。
+   【问题】原来用 justify-content: space-between，三个图标被推到两端和中间，
+   间距不等、左右贴边，看起来「排列很奇怪、不得劲」。
+   改成 grid 三等分，每个入口居中，视觉平衡。 */
 .mcm-app .mcm-msg-nav {
-  display: flex;
-  justify-content: space-between;
-  padding: var(--mcm-s4) var(--mcm-gutter) var(--mcm-s3);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 14px var(--mcm-gutter) 10px;
 }
 .mcm-app .mcm-msg-nav-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--mcm-s2);
+  justify-content: center;
+  gap: 7px;
+  padding: 12px 4px 10px;
+  border-radius: var(--mcm-r-md, 12px);
+  background: var(--mcm-bg, #fff);
   cursor: pointer;
 }
+.mcm-app .mcm-msg-nav-item:active { opacity: .7; background: var(--mcm-bg-2, #f5f6f8); }
 .mcm-app .mcm-msg-nav-item:active { opacity: .7; }
 .mcm-app .mcm-msg-nav-icon {
   position: relative;

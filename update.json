@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.21.0",
+    "version": "3.21.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复论坛「版块」栏目：点进去原先显示的仍是帖子列表（没有处理子比的 type=plate 栏目），现在渲染版块网格，卡片显示图标/名称/帖子数，点击进入版块"
+    "changelog": "修复「资料隐私」每次打开都要重新设置：get_user / 登录接口原先不返回 privacy 字段，已保存的勾选状态读不到；消息页顶部三入口改均分三等份（原来 space-between 导致左右贴边、间距不均）"
   },
   "apk": {
-    "versionCode": 51,
-    "versionName": "3.2.2",
+    "versionCode": 52,
+    "versionName": "3.2.3",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内置前端同步：论坛「版块」栏目显示版块网格"
+    "changelog": "内置前端同步：资料隐私记住设置、消息页三入口均分排列"
   }
 }
