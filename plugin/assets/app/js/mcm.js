@@ -1604,6 +1604,7 @@
     if (SYSTEM_CH[c.type] && c.type !== 'feed') return SYSTEM_CH[c.type];
     return 'ch_' + c.key;
   }
+
   function renderTabbar() {
     var bar = qs('#mcmTabbar');
     if (!bar) return;

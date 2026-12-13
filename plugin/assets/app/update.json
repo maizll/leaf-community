@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.67.0",
+    "version": "3.69.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "紧急修复后台白屏：安全加固时删了 MCP_License::verify()，但「品牌与配色」页还在调用它 → PHP 致命错误 Call to undefined method，整个 wp-admin 无法打开。已改为 info()。同时新增静态调用点检查（tools/check-calls.php 并接入验收），防止再出现「方法删了但调用还在」这类白屏问题"
+    "changelog": "移除误加的「外部链接」频道类型（用户没有要求这个功能）；修复打包测试污染交付物：主工程备份改到固定目录 .pack-state，打包进程被中断也会在下次打包前自动还原，并新增 4 项主工程干净度验收"
   },
   "apk": {
-    "versionCode": 106,
-    "versionName": "4.9.7",
+    "versionCode": 108,
+    "versionName": "4.9.9",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "配套修复"
+    "changelog": "修复应用名被测试污染（曾显示成「客户2」）"
   }
 }
