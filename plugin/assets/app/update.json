@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.48.0",
+    "version": "3.49.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "第 6 期开场：举报（原因取自主题 ban_preset_reason 配置，提交后用 ZibMsg 给管理员发站内信，与网页端举报链路一致）；阅读页分享按钮改为动作面板（分享链接 / 举报这篇），用户资料卡加「举报 TA」"
+    "changelog": "版块关注：论坛版块页加关注按钮（落库走主题 zib_bbs_follow_plate_toggle，付费关注的版块如实拦住并引导去网页）；设置里新增「关注的版块」页，可看列表并取消关注"
   },
   "apk": {
-    "versionCode": 87,
-    "versionName": "4.6.0",
+    "versionCode": 88,
+    "versionName": "4.6.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "举报：文章和用户都能举报，原因可选可自填"
+    "changelog": "版块关注：一键关注论坛版块，设置里管理关注列表"
   }
 }

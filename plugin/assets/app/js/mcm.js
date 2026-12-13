@@ -89,7 +89,9 @@
     saveRewards: 'mobile_community_save_rewards',
     userRewards: 'mobile_community_user_rewards',
     reportReasons: 'mobile_community_report_reasons',
-    submitReport: 'mobile_community_submit_report'
+    submitReport: 'mobile_community_submit_report',
+    followPlate: 'mobile_community_follow_plate',
+    getFollowPlates: 'mobile_community_get_follow_plates'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2145,6 +2147,74 @@
   }
 
   /* ==============================================================
+     我关注的版块
+     ============================================================== */
+  function openFollowPlatesPage() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPageFollowPlates');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageFollowPlates';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.followplates = 'mcmPageFollowPlates';
+    el.innerHTML = dynPageHead('关注的版块') + skeletonHtml();
+    showPage('followplates');
+
+    function paint(items) {
+      el.innerHTML = dynPageHead('关注的版块') +
+        '<div class="mcm-fp-list">' +
+          (items.length
+            ? items.map(function (p) {
+                return '<div class="mcm-fp" data-fp="' + p.id + '">' +
+                  (p.icon
+                    ? '<img class="mcm-fp-ic" src="' + esc(p.icon) + '" alt="">'
+                    : '<span class="mcm-fp-ic mcm-fp-ic-txt">' + esc((p.name || '版')[0]) + '</span>') +
+                  '<div class="mcm-fp-main">' +
+                    '<div class="mcm-fp-nm">' + esc(p.name) + '</div>' +
+                    (p.desc ? '<div class="mcm-fp-desc">' + esc(p.desc) + '</div>' : '') +
+                  '</div>' +
+                  '<button type="button" class="mcm-fp-btn" data-unfollow="' + p.id + '">已关注</button>' +
+                '</div>';
+              }).join('')
+            : '<div class="mcm-fp-empty">还没有关注任何版块</div>') +
+        '</div>';
+    }
+
+    function load() {
+      api(ACTIONS.getFollowPlates, {}).then(function (res) {
+        var d = (res && res.data) || {};
+        el.__items = d.items || [];
+        paint(el.__items);
+      }).catch(function () { el.innerHTML = dynPageHead('关注的版块') + skeletonHtml(); });
+    }
+    load();
+
+    if (!el.__bound) {
+      el.__bound = true;
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-unfollow]');
+        if (b) {
+          e.preventDefault();
+          var id = b.getAttribute('data-unfollow');
+          apiWrite(ACTIONS.followPlate, { id: id }).then(function (r) {
+            if (r && r.code === 200) { toast('已取消关注'); load(); }
+            else toast((r && r.msg) || '操作失败');
+          }).catch(function () { toast('网络异常'); });
+          return;
+        }
+        var card = e.target.closest('[data-fp]');
+        if (card && readerData !== null) {
+          /* 点版块进列表 */
+          var id = card.getAttribute('data-fp');
+          showPage('forum');
+        }
+      });
+    }
+  }
+
+  /* ==============================================================
      举报（原因取自站点配置，提交后给管理员发站内信）
      ============================================================== */
   function openReportModal(opt) {
@@ -2512,6 +2582,29 @@
       });
     });
   }
+
+  /* 版块关注按钮 */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-bfollow]');
+    if (!b) return;
+    e.preventDefault();
+    if (!isLogged()) { openLoginModal(); return; }
+    var id = b.getAttribute('data-bfollow');
+    if (!id) { toast('该版块暂不支持关注'); return; }
+    if (b.dataset.busy) return;
+    b.dataset.busy = '1';
+    apiWrite(ACTIONS.followPlate, { id: id }).then(function (r) {
+      delete b.dataset.busy;
+      if (r && r.code === 200) {
+        var on = !!(r.data && r.data.followed);
+        b.textContent = on ? '已关注' : '+ 关注';
+        b.classList.toggle('on', on);
+        toast(on ? '已关注该版块' : '已取消关注');
+      } else {
+        toast((r && r.msg) || '操作失败');
+      }
+    }).catch(function () { delete b.dataset.busy; toast('网络异常'); });
+  });
 
   /* 文章举报（阅读页头部更多菜单里用 data-report-post 触发） */
   document.addEventListener('click', function (e) {
@@ -2960,6 +3053,10 @@
         '<div class="mcm-board-stats" id="mcmBoardStats">' + stats + '</div>' +
       '</div>' +
     '</div>';
+    /* 论坛版块才有关注（作品分类不是可关注对象） */
+    if (meta && meta.src === 'forum') {
+      h += '<button type="button" class="mcm-board-follow" data-bfollow="' + esc(meta.id || meta.tax || '') + '">+ 关注</button>';
+    }
     h += '<div class="mcm-board-users" id="mcmBoardUsers"' + (avatars.length ? '' : ' hidden') + '>' +
       avatars.slice(0, 4).map(function (u) {
         return '<img class="mcm-board-user mcm-lazy" data-src="' + esc(u.url) + '" data-name="' + esc(u.name) + '" alt="">';
@@ -3860,6 +3957,7 @@
           { icon: 'user', label: '收货地址', desc: '管理常用收货信息', act: function () { openAddressPage(false); } },
           { icon: 'doc', label: '草稿箱', desc: '未发布的草稿，换设备也在', act: function () { openDraftsPage(); } },
           { icon: 'wallet', label: '打赏收款', desc: '设置收款码，让读者支持你', act: function () { openRewardsPage(); } },
+          { icon: 'forum', label: '关注的版块', desc: '你关注的论坛版块', act: function () { openFollowPlatesPage(); } },
           { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
