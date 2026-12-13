@@ -95,6 +95,7 @@
     getBlacklist: 'mobile_community_get_blacklist',
     toggleBlacklist: 'mobile_community_toggle_blacklist',
     scorePost: 'mobile_community_score_post',
+    submitVote: 'mobile_community_submit_vote',
     hotSearch: 'mobile_community_hot_search',
     getPoster: 'mobile_community_get_poster'
   };
@@ -3577,6 +3578,7 @@
       /* 正文白名单化：仅去掉 script/style（后端已过滤），保留图片/标题/引用/链接 */
       var box = document.createElement('div');
       box.innerHTML = (readerData.content || '')
+        + voteHtml(readerData)
         + (modOn('score') ? scoreBarHtml(readerData) : '')
         + (modOn('attachment') ? attachmentsHtml(readerData.attachments) : '');
       /* 正文标题够多就挂目录 */
@@ -4039,6 +4041,47 @@
     });
   }
 
+  /**
+   * 投票卡片
+   * 数据结构来自接口：{title, type: single|multiple|pk, options: [], counts: {idx:n}, all, users, mine}
+   * 已投票 → 显示各选项占比条；未投票 → 可点选。
+   */
+  function voteHtml(d) {
+    /* 投票数据挂在 forum.vote 下（接口结构：data.forum.vote），不是顶层 */
+    var v = d && d.forum && d.forum.vote;
+    if (!v || !v.options || v.options.length < 2) return '';
+    var counts = v.counts || {};
+    var all = Number(v.all || 0);
+    var mine = !!v.mine;
+    var multi = v.type === 'multiple';
+    var typeLabel = { single: '单选', multiple: '多选', pk: 'PK' }[v.type] || '';
+
+    var opts = v.options.map(function (label, i) {
+      var n = Number(counts[i] || 0);
+      var pct = all > 0 ? Math.round(n / all * 100) : 0;
+      return '<button type="button" class="mcm-vote-opt' + (mine ? ' is-done' : '') + '"' +
+        ' data-vote-idx="' + i + '"' + (mine ? ' disabled' : '') + '>' +
+        '<span class="mcm-vote-bar" style="width:' + (mine ? pct : 0) + '%"></span>' +
+        '<span class="mcm-vote-lb">' + esc(label) + '</span>' +
+        (mine ? '<span class="mcm-vote-num">' + n + ' 票 · ' + pct + '%</span>' : '') +
+      '</button>';
+    }).join('');
+
+    return '<div class="mcm-vote" data-vote-post="' + esc(d.id) + '" data-vote-multi="' + (multi ? 1 : 0) + '">' +
+      '<div class="mcm-vote-head">' +
+        '<span class="mcm-vote-tt">' + esc(v.title || '投票') + '</span>' +
+        '<span class="mcm-vote-type">' + esc(typeLabel) + '</span>' +
+      '</div>' +
+      '<div class="mcm-vote-opts">' + opts + '</div>' +
+      '<div class="mcm-vote-foot">' +
+        (mine
+          ? '<span>共 ' + all + ' 票 · ' + (v.users || 0) + ' 人参与</span>'
+          : '<span>' + (multi ? '可多选，选好后点投票' : '请选择一个选项') + '</span>' +
+            '<button type="button" class="mcm-vote-submit" data-vote-submit="1">投票</button>') +
+      '</div>' +
+    '</div>';
+  }
+
   function scoreBarHtml(d) {
     if (!d) return '';
     var total = Number(d.score || 0);
@@ -4051,6 +4094,66 @@
       '</span>' +
     '</div>';
   }
+
+  /* 投票交互：未投时点选项可选中（多选可切），点「投票」提交 */
+  document.addEventListener('click', function (e) {
+    var bar = e.target.closest('.mcm-vote');
+    if (!bar) return;
+    var multi = bar.getAttribute('data-vote-multi') === '1';
+
+    var opt = e.target.closest('[data-vote-idx]');
+    if (opt && !opt.disabled) {
+      if (multi) {
+        opt.classList.toggle('is-pick');
+      } else {
+        qsa('[data-vote-idx]', bar).forEach(function (o) { o.classList.remove('is-pick'); });
+        opt.classList.add('is-pick');
+      }
+      return;
+    }
+
+    var sub = e.target.closest('[data-vote-submit]');
+    if (!sub) return;
+    if (!isLogged()) { openLoginModal(); return; }
+
+    var picks = qsa('.mcm-vote-opt.is-pick', bar).map(function (o) {
+      return Number(o.getAttribute('data-vote-idx'));
+    });
+    if (!picks.length) { toast('请先选择一个选项'); return; }
+    if (sub.dataset.busy) return;
+    sub.dataset.busy = '1';
+    sub.textContent = '提交中…';
+
+    apiWrite(ACTIONS.submitVote, { id: bar.getAttribute('data-vote-post'), voted: picks })
+      .then(function (r) {
+        delete sub.dataset.busy;
+        if (r && r.code === 200 && r.data) {
+          if (r.data.msg) toast(r.data.msg);
+          /* 用返回的统计就地重绘，不整页刷新 */
+          if (readerData && readerData.forum && readerData.forum.vote && r.data.data) {
+            var vv = readerData.forum.vote;
+            vv.counts = r.data.data.counts || {};
+            vv.all    = r.data.data.all || 0;
+            vv.users  = r.data.data.users || 0;
+            vv.mine   = 1;
+            var host = qs('.mcm-vote', qs('#mcmReaderContent') || document);
+            if (host) {
+              var wrap = document.createElement('div');
+              wrap.innerHTML = voteHtml(readerData);
+              host.parentNode.replaceChild(wrap.firstChild, host);
+            }
+          }
+        } else {
+          sub.textContent = '投票';
+          toast((r && r.msg) || '投票失败');
+        }
+      })
+      .catch(function () {
+        delete sub.dataset.busy;
+        sub.textContent = '投票';
+        toast('网络异常');
+      });
+  });
 
   /* 评分点击（委托） */
   document.addEventListener('click', function (e) {

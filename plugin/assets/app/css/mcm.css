@@ -4866,3 +4866,58 @@ button.mcm-icon-btn, button.mcm-tab-item {
   pointer-events: none;
   object-fit: contain;
 }
+
+/* 投票卡片 */
+.mcm-app .mcm-vote {
+  margin: 16px 0 8px; padding: 14px;
+  background: var(--mcm-bg-2, #f7f8fa);
+  border-radius: var(--mcm-r-md, 12px);
+}
+.mcm-app .mcm-vote-head {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+}
+.mcm-app .mcm-vote-tt {
+  flex: 1; min-width: 0; font-size: 14px; font-weight: 600;
+  color: var(--mcm-text, #16181c);
+}
+.mcm-app .mcm-vote-type {
+  flex: none; font-size: 11px; color: var(--mcm-brand, #e35d6a);
+  border: 1px solid var(--mcm-brand, #e35d6a);
+  border-radius: 999px; padding: 1px 8px;
+}
+.mcm-app .mcm-vote-opts { display: flex; flex-direction: column; gap: 8px; }
+.mcm-app .mcm-vote-opt {
+  position: relative; display: flex; align-items: center; gap: 8px;
+  width: 100%; min-height: 42px; padding: 0 12px;
+  background: #fff; border: 1px solid var(--mcm-line, #e9ecef);
+  border-radius: 10px; font-family: inherit; font-size: 13.5px;
+  color: var(--mcm-text, #16181c); text-align: left; cursor: pointer;
+  overflow: hidden;
+}
+.mcm-app .mcm-vote-opt.is-pick {
+  border-color: var(--mcm-brand, #e35d6a);
+  background: var(--mcm-brand-soft, #fdeef1);
+}
+.mcm-app .mcm-vote-opt.is-done { cursor: default; }
+.mcm-app .mcm-vote-bar {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  background: var(--mcm-brand-soft, #fdeef1);
+  transition: width .3s var(--mcm-ease, ease);
+}
+.mcm-app .mcm-vote-lb { position: relative; flex: 1; min-width: 0; }
+.mcm-app .mcm-vote-num {
+  position: relative; flex: none; font-size: 12px;
+  color: var(--mcm-text-3, #6e747c);
+}
+.mcm-app .mcm-vote-foot {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 12px; font-size: 12px; color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-vote-foot > span { flex: 1; min-width: 0; }
+.mcm-app .mcm-vote-submit {
+  flex: none; height: 32px; padding: 0 20px;
+  border: 0; border-radius: 999px;
+  background: var(--mcm-brand, #e35d6a); color: #fff;
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.mcm-app .mcm-vote-submit:active { opacity: .85; }
