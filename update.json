@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.44.0",
+    "version": "3.45.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "订单详情页：商品、收货信息、支付信息、物流轨迹（走主题 zib_shop_get_express_data，自带 30 分钟查询缓存，不重复请求快递接口）；订单列表每单加「查看详情」"
+    "changelog": "第 4 期完成：售后申请（5 种类型，可申请类型由主题 zib_shop_get_order_after_sale_opt 判定；金额上限按实付；落库走 zib_shop_user_apply_after_sale，不调会 exit 的 ajax handler）+ 物流轨迹已在订单详情"
   },
   "apk": {
-    "versionCode": 83,
-    "versionName": "4.4.0",
+    "versionCode": 84,
+    "versionName": "4.4.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "订单详情：商品/收货/支付/物流轨迹一目了然"
+    "changelog": "售后申请：仅退款/退货退款/换货等类型，原因与金额按类型联动"
   }
 }

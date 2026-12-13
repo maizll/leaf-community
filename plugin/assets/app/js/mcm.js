@@ -81,7 +81,9 @@
     cartDel: 'mobile_community_cart_del',
     getDiscounts: 'mobile_community_get_discounts',
     submitOrderComment: 'mobile_community_submit_order_comment',
-    orderDetail: 'mobile_community_get_order_detail'
+    orderDetail: 'mobile_community_get_order_detail',
+    getAfterSale: 'mobile_community_get_after_sale',
+    applyAfterSale: 'mobile_community_apply_after_sale'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2093,10 +2095,115 @@
           (d.can_comment
             ? '<button class="mcm-od-cmt" data-ocmt="' + esc(d.id) + '">评价这单</button>'
             : '') +
+          '<button class="mcm-od-as" id="mcmOdAs" data-asid="' + esc(d.id) + '">申请售后</button>' +
         '</div>';
     }).catch(function () {
       el.innerHTML = dynPageHead('订单详情') + stateHtml('error', '网络异常');
     });
+  }
+
+  /* 售后申请：类型 + 原因 + 金额 + 说明（规则全在主题侧） */
+  function openAfterSale(orderId) {
+    api(ACTIONS.getAfterSale, { id: orderId }).then(function (res) {
+      if (!res || res.code !== 200 || !res.data) {
+        toast((res && res.msg) || '售后信息加载失败'); return;
+      }
+      var d = res.data;
+      if (!d.can_apply) {
+        toast('当前状态：' + (d.status_text || '处理中') + '，不能重复申请');
+        return;
+      }
+      var types = d.types || [];
+      if (!types.length) { toast('这件商品当前不支持申请售后'); return; }
+
+      var m = document.createElement('div');
+      m.className = 'mcm-modal-mask';
+      m.id = 'mcmAsModal';
+      m.innerHTML = '<div class="mcm-login-modal">' +
+        '<div class="mcm-login-title">申请售后</div>' +
+        '<p class="mcm-login-sub">选择售后类型</p>' +
+        '<div class="mcm-as-types" id="mcmAsTypes">' +
+          types.map(function (t, i) {
+            return '<button type="button" class="mcm-as-type' + (i === 0 ? ' on' : '') + '" data-t="' + esc(t.key) + '">' + esc(t.name) + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="mcm-pub-label" style="margin-top:12px">原因</div>' +
+        '<select class="mcm-pub-select" id="mcmAsReason" style="width:100%"></select>' +
+        '<div class="mcm-pub-label" style="margin-top:10px" id="mcmAsPriceLb">退款金额（最多 ¥' + esc(String(d.max_price || 0)) + '）</div>' +
+        '<input class="mcm-login-input" id="mcmAsPrice" type="number" min="0" step="0.01" placeholder="0.00">' +
+        '<div class="mcm-pub-label" style="margin-top:10px">说明<span class="mcm-pub-label-sub">（选填）</span></div>' +
+        '<textarea class="mcm-login-input mcm-ocmt-ta" id="mcmAsRemark" rows="2" placeholder="补充说明一下情况"></textarea>' +
+        '<div class="mcm-login-err" id="mcmAsErr" hidden></div>' +
+        '<button class="mcm-login-submit" id="mcmAsGo">提交申请</button>' +
+        '<button class="mcm-login-cancel" id="mcmAsCancel">取消</button>' +
+      '</div>';
+      mountOverlay(m, m.id);
+
+      var cur = types[0];
+      var err = qs('#mcmAsErr');
+      var showErr = function (t) { err.textContent = t; err.hidden = !t; };
+
+      /* 原因下拉随类型切换 */
+      var fillReasons = function () {
+        var sel = qs('#mcmAsReason');
+        var list = cur.reasons || [];
+        sel.innerHTML = list.length
+          ? list.map(function (r) { return '<option value="' + esc(r) + '">' + esc(r) + '</option>'; }).join('')
+          : '<option value="">（无需选择）</option>';
+        /* 需要填金额的类型才显示金额框 */
+        var needPrice = ['refund', 'refund_return', 'insured_price'].indexOf(cur.key) > -1;
+        qs('#mcmAsPriceLb').hidden = !needPrice;
+        qs('#mcmAsPrice').hidden = !needPrice;
+        if (needPrice && !qs('#mcmAsPrice').value) qs('#mcmAsPrice').value = String(d.max_price || '');
+      };
+      fillReasons();
+
+      m.addEventListener('click', function (e) {
+        var b = e.target.closest('.mcm-as-type');
+        if (b) {
+          qsa('.mcm-as-type', m).forEach(function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+          cur = types.filter(function (t) { return t.key === b.getAttribute('data-t'); })[0] || cur;
+          fillReasons();
+          showErr('');
+          return;
+        }
+        if (e.target === m) m.remove();
+      });
+      qs('#mcmAsCancel').addEventListener('click', function () { m.remove(); });
+
+      qs('#mcmAsGo').addEventListener('click', function () {
+        var go = this;
+        if (go.disabled) return;
+        var payload = {
+          order_id: orderId,
+          type: cur.key,
+          reason: qs('#mcmAsReason').value || '',
+          remark: qs('#mcmAsRemark').value.trim()
+        };
+        var needPrice = ['refund', 'refund_return', 'insured_price'].indexOf(cur.key) > -1;
+        if (needPrice) {
+          var pv = parseFloat(qs('#mcmAsPrice').value);
+          if (!pv || pv <= 0) { showErr('请输入退款金额'); return; }
+          payload.price = pv;
+        }
+        showErr('');
+        go.disabled = true; go.textContent = '提交中…';
+        apiWrite(ACTIONS.applyAfterSale, payload).then(function (r) {
+          if (r && r.code === 200) {
+            toast('已提交，等待商家处理');
+            m.remove();
+            if (qs('#mcmPageOrderDetail')) openOrderDetail(orderId);
+          } else {
+            showErr((r && r.msg) || '提交失败');
+            go.disabled = false; go.textContent = '提交申请';
+          }
+        }).catch(function () {
+          showErr('网络异常，请重试');
+          go.disabled = false; go.textContent = '提交申请';
+        });
+      });
+    }).catch(function () { toast('网络异常'); });
   }
 
   /* 订单评价弹窗：三维评分 + 文字（分数阈值与主题一致，1-5 星） */
@@ -2175,6 +2282,14 @@
       });
     });
   }
+
+  /* 售后入口 */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-asid]');
+    if (!b) return;
+    e.preventDefault();
+    openAfterSale(b.getAttribute('data-asid'));
+  });
 
   /* 订单详情入口 */
   document.addEventListener('click', function (e) {
