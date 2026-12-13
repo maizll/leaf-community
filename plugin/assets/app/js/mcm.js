@@ -83,6 +83,7 @@
     submitOrderComment: 'mobile_community_submit_order_comment',
     orderPreview: 'mobile_community_order_preview',
     shopReady: 'mobile_community_shop_ready',
+    shopNonce: 'mobile_community_shop_nonce',
     orderDetail: 'mobile_community_get_order_detail',
     getAfterSale: 'mobile_community_get_after_sale',
     applyAfterSale: 'mobile_community_apply_after_sale',
@@ -4481,12 +4482,18 @@
         var nonce = window.MCM_NONCE || '';
         if (nonce) body.append('_mcp_nonce', nonce);
 
-        return fetchWithTimeout(ajaxUrl(), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-          body: body.toString(),
-          credentials: 'include'
-        }, 40000).then(function (r) { return r.json(); });
+        /* 主题部分版本会校验 _wpnonce（失败报「环境异常」），先取一次带上 */
+        return api(ACTIONS.shopNonce, {}).then(function (nr) {
+          if (nr && nr.code === 200 && nr.data && nr.data.submit) {
+            body.append('_wpnonce', nr.data.submit);
+          }
+          return fetchWithTimeout(ajaxUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+            body: body.toString(),
+            credentials: 'include'
+          }, 40000).then(function (r) { return r.json(); });
+        });
       }).then(function (res) {
         if (!res) return;   /* 上面已处理（无支付插件等） */
         if (res && (res.success || res.code === 200 || res.status === 'success')) {

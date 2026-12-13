@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.82.1",
+    "version": "3.83.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "接口自测扩到 8 用例，新增「无 zibpay 环境」检查：确认没装支付插件时 shop_ready 能正确返回 canPay=0，而不是致命错误"
+    "changelog": "修下单报「环境异常」：子比部分版本的 zib_ajax_wp_verify_nonce() 会校验 _wpnonce，失败时提示的正是「环境异常，请刷新页面后稍候再试」。新增 shop_nonce 接口，下单前取 nonce 并带上，兼容要求校验的版本"
   },
   "apk": {
-    "versionCode": 121,
-    "versionName": "4.12.0",
+    "versionCode": 122,
+    "versionName": "4.12.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修下单流程（补金额与支付方式）；无支付插件时给明确提示"
+    "changelog": "修下单报「环境异常」"
   }
 }
