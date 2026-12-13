@@ -5027,3 +5027,38 @@ button.mcm-icon-btn, button.mcm-tab-item {
   color: #fff; background: var(--mcm-brand, #e35d6a);
   border-radius: 999px; padding: 1px 9px;
 }
+
+/* 内容审核 */
+.mcm-app .mcm-audit-head {
+  padding: 14px var(--mcm-gutter, 13px) 8px;
+  font-size: 13px; color: var(--mcm-text-3, #6e747c);
+}
+.mcm-app .mcm-audit-head b { color: var(--mcm-brand, #e35d6a); font-size: 15px; }
+.mcm-app .mcm-audit-list { padding: 0 var(--mcm-gutter, 13px) 30px; }
+.mcm-app .mcm-audit-item {
+  background: #fff; border-radius: 12px; padding: 14px;
+  margin-bottom: 10px; box-shadow: var(--mcm-sh-1, 0 1px 3px rgba(0,0,0,.06));
+}
+.mcm-app .mcm-audit-tt {
+  font-size: 14.5px; font-weight: 600; line-height: 1.45;
+  color: var(--mcm-text, #16181c); margin-bottom: 6px;
+}
+.mcm-app .mcm-audit-ex {
+  font-size: 12.5px; line-height: 1.6; color: var(--mcm-text-3, #6e747c);
+  margin-bottom: 8px;
+}
+.mcm-app .mcm-audit-meta { font-size: 11.5px; color: var(--mcm-text-4, #9aa0a6); }
+.mcm-app .mcm-audit-acts {
+  display: flex; gap: 10px; margin-top: 12px; justify-content: flex-end;
+}
+.mcm-app .mcm-audit-acts button {
+  height: 32px; padding: 0 18px; border-radius: 999px;
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.mcm-app .mcm-audit-pass {
+  border: 0; background: var(--mcm-accent-green, #35d05e); color: #fff;
+}
+.mcm-app .mcm-audit-rej {
+  border: 1px solid var(--mcm-line-2, #dfe3e8); background: #fff;
+  color: var(--mcm-text-3, #6e747c);
+}

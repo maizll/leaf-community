@@ -103,6 +103,8 @@
     banStatus: 'mobile_community_ban_status',
     applyMod: 'mobile_community_apply_moderator',
     modStatus: 'mobile_community_moderator_status',
+    auditPost: 'mobile_community_audit_post',
+    auditList: 'mobile_community_audit_list',
     wearMedal: 'mobile_community_wear_medal',
     hotSearch: 'mobile_community_hot_search',
     getPoster: 'mobile_community_get_poster'
@@ -4597,6 +4599,86 @@
 
   /* ================= 页面：设置 ================= */
   var settingsCache = {};
+  /** 内容审核：待审列表 + 通过/驳回 */
+  function openAuditPage() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPageAudit');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageAudit';
+      el.hidden = true;
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.audit = 'mcmPageAudit';
+    el.innerHTML = dynPageHead('内容审核') + stateHtml('loading');
+    showPage('audit');
+
+    var load = function () {
+      api(ACTIONS.auditList, {}).then(function (r) {
+        if (!r || r.code !== 200) {
+          el.innerHTML = dynPageHead('内容审核') + stateHtml('error', (r && r.msg) || '加载失败');
+          return;
+        }
+        var d = r.data || {};
+        var items = d.items || [];
+        if (!items.length) {
+          el.innerHTML = dynPageHead('内容审核') +
+            '<div class="mcm-auth-done"><div class="mcm-auth-badge">✓ 没有待审内容</div>' +
+            '<p class="mcm-auth-tip">所有提交的内容都已处理完。</p></div>';
+          return;
+        }
+        el.innerHTML = dynPageHead('内容审核') +
+          '<div class="mcm-audit-head">共 <b>' + (d.total || items.length) + '</b> 条待审</div>' +
+          '<div class="mcm-audit-list">' +
+          items.map(function (it) {
+            return '<div class="mcm-audit-item" data-audit-id="' + it.id + '">' +
+              '<div class="mcm-audit-tt">' + esc(it.title || '(无标题)') + '</div>' +
+              (it.excerpt ? '<div class="mcm-audit-ex">' + esc(it.excerpt) + '…</div>' : '') +
+              '<div class="mcm-audit-meta">' + esc(it.user) + ' · ' + esc(it.time) +
+                (it.plate ? ' · ' + esc(it.plate) : '') + '</div>' +
+              '<div class="mcm-audit-acts">' +
+                '<button type="button" class="mcm-audit-pass" data-audit-pass="' + it.id + '">通过</button>' +
+                '<button type="button" class="mcm-audit-rej" data-audit-rej="' + it.id + '">驳回</button>' +
+              '</div>' +
+            '</div>';
+          }).join('') +
+          '</div>';
+        bindAudit(el, load);
+      }).catch(function () {
+        el.innerHTML = dynPageHead('内容审核') + stateHtml('error', '网络异常');
+      });
+    };
+    load();
+  }
+
+  function bindAudit(host, reload) {
+    var doAudit = function (id, method, msg) {
+      apiWrite(ACTIONS.auditPost, { id: id, method: method, msg: msg || '' }).then(function (r) {
+        if (r && r.code === 200) {
+          toast((r.data && r.data.msg) || '已处理');
+          reload();
+        } else {
+          toast((r && r.msg) || '操作失败');
+        }
+      }).catch(function () { toast('网络异常'); });
+    };
+    qsa('[data-audit-pass]', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (!confirm('通过这条内容？通过后会公开发布。')) return;
+        doAudit(b.getAttribute('data-audit-pass'), 'pass');
+      });
+    });
+    qsa('[data-audit-rej]', host).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var reason = prompt('驳回原因（会通知作者，必填）：');
+        if (reason === null) return;
+        if (!reason.trim()) { toast('请填写驳回原因'); return; }
+        doAudit(b.getAttribute('data-audit-rej'), 'reject', reason.trim());
+      });
+    });
+  }
+
   /** 申请成为版主 */
   function openModeratorPage() {
     if (!isLogged()) { openLoginModal(); return; }
@@ -4848,6 +4930,7 @@
           { icon: 'lock', label: '身份认证', desc: '申请认证身份，显示专属标识', act: function () { openAuthPage(); } },
           { icon: 'bell', label: '账号申诉', desc: '账号被限制时提交申诉', act: function () { openBanAppeal(); } },
           { icon: 'star', label: '申请版主', desc: '申请成为某个版块的管理者', act: function () { openModeratorPage(); } },
+          { icon: 'doc', label: '内容审核', desc: '处理待审核的帖子（需审核权限）', act: function () { openAuditPage(); } },
           { icon: 'lock', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
           /* 原来这里是 toggleSwitch 假开关（点了只弹 toast），现在接真实页面 */

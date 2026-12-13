@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.77.0",
+    "version": "3.78.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "补主题功能⑥版主申请：直接调主题 zib_bbs_apply_moderator_create，管理员和版块作者都会收到申请消息、按需发邮件；权限走 zib_bbs_current_user_can，已是版主或在审核中的会自动挡掉；App 内可选择版块、填写理由并查看审核状态"
+    "changelog": "补主题功能⑦内容审核：复刻 zib_bbs_ajax_plate_or_posts_audit 的四条路径（通过/驳回/撤销审核），驳回必须填原因并通知作者；权限按 post_type 走主题 posts_audit / plate_audit；App 内提供待审列表、通过/驳回操作"
   },
   "apk": {
-    "versionCode": 116,
-    "versionName": "4.11.5",
+    "versionCode": 117,
+    "versionName": "4.11.6",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "支持申请成为版主"
+    "changelog": "支持内容审核（版主/管理员）"
   }
 }
