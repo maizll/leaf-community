@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.69.0",
+    "version": "3.70.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "移除误加的「外部链接」频道类型（用户没有要求这个功能）；修复打包测试污染交付物：主工程备份改到固定目录 .pack-state，打包进程被中断也会在下次打包前自动还原，并新增 4 项主工程干净度验收"
+    "changelog": "修评分（顶/踩）：按主题 zib_bbs_ajax_posts_score 的完整逻辑重写，补上作者总分、bbs_user_score_extra 等挂钩和缓存（原来只写 score_detail，用户积分和等级不动）；nonce 失效不再静默 return（那会让前端只看到「操作失败」）。修「评论可见」隐藏块样式错乱（绿虚线改灰虚线、绿按钮改品牌色胶囊）；Toast 从 bottom:130px 移到顶部，不再压住「共 N 条评论」"
   },
   "apk": {
-    "versionCode": 108,
-    "versionName": "4.9.9",
+    "versionCode": 109,
+    "versionName": "4.10.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复应用名被测试污染（曾显示成「客户2」）"
+    "changelog": "修评分、评论可见样式、Toast 遮挡；修更新提示误报（客户端比服务端新也提示更新）"
   }
 }

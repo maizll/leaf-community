@@ -694,7 +694,10 @@
   /* 渲染更新弹窗。isAuto=true 表示启动时自动检测触发的（标题文案不同） */
   function openUpdateDialog(d, local, apk, isAuto) {
     (function () {
-      var canUpdate = apk && apk.url && (local.code ? apk.versionCode > local.code : true);
+      /* 只有「确认是原生 App」且「服务端版本确实更高」才给下载按钮。
+         原来的三元写反了：浏览器里 local.code 为 0 会走 true 分支，
+         导致网页版也显示「下载新版」——用户点进去是个 APK，白跑一趟。 */
+      var canUpdate = !!(apk && apk.url && local.code && Number(apk.versionCode) > Number(local.code));
       var pluginNew = !!(d.pluginLatest && d.plugin && d.pluginLatest !== d.plugin);
       var m = document.createElement('div');
       m.className = 'mcm-modal-mask';

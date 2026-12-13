@@ -2420,10 +2420,14 @@ button.mcm-icon-btn, button.mcm-tab-item {
   cursor: pointer;
   font-family: inherit;
 }
+/* Toast 从底部挪到顶部：原来固定在 bottom:130px，
+   正好压在阅读页「共 N 条评论」那一行上，看起来像是把正文挡住了。
+   顶部有 header 撑着，浮层在那里不遮任何阅读内容。 */
 .mcm-app .mcm-toast {
   position: fixed;
   left: 50%;
-  bottom: 130px;
+  top: calc(var(--mcm-header-h, 50px) + 14px);
+  bottom: auto;
   transform: translateX(-50%);
   background: rgba(22, 24, 28, .92);
   color: var(--mcm-bg);
@@ -4784,3 +4788,64 @@ button.mcm-icon-btn, button.mcm-tab-item {
   text-align: center; font-size: 11px; color: var(--mcm-text-4, #9aa0a6);
   line-height: 1.7;
 }
+
+/* =========================================================
+   子比「评论可见 / 回复可见」隐藏块在 App 内的适配
+   主题原生靠 main.css 的 .hidden-box / .but 样式，App 里这些类没有完整加载，
+   结果绿按钮错位、文字压线、虚线框叠加。这里按 App 的视觉重写一套。
+   ========================================================= */
+.mcm-app .mcm-reader-content [reply-show],
+.mcm-app .mcm-reader-content .hidden-box[reply-show] {
+  display: block !important;
+  margin: 14px 0 !important;
+  padding: 16px 14px !important;
+  background: var(--mcm-bg-2, #f7f8fa) !important;
+  /* 主题用绿色虚线表示「未解锁」，在 App 灰白界面里很跳；
+     改用中性灰虚线，把「待办感」交给文案和点击态承担 */
+  border: 1px dashed var(--mcm-line-2, #dfe3e8) !important;
+  border-radius: var(--mcm-r-md, 12px) !important;
+  text-align: center;
+  cursor: pointer;
+}
+/* 框内文字：去掉主题的绿色和红色下划线 */
+.mcm-app .mcm-reader-content [reply-show] * {
+  color: var(--mcm-text-3, #6e747c) !important;
+  font-size: 13px !important;
+  line-height: 1.7 !important;
+  text-decoration: none !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline !important;
+  width: auto !important;
+  height: auto !important;
+  position: static !important;
+  float: none !important;
+}
+.mcm-app .mcm-reader-content [reply-show] br { display: none; }
+/* 里面的按钮（主题的 .but jb-blue）改成 App 的胶囊按钮 */
+.mcm-app .mcm-reader-content [reply-show] a.but,
+.mcm-app .mcm-reader-content [reply-show] .but {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px !important;
+  padding: 0 18px !important;
+  height: 34px;
+  border-radius: var(--mcm-r-full, 999px) !important;
+  background: var(--mcm-brand, #e35d6a) !important;
+  color: #fff !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-decoration: none !important;
+}
+.mcm-app .mcm-reader-content [reply-show] a.but svg,
+.mcm-app .mcm-reader-content [reply-show] .but svg {
+  width: 15px; height: 15px;
+  fill: currentColor !important;
+  vertical-align: -2px;
+}
+/* 隐藏块里的段落不要撑成整行高 */
+.mcm-app .mcm-reader-content [reply-show] p { display: block !important; }
