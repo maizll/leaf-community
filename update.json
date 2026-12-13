@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.83.0",
+    "version": "3.84.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修下单报「环境异常」：子比部分版本的 zib_ajax_wp_verify_nonce() 会校验 _wpnonce，失败时提示的正是「环境异常，请刷新页面后稍候再试」。新增 shop_nonce 接口，下单前取 nonce 并带上，兼容要求校验的版本"
+    "changelog": "★修「生成 APP」菜单找不到：「生成 APP」原来写在 MCP_Admin::menu() 里，而那个方法只在 CSF 不可用时才执行，CSF 正常时子菜单根本不存在。改为无条件注册并按 CSF 状态选父级（mcp_options/mcp-panel）。另外 CSF 菜单名从「移动端社区」统一为「社区面板」，设置页顶部也加了「生成 APP」直达按钮"
   },
   "apk": {
     "versionCode": 122,
