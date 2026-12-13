@@ -4200,9 +4200,36 @@
           '<span class="mcm-pub-fold-arw">展开 ⌄</span>' +
         '</div>' +
         '<div class="mcm-pub-more" id="mcmPubMore" hidden>' +
+          /* ---- 商品：按后台 product_config 的真实字段组织 ---- */
           '<div class="mcm-pub-section" id="mcmPubPriceSec" hidden>' +
-            '<div class="mcm-pub-label">商品价格（元）</div>' +
+            '<div class="mcm-pub-label">起始价格<span class="mcm-pub-label-sub">（元，必填）</span></div>' +
             '<input class="mcm-pub-title" style="font-size:16px;font-weight:500" id="mcmPubPrice" type="number" min="0" step="0.01" placeholder="0.00" value="">' +
+            '<div class="mcm-pub-label" style="margin-top:10px">支付方式</div>' +
+            '<select class="mcm-pub-select" id="mcmPubShopPay">' +
+              '<option value="money">现金</option><option value="points">积分</option>' +
+            '</select>' +
+            '<div class="mcm-pub-label" style="margin-top:10px">库存</div>' +
+            '<div class="mcm-pub-pay-row">' +
+              '<select class="mcm-pub-select" id="mcmPubStockType"><option value="all">统一库存</option><option value="opts">按规格</option></select>' +
+              '<input class="mcm-pub-title" style="font-size:16px;font-weight:500;flex:1" id="mcmPubStockAll" type="number" min="0" placeholder="999" value="999">' +
+            '</div>' +
+          '</div>' +
+          /* 商品规格：可加多组，每组多个选项 */
+          '<div class="mcm-pub-section" id="mcmPubOptsSec" hidden>' +
+            '<div class="mcm-pub-label">商品规格<span class="mcm-pub-label-sub">（如颜色、尺寸，选填）</span></div>' +
+            '<div id="mcmPubOptsList"></div>' +
+            '<button type="button" class="mcm-pub-vote-add" id="mcmPubOptsAdd">+ 添加规格组</button>' +
+          '</div>' +
+          /* 配送与发货 */
+          '<div class="mcm-pub-section" id="mcmPubShipSec" hidden>' +
+            '<div class="mcm-pub-label">配送方式</div>' +
+            '<select class="mcm-pub-select" id="mcmPubShipType">' +
+              '<option value="virtual">虚拟发货</option><option value="express">快递配送</option><option value="self">到店自提</option>' +
+            '</select>' +
+            '<div class="mcm-pub-label" style="margin-top:10px">配送说明<span class="mcm-pub-label-sub">（选填）</span></div>' +
+            '<textarea class="mcm-pub-desc" id="mcmPubShipDesc" rows="2" placeholder="如：付款后 24 小时内发货"></textarea>' +
+            '<label class="mcm-pub-check"><input type="checkbox" id="mcmPubAutoDelivery"> 自动发货（付款后立即发放卡密/内容）</label>' +
+            '<textarea class="mcm-pub-desc" id="mcmPubFixedContent" rows="3" placeholder="自动发货内容：一行一个卡密，或网盘链接与提取码" style="margin-top:8px"></textarea>' +
           '</div>' +
           '<div class="mcm-pub-section">' +
             '<div class="mcm-pub-label">摘要<span class="mcm-pub-label-sub">（选填，列表显示的简介）</span></div>' +
@@ -4310,7 +4337,15 @@
           var t = curType();
           if (bbsSec) bbsSec.hidden = (t !== 'forum');
           var paySec = qs('#mcmPubPaySec', el);
-          if (paySec) paySec.hidden = (t === 'shop');   // 商品用单独价格字段
+          if (paySec) paySec.hidden = (t === 'shop');   // 商品用单独的 product_config
+          /* 商品专属区块 */
+          var isShop = (t === 'shop');
+          ['#mcmPubOptsSec', '#mcmPubShipSec'].forEach(function (sel) {
+            var n = qs(sel, el);
+            if (n) n.hidden = !isShop;
+          });
+          var pSec = qs('#mcmPubPriceSec', el);
+          if (pSec) pSec.hidden = !isShop;
         };
         syncSections();
 
@@ -4342,6 +4377,13 @@
     /* 「更多设置」折叠：默认收起，高级项不占视线 */
     var foldBtn = qs('#mcmPubMoreBtn', el);
     var foldBox = qs('#mcmPubMore', el);
+    /* 发商品时价格/库存是必填，默认展开，别让用户还要多点一下 */
+    if (foldBtn && foldBox && (presetType || '') === 'shop') {
+      foldBox.hidden = false;
+      foldBtn.classList.add('open');
+      var arw0 = qs('.mcm-pub-fold-arw', foldBtn);
+      if (arw0) arw0.textContent = '收起 ⌃';
+    }
     if (foldBtn && foldBox) {
       foldBtn.addEventListener('click', function () {
         var open = !foldBox.hidden;
@@ -4408,6 +4450,57 @@
 
     /* 投票区按当前 bbs 类型初始化（话题/标签在 pubMeta 回调里填） */
     try { syncVoteSec(); } catch (e0) { }
+
+    /* ---- 商品规格组：每组一个规格名 + 若干选项（名称/加价/库存） ---- */
+    var optsList = qs('#mcmPubOptsList', el);
+    var addOptGroup = function () {
+      if (!optsList || optsList.children.length >= 3) return;
+      var gi = optsList.children.length;
+      var box = document.createElement('div');
+      box.className = 'mcm-pub-optgroup';
+      box.innerHTML =
+        '<div class="mcm-pub-optgroup-head">' +
+          '<input class="mcm-pub-title" style="font-size:15px;flex:1" placeholder="规格名，如：颜色" data-opt-gname>' +
+          '<button type="button" class="mcm-pub-vote-del" data-opt-delgroup>×</button>' +
+        '</div>' +
+        '<div class="mcm-pub-optitems"></div>' +
+        '<button type="button" class="mcm-pub-optadd">+ 添加选项</button>';
+      optsList.appendChild(box);
+      addOptItem(box);
+    };
+    var addOptItem = function (groupBox) {
+      var items = qs('.mcm-pub-optitems', groupBox);
+      if (!items || items.children.length >= 10) return;
+      var row = document.createElement('div');
+      row.className = 'mcm-pub-optitem';
+      row.innerHTML =
+        '<input class="mcm-pub-title" style="font-size:14px;flex:1" placeholder="选项名，如：红色" data-opt-name>' +
+        '<input class="mcm-pub-title mcm-pub-optnum" type="number" step="0.01" placeholder="加价" data-opt-price>' +
+        '<input class="mcm-pub-title mcm-pub-optnum" type="number" placeholder="库存" data-opt-stock>' +
+        '<button type="button" class="mcm-pub-vote-del" data-opt-delitem>×</button>';
+      items.appendChild(row);
+    };
+    if (qs('#mcmPubOptsAdd', el)) {
+      qs('#mcmPubOptsAdd', el).addEventListener('click', function () { addOptGroup(); });
+    }
+    if (optsList) {
+      optsList.addEventListener('click', function (e) {
+        if (e.target.closest('[data-opt-delgroup]')) {
+          var g = e.target.closest('.mcm-pub-optgroup');
+          if (g) g.remove();
+          return;
+        }
+        if (e.target.closest('[data-opt-delitem]')) {
+          var r = e.target.closest('.mcm-pub-optitem');
+          var its = r && r.parentNode;
+          if (r && its && its.children.length > 1) r.remove();
+          return;
+        }
+        if (e.target.closest('.mcm-pub-optadd')) {
+          addOptItem(e.target.closest('.mcm-pub-optgroup'));
+        }
+      });
+    }
 
     /* 封面 */
     var attachId = 0;
@@ -4486,7 +4579,31 @@
         vopts.forEach(function (v, i) { payload['vote_options[' + i + ']'] = v; });
         if (qs('#mcmPubVoteMulti', el) && qs('#mcmPubVoteMulti', el).checked) payload.vote_multiple = 1;
       }
-      if (qs('#mcmPubPrice', el) && payload.type === 'shop') payload.price = qs('#mcmPubPrice', el).value || 0;
+      if (payload.type === 'shop') {
+        payload.price = qs('#mcmPubPrice', el) ? (qs('#mcmPubPrice', el).value || 0) : 0;
+        payload.shop_pay_modo = qs('#mcmPubShopPay', el) ? qs('#mcmPubShopPay', el).value : 'money';
+        payload.stock_type = qs('#mcmPubStockType', el) ? qs('#mcmPubStockType', el).value : 'all';
+        payload.stock_all = qs('#mcmPubStockAll', el) ? (qs('#mcmPubStockAll', el).value || 0) : 0;
+        payload.shipping_type = qs('#mcmPubShipType', el) ? qs('#mcmPubShipType', el).value : 'virtual';
+        payload.shipping_desc = qs('#mcmPubShipDesc', el) ? qs('#mcmPubShipDesc', el).value.trim() : '';
+        if (qs('#mcmPubAutoDelivery', el) && qs('#mcmPubAutoDelivery', el).checked) {
+          payload.auto_delivery = 1;
+          payload.fixed_content = qs('#mcmPubFixedContent', el) ? qs('#mcmPubFixedContent', el).value : '';
+        }
+        /* 多规格：按 product_options[g][name] / [opts][i][name|price_change|stock] 组织 */
+        qsa('.mcm-pub-optgroup', el).forEach(function (g, gi) {
+          var gname = (qs('[data-opt-gname]', g) || {}).value || '';
+          if (!gname.trim()) return;
+          payload['product_options[' + gi + '][name]'] = gname.trim();
+          qsa('.mcm-pub-optitem', g).forEach(function (it, ii) {
+            var iname = (qs('[data-opt-name]', it) || {}).value || '';
+            if (!iname.trim()) return;
+            payload['product_options[' + gi + '][opts][' + ii + '][name]'] = iname.trim();
+            payload['product_options[' + gi + '][opts][' + ii + '][price_change]'] = (qs('[data-opt-price]', it) || {}).value || 0;
+            payload['product_options[' + gi + '][opts][' + ii + '][stock]'] = (qs('[data-opt-stock]', it) || {}).value || 0;
+          });
+        });
+      }
       var call = isEdit
         ? apiWrite(ACTIONS.updatePost, Object.assign({ id: editing.id }, payload))
         : apiWrite(ACTIONS.createPost, payload);

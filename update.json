@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.33.1",
+    "version": "3.34.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "发布类型按所在页面锁死：论坛只发论坛帖、商城只发商品、其余只发文章，界面上不再出现任何类型选项；标题随之变为「发布文章/发布帖子/发布商品」；修发布按钮双绑定与事件委托问题"
+    "changelog": "商品发布对齐后台 product_config 全部可编辑字段：起始价、支付方式、库存类型与数量、商品规格（多规格组 + 选项名/加价/库存）、配送方式、配送说明、自动发货与卡密内容；发商品时「更多设置」默认展开"
   },
   "apk": {
-    "versionCode": 72,
-    "versionName": "4.0.1",
+    "versionCode": 73,
+    "versionName": "4.0.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "发布类型按页面锁定，界面上不再显示类型选项"
+    "changelog": "商品发布补齐：价格/支付/库存/多规格/配送/自动发货/卡密"
   }
 }

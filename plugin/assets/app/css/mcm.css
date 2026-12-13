@@ -4033,3 +4033,18 @@ button.mcm-icon-btn, button.mcm-tab-item {
   display: flex; align-items: center; gap: 7px;
   margin-top: 11px; font-size: 13px; color: var(--mcm-text-2, #5d6570);
 }
+
+/* 商品规格组 */
+.mcm-app .mcm-pub-optgroup {
+  background: var(--mcm-bg-2, #fafbfc);
+  border-radius: 10px; padding: 10px; margin-bottom: 10px;
+}
+.mcm-app .mcm-pub-optgroup-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.mcm-app .mcm-pub-optitems { display: flex; flex-direction: column; gap: 7px; margin-bottom: 8px; }
+.mcm-app .mcm-pub-optitem { display: flex; gap: 6px; align-items: center; }
+.mcm-app .mcm-pub-optnum { width: 72px; flex: none; font-size: 13px; }
+.mcm-app .mcm-pub-optadd {
+  width: 100%; height: 32px; border-radius: 16px;
+  border: 1px dashed var(--mcm-line, #e3e6ea); background: none;
+  color: var(--mcm-text-2, #5d6570); font-size: 12.5px; font-family: inherit; cursor: pointer;
+}
