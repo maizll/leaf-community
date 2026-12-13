@@ -95,7 +95,8 @@
     getBlacklist: 'mobile_community_get_blacklist',
     toggleBlacklist: 'mobile_community_toggle_blacklist',
     scorePost: 'mobile_community_score_post',
-    hotSearch: 'mobile_community_hot_search'
+    hotSearch: 'mobile_community_hot_search',
+    getPoster: 'mobile_community_get_poster'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -3637,6 +3638,162 @@
     '</div>';
   }
 
+  /* ==============================================================
+     分享海报：Canvas 本地绘制（封面 + 标题 + 二维码 + 站点名）
+     二维码来自主题的 zib_get_qrcode_base64，不自己编码
+     ============================================================== */
+  function openPoster(postId) {
+    api(ACTIONS.getPoster, { id: postId }).then(function (res) {
+      if (!res || res.code !== 200 || !res.data) {
+        toast((res && res.msg) || '海报数据加载失败'); return;
+      }
+      var d = res.data;
+      var W = 640, H = 900;
+      var cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      var ctx = cv.getContext('2d');
+
+      var draw = function () {
+        /* 背景 */
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, W, H);
+
+        /* 封面区（有就画，没有画渐变） */
+        var coverH = 420;
+        if (coverImg && coverImg.width) {
+          /* cover 裁剪填充 */
+          var sw = coverImg.width, sh = coverImg.height;
+          var scale = Math.max(W / sw, coverH / sh);
+          var dw = sw * scale, dh = sh * scale;
+          ctx.drawImage(coverImg, (W - dw) / 2, (coverH - dh) / 2, dw, dh);
+        } else {
+          var g = ctx.createLinearGradient(0, 0, W, coverH);
+          g.addColorStop(0, '#ff7a8a');
+          g.addColorStop(1, '#ff2442');
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, coverH);
+          ctx.fillStyle = 'rgba(255,255,255,.9)';
+          ctx.font = '600 30px -apple-system, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(d.site || '', W / 2, coverH / 2);
+        }
+
+        /* 标题 */
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#1a1a1a';
+        ctx.font = '700 34px -apple-system, "PingFang SC", sans-serif';
+        wrapText(ctx, d.title || '', 40, coverH + 66, W - 80, 48, 3);
+
+        /* 摘要 */
+        if (d.desc) {
+          ctx.fillStyle = '#8a8f98';
+          ctx.font = '400 22px -apple-system, "PingFang SC", sans-serif';
+          wrapText(ctx, d.desc, 40, coverH + 186, W - 80, 34, 2);
+        }
+
+        /* 分隔线 */
+        ctx.strokeStyle = '#f0f1f4';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(40, H - 200);
+        ctx.lineTo(W - 40, H - 200);
+        ctx.stroke();
+
+        /* 底部：二维码 + 站点信息 */
+        if (qrImg && qrImg.width) {
+          ctx.drawImage(qrImg, 40, H - 176, 136, 136);
+        } else {
+          ctx.strokeStyle = '#e3e6ea';
+          ctx.strokeRect(40, H - 176, 136, 136);
+          ctx.fillStyle = '#c6cad0';
+          ctx.font = '400 14px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('二维码', 108, H - 100);
+          ctx.textAlign = 'left';
+        }
+
+        ctx.fillStyle = '#1a1a1a';
+        ctx.font = '600 24px -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText(d.site || '', 200, H - 120);
+        ctx.fillStyle = '#9aa0a6';
+        ctx.font = '400 20px -apple-system, "PingFang SC", sans-serif';
+        ctx.fillText('长按识别二维码阅读全文', 200, H - 84);
+        if (d.author) {
+          ctx.fillText('作者 · ' + d.author, 200, H - 52);
+        }
+
+        showPoster(cv);
+      };
+
+      /* 图片加载（跨域图不能脏 canvas，失败就不画） */
+      var pending = 0;
+      var coverImg = null, qrImg = null;
+      var done = function () { pending--; if (pending <= 0) draw(); };
+      if (d.cover) {
+        pending++;
+        coverImg = new Image();
+        coverImg.crossOrigin = 'anonymous';
+        coverImg.onload = done;
+        coverImg.onerror = function () { coverImg = null; done(); };
+        coverImg.src = d.cover;
+      }
+      if (d.qrcode) {
+        pending++;
+        qrImg = new Image();
+        qrImg.onload = done;
+        qrImg.onerror = function () { qrImg = null; done(); };
+        qrImg.src = d.qrcode;
+      }
+      if (pending === 0) draw();
+    }).catch(function () { toast('网络异常'); });
+  }
+
+  /* 按宽度折行（最多 maxLines 行，超出加省略号） */
+  function wrapText(ctx, text, x, y, maxW, lineH, maxLines) {
+    var chars = String(text || '').split('');
+    var line = '', lines = [];
+    for (var i = 0; i < chars.length; i++) {
+      var test = line + chars[i];
+      if (ctx.measureText(test).width > maxW && line) {
+        lines.push(line);
+        line = chars[i];
+        if (lines.length >= maxLines) break;
+      } else {
+        line = test;
+      }
+    }
+    if (lines.length < maxLines && line) lines.push(line);
+    if (lines.length === maxLines) {
+      var last = lines[maxLines - 1];
+      while (ctx.measureText(last + '…').width > maxW && last.length > 1) {
+        last = last.slice(0, -1);
+      }
+      lines[maxLines - 1] = last + '…';
+    }
+    lines.forEach(function (l, i) { ctx.fillText(l, x, y + i * lineH); });
+  }
+
+  /* 海报预览 + 长按保存 */
+  function showPoster(cv) {
+    if (qs('#mcmPosterModal')) return;
+    var dataUrl = '';
+    try { dataUrl = cv.toDataURL('image/png'); } catch (e) { dataUrl = ''; }
+
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask';
+    m.id = 'mcmPosterModal';
+    m.innerHTML = '<div class="mcm-poster-wrap">' +
+      (dataUrl
+        ? '<img class="mcm-poster-img" src="' + dataUrl + '" alt="分享海报">'
+        : '<div class="mcm-poster-fail">海报生成失败</div>') +
+      '<p class="mcm-poster-tip">长按图片保存，或截图分享</p>' +
+      '<button type="button" class="mcm-poster-close" id="mcmPosterClose">关闭</button>' +
+    '</div>';
+    mountOverlay(m, m.id);
+    qs('#mcmPosterClose').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+  }
+
   /* 长文目录：从正文 h2/h3 生成，悬浮按钮展开侧栏 */
   function tocFromContent(box) {
     if (!box) return [];
@@ -3752,6 +3909,7 @@
     m.id = 'mcmReaderMore';
     m.innerHTML = '<div class="mcm-sheet">' +
       '<button type="button" class="mcm-sheet-item" id="mcmRmShare">分享这篇</button>' +
+      '<button type="button" class="mcm-sheet-item" id="mcmRmPoster">生成分享长图</button>' +
       '<button type="button" class="mcm-sheet-item danger" id="mcmRmReport">举报这篇</button>' +
       '<button type="button" class="mcm-sheet-item" id="mcmRmCancel">取消</button>' +
     '</div>';
@@ -3778,6 +3936,11 @@
         document.body.removeChild(ta);
         toast('链接已复制');
       } catch (err) { toast('复制失败，请手动复制地址栏'); }
+    });
+
+    qs('#mcmRmPoster').addEventListener('click', function () {
+      close();
+      openPoster(readerData.id);
     });
 
     qs('#mcmRmReport').addEventListener('click', function () {

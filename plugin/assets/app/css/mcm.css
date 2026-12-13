@@ -4681,3 +4681,27 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 .mcm-app .mcm-toc-item.lv3 { padding-left: 30px; font-size: 12.5px; color: var(--mcm-text-4, #8a8f98); }
 .mcm-app .mcm-toc-item:active { background: var(--mcm-bg-2, #f7f8fa); }
+
+/* 分享海报预览 */
+.mcm-app .mcm-poster-wrap {
+  width: 84%; max-width: 360px; margin: auto; align-self: center;
+  display: flex; flex-direction: column; align-items: center;
+}
+.mcm-app .mcm-poster-img {
+  width: 100%; border-radius: 12px; display: block;
+  box-shadow: 0 8px 30px rgba(0,0,0,.25);
+}
+.mcm-app .mcm-poster-fail {
+  width: 100%; aspect-ratio: 640 / 900; border-radius: 12px;
+  background: #fff; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-poster-tip {
+  margin: 14px 0 10px; font-size: 12.5px; color: rgba(255,255,255,.85);
+  text-align: center;
+}
+.mcm-app .mcm-poster-close {
+  height: 40px; padding: 0 30px; border-radius: 20px; border: 0;
+  background: rgba(255,255,255,.94); color: var(--mcm-text, #1a1a1a);
+  font-size: 14px; font-family: inherit; cursor: pointer;
+}

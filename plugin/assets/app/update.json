@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.53.0",
+    "version": "3.54.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "长文目录：正文 h2/h3 自动生成目录（少于 3 个标题不显示），悬浮按钮展开底部面板，点条目平滑跳转；切页自动清理浮层"
+    "changelog": "分享海报：阅读页「生成分享长图」，Canvas 本地绘制 640×900 海报（封面+标题+摘要+二维码+站点+作者）；二维码复用主题 zib_get_qrcode_base64（自带 phpqrcode），不自己编码"
   },
   "apk": {
-    "versionCode": 92,
-    "versionName": "4.7.1",
+    "versionCode": 93,
+    "versionName": "4.7.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "长文目录：标题多的文章可展开目录快速跳转"
+    "changelog": "分享长图：一键生成带二维码的海报，长按保存"
   }
 }
