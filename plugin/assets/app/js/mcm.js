@@ -94,7 +94,8 @@
     getFollowPlates: 'mobile_community_get_follow_plates',
     getBlacklist: 'mobile_community_get_blacklist',
     toggleBlacklist: 'mobile_community_toggle_blacklist',
-    scorePost: 'mobile_community_score_post'
+    scorePost: 'mobile_community_score_post',
+    hotSearch: 'mobile_community_hot_search'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -6471,27 +6472,93 @@
     }
   });
   /* 站内搜索：弹窗输入 → /?s=关键词 净化视图（App 内打开） */
+  /* 搜索历史（本地，最多 10 条） */
+  var SEARCH_HIST_KEY = 'mcm_search_hist';
+  function searchHistory() {
+    try {
+      var a = JSON.parse(localStorage.getItem(SEARCH_HIST_KEY) || '[]');
+      return Array.isArray(a) ? a.slice(0, 10) : [];
+    } catch (e) { return []; }
+  }
+  function pushSearchHistory(kw) {
+    try {
+      var a = searchHistory().filter(function (x) { return x !== kw; });
+      a.unshift(kw);
+      localStorage.setItem(SEARCH_HIST_KEY, JSON.stringify(a.slice(0, 10)));
+    } catch (e) { }
+  }
+  function clearSearchHistory() {
+    try { localStorage.removeItem(SEARCH_HIST_KEY); } catch (e) { }
+  }
+
   function openSearchModal() {
     if (qs('#mcmSearchModal')) return;
     var m = document.createElement('div');
     m.className = 'mcm-modal-mask'; m.id = 'mcmSearchModal';
-    m.innerHTML = '<div class="mcm-login-modal">' +
-      '<div class="mcm-login-title">搜索站内内容</div>' +
-      '<input class="mcm-login-input" id="mcmSearchKw" placeholder="输入关键词，如：进击的巨人">' +
-      '<button class="mcm-login-submit" id="mcmSearchGo">搜 索</button>' +
+
+    var chips = function (list, kind) {
+      if (!list.length) return '';
+      return '<div class="mcm-sr-block" data-srkind="' + kind + '">' +
+        '<div class="mcm-sr-head"><span>' + (kind === 'hist' ? '最近搜索' : '热门搜索') + '</span>' +
+          (kind === 'hist' ? '<button type="button" class="mcm-sr-clear" data-srclear>清空</button>' : '') +
+        '</div>' +
+        '<div class="mcm-sr-chips">' +
+          list.map(function (w) {
+            return '<button type="button" class="mcm-sr-chip" data-srkw="' + esc(w) + '">' + esc(w) + '</button>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+    };
+
+    m.innerHTML = '<div class="mcm-login-modal mcm-search-modal">' +
+      '<div class="mcm-sr-bar">' +
+        '<input class="mcm-sr-input" id="mcmSearchKw" placeholder="搜索站内内容" autocomplete="off">' +
+        '<button class="mcm-sr-go" id="mcmSearchGo">搜索</button>' +
+      '</div>' +
+      '<div id="mcmSrBody"></div>' +
       '<button class="mcm-login-cancel" id="mcmSearchCancel">取消</button>' +
     '</div>';
     mountOverlay(m, m.id);
+
+    var paint = function (hot) {
+      var body = qs('#mcmSrBody', m);
+      if (!body) return;
+      var hist = searchHistory();
+      var html = chips(hist, 'hist') + chips(hot || [], 'hot');
+      body.innerHTML = html || '<div class="mcm-sr-empty">输入关键词开始搜索</div>';
+      /* 点标签直接搜 */
+      qsa('[data-srkw]', body).forEach(function (b) {
+        b.addEventListener('click', function () { doSearch(b.getAttribute('data-srkw')); });
+      });
+      var cl = qs('[data-srclear]', body);
+      if (cl) cl.addEventListener('click', function () {
+        clearSearchHistory();
+        paint(hot);
+        toast('已清空搜索历史');
+      });
+    };
+    paint([]);
+
+    /* 热词异步来，不阻塞弹窗 */
+    api(ACTIONS.hotSearch, {}).then(function (res) {
+      var words = (res && res.data && res.data.words) || [];
+      if (words.length) paint(words);
+    }).catch(function () { });
+
+    var doSearch = function (kw) {
+      kw = String(kw || '').trim();
+      if (!kw) return;
+      pushSearchHistory(kw);
+      m.remove();
+      openSearchResults(kw);
+    };
+
     qs('#mcmSearchCancel').addEventListener('click', function () { m.remove(); });
     m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
-    var go = function () {
-      var kw = qs('#mcmSearchKw').value.trim();
-      if (!kw) return;
-      m.remove();
-      openSearchResults(kw); /* 原生搜索结果页，不再跳网页 */
-    };
-    qs('#mcmSearchGo').addEventListener('click', go);
-    qs('#mcmSearchKw').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    qs('#mcmSearchGo').addEventListener('click', function () { doSearch(qs('#mcmSearchKw').value); });
+    qs('#mcmSearchKw').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') doSearch(this.value);
+    });
     setTimeout(function () { var k = qs('#mcmSearchKw'); if (k) k.focus(); }, 150);
   }
   /* 回到顶部悬浮钮：列表滚过 1.5 屏出现 */

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.51.0",
+    "version": "3.52.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "第 6 期完成：内容评分（顶/踩，score_detail 记每人分数、score 记总和，每人上限 ±5 与主题一致）；get_post 返回 score 与 score_my；修类名含 \"btn\" 被阅读页 [class*=\"btn\"] 规则误染品牌色的问题"
+    "changelog": "第 7 期开场：搜索弹窗重做——最近搜索（本地最多 10 条，可一键清空）+ 热门搜索（直接读主题维护的 search_keywords，不另做统计），点标签即搜"
   },
   "apk": {
-    "versionCode": 90,
-    "versionName": "4.6.3",
+    "versionCode": 91,
+    "versionName": "4.7.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内容评分：文章底部顶/踩，实时更新总分"
+    "changelog": "搜索：最近搜索 + 热门搜索，点标签直接搜"
   }
 }

@@ -4607,3 +4607,41 @@ button.mcm-icon-btn, button.mcm-tab-item {
   box-shadow: none;
 }
 .mcm-app .mcm-score-acts button:active { background: #ffeef1; border-color: var(--mcm-brand, #ff2442); }
+
+/* 搜索弹窗（历史 + 热词） */
+.mcm-app .mcm-search-modal { max-height: 78vh; }
+.mcm-app .mcm-sr-bar { display: flex; gap: 9px; align-items: center; margin-bottom: 4px; }
+.mcm-app .mcm-sr-input {
+  flex: 1; min-width: 0; height: 42px; border-radius: 21px;
+  border: 1px solid var(--mcm-line, #e3e6ea); background: var(--mcm-bg-2, #f7f8fa);
+  padding: 0 16px; font-size: 14px; font-family: inherit;
+  color: var(--mcm-text, #1a1a1a); outline: none;
+}
+.mcm-app .mcm-sr-input:focus { border-color: var(--mcm-brand, #ff2442); background: #fff; }
+.mcm-app .mcm-sr-go {
+  flex: none; height: 42px; padding: 0 20px; border-radius: 21px; border: 0;
+  background: var(--mcm-brand, #ff2442); color: #fff;
+  font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-sr-block { margin-top: 16px; }
+.mcm-app .mcm-sr-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 12px; color: var(--mcm-text-4, #9aa0a6); margin-bottom: 9px;
+}
+.mcm-app .mcm-sr-clear {
+  border: 0; background: none; padding: 0;
+  font-size: 12px; color: var(--mcm-text-4, #9aa0a6);
+  font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-sr-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.mcm-app .mcm-sr-chip {
+  max-width: 100%; padding: 6px 13px; border-radius: 999px;
+  border: 0; background: var(--mcm-bg-2, #f5f6f8);
+  color: var(--mcm-text-2, #5d6570); font-size: 12.5px; font-family: inherit;
+  cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mcm-app .mcm-sr-chip:active { background: #ffeef1; color: var(--mcm-brand, #ff2442); }
+.mcm-app .mcm-sr-empty {
+  text-align: center; padding: 34px 0 10px;
+  font-size: 13px; color: var(--mcm-text-4, #9aa0a6);
+}
