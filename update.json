@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.76.0",
+    "version": "3.77.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "补主题功能⑤勋章佩戴：按主题写 wear_medal user meta，支持佩戴与取下；佩戴前校验「确实拥有该勋章」（否则能戴任意勋章）；勋章页补上标题栏与返回，已佩戴的显示「已佩戴」标记并高亮，头部显示当前佩戴与取下按钮"
+    "changelog": "补主题功能⑥版主申请：直接调主题 zib_bbs_apply_moderator_create，管理员和版块作者都会收到申请消息、按需发邮件；权限走 zib_bbs_current_user_can，已是版主或在审核中的会自动挡掉；App 内可选择版块、填写理由并查看审核状态"
   },
   "apk": {
-    "versionCode": 115,
-    "versionName": "4.11.4",
+    "versionCode": 116,
+    "versionName": "4.11.5",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "支持勋章佩戴与取下"
+    "changelog": "支持申请成为版主"
   }
 }

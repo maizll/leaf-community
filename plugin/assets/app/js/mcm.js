@@ -101,6 +101,8 @@
     authStatus: 'mobile_community_auth_status',
     banAppeal: 'mobile_community_ban_appeal',
     banStatus: 'mobile_community_ban_status',
+    applyMod: 'mobile_community_apply_moderator',
+    modStatus: 'mobile_community_moderator_status',
     wearMedal: 'mobile_community_wear_medal',
     hotSearch: 'mobile_community_hot_search',
     getPoster: 'mobile_community_get_poster'
@@ -4595,6 +4597,86 @@
 
   /* ================= 页面：设置 ================= */
   var settingsCache = {};
+  /** 申请成为版主 */
+  function openModeratorPage() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPageModerator');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageModerator';
+      el.hidden = true;
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.moderator = 'mcmPageModerator';
+    el.innerHTML = dynPageHead('申请版主') + stateHtml('loading');
+    showPage('moderator');
+
+    api(ACTIONS.modStatus, {}).then(function (r) {
+      var d = (r && r.data) || {};
+      if (!d.logged) { el.innerHTML = dynPageHead('申请版主') + '<div class="mcm-pad"><div class="mcm-login-hint">登录后申请版主</div></div>'; return; }
+
+      if (d.pending) {
+        el.innerHTML = dynPageHead('申请版主') +
+          '<div class="mcm-auth-done">' +
+            '<div class="mcm-auth-badge mcm-auth-pending">⏳ 审核中</div>' +
+            '<p class="mcm-auth-tip">你申请的版块：' + esc(d.pendingPlate || '—') +
+              '<br>管理员审核后会通知你，审核期间不能重复提交。</p>' +
+          '</div>';
+        return;
+      }
+
+      var plates = d.plates || [];
+      if (!plates.length) {
+        el.innerHTML = dynPageHead('申请版主') +
+          '<div class="mcm-auth-done"><p class="mcm-auth-tip">目前没有可申请的版块，或者你已经是版主。</p></div>';
+        return;
+      }
+
+      el.innerHTML = dynPageHead('申请版主') +
+        '<div class="mcm-auth-form">' +
+          '<p class="mcm-auth-tip">选择要申请的版块，并说明你的理由。提交后由管理员审核。</p>' +
+          '<label class="mcm-auth-lb">选择版块</label>' +
+          '<select class="mcm-auth-input" id="mcmModPlate">' +
+            plates.map(function (p) {
+              return '<option value="' + p.id + '">' + esc(p.name) +
+                (p.count ? '（现有 ' + p.count + ' 名版主）' : '（暂无版主）') + '</option>';
+            }).join('') +
+          '</select>' +
+          '<label class="mcm-auth-lb">申请理由</label>' +
+          '<textarea class="mcm-auth-textarea" id="mcmModDesc" rows="5" maxlength="300" placeholder="说说你为什么适合，以及打算怎么管理这个版块"></textarea>' +
+          '<button type="button" class="mcm-btn-primary mcm-auth-submit" id="mcmModSubmit">提交申请</button>' +
+        '</div>';
+
+      qs('#mcmModSubmit').addEventListener('click', function () {
+        var btn = this;
+        var desc = (qs('#mcmModDesc').value || '').trim();
+        if (desc.length < 10) { toast('申请理由至少写 10 个字'); return; }
+        btn.disabled = true;
+        btn.textContent = '提交中…';
+        apiWrite(ACTIONS.applyMod, {
+          plate_id: qs('#mcmModPlate').value,
+          desc: desc
+        }).then(function (res) {
+          if (res && res.code === 200) {
+            toast((res.data && res.data.msg) || '申请已提交');
+            openModeratorPage();
+          } else {
+            btn.disabled = false;
+            btn.textContent = '提交申请';
+            toast((res && res.msg) || '提交失败');
+          }
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = '提交申请';
+          toast('网络异常');
+        });
+      });
+    }).catch(function () {
+      el.innerHTML = dynPageHead('申请版主') + stateHtml('error', '加载失败，请稍后再试');
+    });
+  }
+
   /**
    * 账号禁封申诉页
    * 禁封状态下用户登不上，所以这个页面允许未登录访问（user_id 从链接带过来或取当前登录）。
@@ -4765,6 +4847,7 @@
           { icon: 'star', label: '我的等级', desc: '查看经验值与升级进度', act: function () { openLevelPage(); } },
           { icon: 'lock', label: '身份认证', desc: '申请认证身份，显示专属标识', act: function () { openAuthPage(); } },
           { icon: 'bell', label: '账号申诉', desc: '账号被限制时提交申诉', act: function () { openBanAppeal(); } },
+          { icon: 'star', label: '申请版主', desc: '申请成为某个版块的管理者', act: function () { openModeratorPage(); } },
           { icon: 'lock', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
           /* 原来这里是 toggleSwitch 假开关（点了只弹 toast），现在接真实页面 */
