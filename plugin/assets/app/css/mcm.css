@@ -3835,3 +3835,51 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 .mcm-app .mcm-switch.on { background: #16a34a; }
 .mcm-app .mcm-switch.on i { transform: translateX(18px); }
+
+/* =========================================================
+   我的钱包
+   ========================================================= */
+.mcm-app .mcm-wallet-card {
+  margin: 16px; padding: 20px 18px; border-radius: 16px;
+  background: linear-gradient(135deg, #2b3445 0%, #1a2030 100%);
+  color: #fff; position: relative; overflow: hidden;
+}
+.mcm-app .mcm-wallet-card::after {
+  content: ''; position: absolute; right: -30px; top: -30px;
+  width: 130px; height: 130px; border-radius: 50%;
+  background: rgba(255,255,255,.06);
+}
+.mcm-app .mcm-wallet-lb { font-size: 12px; opacity: .72; }
+.mcm-app .mcm-wallet-num {
+  font-size: 34px; font-weight: 800; letter-spacing: -1px;
+  margin-top: 8px; font-variant-numeric: tabular-nums;
+}
+.mcm-app .mcm-wallet-sub { font-size: 11.5px; opacity: .68; margin-top: 6px; }
+
+.mcm-app .mcm-wallet-charge {
+  display: block; margin: -6px 16px 4px;
+  height: 40px; line-height: 40px; text-align: center;
+  border-radius: 20px; background: var(--mcm-brand, #ff2442);
+  color: #fff; font-size: 14px; font-weight: 600; text-decoration: none;
+}
+.mcm-app .mcm-wallet-charge-off {
+  background: var(--mcm-bg-2, #f5f6f8);
+  color: var(--mcm-text-4, #9aa0a6);
+  font-size: 12.5px; font-weight: 500;
+}
+
+.mcm-app .mcm-wallet-sec-t { padding: 14px 16px 8px; font-size: 12px; color: var(--mcm-text-4, #8d939b); }
+.mcm-app .mcm-wallet-logs { margin: 0 16px; background: var(--mcm-bg, #fff); border-radius: 12px; overflow: hidden; }
+.mcm-app .mcm-wallet-log {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 13px; border-bottom: 1px solid var(--mcm-line, #f4f5f7);
+}
+.mcm-app .mcm-wallet-log:last-child { border-bottom: 0; }
+.mcm-app .mcm-wallet-log-l { display: flex; flex-direction: column; min-width: 0; }
+.mcm-app .mcm-wallet-log-l { font-size: 12.5px; color: var(--mcm-text, #1a1a1a); }
+.mcm-app .mcm-wallet-log-l i { font-style: normal; font-size: 10.5px; color: var(--mcm-text-4, #9aa0a6); margin-top: 2px; }
+.mcm-app .mcm-wallet-log-r {
+  flex: none; font-weight: 700; font-size: 13.5px;
+  color: #16a34a; font-variant-numeric: tabular-nums;
+}
+.mcm-app .mcm-wallet-log-r.neg { color: #ef4444; }

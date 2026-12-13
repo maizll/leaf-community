@@ -62,7 +62,8 @@
     getBindings: 'mobile_community_get_bindings',
     getMedals: 'mobile_community_get_medals',
     getNotify: 'mobile_community_get_notify_prefs',
-    setNotify: 'mobile_community_set_notify_prefs'
+    setNotify: 'mobile_community_set_notify_prefs',
+    getWallet: 'mobile_community_get_wallet'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2786,6 +2787,8 @@
         title: '通用',
         items: [
           { icon: 'user', label: '每日签到', desc: '签到领积分（子比原生）', act: function () { doCheckin(); } },
+          { icon: 'inbox', label: '我的钱包', desc: '余额、积分与收支明细', act: function () { openWalletPage(); } },
+          { icon: 'doc', label: '我的订单', desc: '查看商城购买记录', act: function () { openOrders(); } },
           { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
@@ -3522,6 +3525,68 @@
         '<div class="mcm-lv-sec-t">经验明细</div>' +
         (logs ? '<div class="mcm-lv-logs">' + logs + '</div>'
               : '<div class="mcm-lv-empty">还没有经验记录</div>');
+    }).catch(function () { el.innerHTML = skeletonHtml(); });
+  }
+
+  /* ==============================================================
+     我的钱包（余额 / 积分，来自子比支付模块；未开通时明确说明）
+     ============================================================== */
+  function openWalletPage() {
+    var el = qs('#mcmPageWallet');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageWallet';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.wallet = 'mcmPageWallet';
+    el.innerHTML = skeletonHtml();
+    showPage('wallet');
+
+    /* 金额格式化：整数不带小数，有小数时去掉末尾的 0（128.50 → 128.5） */
+    var money = function (v) {
+      var n = Number(v) || 0;
+      var t = n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+      return t === '' || t === '-' ? '0' : t;
+    };
+
+    api(ACTIONS.getWallet, {}).then(function (res) {
+      if (!res || res.code !== 200) { el.innerHTML = skeletonHtml(); return; }
+      var d = res.data || {};
+      if (!d.logged) { el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">登录后查看钱包</div></div>'; return; }
+
+      if (!d.enabled) {
+        el.innerHTML = '<div class="mcm-pad">' +
+          '<div class="mcm-login-hint">站点未开通余额功能<br>' +
+          '<span style="font-size:11.5px;color:#c6cad0">需要在后台启用支付模块（子比支付）后才会显示</span></div>' +
+          (d.points ? '<div class="mcm-wallet-card" style="margin-top:16px">' +
+            '<div class="mcm-wallet-lb">积分</div>' +
+            '<div class="mcm-wallet-num">' + esc(d.points) + '</div>' +
+          '</div>' : '') +
+        '</div>';
+        return;
+      }
+
+      var recs = (d.records || []).map(function (r) {
+        return '<div class="mcm-wallet-log">' +
+          '<span class="mcm-wallet-log-l">' + esc(r.type || '余额变动') +
+            (r.desc ? '<i>' + esc(r.desc) + '</i>' : '') + '</span>' +
+          '<span class="mcm-wallet-log-r' + (r.value < 0 ? ' neg' : '') + '">' +
+            (r.value > 0 ? '+' : '') + money(r.value) + '</span>' +
+        '</div>';
+      }).join('');
+
+      el.innerHTML =
+        '<div class="mcm-wallet-card">' +
+          '<div class="mcm-wallet-lb">账户余额（元）</div>' +
+          '<div class="mcm-wallet-num">' + esc(money(d.balance)) + '</div>' +
+          '<div class="mcm-wallet-sub">积分 ' + esc(d.points) + '</div>' +
+        '</div>' +
+        (d.chargeUrl ? '<a class="mcm-wallet-charge" href="' + esc(d.chargeUrl) + '">充值</a>'
+                     : '<div class="mcm-wallet-charge mcm-wallet-charge-off">充值请前往网页版</div>') +
+        '<div class="mcm-wallet-sec-t">收支明细</div>' +
+        (recs ? '<div class="mcm-wallet-logs">' + recs + '</div>'
+              : '<div class="mcm-lv-empty">还没有收支记录</div>');
     }).catch(function () { el.innerHTML = skeletonHtml(); });
   }
 
@@ -4344,7 +4409,7 @@
                   publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor',
                   settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
                   level: 'mcmPageLevel', bindings: 'mcmPageBindings',
-                  medals: 'mcmPageMedals', notify: 'mcmPageNotify',
+                  medals: 'mcmPageMedals', notify: 'mcmPageNotify', wallet: 'mcmPageWallet',
                   forum: 'mcmPageForum', shop: 'mcmPageShop' };
   var tabPages = ['home', 'forum', 'shop', 'message', 'profile'];
   var currentPage = 'home';

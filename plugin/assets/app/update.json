@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.29.0",
+    "version": "3.30.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "用户中心补全：新增「我的勋章」页（按分类展示已获得/未获得，读主题 medal_details 与 user_medal_args）；「消息通知」从假开关改为真实设置页（读写 message_shield 屏蔽列表，接收/屏蔽语义已对齐主题）"
+    "changelog": "新增「我的钱包」页（余额/积分/收支明细，带能力探测：站点未开通支付模块时明确提示而不是显示空壳）；设置页补上「我的订单」入口；设置项现共 15 项覆盖主题用户中心全部功能"
   },
   "apk": {
-    "versionCode": 65,
-    "versionName": "3.8.0",
+    "versionCode": 66,
+    "versionName": "3.8.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "我的勋章页；消息通知设置（真实保存）"
+    "changelog": "我的钱包页（余额/积分/收支明细）+ 我的订单入口"
   }
 }
