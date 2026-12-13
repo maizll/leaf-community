@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.65.0",
+    "version": "3.66.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "授权安全加固：插件端不再包含签名密钥与签名算法（只做格式检查），验签全部在打包服务端完成；打包请求加时间戳+HMAC 防重放；服务端新增每授权码每日 10 次限流与 /verify 权威校验接口；授权仅控制打包，不影响 App 任何功能"
+    "changelog": "与子比卡密商品打通：授权码支持「通用码 + 首次使用自动绑定域名」，商家可用 license.php cards 批量生成卡密直接上架子比自动发货商品；客户收到的卡密填进后台即可；未填时自动从本站已付款订单里提取"
   },
   "apk": {
-    "versionCode": 104,
-    "versionName": "4.9.5",
+    "versionCode": 105,
+    "versionName": "4.9.6",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "配合授权安全加固"
+    "changelog": "配合卡密授权"
   }
 }
