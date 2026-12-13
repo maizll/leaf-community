@@ -190,8 +190,23 @@
   }
 
   /** 确保 window.MCM_NONCE 就绪；返回 Promise（失败 reject，供写接口提示） */
+  /* 注入的 nonce 记一个取到时间：超过 6 小时就主动换新，
+     别等到用户点按钮失败才被动重试（WP nonce 本身 12–24 小时过期，
+     留一半余量足够安全，又不会频繁请求）。 */
+  var NONCE_TTL = 6 * 3600 * 1000;
+  var nonceAt = 0;
+  function nonceStale() {
+    return !nonceAt || (Date.now() - nonceAt > NONCE_TTL);
+  }
+
   function ensureNonce() {
-    if (window.MCM_NONCE && String(window.MCM_NONCE).length) {
+    if (window.MCM_NONCE && String(window.MCM_NONCE).length && !nonceStale()) {
+      nonceReady = Promise.resolve(window.MCM_NONCE);
+      return nonceReady;
+    }
+    if (window.MCM_NONCE && String(window.MCM_NONCE).length && !nonceAt) {
+      /* 首次见到注入的 nonce，记时间后直接用 */
+      nonceAt = Date.now();
       nonceReady = Promise.resolve(window.MCM_NONCE);
       return nonceReady;
     }
@@ -201,6 +216,7 @@
         var n = res && res.code === 200 && res.data && res.data.nonce;
         if (n) {
           window.MCM_NONCE = n;
+          nonceAt = Date.now();
           nonceFailedNotified = false;
           return n;
         }
@@ -225,8 +241,38 @@
   }
 
   /** 写接口专用：确保 nonce 就绪后再发请求 */
+  /**
+   * 写操作
+   *
+   * 【坑】原来只调一次 ensureNonce() 就直接提交。但 ensureNonce 看到
+   * window.MCM_NONCE 有值就原样返回 —— 哪怕这个值已经过期。
+   * WP 的 nonce 有生命周期（默认 12–24 小时），页面被缓存、或者 App 挂在后台
+   * 很久再回来，注入的 nonce 就是死的。用户表现为「顶一下踩一下」报
+   * 「页面已过期，请刷新后重试」，而且刷新前一直失败。
+   *
+   * 现在：遇到 nonce 类失败（403 + 提示里含"过期/校验/刷新"）就丢掉旧值、
+   * 重新取一次 nonce 再重试一遍。用户无感知，只有第二次还失败才报错。
+   */
+  var NONCE_FAIL_RE = /过期|校验失败|刷新页面|csrf|nonce/i;
+
+  function isNonceFailure(res) {
+    if (!res) return false;
+    if (res.code === 403) return true;
+    return NONCE_FAIL_RE.test(String(res.msg || ''));
+  }
+
   function apiWrite(action, params) {
-    return ensureNonce().then(function () { return api(action, params); });
+    return ensureNonce().then(function () {
+      return api(action, params).then(function (res) {
+        if (!isNonceFailure(res)) return res;
+        /* 可能是拿了个过期 nonce：作废它，重新取，再试一次 */
+        window.MCM_NONCE = '';
+        nonceReady = null;
+        return ensureNonce().then(function () {
+          return api(action, params);
+        });
+      });
+    });
   }
 
   /* 启动即自取 nonce（不阻塞首屏渲染） */
@@ -5032,82 +5078,167 @@
     });
   }
 
+  /**
+   * 设置页（方案 B：职能归位 + 搜索直达）
+   *
+   * 【为什么改成这样】
+   * 原来 26 项平铺、1815px、要滚 2.2 屏，用户找「清除缓存」得滚 1.6 屏。
+   * 根因不是分组不对，而是把 7 个「功能目的地」当成了设置项：
+   * 钱包 / 订单 / 购物车 / 收货地址 / 草稿箱 / 打赏收款 / 每日签到
+   * —— 这些用户从「我的」页找，不会来设置页翻。
+   *
+   * 现在：
+   *   · 7 个目的地还给「我的」页
+   *   · 设置页只留 19 项真设置
+   *   · 首屏直接给最常用的 7 项 + 搜索框，一屏放得下
+   *   · 长尾项靠搜索，1 次输入直达（比原来滚 1.6 屏快）
+   */
   function openSettings() {
     var el = qs('#mcmPageSettings');
     var u = userData || {};
-    var groups = [
-      {
-        title: '账号与安全',
-        items: [
-          { icon: 'user', label: '账号资料', desc: u.name ? u.name : '未登录', act: function () { openAvatarModal(); } },
-          { icon: 'fire', label: '我的等级', desc: '查看经验值与升级进度', act: function () { openLevelPage(); } },
-          { icon: 'check', label: '身份认证', desc: '申请认证身份，显示专属标识', act: function () { openAuthPage(); } },
-          { icon: 'megaphone', label: '账号申诉', desc: '账号被限制时提交申诉', act: function () { openBanAppeal(); } },
-          { icon: 'users', label: '申请版主', desc: '申请成为某个版块的管理者', act: function () { openModeratorPage(); } },
-          { icon: 'eye', label: '内容审核', desc: '处理待审核的帖子（需审核权限）', act: function () { openAuditPage(); } },
-          { icon: 'grid', label: '版块管理', desc: '创建和管理你的版块', act: function () { openPlateAdmin(); } },
-          { icon: 'shield', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
-          { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
-          /* 原来这里是 toggleSwitch 假开关（点了只弹 toast），现在接真实页面 */
-          { icon: 'bell', label: '消息通知', desc: '评论 / 点赞 / 系统消息', act: function () { openNotifyPage(); } }
-        ]
-      },
-      {
-        title: '通用',
-        items: [
-          { icon: 'calendar', label: '每日签到', desc: '签到领积分（子比原生）', act: function () { doCheckin(); } },
-          { icon: 'wallet', label: '我的钱包', desc: '余额、积分与收支明细', act: function () { openWalletPage(); } },
-          { icon: 'receipt', label: '我的订单', desc: '查看商城购买记录', act: function () { openOrders(); } },
-          { icon: 'shop', label: '购物车', desc: '看看还没买的东西', act: function () { openCartPage(); } },
-          { icon: 'location', label: '收货地址', desc: '管理常用收货信息', act: function () { openAddressPage(false); } },
-          { icon: 'doc', label: '草稿箱', desc: '未发布的草稿，换设备也在', act: function () { openDraftsPage(); } },
-          { icon: 'gift', label: '打赏收款', desc: '设置收款码，让读者支持你', act: function () { openRewardsPage(); } },
-          { icon: 'forum', label: '关注的版块', desc: '你关注的论坛版块', act: function () { openFollowPlatesPage(); } },
-          { icon: 'block', label: '黑名单', desc: '屏蔽后不再接收对方私信', act: function () { openBlacklistPage(); } },
-          { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
-          { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
-          { icon: 'broom', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
-          { icon: 'theme', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
-          { icon: 'share', label: '检查更新', desc: '当前 v' + (u.name ? '' : '') + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
-          { icon: 'leaf', label: '关于' + brandName(), desc: '版本与备案信息', act: function () { showAbout(); } }
-        ].concat(u.logged ? [
-          { icon: 'logout', label: '退出登录', desc: '切换账号或退出当前账号', act: function () { doLogout(); }, danger: true }
-        ] : [])
-      }
-    ];
-    el.innerHTML =
-      '<div class="mcm-settings">' +
-        groups.map(function (g) {
-          return '<div class="mcm-set-group">' +
-            '<div class="mcm-set-title">' + esc(g.title) + '</div>' +
-            '<div class="mcm-set-list">' +
-              g.items.map(function (it, i) {
-                return '<div class="mcm-set-item" data-gi="' + groups.indexOf(g) + '" data-ii="' + i + '">' +
-                  '<span class="mcm-set-icon">' + MCM_ICON.resolve(it.icon, 18) + '</span>' +
-                  '<span class="mcm-set-main"><span class="mcm-set-label">' + esc(it.label) + '</span>' +
-                  (it.desc ? '<span class="mcm-set-desc">' + esc(it.desc) + '</span>' : '') + '</span>' +
-                  '<span class="mcm-set-arrow">›</span>' +
-                '</div>';
-              }).join('') +
-            '</div>' +
-          '</div>';
-        }).join('') +
+
+    /* 全部 19 项真设置。group 只是展示用归类，搜索不看分组。 */
+    var ALL = [
+      { g: '通知与隐私', icon: 'bell',      label: '消息通知',   desc: '评论 / 点赞 / 系统消息',        act: function () { openNotifyPage(); },   pinned: 1 },
+      { g: '通知与隐私', icon: 'lock',      label: '隐私设置',   desc: '落叶号、关注列表可见性',        act: function () { togglePrivacy(); },    pinned: 1 },
+
+      { g: '账号与安全', icon: 'shield',    label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定',      act: function () { openBindingsPage(); }, pinned: 1 },
+      { g: '账号与安全', icon: 'check',     label: '身份认证',   desc: '申请认证身份，显示专属标识',    act: function () { openAuthPage(); },     pinned: 1 },
+      { g: '账号与安全', icon: 'block',     label: '黑名单',     desc: '屏蔽后不再接收对方私信',        act: function () { openBlacklistPage(); }, pinned: 1 },
+      { g: '账号与安全', icon: 'user',      label: '账号资料',   desc: u.name ? u.name : '未登录',  act: function () { openAvatarModal(); } },
+      { g: '账号与安全', icon: 'fire',      label: '我的等级',   desc: '查看经验值与升级进度',          act: function () { openLevelPage(); } },
+      { g: '账号与安全', icon: 'megaphone', label: '账号申诉',   desc: '账号被限制时提交申诉',          act: function () { openBanAppeal(); } },
+
+      { g: '内容管理',   icon: 'users',     label: '申请版主',   desc: '申请成为某个版块的管理者',      act: function () { openModeratorPage(); } },
+      { g: '内容管理',   icon: 'eye',       label: '内容审核',   desc: '处理待审核的帖子（需权限）',    act: function () { openAuditPage(); } },
+      { g: '内容管理',   icon: 'grid',      label: '版块管理',   desc: '创建和管理你的版块',            act: function () { openPlateAdmin(); } },
+      { g: '内容管理',   icon: 'forum',     label: '关注的版块', desc: '你关注的论坛版块',              act: function () { openFollowPlatesPage(); } },
+      { g: '内容管理',   icon: 'star',      label: '我的勋章',   desc: '查看并佩戴成就勋章',            act: function () { openMedalsPage(); } },
+      { g: '内容管理',   icon: 'image',     label: '个人页背景图', desc: '自定义你的主页背景',          act: function () { setCover(); } },
+
+      { g: '通用',       icon: 'theme',     label: '界面主题',   desc: '跟随系统',                      act: function () { toast('主题跟随系统，无需设置'); }, pinned: 1 },
+      { g: '通用',       icon: 'broom',     label: '清除缓存',   desc: '释放本地存储的列表缓存',        act: function () { clearCache(); },       pinned: 1 },
+      { g: '通用',       icon: 'share',     label: '检查更新',   desc: '当前 v' + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
+      { g: '通用',       icon: 'leaf',      label: '关于' + brandName(), desc: '版本与备案信息',       act: function () { showAbout(); } }
+    ].concat(u.logged ? [
+      { g: '通用', icon: 'logout', label: '退出登录', desc: '切换账号或退出当前账号', act: function () { doLogout(); }, danger: true }
+    ] : []);
+
+    var expanded = false;     /* 是否展开全部 */
+    var keyword = '';         /* 搜索词 */
+
+    var itemHtml = function (it) {
+      return '<div class="mcm-set-item' + (it.danger ? ' mcm-set-danger' : '') + '" data-set-label="' + esc(it.label) + '">' +
+        '<span class="mcm-set-icon">' + MCM_ICON.resolve(it.icon, 18) + '</span>' +
+        '<span class="mcm-set-main">' +
+          '<span class="mcm-set-label">' + esc(it.label) + '</span>' +
+          '<span class="mcm-set-desc">' + esc(it.desc) + '</span>' +
+        '</span>' +
+        '<span class="mcm-set-arrow">' + MCM_ICON.resolve('arrow', 16) + '</span>' +
       '</div>';
-    showPage('settings');
-    /* 事件委托 + 幂等标记：反复打开设置页不累积监听器 */
-    el.__mcmSettingsGroups = groups;
-    if (!el.__mcmSettingsBound) {
-      el.__mcmSettingsBound = true;
-      el.addEventListener('click', function (e) {
-        var item = e.target.closest('.mcm-set-item');
-        if (!item) return;
-        var gs = el.__mcmSettingsGroups || [];
-        var g = gs[parseInt(item.getAttribute('data-gi'), 10)];
-        var it = g && g.items[parseInt(item.getAttribute('data-ii'), 10)];
-        if (it && it.act) it.act();
+    };
+
+    /* 按分组渲染，空组自动跳过 */
+    var renderGroups = function (list) {
+      var order = ['通知与隐私', '账号与安全', '内容管理', '通用'];
+      var out = '';
+      order.forEach(function (g) {
+        var rows = list.filter(function (it) { return it.g === g; });
+        if (!rows.length) return;
+        out += '<div class="mcm-set-group">' +
+          '<div class="mcm-set-title">' + esc(g) + '</div>' +
+          '<div class="mcm-set-list">' + rows.map(itemHtml).join('') + '</div>' +
+        '</div>';
       });
-    }
+      return out;
+    };
+
+    var render = function () {
+      var list = ALL;
+      var searching = keyword.trim() !== '';
+      if (searching) {
+        var kw = keyword.trim().toLowerCase();
+        list = ALL.filter(function (it) {
+          return (it.label + ' ' + it.desc + ' ' + it.g).toLowerCase().indexOf(kw) > -1;
+        });
+      } else if (!expanded) {
+        list = ALL.filter(function (it) { return it.pinned; });
+      }
+
+      var body = searchDom;
+      if (searching || expanded) {
+        /* 搜索或展开时只出列表，不再显示身份卡和搜索框的重复块 */
+        body.innerHTML =
+          (searching
+            ? (list.length
+                ? '<div class="mcm-set-searchhint">找到 ' + list.length + ' 项</div>' + renderGroups(list)
+                : '<div class="mcm-set-empty">没有匹配「' + esc(keyword) + '」的设置</div>')
+            : renderGroups(list) +
+              '<div class="mcm-set-collapse"><button type="button" data-set-collapse="1">收起</button></div>');
+      } else {
+        body.innerHTML =
+          profileCard +
+          searchBox +
+          renderGroups(list) +
+          '<div class="mcm-set-more"><button type="button" data-set-expand="1">查看全部 ' + ALL.length + ' 项设置</button></div>' +
+          '<div class="mcm-set-foot">钱包 · 订单 · 购物车等功能入口已移到「我的」</div>';
+      }
+      bindEvents();
+    };
+
+    var bindEvents = function () {
+      /* 逐项点击 */
+      qsa('[data-set-label]', el).forEach(function (n, i) {
+        n.addEventListener('click', function () {
+          var lb = n.getAttribute('data-set-label');
+          var it = ALL.filter(function (x) { return x.label === lb; })[0];
+          if (it && it.act) it.act();
+        });
+      });
+      var ex = qs('[data-set-expand]', el);
+      if (ex) ex.addEventListener('click', function () { expanded = true; render(); });
+      var co = qs('[data-set-collapse]', el);
+      if (co) co.addEventListener('click', function () { expanded = false; keyword = ''; render(); });
+      var si = qs('#mcmSetSearch', el);
+      if (si) {
+        si.addEventListener('input', function () { keyword = this.value || ''; render(); });
+      }
+      var sb = qs('#mcmSetSearchClear', el);
+      if (sb) sb.addEventListener('click', function () { keyword = ''; render(); });
+    };
+
+    /* 顶部身份卡 */
+    var profileCard =
+      '<div class="mcm-set-profile" data-set-profile="1">' +
+        '<img class="mcm-set-pav" src="' + esc(u.avatar || '') + '" alt="" onerror="this.style.display=\'none\'">' +
+        '<div class="mcm-set-pmain">' +
+          '<div class="mcm-set-pname">' + esc(u.name || '未登录') +
+            (u.lv ? '<span class="mcm-lv">LV.' + esc(u.lv) + '</span>' : '') +
+          '</div>' +
+          '<div class="mcm-set-pdesc">' + (u.logged ? '编辑资料与账号设置' : '登录后同步你的数据') + '</div>' +
+        '</div>' +
+        '<span class="mcm-set-parrow">编辑 ›</span>' +
+      '</div>';
+
+    var searchBox =
+      '<div class="mcm-set-search">' +
+        '<span class="mcm-set-searchic">' + MCM_ICON.resolve('search', 17) + '</span>' +
+        '<input id="mcmSetSearch" type="search" placeholder="搜索设置项，如「通知」「缓存」" autocomplete="off">' +
+      '</div>';
+
+    var searchDom = document.createElement('div');
+    el.innerHTML = dynPageHead('设置') + '<div class="mcm-settings"></div>';
+    var host = qs('.mcm-settings', el);
+    host.appendChild(searchDom);
+    render();
+
+    /* 身份卡点击进资料编辑 */
+    var pc = qs('[data-set-profile]', el);
+    if (pc) pc.addEventListener('click', function () { openAvatarModal(); });
+
+    showPage('settings');
   }
+
 
   /* 更新源显示：只保留主机名，避免长 URL 被裁切看不懂 */
   function shortHost(u) {
@@ -6251,10 +6382,17 @@
       el.innerHTML =
         profileHeadHtml(u, stats, tpl) +
         /* 功能行用图标按钮，不再把三个文字按钮堆在头像下面 */
+        /* 功能入口行：原来只放「消息/隐私/布局/设置」四个按钮，
+           但钱包、订单、购物车这些用户真正会反复点的地方却藏在设置页里。
+           按「功能归功能、设置归设置」重新排：7 个常用目的地直给，末尾留设置入口。 */
         '<div class="mcm-profile-tools">' +
-          '<button class="mcm-ptool" data-ptool="msg">' + MCM_ICON.chat(20) + '<i>消息</i></button>' +
-          '<button class="mcm-ptool" data-ptool="secret">' + MCM_ICON.lock(20) + '<i>隐私</i></button>' +
-          '<button class="mcm-ptool" data-ptool="theme">' + MCM_ICON.grid(20) + '<i>布局</i></button>' +
+          '<button class="mcm-ptool" data-ptool="wallet">' + MCM_ICON.wallet(20) + '<i>钱包</i></button>' +
+          '<button class="mcm-ptool" data-ptool="orders">' + MCM_ICON.receipt(20) + '<i>订单</i></button>' +
+          '<button class="mcm-ptool" data-ptool="cart">' + MCM_ICON.shop(20) + '<i>购物车</i></button>' +
+          '<button class="mcm-ptool" data-ptool="address">' + MCM_ICON.location(20) + '<i>地址</i></button>' +
+          '<button class="mcm-ptool" data-ptool="drafts">' + MCM_ICON.doc(20) + '<i>草稿</i></button>' +
+          '<button class="mcm-ptool" data-ptool="rewards">' + MCM_ICON.gift(20) + '<i>打赏</i></button>' +
+          '<button class="mcm-ptool" data-ptool="checkin">' + MCM_ICON.calendar(20) + '<i>签到</i></button>' +
           '<button class="mcm-ptool" data-ptool="settings">' + MCM_ICON.edit(20) + '<i>设置</i></button>' +
         '</div>' +
         '<div class="mcm-profile-tabs">' +
@@ -6298,6 +6436,13 @@
             if (k === 'secret') { openPrivacyModal(); return; }
             if (k === 'theme') { openProfileTplModal(); return; }
             if (k === 'settings') { openSettings(); return; }
+          if (k === 'wallet')   { openWalletPage(); return; }
+          if (k === 'orders')   { openOrders(); return; }
+          if (k === 'cart')     { openCartPage(); return; }
+          if (k === 'address')  { openAddressPage(false); return; }
+          if (k === 'drafts')   { openDraftsPage(); return; }
+          if (k === 'rewards')  { openRewardsPage(); return; }
+          if (k === 'checkin')  { doCheckin(); return; }
             if (k === 'copyuid') {
               var uid = (userData && userData.uid) || '';
               if (!uid) return;

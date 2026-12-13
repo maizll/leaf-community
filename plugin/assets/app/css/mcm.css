@@ -2018,8 +2018,8 @@ button.mcm-icon-btn, button.mcm-tab-item {
 /* ============================================================
    14. 设置页
    ============================================================ */
-.mcm-app .mcm-settings { padding: var(--mcm-s2) 0 var(--mcm-s8); }
-.mcm-app .mcm-set-group { margin-top: var(--mcm-s5); }
+.mcm-app .mcm-settings { padding: 4px 0 20px; }
+.mcm-app .mcm-set-group { margin-top: 14px; }
 .mcm-app .mcm-set-group:first-child { margin-top: var(--mcm-s2); }
 .mcm-app .mcm-set-title {
   font-size: var(--mcm-f-12);
@@ -2035,8 +2035,8 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-set-item {
   display: flex;
   align-items: center;
-  gap: var(--mcm-s3);
-  padding: var(--mcm-s3) var(--mcm-gutter);
+  gap: 11px;
+  padding: 11px var(--mcm-gutter);
   border-bottom: 1px solid var(--mcm-line);
   cursor: pointer;
   transition: background var(--mcm-dur-fast) var(--mcm-ease);
@@ -3485,11 +3485,20 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-ph-compact .mcm-ps i { font-size: 12px; }
 
 /* ---------- 功能行（四个图标按钮） ---------- */
+/* 8 个入口排一行会挤成一团，改成横向滑动：
+   一屏正好显示 5 个，右边缘露出半个图标提示还能滑，符合「还有更多」的直觉 */
 .mcm-app .mcm-profile-tools {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  display: flex;
+  gap: 2px;
   padding: 12px var(--mcm-gutter, 14px) 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.mcm-app .mcm-profile-tools::-webkit-scrollbar { display: none; }
+.mcm-app .mcm-profile-tools .mcm-ptool {
+  flex: 0 0 19%;
+  min-width: 60px;
 }
 .mcm-app .mcm-ptool {
   display: flex; flex-direction: column; align-items: center; gap: 5px;
@@ -4821,8 +4830,31 @@ button.mcm-icon-btn, button.mcm-tab-item {
   display: inline !important;
   width: auto !important;
   height: auto !important;
+  /* 主题的 .but 带 inset/transform，绿色实心块会从虚线框右下角横穿出来。
+     这一组把能造成脱离文档流的属性全部归位。 */
   position: static !important;
+  inset: auto !important;
+  top: auto !important;
+  right: auto !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: none !important;
   float: none !important;
+  vertical-align: baseline !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-width: 100% !important;
+}
+/* 主题的行内图标（i.fa / svg）也要按文字基线走，不占块 */
+.mcm-app .mcm-reader-content [reply-show] i,
+.mcm-app .mcm-reader-content [reply-show] svg {
+  display: inline-block !important;
+  width: 14px !important;
+  height: 14px !important;
+  font-size: 13px !important;
+  vertical-align: -2px !important;
+  fill: currentColor !important;
+  position: static !important;
 }
 .mcm-app .mcm-reader-content [reply-show] br { display: none; }
 /* 里面的按钮（主题的 .but jb-blue）改成 App 的胶囊按钮 */
@@ -5087,3 +5119,92 @@ button.mcm-icon-btn, button.mcm-tab-item {
   width: 100%; font-size: 13px; color: var(--mcm-text-3, #6e747c);
   padding: 8px 0;
 }
+
+/* =========================================================
+   设置页（方案 B：身份卡 + 搜索 + 精简分组）
+   ========================================================= */
+
+/* 身份卡 */
+.mcm-app .mcm-set-profile {
+  display: flex; align-items: center; gap: 11px;
+  margin: 8px var(--mcm-gutter, 13px) 8px;
+  padding: 12px;
+  background: #fff;
+  border-radius: var(--mcm-r-lg, 16px);
+  box-shadow: var(--mcm-sh-1, 0 1px 3px rgba(0,0,0,.06));
+  cursor: pointer;
+}
+.mcm-app .mcm-set-pav {
+  flex: none; width: 48px; height: 48px; border-radius: 50%;
+  object-fit: cover; background: var(--mcm-brand-soft, #fdeef1);
+}
+.mcm-app .mcm-set-pmain { flex: 1; min-width: 0; }
+.mcm-app .mcm-set-pname {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 16px; font-weight: 700; color: var(--mcm-text, #16181c);
+}
+.mcm-app .mcm-set-pdesc {
+  margin-top: 3px; font-size: 12px; color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-set-parrow { flex: none; font-size: 13px; color: var(--mcm-text-4, #9aa0a6); }
+
+/* 搜索框 */
+.mcm-app .mcm-set-search {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 var(--mcm-gutter, 13px) 2px;
+  padding: 0 13px; height: 40px;
+  background: var(--mcm-bg-2, #f5f6f8);
+  border-radius: var(--mcm-r-full, 999px);
+}
+.mcm-app .mcm-set-searchic { flex: none; color: var(--mcm-text-4, #9aa0a6); display: flex; }
+.mcm-app .mcm-set-search input {
+  flex: 1; min-width: 0; height: 100%;
+  border: 0; background: transparent; outline: none;
+  font-family: inherit; font-size: 14px; color: var(--mcm-text, #16181c);
+}
+.mcm-app .mcm-set-search input::placeholder { color: var(--mcm-text-4, #9aa0a6); }
+.mcm-app .mcm-set-search input::-webkit-search-cancel-button { -webkit-appearance: none; }
+
+/* 「查看全部」与底部说明 */
+.mcm-app .mcm-set-more {
+  margin: 6px var(--mcm-gutter, 13px) 0;
+  text-align: center;
+}
+.mcm-app .mcm-set-more button {
+  width: 100%; height: 46px;
+  background: #fff; border: 0;
+  border-radius: var(--mcm-r-lg, 16px);
+  box-shadow: var(--mcm-sh-1, 0 1px 3px rgba(0,0,0,.06));
+  font-family: inherit; font-size: 14px;
+  color: var(--mcm-text-2, #4b5563); cursor: pointer;
+}
+.mcm-app .mcm-set-collapse {
+  margin: 14px var(--mcm-gutter, 13px) 0; text-align: center;
+}
+.mcm-app .mcm-set-collapse button {
+  width: 100%; height: 44px; border: 0;
+  background: #fff; border-radius: var(--mcm-r-lg, 16px);
+  font-family: inherit; font-size: 14px;
+  color: var(--mcm-text-3, #6e747c); cursor: pointer;
+  box-shadow: var(--mcm-sh-1, 0 1px 3px rgba(0,0,0,.06));
+}
+.mcm-app .mcm-set-foot {
+  margin: 10px var(--mcm-gutter, 13px) 28px;
+  text-align: center; font-size: 11.5px;
+  color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-set-searchhint {
+  padding: 12px var(--mcm-gutter, 13px) 4px;
+  font-size: 12.5px; color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-set-empty {
+  padding: 60px var(--mcm-gutter, 13px);
+  text-align: center; font-size: 13.5px;
+  color: var(--mcm-text-4, #9aa0a6);
+}
+
+/* 危险项（退出登录） */
+.mcm-app .mcm-set-item.mcm-set-danger .mcm-set-label { color: var(--mcm-danger, #d01b42); }
+
+/* 原有分组样式沿用，只补分组间距 */
+.mcm-app .mcm-settings .mcm-set-group:first-child .mcm-set-title { padding-top: 10px; }

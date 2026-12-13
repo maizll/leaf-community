@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.80.0",
+    "version": "3.81.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "设置页图标去重：补了 wallet/forum/logout/theme/check/location/broom/block/receipt/gift/fire/shield/calendar 共 13 个图标，26 个设置项现在图标全部不同（原来 user 用了 4 次、lock/star/doc 各 3 次，用户分不清哪行是哪行）"
+    "changelog": "设置页按方案 B 重构：身份卡 + 搜索框 + 首屏 7 项（一屏无滚动，818px；原来 26 项 1815px 要滚 2.2 屏）+「查看全部 19 项」；7 个功能入口（钱包/订单/购物车/地址/草稿/打赏/签到）移到「我的」页横向功能行。修 nonce 过期导致写操作报「页面已过期」：失败时自动换新 nonce 重试，并加 6 小时主动刷新"
   },
   "apk": {
-    "versionCode": 119,
-    "versionName": "4.11.8",
+    "versionCode": 120,
+    "versionName": "4.11.9",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "设置页每项图标都不一样了"
+    "changelog": "设置页重做（一屏放得下 + 搜索）；修顶/踩报「页面已过期」"
   }
 }

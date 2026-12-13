@@ -97,6 +97,12 @@ window.MCM_ICON = (function () {
   P.shop = function (s) {
     return wrap('<path d="M4 7h16l-1.4 11.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8L4 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', s);
   };
+  P.arrow = function (s) {
+    return wrap('<path d="M9 5l7 7-7 7"/>');
+  };
+  P.search = function (s) {
+    return wrap('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>');
+  };
   P.calendar = function (s) {
     return wrap('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17"/><path d="M8 3v4M16 3v4"/><path d="M8 13h2M14 13h2M8 17h2M14 17h2"/>');
   };
