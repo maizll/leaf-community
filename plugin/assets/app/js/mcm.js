@@ -235,6 +235,37 @@
   }
 
   /* ================= 数据缓存（localStorage，SWR：先画缓存秒开，再静默刷新覆盖） ================= */
+  /**
+   * 应用后台「外观」配置为 CSS 变量。
+   * 所有颜色/圆角/密度都从变量来，客户换视觉不用改代码 —— 这是 DIY 与商业授权的基础。
+   */
+  function applyTheme(t) {
+    if (!t) return;
+    var root = document.documentElement;
+    if (t.brand) root.style.setProperty('--mcm-brand', t.brand);
+    if (typeof t.radius === 'number') {
+      root.style.setProperty('--mcm-r-md', t.radius + 'px');
+      root.style.setProperty('--mcm-r-lg', (t.radius + 4) + 'px');
+      root.style.setProperty('--mcm-r-sm', Math.max(0, t.radius - 4) + 'px');
+    }
+    /* 密度：统一改左右边距与列表间距，一处生效全站 */
+    var dens = { compact: { g: 10, gap: 6 }, normal: { g: 13, gap: 8 }, loose: { g: 16, gap: 12 } };
+    var d = dens[t.density] || dens.normal;
+    root.style.setProperty('--mcm-gutter', d.g + 'px');
+    root.style.setProperty('--mcm-density-gap', d.gap + 'px');
+    document.body && document.body.setAttribute('data-mcm-density', t.density || 'normal');
+    if (t.brandName) window.MCM_BRAND = t.brandName;
+  }
+  /* 模块是否开启（后台「外观 → 功能模块开关」） */
+  function modOn(key) {
+    if (!window.MCM_MODS) return true;
+    return !!window.MCM_MODS[key];
+  }
+  /* 品牌名：优先后台配置，其次站点名，最后兜底 */
+  function brandName() {
+    return window.MCM_BRAND || '社区';
+  }
+
   function cacheGet(key, ttl) {
     try {
       var raw = localStorage.getItem('mcm_cache:' + key);
@@ -302,7 +333,7 @@
           return resolve({ code: 200, msg: 'success', data: {
             chats: [
               { id: 1, name: '超级管理员', avatar: 'https://i.pravatar.cc/96?img=60', lv: 2, online: true, preview: '👌', time: '3 天前', url: '' },
-              { id: 2, name: '官方小助手', avatar: '', lv: 1, online: false, preview: '欢迎来到落叶社区,有什么可以帮您?', time: '3 天前', url: '' }
+              { id: 2, name: '官方小助手', avatar: '', lv: 1, online: false, preview: '欢迎来到' + brandName() + ',有什么可以帮您?', time: '3 天前', url: '' }
             ], cats: [], isLogin: true, total: 2 }, has_more: false, total: 2 });
         }
         if (action === ACTIONS.post) {
@@ -367,6 +398,8 @@
         if (bc.gap) document.documentElement.style.setProperty('--mcm-gap', bc.gap + 'px');
         window.MCM_HOME_TABS_ON = bc.homeTabsOn !== false;
         window.MCM_PULL_REFRESH = bc.pullRefresh !== false;
+        applyTheme(bc.theme);
+        window.MCM_MODS = bc.mods || null;
         if (bc.shopNav) circleData.shopNav = bc.shopNav;
         if (bc.shopSlides) circleData.shopSlides = bc.shopSlides;
         cacheSet('channels', bc.channels);   /* 同步刷新缓存，避免下次读到旧值 */
@@ -1094,7 +1127,7 @@
           MCM_ICON.clear(18) +
         '</button>' +
         '<div class="mcm-login-brand">' + MCM_ICON.leaf(30) + '</div>' +
-        '<h2 class="mcm-login-title" id="mcmLoginTitle">登录落叶社区</h2>' +
+        '<h2 class="mcm-login-title" id="mcmLoginTitle">登录' + esc(brandName()) + '</h2>' +
         '<p class="mcm-login-sub">登录后可发帖、评论、私信</p>' +
         '<label class="mcm-field">' +
           '<span class="mcm-field-label">账号</span>' +
@@ -2904,9 +2937,10 @@
               '<div class="mcm-plate-group-title">' + esc(g.name || '') +
                 '<span class="mcm-plate-group-count">' + pv.length + '</span></div>' +
               '<div class="mcm-board-grid">' +
-              pv.map(function (b) {
+              pv.map(function (b, bi) {
+                /* 图标按序号轮换配色：同一页里全是同色圆点会显得模板化、也分不清版块 */
                 return '<button type="button" class="mcm-board-card" data-plate="' + esc(b.id) + '"' +
-                  ' data-url="' + esc(b.url || '') + '">' +
+                  ' data-ci="' + (bi % 5) + '" data-url="' + esc(b.url || '') + '">' +
                   '<span class="mcm-board-card-icon">' +
                     (b.cover ? '<img src="' + esc(b.cover) + '" alt="">' : MCM_ICON.resolve('chat', 22)) +
                   '</span>' +
@@ -3495,9 +3529,11 @@
       readerData = res.data;
       /* 正文白名单化：仅去掉 script/style（后端已过滤），保留图片/标题/引用/链接 */
       var box = document.createElement('div');
-      box.innerHTML = (readerData.content || '') + scoreBarHtml(readerData) + attachmentsHtml(readerData.attachments);
+      box.innerHTML = (readerData.content || '')
+        + (modOn('score') ? scoreBarHtml(readerData) : '')
+        + (modOn('attachment') ? attachmentsHtml(readerData.attachments) : '');
       /* 正文标题够多就挂目录 */
-      try { mountToc(tocFromContent(box)); } catch (e0) { }
+      try { if (modOn('toc')) mountToc(tocFromContent(box)); } catch (e0) { }
       /* 商品额外加载优惠活动 */
       var shopId = readerData.shop ? readerData.id : (readerData.type === 'shop_product' ? readerData.id : 0);
       if (shopId) {
@@ -4003,8 +4039,8 @@
     m.id = 'mcmReaderMore';
     m.innerHTML = '<div class="mcm-sheet">' +
       '<button type="button" class="mcm-sheet-item" id="mcmRmShare">分享这篇</button>' +
-      '<button type="button" class="mcm-sheet-item" id="mcmRmPoster">生成分享长图</button>' +
-      '<button type="button" class="mcm-sheet-item danger" id="mcmRmReport">举报这篇</button>' +
+      (modOn('poster') ? '<button type="button" class="mcm-sheet-item" id="mcmRmPoster">生成分享长图</button>' : '') +
+      (modOn('report') ? '<button type="button" class="mcm-sheet-item danger" id="mcmRmReport">举报这篇</button>' : '') +
       '<button type="button" class="mcm-sheet-item" id="mcmRmCancel">取消</button>' +
     '</div>';
     mountOverlay(m, m.id);
@@ -4032,19 +4068,26 @@
       } catch (err) { toast('复制失败，请手动复制地址栏'); }
     });
 
-    qs('#mcmRmPoster').addEventListener('click', function () {
-      close();
-      openPoster(readerData.id);
-    });
-
-    qs('#mcmRmReport').addEventListener('click', function () {
-      close();
-      openReportModal({
-        postId: readerData.id,
-        name: readerData.title || '',
-        url: readerData.url || location.href
+    /* 这两个入口可能被后台模块开关关掉，节点不存在时不能直接绑 */
+    var posterBtn = qs('#mcmRmPoster');
+    if (posterBtn) {
+      posterBtn.addEventListener('click', function () {
+        close();
+        openPoster(readerData.id);
       });
-    });
+    }
+
+    var reportBtn = qs('#mcmRmReport');
+    if (reportBtn) {
+      reportBtn.addEventListener('click', function () {
+        close();
+        openReportModal({
+          postId: readerData.id,
+          name: readerData.title || '',
+          url: readerData.url || location.href
+        });
+      });
+    }
   }
 
   /* 文章附件（子比编辑器 data-download-file 插入的附件） */
@@ -5596,7 +5639,7 @@
             }
             if (k === 'share') {
               var url = location.origin + '/?mcp_app=1';
-              var t2 = '我在麦子社区的主页';
+              var t2 = '我在' + brandName() + '的主页';
               if (navigator.share) {
                 navigator.share({ title: t2, url: url }).catch(function () { });
               } else if (navigator.clipboard && navigator.clipboard.writeText) {

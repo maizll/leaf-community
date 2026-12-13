@@ -5,10 +5,10 @@
    ============================================================ */
 .mcm-app {
   /* ── 色板 ── */
-  --mcm-brand: #e11d48;            /* 品牌红（4.70:1 AA，可作文字与背景） */
-  --mcm-brand-vivid: #fb2c53;      /* 高饱和品牌红（仅用于背景/描边，不作小字） */
-  --mcm-brand-press: #e51f45;
-  --mcm-brand-soft: #ffd6de;       /* 选中胶囊/气泡 */
+  --mcm-brand: #e35d6a;            /* 柔化珊瑚红（降低饱和度，减少「艳」感） */
+  --mcm-brand-vivid: #ef5f70;      /* 高饱和品牌红（仅用于背景/描边，不作小字） */
+  --mcm-brand-press: #d24f5d;
+  --mcm-brand-soft: #fdeef1;       /* 选中胶囊/气泡 */
   --mcm-accent-blue: #3d7eff;
   --mcm-accent-green: #35d05e;
   --mcm-accent-orange: #ff9c2e;
@@ -28,7 +28,7 @@
   /* ── 间距刻度（4 的倍数） ── */
   --mcm-s1: 4px;  --mcm-s2: 8px;  --mcm-s3: 12px; --mcm-s4: 16px;
   --mcm-s5: 20px; --mcm-s6: 24px; --mcm-s7: 32px; --mcm-s8: 40px;
-  --mcm-gutter: 14px;               /* 页面左右安全边距 */
+  --mcm-gutter: 13px;               /* 页面左右安全边距 */
 
   /* ── 圆角刻度 ── */
   --mcm-r-xs: 4px; --mcm-r-sm: 8px; --mcm-r-md: 12px;
@@ -50,7 +50,7 @@
   --mcm-dur: .2s;
 
   /* ── 固定尺寸 ── */
-  --mcm-header-h: 54px;
+  --mcm-header-h: 50px;
   --mcm-tabbar-h: 56px;
   --mcm-icon-btn: 34px;
   --mcm-avatar: 38px;

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.56.0",
+    "version": "3.57.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修下拉刷新一直转圈：重试加 6 次上限（原来无限重试导致接口非 200 时永远转）、加载结束即收圈、下拉加 8 秒看门狗、补 touchcancel 处理、手势定时器可取消、只响应向下拉"
+    "changelog": "新增「外观」设置页与 DIY 基础：品牌名可改（默认取站点名）、信息密度三档（紧凑/标准/宽松）；7 个功能模块独立开关（附件/评分/举报/海报/目录/草稿/黑名单）。配色与圆角仍从子比主题读取，保证网站与 App 同一套视觉。前端品牌名不再写死，38 处硬编码品牌色已改为变量"
   },
   "apk": {
-    "versionCode": 95,
-    "versionName": "4.7.4",
+    "versionCode": 96,
+    "versionName": "4.8.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修下拉刷新停不下来的问题"
+    "changelog": "DIY 基础：品牌名、信息密度、功能模块开关可在后台配置"
   }
 }
