@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.54.0",
+    "version": "3.55.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "分享海报：阅读页「生成分享长图」，Canvas 本地绘制 640×900 海报（封面+标题+摘要+二维码+站点+作者）；二维码复用主题 zib_get_qrcode_base64（自带 phpqrcode），不自己编码"
+    "changelog": "第 7 期完成「性能复检」：修图片懒加载失效——IntersectionObserver 在容器内滚动+动态插入场景下不触发，首屏图片一直停在 data-src 显示灰色占位；改为 bindLazy 时同步判断视口 + 滚动兜底补加载（200ms 节流），实测待加载数 22→0"
   },
   "apk": {
-    "versionCode": 93,
-    "versionName": "4.7.2",
+    "versionCode": 94,
+    "versionName": "4.7.3",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "分享长图：一键生成带二维码的海报，长按保存"
+    "changelog": "修图片懒加载不触发导致首屏封面显示灰块的问题"
   }
 }

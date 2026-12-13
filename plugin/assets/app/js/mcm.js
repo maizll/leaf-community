@@ -498,8 +498,16 @@
   }
 
   /* 图片懒加载 */
-  var lazyObs = 'IntersectionObserver' in window
-    ? new IntersectionObserver(function (entries) {
+  /* 滚动容器是 #mcmContent 而不是视口，observer 的 root 必须指向它。
+     这个表达式在脚本执行期求值，那时 #mcmContent 可能尚未就绪（拿到 null），
+     root 变成视口 → 容器内滚动永远不触发观察 → 图片一直停在 data-src。
+     改为惰性创建，首次 bindLazy 时再决定 root。 */
+  var lazyObs = null;
+  function getLazyObs() {
+    if (lazyObs) return lazyObs;
+    if (!('IntersectionObserver' in window)) return null;
+    var rootEl = qs('#mcmContent');
+    lazyObs = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) {
           if (!en.isIntersecting) return;
           var img = en.target; lazyObs.unobserve(img);
@@ -513,14 +521,63 @@
           img.src = src;
           if (img.complete && img.naturalWidth > 0) { img.classList.add('mcm-loaded'); } /* data URI 同步完成场景 */
         });
-      }, { root: qs('#mcmContent'), rootMargin: '600px' })
-    : null;
+      /* 不指定 root（= 视口）。#mcmContent 高度≈视口，用视口作基准更稳；
+         之前用 root: #mcmContent 时若该元素在识别阶段还没进文档，
+         observer 会静默失效，图片永远停在 data-src。 */
+      }, { rootMargin: '600px' });
+    return lazyObs;
+  }
+  /* 真正把 data-src 换成 src（observer 和同步兜底共用） */
+  function lazyLoad(img) {
+    var src = img.getAttribute('data-src') || '';
+    img.removeAttribute('data-src');
+    if (!src) { img.classList.add('mcm-cover-fail', 'mcm-loaded'); return; }
+    img.onload = function () { img.classList.add('mcm-loaded'); };
+    img.onerror = function () {
+      if (img.getAttribute('data-name')) { img.src = letterAvatar(img.getAttribute('data-name')); img.classList.add('mcm-loaded'); }
+      else { img.classList.add('mcm-cover-fail', 'mcm-loaded'); img.removeAttribute('src'); }
+    };
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) img.classList.add('mcm-loaded');
+  }
+
+  /* bindLazy 时同步判断一次是否已在视口内，是就直接加载。
+     IntersectionObserver 在容器内滚动 + 动态插入的组合下不总是可靠触发，
+     之前表现为首屏图片一直停在 data-src（灰色占位）。 */
+  function inViewport(el, margin) {
+    var r = el.getBoundingClientRect();
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var vw = window.innerWidth || document.documentElement.clientWidth;
+    return r.bottom > -margin && r.top < vh + margin && r.right > -margin && r.left < vw + margin;
+  }
+
   function bindLazy(root) {
-    qsa('.mcm-lazy', root).forEach(function (img) {
-      if (lazyObs) lazyObs.observe(img);
-      else { var s = img.getAttribute('data-src') || ''; if (s) img.src = s; else img.classList.add('mcm-cover-fail'); }
+    var obs = getLazyObs();
+    qsa('.mcm-lazy[data-src]', root).forEach(function (img) {
+      if (inViewport(img, 600)) { lazyLoad(img); return; }
+      if (obs) { obs.observe(img); return; }
+      lazyLoad(img);
     });
   }
+  /* 滚动时补一次，覆盖 observer 漏掉的情况（节流 200ms） */
+  var lazyScrollTimer = null;
+  function onLazyScroll() {
+    if (lazyScrollTimer) return;
+    lazyScrollTimer = setTimeout(function () {
+      lazyScrollTimer = null;
+      var host = qs('#mcmContent') || document;
+      qsa('.mcm-lazy[data-src]', host).forEach(function (img) {
+        if (inViewport(img, 600)) lazyLoad(img);
+      });
+    }, 200);
+  }
+
+  /* 滚动兜底：内容区滚动时补加载 */
+  (function () {
+    var host = qs('#mcmContent');
+    if (host) host.addEventListener('scroll', onLazyScroll, { passive: true });
+    window.addEventListener('scroll', onLazyScroll, { passive: true });
+  })();
 
   /* ================= 检查更新（三件套版本一览 + APK 一键下载） ================= */
   function localAppInfo() {
