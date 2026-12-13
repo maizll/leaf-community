@@ -4530,6 +4530,44 @@
   var SWIPE_MIN = 55;      /* 触发阈值 px */
   var SWIPE_RATIO = 1.5;   /* 横向位移要是纵向的几倍才算滑动 */
 
+  /**
+   * 当前页面内可滑动的 Tab 组。
+   *
+   * 【为什么要这个】用户要的「左右滑动」主要指页面内的分类 Tab
+   * （首页分类 / 论坛栏目 / 商城分类 / 消息分类 / 我的页 Tab），
+   * 不是只有最外层频道之间的切换。
+   * 返回 null 表示当前页没有可切的 Tab，才退化成切频道。
+   */
+  function swipeTabGroup() {
+    var map = {
+      home:    { box: '#mcmHomeTabs',                       item: '.mcm-tabnav-item' },
+      forum:   { box: '#mcmPageForum .mcm-board-tabs',      item: '.mcm-board-tab' },
+      /* 商城的分类 Tab 在顶栏里（#mcmShopTabs），不在页面容器内 */
+      shop:    { box: '#mcmShopTabs',                       item: '.mcm-tabnav-item' },
+      /* 消息页的 4 个入口是「跳转」不是「切换」（点了进 mcmPageMsgList），
+         不属于 Tab，不能参与滑动切 Tab，否则会把用户莫名甩进列表页 */
+      profile: { box: '#mcmPageProfile .mcm-profile-tabs',  item: '.mcm-profile-tab' }
+    };
+    var cfg = map[currentPage];
+    if (!cfg) return null;
+    var box = qs(cfg.box);
+    if (!box) return null;
+    /* 可见性用尺寸判断，不能用 offsetParent === null ——
+       商城/圈子这类 Tab 放在 position:fixed 的顶栏里，offsetParent 恒为 null，
+       会被误判成「隐藏」导致滑动失效 */
+    var r = box.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return null;
+    var items = qsa(cfg.item, box);
+    if (items.length < 2) return null;
+
+    var idx = -1;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].classList.contains('active') || items[i].classList.contains('on')) { idx = i; break; }
+    }
+    if (idx < 0) idx = 0;
+    return { items: items, index: idx };
+  }
+
   function swipePageList() {
     var list = (channelsData && channelsData.length) ? channelsData : [
       { key: 'home', type: 'feed' }, { key: 'forum', type: 'forum' },
@@ -4546,7 +4584,9 @@
     /* 只拦真正横向滚动的容器 + 表单 + 全屏浮层。
        【关键】不能拦 .mcm-waterfall —— 那是首页/论坛的主内容区，
        拦了就等于全站不能滑动（第一版就是这么错的）。 */
-    var BLOCK = '.mcm-board-tabs,.mcm-home-tabs,.mcm-scroll-x,.mcm-tabbar,' +
+    /* Tab 栏不再拦截 —— 用户就是要在这类横向 Tab 上左右滑来切分类。
+       仍然要拦的是：表单控件、全屏浮层、真正需要横向滚动的画廊。 */
+    var BLOCK = '.mcm-scroll-x,.mcm-gallery,.mcm-tabbar,' +
                 'input,textarea,select,.mcm-modal-mask,.mcm-reader';
 
     host.addEventListener('touchstart', function (e) {
@@ -4567,6 +4607,18 @@
       if (Math.abs(dx) < SWIPE_MIN) return;
       if (Math.abs(dx) < Math.abs(dy) * SWIPE_RATIO) return;
 
+      /* 优先切页面内的 Tab：这才是用户要的「标签滑动」 */
+      var grp = swipeTabGroup();
+      if (grp) {
+        var tNext = grp.index + (dx < 0 ? 1 : -1);
+        if (tNext >= 0 && tNext < grp.items.length) {
+          try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) { }
+          grp.items[tNext].click();
+        }
+        return;   /* 有 Tab 时不要再去切频道 */
+      }
+
+      /* 当前页没有 Tab，才退化为频道切换 */
       var pages = swipePageList();
       var idx = pages.indexOf(currentPage);
       if (idx < 0) return;
