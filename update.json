@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.32.2",
+    "version": "3.33.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "左右滑动改为优先切页面内的 Tab：首页分类 / 论坛栏目 / 商城分类 / 我的页 Tab 都能滑，没有 Tab 时才切频道；修掉顶栏 Tab 因 offsetParent 为 null 被误判隐藏的问题"
+    "changelog": "发布页重做并补齐主题能力：布局按「标题→正文→封面→发布到→更多设置」重排；新增话题（forum_topic）、标签（forum_tag）多选、投票选项、付费积分价、免费试读；「更多设置」默认折叠；create_post 后端同步支持写入 topics/tags/vote/points_price/pay_free"
   },
   "apk": {
-    "versionCode": 70,
-    "versionName": "3.9.3",
+    "versionCode": 71,
+    "versionName": "4.0.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "左右滑动优先切页面内 Tab（首页/论坛/商城/我的），无 Tab 时才切频道"
+    "changelog": "发布页重做：标题置顶、更多设置折叠、新增话题/标签/投票/积分/免费试读"
   }
 }

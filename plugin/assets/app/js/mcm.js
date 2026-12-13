@@ -4156,67 +4156,86 @@
     qs('#mcmPublishTitle').textContent = isEdit ? '编辑帖子' : '发布帖子';
 
     var pubMeta = null;
+    /* 布局按「写内容在前、配置在后、高级项折叠」重排：
+       标题 → 编辑器 → 封面 → 发布到 → 更多设置（折叠）→ 底部固定操作。
+       原实现标题和编辑器在最末尾，打开页面先看到「发布类型/商品价格」。 */
     el.innerHTML =
       '<div class="mcm-publish">' +
-        /* 精简顶部：直接用 WordPress 原生编辑器（古腾堡），功能最全 */
         '<div class="mcm-pub-native" id="mcmPubNative" hidden>' +
           '<span class="mcm-pub-native-txt">需要上传图片、插入区块？</span>' +
           '<button type="button" class="mcm-pub-native-btn" id="mcmPubNativeBtn">用完整编辑器</button>' +
         '</div>' +
-        '<div class="mcm-pub-section" id="mcmPubTypeSec" hidden>' +
-          '<div class="mcm-pub-label">发布类型</div>' +
-          '<div class="mcm-pub-cat-list" id="mcmPubTypeList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
-          '<input type="hidden" id="mcmPubType" value="' + esc(presetType || 'post') + '">' +
+        '<div class="mcm-pub-titlewrap">' +
+          '<input class="mcm-pub-title mcm-pub-title-main" id="mcmPubTitle" placeholder="填写标题会有更多赞哦～" maxlength="80" value="' +
+            esc(isEdit ? (editing.title || '') : (draft ? draft.title : '')) + '">' +
         '</div>' +
-        '<div class="mcm-pub-section">' +
-          '<input class="mcm-pub-title" id="mcmPubTitle" placeholder="标题（必填）" maxlength="80" value="' + esc(isEdit ? (editing.title || '') : (draft ? draft.title : '')) + '">' +
-        '</div>' +
-        '<div class="mcm-pub-section mcm-pub-cats">' +
-          '<div class="mcm-pub-label mcm-pub-cat-label">选择分类</div>' +
-          '<div class="mcm-pub-cat-list" id="mcmPubCatList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
-          '<input type="hidden" id="mcmPubCat" value="' + esc(isEdit ? (editing.cat_id || '') : (draft ? draft.cat : '')) + '">' +
-        '</div>' +
-        '<div class="mcm-pub-section" id="mcmPubPriceSec" hidden>' +
-          '<div class="mcm-pub-label">商品价格（元）</div>' +
-          '<input class="mcm-pub-title" style="font-size:16px;font-weight:500" id="mcmPubPrice" type="number" min="0" step="0.01" placeholder="0.00" value="">' +
-        '</div>' +
-        /* 摘要（对齐子比 desc） */
-        '<div class="mcm-pub-section">' +
-          '<div class="mcm-pub-label">摘要<span class="mcm-pub-label-sub">（选填，列表显示的简介）</span></div>' +
-          '<textarea class="mcm-pub-desc" id="mcmPubDesc" rows="2" maxlength="120" placeholder="一句话介绍这篇内容"></textarea>' +
-        '</div>' +
-        /* 论坛帖类型（问答/投票） */
-        '<div class="mcm-pub-section" id="mcmPubBbsSec" hidden>' +
-          '<div class="mcm-pub-label">帖子类型</div>' +
-          '<div class="mcm-pub-cat-list" id="mcmPubBbsList"></div>' +
-          '<input type="hidden" id="mcmPubBbsType" value="">' +
-        '</div>' +
-        /* 隐藏内容 */
-        '<div class="mcm-pub-section" id="mcmPubHideSec">' +
-          '<div class="mcm-pub-label">隐藏内容<span class="mcm-pub-label-sub">（选填）</span></div>' +
-          '<div class="mcm-pub-cat-list" id="mcmPubHideList"></div>' +
-          '<input type="hidden" id="mcmPubHideType" value="">' +
-          '<textarea class="mcm-pub-desc" id="mcmPubHideContent" rows="2" placeholder="需要满足条件才显示的内容，留空不生效"></textarea>' +
-        '</div>' +
-        /* 付费阅读 */
-        '<div class="mcm-pub-section" id="mcmPubPaySec" hidden>' +
-          '<div class="mcm-pub-label">付费阅读<span class="mcm-pub-label-sub">（选填，留空免费）</span></div>' +
-          '<div class="mcm-pub-pay-row">' +
-            '<select class="mcm-pub-select" id="mcmPubPayMode"><option value="money">金额（元）</option><option value="points">积分</option></select>' +
-            '<input class="mcm-pub-title" style="font-size:16px;font-weight:500;flex:1" id="mcmPubPayAmount" type="number" min="0" step="0.01" placeholder="0" value="">' +
-          '</div>' +
+        '<div class="mcm-pub-section mcm-pub-editor-sec">' +
+          '<div id="mcmPubEditorHost"></div>' +
         '</div>' +
         '<div class="mcm-pub-section mcm-pub-cover">' +
-          '<div class="mcm-pub-label">封面图片<span class="mcm-pub-label-sub">（选填，展示在列表首图）</span></div>' +
           '<div class="mcm-pub-cover-box" id="mcmPubCoverBox">' +
-            '<button type="button" class="mcm-pub-cover-add" id="mcmPubCoverBtn">' + MCM_ICON.image(20) + '<span>添加封面</span></button>' +
+            '<button type="button" class="mcm-pub-cover-add" id="mcmPubCoverBtn">' + MCM_ICON.image(20) + '<span>添加封面（选填）</span></button>' +
             '<img id="mcmPubCoverPreview" class="mcm-pub-cover-preview" hidden alt="">' +
             '<button type="button" class="mcm-pub-cover-del" id="mcmPubCoverDel" hidden>' + MCM_ICON.clear(16) + '</button>' +
           '</div>' +
           '<input type="file" id="mcmPubCoverFile" accept="image/*" hidden>' +
         '</div>' +
-        '<div class="mcm-pub-section">' +
-          '<div id="mcmPubEditorHost"></div>' +
+        '<div class="mcm-pub-sec-t">发布到</div>' +
+        '<div class="mcm-pub-section mcm-pub-flat" id="mcmPubTypeSec" hidden>' +
+          '<div class="mcm-pub-label">类型</div>' +
+          '<div class="mcm-pub-cat-list" id="mcmPubTypeList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
+          '<input type="hidden" id="mcmPubType" value="' + esc(presetType || 'post') + '">' +
+        '</div>' +
+        '<div class="mcm-pub-section mcm-pub-flat mcm-pub-cats">' +
+          '<div class="mcm-pub-label mcm-pub-cat-label">选择分类</div>' +
+          '<div class="mcm-pub-cat-list" id="mcmPubCatList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
+          '<input type="hidden" id="mcmPubCat" value="' + esc(isEdit ? (editing.cat_id || '') : (draft ? draft.cat : '')) + '">' +
+        '</div>' +
+        '<div class="mcm-pub-section mcm-pub-flat" id="mcmPubTopicSec" hidden>' +
+          '<div class="mcm-pub-label">话题<span class="mcm-pub-label-sub">（选填，可多选）</span></div>' +
+          '<div class="mcm-pub-cat-list mcm-pub-multi" id="mcmPubTopicList"></div>' +
+          '<div class="mcm-pub-label" style="margin-top:10px">标签<span class="mcm-pub-label-sub">（选填，可多选）</span></div>' +
+          '<div class="mcm-pub-cat-list mcm-pub-multi" id="mcmPubTagList"></div>' +
+        '</div>' +
+        '<div class="mcm-pub-fold" id="mcmPubMoreBtn">' +
+          '<span>更多设置<em>摘要 / 帖子类型 / 隐藏 / 付费 / 投票</em></span>' +
+          '<span class="mcm-pub-fold-arw">展开 ⌄</span>' +
+        '</div>' +
+        '<div class="mcm-pub-more" id="mcmPubMore" hidden>' +
+          '<div class="mcm-pub-section" id="mcmPubPriceSec" hidden>' +
+            '<div class="mcm-pub-label">商品价格（元）</div>' +
+            '<input class="mcm-pub-title" style="font-size:16px;font-weight:500" id="mcmPubPrice" type="number" min="0" step="0.01" placeholder="0.00" value="">' +
+          '</div>' +
+          '<div class="mcm-pub-section">' +
+            '<div class="mcm-pub-label">摘要<span class="mcm-pub-label-sub">（选填，列表显示的简介）</span></div>' +
+            '<textarea class="mcm-pub-desc" id="mcmPubDesc" rows="2" maxlength="120" placeholder="一句话介绍这篇内容"></textarea>' +
+          '</div>' +
+          '<div class="mcm-pub-section mcm-pub-flat" id="mcmPubBbsSec" hidden>' +
+            '<div class="mcm-pub-label">帖子类型</div>' +
+            '<div class="mcm-pub-cat-list" id="mcmPubBbsList"></div>' +
+            '<input type="hidden" id="mcmPubBbsType" value="">' +
+          '</div>' +
+          '<div class="mcm-pub-section" id="mcmPubVoteSec" hidden>' +
+            '<div class="mcm-pub-label">投票选项<span class="mcm-pub-label-sub">（至少 2 项，最多 20 项）</span></div>' +
+            '<div id="mcmPubVoteList"></div>' +
+            '<button type="button" class="mcm-pub-vote-add" id="mcmPubVoteAdd">+ 添加选项</button>' +
+            '<label class="mcm-pub-check"><input type="checkbox" id="mcmPubVoteMulti"> 允许多选</label>' +
+          '</div>' +
+          '<div class="mcm-pub-section" id="mcmPubHideSec">' +
+            '<div class="mcm-pub-label">隐藏内容<span class="mcm-pub-label-sub">（选填）</span></div>' +
+            '<div class="mcm-pub-cat-list" id="mcmPubHideList"></div>' +
+            '<input type="hidden" id="mcmPubHideType" value="">' +
+            '<textarea class="mcm-pub-desc" id="mcmPubHideContent" rows="2" placeholder="需要满足条件才显示的内容，留空不生效"></textarea>' +
+          '</div>' +
+          '<div class="mcm-pub-section" id="mcmPubPaySec" hidden>' +
+            '<div class="mcm-pub-label">付费阅读<span class="mcm-pub-label-sub">（选填，留空免费）</span></div>' +
+            '<div class="mcm-pub-pay-row">' +
+              '<select class="mcm-pub-select" id="mcmPubPayMode"><option value="money">金额（元）</option><option value="points">积分</option></select>' +
+              '<input class="mcm-pub-title" style="font-size:16px;font-weight:500;flex:1" id="mcmPubPayAmount" type="number" min="0" step="0.01" placeholder="0" value="">' +
+            '</div>' +
+            '<div class="mcm-pub-label" style="margin-top:10px">免费试读<span class="mcm-pub-label-sub">（选填，付费前可见的部分）</span></div>' +
+            '<textarea class="mcm-pub-desc" id="mcmPubPayFree" rows="2" placeholder="留空则全文付费"></textarea>' +
+          '</div>' +
         '</div>' +
         '<div class="mcm-pub-foot">' +
           '<button class="mcm-pub-draft" id="mcmPubDraft">存草稿</button>' +
@@ -4273,6 +4292,7 @@
             var b = ev.target.closest('[data-bbs]'); if (!b) return;
             qsa('[data-bbs]', bbsList).forEach(function (x) { x.classList.remove('on'); });
             b.classList.add('on'); qs('#mcmPubBbsType', el).value = b.getAttribute('data-bbs');
+            try { syncVoteSec(); } catch (e) { }
           });
         }
         /* 隐藏内容类型 */
@@ -4325,6 +4345,12 @@
       fillCats();
       var t = metaOf(curType());
       if (qs('#mcmPubPriceSec', el)) qs('#mcmPubPriceSec', el).hidden = !(t && t.need_price);
+      /* 论坛帖才显示话题/标签/帖子类型 */
+      var isForum = curType() === 'forum';
+      var topicSec = qs('#mcmPubTopicSec', el);
+      if (topicSec) topicSec.hidden = !isForum;
+      if (isForum) { fillMulti('#mcmPubTopicList', null, 'topics'); fillMulti('#mcmPubTagList', null, 'tags'); }
+      syncVoteSec();
       scheduleDraft();
     });
     catList.addEventListener('click', function (e) {
@@ -4335,6 +4361,73 @@
       qs('#mcmPubCat', el).value = b.getAttribute('data-id');
       scheduleDraft();
     });
+
+    /* 「更多设置」折叠：默认收起，高级项不占视线 */
+    var foldBtn = qs('#mcmPubMoreBtn', el);
+    var foldBox = qs('#mcmPubMore', el);
+    if (foldBtn && foldBox) {
+      foldBtn.addEventListener('click', function () {
+        var open = !foldBox.hidden;
+        foldBox.hidden = open;
+        foldBtn.classList.toggle('open', !open);
+        qs('.mcm-pub-fold-arw', foldBtn).textContent = open ? '展开 ⌄' : '收起 ⌃';
+      });
+    }
+
+    /* 话题 / 标签：论坛帖才显示，多选 */
+    var fillMulti = function (sel, list, key) {
+      var box = qs(sel, el);
+      if (!box) return;
+      var items = (pubMeta && pubMeta[key]) || [];
+      if (!items.length) { box.innerHTML = '<span class="mcm-pub-cat-empty">暂无</span>'; return; }
+      box.innerHTML = items.map(function (t) {
+        return '<span class="mcm-pub-cat mcm-pub-cat-mini" data-id="' + esc(t.id) + '">' + esc(t.name) + '</span>';
+      }).join('');
+    };
+    var syncMultiBind = function (sel) {
+      var box = qs(sel, el);
+      if (!box || box.__multiBound) return;
+      box.__multiBound = true;
+      box.addEventListener('click', function (e) {
+        var b = e.target.closest('.mcm-pub-cat');
+        if (!b) return;
+        b.classList.toggle('on');   /* 多选：只切换，不清别的 */
+        scheduleDraft();
+      });
+    };
+    syncMultiBind('#mcmPubTopicList');
+    syncMultiBind('#mcmPubTagList');
+
+    /* 帖子类型选「投票」时展开投票选项 */
+    var voteSec = qs('#mcmPubVoteSec', el);
+    var voteList = qs('#mcmPubVoteList', el);
+    var addVoteRow = function (val) {
+      if (!voteList) return;
+      if (voteList.children.length >= 20) return;
+      var i = voteList.children.length + 1;
+      var row = document.createElement('div');
+      row.className = 'mcm-pub-vote-row';
+      row.innerHTML = '<input class="mcm-pub-title" style="font-size:15px" placeholder="选项 ' + i + '" value="' + esc(val || '') + '">' +
+        '<button type="button" class="mcm-pub-vote-del">×</button>';
+      voteList.appendChild(row);
+    };
+    if (qs('#mcmPubVoteAdd', el)) {
+      qs('#mcmPubVoteAdd', el).addEventListener('click', function () { addVoteRow(''); });
+    }
+    if (voteList) {
+      voteList.addEventListener('click', function (e) {
+        if (!e.target.closest('.mcm-pub-vote-del')) return;
+        var row = e.target.closest('.mcm-pub-vote-row');
+        if (row && voteList.children.length > 1) row.remove();
+      });
+    }
+    /* 监听类型切换：vote → 显示投票区并预置两个空选项 */
+    var syncVoteSec = function () {
+      if (!voteSec) return;
+      var isVote = (qs('#mcmPubBbsType', el) || {}).value === 'vote';
+      voteSec.hidden = !isVote;
+      if (isVote && !voteList.children.length) { addVoteRow(''); addVoteRow(''); }
+    };
 
     /* 封面 */
     var attachId = 0;
@@ -4388,8 +4481,31 @@
         hide_type: (qs('#mcmPubHideType', el) ? qs('#mcmPubHideType', el).value : ''),
         hide_content: (qs('#mcmPubHideContent', el) ? qs('#mcmPubHideContent', el).value.trim() : ''),
         pay_mode: (qs('#mcmPubPayMode', el) ? qs('#mcmPubPayMode', el).value : 'money'),
-        pay_amount: (qs('#mcmPubPayAmount', el) ? qs('#mcmPubPayAmount', el).value : '')
+        pay_amount: (qs('#mcmPubPayAmount', el) ? qs('#mcmPubPayAmount', el).value : ''),
+        pay_free: (qs('#mcmPubPayFree', el) ? qs('#mcmPubPayFree', el).value.trim() : '')
       };
+      /* 积分价格：付费方式选「积分」时把金额框的值当积分数传 */
+      if (payload.pay_mode === 'points') {
+        payload.points_price = parseInt(payload.pay_amount, 10) || 0;
+      }
+      /* 话题与标签（论坛多选） */
+      var pickedTopics = [];
+      qsa('#mcmPubTopicList .mcm-pub-cat.on', el).forEach(function (n) { pickedTopics.push(n.getAttribute('data-id')); });
+      if (pickedTopics.length) payload['topics[]'] = pickedTopics;
+      var pickedTags = [];
+      qsa('#mcmPubTagList .mcm-pub-cat.on', el).forEach(function (n) { pickedTags.push(n.getAttribute('data-id')); });
+      if (pickedTags.length) payload['tags[]'] = pickedTags;
+      /* 投票选项 */
+      if (payload.bbs_type === 'vote') {
+        var vopts = [];
+        qsa('#mcmPubVoteList input', el).forEach(function (n) {
+          var v = (n.value || '').trim();
+          if (v) vopts.push(v);
+        });
+        if (vopts.length < 2) { err.textContent = '投票至少填 2 个选项'; go.disabled = false; go.textContent = isEdit ? '保存修改' : '发布'; return; }
+        vopts.forEach(function (v, i) { payload['vote_options[' + i + ']'] = v; });
+        if (qs('#mcmPubVoteMulti', el) && qs('#mcmPubVoteMulti', el).checked) payload.vote_multiple = 1;
+      }
       if (qs('#mcmPubPrice', el) && payload.type === 'shop') payload.price = qs('#mcmPubPrice', el).value || 0;
       var call = isEdit
         ? apiWrite(ACTIONS.updatePost, Object.assign({ id: editing.id }, payload))

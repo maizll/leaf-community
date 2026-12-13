@@ -3961,3 +3961,75 @@ button.mcm-icon-btn, button.mcm-tab-item {
   cursor: pointer;
 }
 .mcm-app .mcm-md-go:active { opacity: .85; }
+
+/* =========================================================
+   发布页（重排后）
+   ========================================================= */
+/* 标题：置顶、大字号，第一眼就能写 */
+.mcm-app .mcm-pub-titlewrap { padding: 4px 14px 0; background: var(--mcm-bg, #fff); }
+.mcm-app .mcm-pub-title-main {
+  font-size: 19px; font-weight: 700; color: var(--mcm-text, #111);
+  border: 0; padding: 10px 0; width: 100%;
+}
+.mcm-app .mcm-pub-title-main::placeholder { color: #c6cad0; font-weight: 600; }
+
+/* 编辑器紧跟标题，去掉多余上下留白 */
+.mcm-app .mcm-pub-editor-sec { margin-top: 6px; padding-top: 0; }
+
+/* 区块小标题 */
+.mcm-app .mcm-pub-sec-t {
+  padding: 16px 16px 6px;
+  font-size: 11.5px; color: var(--mcm-text-4, #9aa0a6);
+}
+
+/* 扁平化 section：去掉卡片边框，靠留白分组 */
+.mcm-app .mcm-pub-flat { padding-top: 4px; padding-bottom: 4px; }
+
+/* 多选标签：小一号 */
+.mcm-app .mcm-pub-cat-mini {
+  font-size: 12px;
+  padding: 4px 11px;
+}
+.mcm-app .mcm-pub-multi { display: flex; flex-wrap: wrap; gap: 7px; }
+
+/* 更多设置折叠 */
+.mcm-app .mcm-pub-fold {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 14px 12px 0; padding: 13px 14px;
+  background: var(--mcm-bg-2, #fafbfc);
+  border-radius: 11px;
+  font-size: 13.5px; font-weight: 600; color: var(--mcm-text, #1a1a1a);
+  cursor: pointer;
+}
+.mcm-app .mcm-pub-fold em {
+  font-style: normal; font-weight: 400;
+  font-size: 11px; color: var(--mcm-text-4, #9aa0a6);
+  margin-left: 6px;
+}
+.mcm-app .mcm-pub-fold-arw { font-size: 12px; font-weight: 400; color: #c6cad0; }
+.mcm-app .mcm-pub-fold.open { border-radius: 11px 11px 0 0; }
+.mcm-app .mcm-pub-more {
+  margin: 0 12px;
+  background: var(--mcm-bg, #fff);
+  border-radius: 0 0 11px 11px;
+  padding-bottom: 6px;
+}
+
+/* 投票选项行 */
+.mcm-app .mcm-pub-vote-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.mcm-app .mcm-pub-vote-row input { flex: 1; }
+.mcm-app .mcm-pub-vote-del {
+  flex: none; width: 30px; height: 30px; border-radius: 50%;
+  border: 0; background: var(--mcm-bg-2, #f5f6f8); color: #9aa0a6;
+  font-size: 16px; line-height: 1; cursor: pointer;
+}
+.mcm-app .mcm-pub-vote-add {
+  width: 100%; height: 36px; border-radius: 18px;
+  border: 1px dashed var(--mcm-line, #e3e6ea); background: none;
+  color: var(--mcm-text-2, #5d6570); font-size: 13px; font-family: inherit;
+  cursor: pointer;
+}
+.mcm-app .mcm-pub-check {
+  display: flex; align-items: center; gap: 7px;
+  margin-top: 11px; font-size: 13px; color: var(--mcm-text-2, #5d6570);
+}
