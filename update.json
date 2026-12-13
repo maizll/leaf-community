@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.79.0",
+    "version": "3.79.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "补主题功能⑧版块管理：复刻 zib_bbs_ajax_save_plate 的校验（标题 2-10 字、简介 6-60 字、必须选分类、新建必须传图标），落库走 wp_insert_post + wp_set_post_terms(plate_cat)；图标复用已有 upload_image 先传成 attachment 再关联，不重复实现文件上传。App 内可查看我创建的版块并新建"
+    "changelog": "紧急修复授权码一直显示「格式不正确」：安全加固时给授权码加了 v1 版本前缀（5 段变 6 段），但插件端 format_ok 还在检查 5 段，导致所有授权码都被判格式错误。已改 6 段并修正域名/到期日的解析索引"
   },
   "apk": {
     "versionCode": 118,
