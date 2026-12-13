@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.75.0",
+    "version": "3.76.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "补主题功能④账号禁封申诉：按主题流程写成 type=ban_appeal 消息发给管理员（meta.data 原样保存申诉字段，站长自定义表单也不会丢字段），走主题 zib_get_user_ban_appeal_ing 防重复、可选发管理员邮件；允许未登录提交（禁止登录状态正是最需要申诉时），App 内展示禁封状态/原因/起止时间"
+    "changelog": "补主题功能⑤勋章佩戴：按主题写 wear_medal user meta，支持佩戴与取下；佩戴前校验「确实拥有该勋章」（否则能戴任意勋章）；勋章页补上标题栏与返回，已佩戴的显示「已佩戴」标记并高亮，头部显示当前佩戴与取下按钮"
   },
   "apk": {
-    "versionCode": 114,
-    "versionName": "4.11.3",
+    "versionCode": 115,
+    "versionName": "4.11.4",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "支持账号禁封申诉"
+    "changelog": "支持勋章佩戴与取下"
   }
 }

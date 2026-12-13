@@ -101,6 +101,7 @@
     authStatus: 'mobile_community_auth_status',
     banAppeal: 'mobile_community_ban_appeal',
     banStatus: 'mobile_community_ban_status',
+    wearMedal: 'mobile_community_wear_medal',
     hotSearch: 'mobile_community_hot_search',
     getPoster: 'mobile_community_get_poster'
   };
@@ -5746,19 +5747,21 @@
       qs('#mcmContent').appendChild(el);
     }
     pageMap.medals = 'mcmPageMedals';
-    el.innerHTML = skeletonHtml();
+    el.innerHTML = dynPageHead('我的勋章') + skeletonHtml();
     showPage('medals');
 
     api(ACTIONS.getMedals, {}).then(function (res) {
-      if (!res || res.code !== 200) { el.innerHTML = skeletonHtml(); return; }
+      if (!res || res.code !== 200) { el.innerHTML = dynPageHead('我的勋章') + skeletonHtml(); return; }
       var d = res.data || {};
-      if (!d.logged) { el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">登录后查看勋章</div></div>'; return; }
-      if (!d.enabled) { el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">站点未启用勋章功能</div></div>'; return; }
+      if (!d.logged) { el.innerHTML = dynPageHead('我的勋章') + '<div class="mcm-pad"><div class="mcm-login-hint">登录后查看勋章</div></div>'; return; }
+      if (!d.enabled) { el.innerHTML = dynPageHead('我的勋章') + '<div class="mcm-pad"><div class="mcm-login-hint">站点未启用勋章功能</div></div>'; return; }
 
       var groups = d.groups || [];
       var head = '<div class="mcm-medal-head">' +
         '<div class="mcm-medal-count"><b>' + esc(d.owned) + '</b><i>/ ' + esc(d.total) + '</i></div>' +
-        '<div class="mcm-medal-tip">已获得的勋章</div>' +
+        '<div class="mcm-medal-tip">已获得的勋章' +
+          (d.wearing ? '　当前佩戴：' + esc(d.wearing) : '') + '</div>' +
+        (d.wearing ? '<button type="button" class="mcm-medal-off" data-medal-off="1">取下勋章</button>' : '') +
       '</div>';
 
       var body = groups.map(function (g) {
@@ -5768,19 +5771,45 @@
             '<span>' + got + '/' + g.items.length + '</span></div>' +
           '<div class="mcm-medal-grid">' +
           g.items.map(function (it) {
-            return '<div class="mcm-medal' + (it.owned ? ' got' : '') + '">' +
+            return '<div class="mcm-medal' + (it.owned ? ' got' : '') + (it.wearing ? ' wearing' : '') + '"' +
+              (it.owned ? ' data-medal-name="' + esc(it.name) + '"' : '') + '>' +
               '<div class="mcm-medal-ic">' +
                 (it.icon ? '<img src="' + esc(it.icon) + '" alt="">' : '<span>' + esc((it.name || '?').charAt(0)) + '</span>') +
               '</div>' +
               '<div class="mcm-medal-nm">' + esc(it.name) + '</div>' +
               (it.desc ? '<div class="mcm-medal-ds">' + esc(it.desc) + '</div>' : '') +
+              (it.wearing ? '<div class="mcm-medal-wtag">已佩戴</div>'
+                : (it.owned ? '<div class="mcm-medal-wear">佩戴</div>' : '')) +
             '</div>';
           }).join('') +
           '</div></div>';
       }).join('');
 
-      el.innerHTML = head + (body || '<div class="mcm-lv-empty">还没有配置勋章</div>');
-    }).catch(function () { el.innerHTML = skeletonHtml(); });
+      el.innerHTML = dynPageHead('我的勋章') + head + (body || '<div class="mcm-lv-empty">还没有配置勋章</div>');
+      bindMedalWear(el);
+    }).catch(function () { el.innerHTML = dynPageHead('我的勋章') + skeletonHtml(); });
+  }
+
+  /** 勋章佩戴 / 取下 */
+  function bindMedalWear(host) {
+    var submit = function (name) {
+      apiWrite(ACTIONS.wearMedal, { name: name }).then(function (r) {
+        if (r && r.code === 200) {
+          toast((r.data && r.data.msg) || '已更新');
+          openMedalsPage();
+        } else {
+          toast((r && r.msg) || '操作失败');
+        }
+      }).catch(function () { toast('网络异常'); });
+    };
+    qsa('.mcm-medal[data-medal-name]', host).forEach(function (n) {
+      n.addEventListener('click', function () {
+        if (n.classList.contains('wearing')) return;   /* 已佩戴的不重复提交 */
+        submit(n.getAttribute('data-medal-name'));
+      });
+    });
+    var off = qs('[data-medal-off]', host);
+    if (off) off.addEventListener('click', function () { submit(''); });
   }
 
   /* ==============================================================

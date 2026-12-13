@@ -5002,3 +5002,28 @@ button.mcm-icon-btn, button.mcm-tab-item {
   flex: 1; min-width: 0; font-weight: 500;
   color: var(--mcm-text, #16181c); word-break: break-all;
 }
+
+/* 勋章佩戴 */
+.mcm-app .mcm-medal-off {
+  margin-top: 10px; height: 30px; padding: 0 16px;
+  border: 1px solid var(--mcm-line-2, #dfe3e8);
+  border-radius: 999px; background: #fff;
+  font-family: inherit; font-size: 12.5px;
+  color: var(--mcm-text-3, #6e747c); cursor: pointer;
+}
+.mcm-app .mcm-medal[data-medal-name] { cursor: pointer; }
+.mcm-app .mcm-medal.wearing {
+  border-color: var(--mcm-brand, #e35d6a);
+  background: var(--mcm-brand-soft, #fdeef1);
+}
+.mcm-app .mcm-medal-wear {
+  margin-top: 6px; font-size: 11px;
+  color: var(--mcm-brand, #e35d6a);
+  border: 1px solid var(--mcm-brand, #e35d6a);
+  border-radius: 999px; padding: 0 9px;
+}
+.mcm-app .mcm-medal-wtag {
+  margin-top: 6px; font-size: 11px;
+  color: #fff; background: var(--mcm-brand, #e35d6a);
+  border-radius: 999px; padding: 1px 9px;
+}
