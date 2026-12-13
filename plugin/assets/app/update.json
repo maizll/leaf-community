@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.78.0",
+    "version": "3.79.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "补主题功能⑦内容审核：复刻 zib_bbs_ajax_plate_or_posts_audit 的四条路径（通过/驳回/撤销审核），驳回必须填原因并通知作者；权限按 post_type 走主题 posts_audit / plate_audit；App 内提供待审列表、通过/驳回操作"
+    "changelog": "补主题功能⑧版块管理：复刻 zib_bbs_ajax_save_plate 的校验（标题 2-10 字、简介 6-60 字、必须选分类、新建必须传图标），落库走 wp_insert_post + wp_set_post_terms(plate_cat)；图标复用已有 upload_image 先传成 attachment 再关联，不重复实现文件上传。App 内可查看我创建的版块并新建"
   },
   "apk": {
-    "versionCode": 117,
-    "versionName": "4.11.6",
+    "versionCode": 118,
+    "versionName": "4.11.7",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "支持内容审核（版主/管理员）"
+    "changelog": "支持版块管理"
   }
 }

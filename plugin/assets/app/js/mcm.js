@@ -105,6 +105,8 @@
     modStatus: 'mobile_community_moderator_status',
     auditPost: 'mobile_community_audit_post',
     auditList: 'mobile_community_audit_list',
+    savePlate: 'mobile_community_save_plate',
+    plateAdminData: 'mobile_community_plate_admin_data',
     wearMedal: 'mobile_community_wear_medal',
     hotSearch: 'mobile_community_hot_search',
     getPoster: 'mobile_community_get_poster'
@@ -4599,6 +4601,118 @@
 
   /* ================= 页面：设置 ================= */
   var settingsCache = {};
+  /** 版块管理：我管理的版块 + 新建 */
+  function openPlateAdmin() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPagePlateAdmin');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPagePlateAdmin';
+      el.hidden = true;
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.plateAdmin = 'mcmPagePlateAdmin';
+    el.innerHTML = dynPageHead('版块管理') + stateHtml('loading');
+    showPage('plateAdmin');
+
+    api(ACTIONS.plateAdminData, {}).then(function (r) {
+      if (!r || r.code !== 200) {
+        el.innerHTML = dynPageHead('版块管理') + stateHtml('error', (r && r.msg) || '加载失败');
+        return;
+      }
+      var d = r.data || {};
+      var mine = d.mine || [];
+      var cats = d.cats || [];
+
+      var listHtml = mine.length
+        ? '<div class="mcm-plate-mine">' + mine.map(function (p) {
+            return '<div class="mcm-plate-row">' +
+              '<span class="mcm-plate-ic">' +
+                (p.icon ? '<img src="' + esc(p.icon) + '" alt="">' : esc((p.title || '?').charAt(0))) +
+              '</span>' +
+              '<span class="mcm-plate-main">' +
+                '<b>' + esc(p.title) + '</b>' +
+                (p.desc ? '<i>' + esc(p.desc) + '</i>' : '') +
+              '</span>' +
+            '</div>';
+          }).join('') + '</div>'
+        : '<div class="mcm-auth-tip" style="padding:0 13px 13px">你还没有创建过版块。</div>';
+
+      var addHtml = d.canAdd && cats.length
+        ? '<div class="mcm-auth-form">' +
+            '<div class="mcm-auth-lb">新建版块</div>' +
+            '<select class="mcm-auth-input" id="mcmPlateCat">' +
+              cats.map(function (c) { return '<option value="' + c.id + '">' + esc(c.name) + '</option>'; }).join('') +
+            '</select>' +
+            '<input class="mcm-auth-input" id="mcmPlateTitle" maxlength="10" placeholder="版块标题（2-10 字）" style="margin-top:10px">' +
+            '<textarea class="mcm-auth-textarea" id="mcmPlateDesc" rows="3" maxlength="60" placeholder="版块简介（6-60 字）" style="margin-top:10px"></textarea>' +
+            '<div class="mcm-auth-lb">版块图标</div>' +
+            '<input type="file" id="mcmPlateIcon" accept="image/*" class="mcm-plate-file">' +
+            '<button type="button" class="mcm-btn-primary mcm-auth-submit" id="mcmPlateSubmit">创建版块</button>' +
+          '</div>'
+        : (d.canAdd ? '' : '<div class="mcm-auth-tip" style="padding:0 13px">你没有创建版块的权限。</div>');
+
+      el.innerHTML = dynPageHead('版块管理') + listHtml + addHtml;
+      bindPlateAdmin(el);
+    }).catch(function () {
+      el.innerHTML = dynPageHead('版块管理') + stateHtml('error', '网络异常');
+    });
+  }
+
+  function bindPlateAdmin(host) {
+    var btn = qs('#mcmPlateSubmit', host);
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var title = (qs('#mcmPlateTitle').value || '').trim();
+      var desc = (qs('#mcmPlateDesc').value || '').trim();
+      var file = qs('#mcmPlateIcon').files[0];
+      if (title.length < 2) { toast('版块标题至少 2 个字'); return; }
+      if (desc.length < 6) { toast('版块简介至少 6 个字'); return; }
+      if (!file) { toast('请选择版块图标'); return; }
+
+      btn.disabled = true;
+      btn.textContent = '上传图标…';
+
+      /* 先传图拿到 attachment ID，再提交版块 */
+      var fd = new FormData();
+      fd.append('file', file);
+      var up = function () {
+        var url = ACTIONS.upload + '&_mcp_nonce=' + encodeURIComponent(window.MCM_NONCE || '');
+        return fetch(url, { method: 'POST', credentials: 'include', body: fd })
+          .then(function (r) { return r.json(); });
+      };
+      up().then(function (ur) {
+        if (!ur || ur.code !== 200 || !ur.data || !ur.data.id) {
+          btn.disabled = false; btn.textContent = '创建版块';
+          toast((ur && ur.msg) || '图标上传失败');
+          return;
+        }
+        btn.textContent = '创建中…';
+        apiWrite(ACTIONS.savePlate, {
+          cat: qs('#mcmPlateCat').value,
+          title: title,
+          desc: desc,
+          icon_id: ur.data.id
+        }).then(function (r) {
+          if (r && r.code === 200) {
+            toast((r.data && r.data.msg) || '版块已创建');
+            openPlateAdmin();
+          } else {
+            btn.disabled = false; btn.textContent = '创建版块';
+            toast((r && r.msg) || '创建失败');
+          }
+        }).catch(function () {
+          btn.disabled = false; btn.textContent = '创建版块';
+          toast('网络异常');
+        });
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = '创建版块';
+        toast('网络异常');
+      });
+    });
+  }
+
   /** 内容审核：待审列表 + 通过/驳回 */
   function openAuditPage() {
     if (!isLogged()) { openLoginModal(); return; }
@@ -4931,6 +5045,7 @@
           { icon: 'bell', label: '账号申诉', desc: '账号被限制时提交申诉', act: function () { openBanAppeal(); } },
           { icon: 'star', label: '申请版主', desc: '申请成为某个版块的管理者', act: function () { openModeratorPage(); } },
           { icon: 'doc', label: '内容审核', desc: '处理待审核的帖子（需审核权限）', act: function () { openAuditPage(); } },
+          { icon: 'grid', label: '版块管理', desc: '创建和管理你的版块', act: function () { openPlateAdmin(); } },
           { icon: 'lock', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
           /* 原来这里是 toggleSwitch 假开关（点了只弹 toast），现在接真实页面 */
