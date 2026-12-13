@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.79.1",
+    "version": "3.80.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "紧急修复授权码一直显示「格式不正确」：安全加固时给授权码加了 v1 版本前缀（5 段变 6 段），但插件端 format_ok 还在检查 5 段，导致所有授权码都被判格式错误。已改 6 段并修正域名/到期日的解析索引"
+    "changelog": "设置页图标去重：补了 wallet/forum/logout/theme/check/location/broom/block/receipt/gift/fire/shield/calendar 共 13 个图标，26 个设置项现在图标全部不同（原来 user 用了 4 次、lock/star/doc 各 3 次，用户分不清哪行是哪行）"
   },
   "apk": {
-    "versionCode": 118,
-    "versionName": "4.11.7",
+    "versionCode": 119,
+    "versionName": "4.11.8",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "支持版块管理"
+    "changelog": "设置页每项图标都不一样了"
   }
 }

@@ -5040,13 +5040,13 @@
         title: '账号与安全',
         items: [
           { icon: 'user', label: '账号资料', desc: u.name ? u.name : '未登录', act: function () { openAvatarModal(); } },
-          { icon: 'star', label: '我的等级', desc: '查看经验值与升级进度', act: function () { openLevelPage(); } },
-          { icon: 'lock', label: '身份认证', desc: '申请认证身份，显示专属标识', act: function () { openAuthPage(); } },
-          { icon: 'bell', label: '账号申诉', desc: '账号被限制时提交申诉', act: function () { openBanAppeal(); } },
-          { icon: 'star', label: '申请版主', desc: '申请成为某个版块的管理者', act: function () { openModeratorPage(); } },
-          { icon: 'doc', label: '内容审核', desc: '处理待审核的帖子（需审核权限）', act: function () { openAuditPage(); } },
+          { icon: 'fire', label: '我的等级', desc: '查看经验值与升级进度', act: function () { openLevelPage(); } },
+          { icon: 'check', label: '身份认证', desc: '申请认证身份，显示专属标识', act: function () { openAuthPage(); } },
+          { icon: 'megaphone', label: '账号申诉', desc: '账号被限制时提交申诉', act: function () { openBanAppeal(); } },
+          { icon: 'users', label: '申请版主', desc: '申请成为某个版块的管理者', act: function () { openModeratorPage(); } },
+          { icon: 'eye', label: '内容审核', desc: '处理待审核的帖子（需审核权限）', act: function () { openAuditPage(); } },
           { icon: 'grid', label: '版块管理', desc: '创建和管理你的版块', act: function () { openPlateAdmin(); } },
-          { icon: 'lock', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
+          { icon: 'shield', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
           /* 原来这里是 toggleSwitch 假开关（点了只弹 toast），现在接真实页面 */
           { icon: 'bell', label: '消息通知', desc: '评论 / 点赞 / 系统消息', act: function () { openNotifyPage(); } }
@@ -5055,21 +5055,21 @@
       {
         title: '通用',
         items: [
-          { icon: 'user', label: '每日签到', desc: '签到领积分（子比原生）', act: function () { doCheckin(); } },
-          { icon: 'inbox', label: '我的钱包', desc: '余额、积分与收支明细', act: function () { openWalletPage(); } },
-          { icon: 'doc', label: '我的订单', desc: '查看商城购买记录', act: function () { openOrders(); } },
+          { icon: 'calendar', label: '每日签到', desc: '签到领积分（子比原生）', act: function () { doCheckin(); } },
+          { icon: 'wallet', label: '我的钱包', desc: '余额、积分与收支明细', act: function () { openWalletPage(); } },
+          { icon: 'receipt', label: '我的订单', desc: '查看商城购买记录', act: function () { openOrders(); } },
           { icon: 'shop', label: '购物车', desc: '看看还没买的东西', act: function () { openCartPage(); } },
-          { icon: 'user', label: '收货地址', desc: '管理常用收货信息', act: function () { openAddressPage(false); } },
+          { icon: 'location', label: '收货地址', desc: '管理常用收货信息', act: function () { openAddressPage(false); } },
           { icon: 'doc', label: '草稿箱', desc: '未发布的草稿，换设备也在', act: function () { openDraftsPage(); } },
-          { icon: 'wallet', label: '打赏收款', desc: '设置收款码，让读者支持你', act: function () { openRewardsPage(); } },
+          { icon: 'gift', label: '打赏收款', desc: '设置收款码，让读者支持你', act: function () { openRewardsPage(); } },
           { icon: 'forum', label: '关注的版块', desc: '你关注的论坛版块', act: function () { openFollowPlatesPage(); } },
-          { icon: 'user', label: '黑名单', desc: '屏蔽后不再接收对方私信', act: function () { openBlacklistPage(); } },
+          { icon: 'block', label: '黑名单', desc: '屏蔽后不再接收对方私信', act: function () { openBlacklistPage(); } },
           { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
-          { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
-          { icon: 'grid', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
+          { icon: 'broom', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
+          { icon: 'theme', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
           { icon: 'share', label: '检查更新', desc: '当前 v' + (u.name ? '' : '') + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
-          { icon: 'inbox', label: '关于' + brandName(), desc: '版本与备案信息', act: function () { showAbout(); } }
+          { icon: 'leaf', label: '关于' + brandName(), desc: '版本与备案信息', act: function () { showAbout(); } }
         ].concat(u.logged ? [
           { icon: 'logout', label: '退出登录', desc: '切换账号或退出当前账号', act: function () { doLogout(); }, danger: true }
         ] : [])

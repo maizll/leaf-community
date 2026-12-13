@@ -22,6 +22,21 @@ window.MCM_ICON = (function () {
     fitness: function (s) { return wrap('<path d="M6.5 8v8M4 10v4M17.5 8v8M20 10v4M6.5 12h11"/>', s); },
     music: function (s) { return wrap('<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>', s); },
     grid: function (s) { return wrap('<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>', s); },
+    /* 设置页补的四个：原来引用了不存在的名字，会全部 fallback 成 grid，
+       表现为「打赏收款 / 关注的版块 / 退出登录」图标一模一样 */
+    wallet: function (s) { return wrap('<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><path d="M16.5 14.5h1.5"/><path d="M6 6V4.8a1 1 0 0 1 1.3-1L18 6"/>', s); },
+    forum: function (s) { return wrap('<path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5H9.5L5 20v-3.5H4A1.5 1.5 0 0 1 2.5 15V7A1.5 1.5 0 0 1 4 5.5z"/><path d="M7 10h10M7 13h6"/>', s); },
+    logout: function (s) { return wrap('<path d="M14.5 4.5H18a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5h-3.5"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h9"/>', s); },
+    theme: function (s) { return wrap('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/>', s); },
+    /* 设置页去重：原来 user 用了 4 次、lock/star/doc 各 3 次，用户分不清哪行是哪行 */
+    check: function (s) { return wrap('<circle cx="12" cy="12" r="9"/><path d="M8 12.2l2.6 2.6L16.2 9"/>', s); },
+    location: function (s) { return wrap('<path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/>', s); },
+    broom: function (s) { return wrap('<path d="M14 4l6 6"/><path d="M9.5 8.5l6 6"/><path d="M11 11l-5.5 5.5a2 2 0 0 0 0 2.8l.2.2a2 2 0 0 0 2.8 0L14 14"/><path d="M4 20l2-2"/>', s); },
+    block: function (s) { return wrap('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>', s); },
+    receipt: function (s) { return wrap('<path d="M6 3.5h12a1 1 0 0 1 1 1v16l-3-2-2 2-2-2-2 2-2-2-3 2v-16a1 1 0 0 1 1-1z"/><path d="M9 8h6M9 12h6"/>', s); },
+    gift: function (s) { return wrap('<rect x="3.5" y="9" width="17" height="11" rx="1.5"/><path d="M2.5 9h19M12 9v11"/><path d="M12 9c-1.5 0-4.5-.6-4.5-2.8A2.2 2.2 0 0 1 9.8 4C11.6 4 12 9 12 9zM12 9c1.5 0 4.5-.6 4.5-2.8A2.2 2.2 0 0 0 14.2 4C12.4 4 12 9 12 9z"/>', s); },
+    fire: function (s) { return wrap('<path d="M12 21a6 6 0 0 0 6-6c0-4-3-6.5-4-9.5-1 2-2 3-3.5 4C9 10.8 8 12.5 8 15a4 4 0 0 0 4 6z"/><path d="M12 21a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1-2.5-2.5-4-1.5 1.5-2.5 2.5-2.5 4A2.5 2.5 0 0 0 12 21z"/>', s); },
+    shield: function (s) { return wrap('<path d="M12 3l7.5 3v5.5c0 4.4-3.1 8.2-7.5 9.5-4.4-1.3-7.5-5.1-7.5-9.5V6L12 3z"/><path d="M9 12l2.2 2.2L15.5 10"/>', s); },
 
     /* 状态/空态 */
     /* 附件 */
@@ -81,6 +96,9 @@ window.MCM_ICON = (function () {
   };
   P.shop = function (s) {
     return wrap('<path d="M4 7h16l-1.4 11.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8L4 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', s);
+  };
+  P.calendar = function (s) {
+    return wrap('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17"/><path d="M8 3v4M16 3v4"/><path d="M8 13h2M14 13h2M8 17h2M14 17h2"/>');
   };
   P.fire = function (s) {
     return wrap('<path d="M12 3c3 4 4.5 6 4.5 8.5a4.5 4.5 0 0 1-9 0C7.5 9 9 7 12 3z"/><path d="M12 20a2.5 2.5 0 0 1-2.5-2.5c0-1.5 1-2.5 2.5-3.5 1.5 1 2.5 2 2.5 3.5A2.5 2.5 0 0 1 12 20z"/>', s);
