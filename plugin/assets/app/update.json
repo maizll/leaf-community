@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.45.0",
+    "version": "3.46.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "第 4 期完成：售后申请（5 种类型，可申请类型由主题 zib_shop_get_order_after_sale_opt 判定；金额上限按实付；落库走 zib_shop_user_apply_after_sale，不调会 exit 的 ajax handler）+ 物流轨迹已在订单详情"
+    "changelog": "售后进度：订单详情展示全部售后记录（类型/状态/金额/原因/说明/商家回复/申请与完成时间），状态颜色区分处理中与已完成；数据读 order_data.after_sale_record，与主题落库位置一致"
   },
   "apk": {
-    "versionCode": 84,
-    "versionName": "4.4.1",
+    "versionCode": 85,
+    "versionName": "4.4.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "售后申请：仅退款/退货退款/换货等类型，原因与金额按类型联动"
+    "changelog": "售后记录：订单详情里看处理进度和商家回复"
   }
 }

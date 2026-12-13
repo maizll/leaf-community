@@ -4433,3 +4433,24 @@ button.mcm-icon-btn, button.mcm-tab-item {
   border: 1px solid var(--mcm-line, #e3e6ea); background: #fff;
   color: var(--mcm-text-2, #5d6570); font-size: 14.5px; font-family: inherit; cursor: pointer;
 }
+
+/* 售后记录 */
+.mcm-app .mcm-as-rec {
+  border-left: 3px solid var(--mcm-line, #e3e6ea);
+  padding: 9px 0 9px 11px; margin-bottom: 10px;
+}
+.mcm-app .mcm-as-rec.doing { border-left-color: #ff9f0a; }
+.mcm-app .mcm-as-rec.done { border-left-color: #07c160; }
+.mcm-app .mcm-as-rec.fail { border-left-color: #c6cad0; }
+.mcm-app .mcm-as-rec-top {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 6px;
+}
+.mcm-app .mcm-as-rec-type { font-size: 13.5px; font-weight: 600; color: var(--mcm-text, #1a1a1a); }
+.mcm-app .mcm-as-rec-st { font-size: 11.5px; color: var(--mcm-text-2, #5d6570); }
+.mcm-app .mcm-as-rec.doing .mcm-as-rec-st { color: #ff9f0a; }
+.mcm-app .mcm-as-rec.done .mcm-as-rec-st { color: #07c160; }
+.mcm-app .mcm-as-rec-kv { display: flex; gap: 10px; font-size: 12.5px; padding: 2px 0; }
+.mcm-app .mcm-as-rec-kv span { flex: none; width: 62px; color: var(--mcm-text-4, #9aa0a6); }
+.mcm-app .mcm-as-rec-kv b { flex: 1; min-width: 0; font-weight: 400; color: var(--mcm-text-2, #5d6570); }
+.mcm-app .mcm-as-rec-time { font-size: 11px; color: var(--mcm-text-4, #9aa0a6); margin-top: 6px; }

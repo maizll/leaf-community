@@ -83,7 +83,8 @@
     submitOrderComment: 'mobile_community_submit_order_comment',
     orderDetail: 'mobile_community_get_order_detail',
     getAfterSale: 'mobile_community_get_after_sale',
-    applyAfterSale: 'mobile_community_apply_after_sale'
+    applyAfterSale: 'mobile_community_apply_after_sale',
+    afterSaleRecords: 'mobile_community_after_sale_records'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2092,11 +2093,38 @@
             (d.pay_type ? '<div class="mcm-od-kv"><span>支付方式</span><b>' + esc(d.pay_type) + '</b></div>' : '') +
           '</div>' +
 
+          '<div id="mcmOdAsSlot"></div>' +
           (d.can_comment
             ? '<button class="mcm-od-cmt" data-ocmt="' + esc(d.id) + '">评价这单</button>'
             : '') +
           '<button class="mcm-od-as" id="mcmOdAs" data-asid="' + esc(d.id) + '">申请售后</button>' +
         '</div>';
+
+      /* 售后记录：有记录时展示进度，没有就留空 */
+      api(ACTIONS.afterSaleRecords, { id: d.id }).then(function (r2) {
+        var recs = (r2 && r2.data && r2.data.items) || [];
+        var slot = qs('#mcmOdAsSlot', el);
+        if (!slot || !recs.length) return;
+        var badge = { 1: '待处理', 2: '处理中', 3: '处理完成', 4: '已取消', 5: '已驳回' };
+        slot.innerHTML = '<div class="mcm-od-card">' +
+          '<div class="mcm-od-h">售后记录</div>' +
+          recs.map(function (r) {
+            var cls = r.status === 3 ? 'done' : (r.status === 5 ? 'fail' : 'doing');
+            return '<div class="mcm-as-rec ' + cls + '">' +
+              '<div class="mcm-as-rec-top">' +
+                '<span class="mcm-as-rec-type">' + esc(r.type_text) + '</span>' +
+                '<span class="mcm-as-rec-st">' + esc(r.status_text || badge[r.status] || '') + '</span>' +
+              '</div>' +
+              (r.price > 0 ? '<div class="mcm-as-rec-kv"><span>金额</span><b>¥' + esc(String(r.price)) + '</b></div>' : '') +
+              (r.reason ? '<div class="mcm-as-rec-kv"><span>原因</span><b>' + esc(r.reason) + '</b></div>' : '') +
+              (r.remark ? '<div class="mcm-as-rec-kv"><span>说明</span><b>' + esc(r.remark) + '</b></div>' : '') +
+              (r.author_remark ? '<div class="mcm-as-rec-kv"><span>商家回复</span><b>' + esc(r.author_remark) + '</b></div>' : '') +
+              '<div class="mcm-as-rec-time">申请 ' + esc(r.apply_time || '—') +
+                (r.end_time ? ' · 完成 ' + esc(r.end_time) : '') + '</div>' +
+            '</div>';
+          }).join('') +
+        '</div>';
+      }).catch(function () { });
     }).catch(function () {
       el.innerHTML = dynPageHead('订单详情') + stateHtml('error', '网络异常');
     });
