@@ -4581,3 +4581,29 @@ button.mcm-icon-btn, button.mcm-tab-item {
   font-size: 13.5px; color: var(--mcm-text-2, #5d6570); line-height: 1.9;
 }
 .mcm-app .mcm-bl-empty span { font-size: 12px; color: var(--mcm-text-4, #9aa0a6); }
+
+/* 内容评分条 */
+.mcm-app .mcm-score {
+  display: flex; align-items: center; gap: 10px;
+  margin: 18px 0 6px; padding: 12px 14px;
+  background: var(--mcm-bg-2, #f7f8fa); border-radius: 11px;
+}
+.mcm-app .mcm-score-lb { flex: 1; min-width: 0; font-size: 12.5px; color: var(--mcm-text-2, #5d6570); }
+.mcm-app .mcm-score-total {
+  font-size: 15px; font-weight: 700; color: var(--mcm-brand, #ff2442);
+  min-width: 26px; text-align: center;
+}
+/* 类名不能含 "btn"：阅读页有 [class*="btn"] 规则会把它当按钮涂品牌色（曾出现整块红胶囊） */
+.mcm-app .mcm-score-acts {
+  display: flex; gap: 8px;
+  background: transparent; border: 0; padding: 0; border-radius: 0;
+}
+.mcm-app .mcm-score-acts button {
+  height: 30px; padding: 0 14px; border-radius: 15px;
+  border: 1px solid var(--mcm-line, #e3e6ea);
+  background: #fff !important;
+  color: var(--mcm-text-2, #5d6570); font-size: 12.5px;
+  font-family: inherit; cursor: pointer;
+  box-shadow: none;
+}
+.mcm-app .mcm-score-acts button:active { background: #ffeef1; border-color: var(--mcm-brand, #ff2442); }

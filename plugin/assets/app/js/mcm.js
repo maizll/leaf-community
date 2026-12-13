@@ -93,7 +93,8 @@
     followPlate: 'mobile_community_follow_plate',
     getFollowPlates: 'mobile_community_get_follow_plates',
     getBlacklist: 'mobile_community_get_blacklist',
-    toggleBlacklist: 'mobile_community_toggle_blacklist'
+    toggleBlacklist: 'mobile_community_toggle_blacklist',
+    scorePost: 'mobile_community_score_post'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -3398,7 +3399,7 @@
       readerData = res.data;
       /* 正文白名单化：仅去掉 script/style（后端已过滤），保留图片/标题/引用/链接 */
       var box = document.createElement('div');
-      box.innerHTML = (readerData.content || '') + attachmentsHtml(readerData.attachments);
+      box.innerHTML = (readerData.content || '') + scoreBarHtml(readerData) + attachmentsHtml(readerData.attachments);
       /* 商品额外加载优惠活动 */
       var shopId = readerData.shop ? readerData.id : (readerData.type === 'shop_product' ? readerData.id : 0);
       if (shopId) {
@@ -3632,6 +3633,45 @@
       }).join('') +
     '</div>';
   }
+
+  /* 内容评分条（子比 score / score_detail） */
+  function scoreBarHtml(d) {
+    if (!d) return '';
+    var total = Number(d.score || 0);
+    return '<div class="mcm-score" data-score-post="' + esc(d.id) + '">' +
+      '<span class="mcm-score-lb">这篇内容怎么样？</span>' +
+      '<span class="mcm-score-total" id="mcmScoreTotal">' + (total > 0 ? '+' : '') + total + '</span>' +
+      '<span class="mcm-score-acts">' +
+        '<button type="button" data-score="up">顶 +1</button>' +
+        '<button type="button" data-score="down">踩 −1</button>' +
+      '</span>' +
+    '</div>';
+  }
+
+  /* 评分点击（委托） */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-score]');
+    if (!b) return;
+    e.preventDefault();
+    if (!isLogged()) { openLoginModal(); return; }
+    var bar = b.closest('[data-score-post]');
+    if (!bar) return;
+    var pid = bar.getAttribute('data-score-post');
+    var dir = b.getAttribute('data-score');
+    if (b.dataset.busy) return;
+    b.dataset.busy = '1';
+    apiWrite(ACTIONS.scorePost, { id: pid, dir: dir }).then(function (r) {
+      delete b.dataset.busy;
+      if (r && r.code === 200 && r.data) {
+        var d = r.data;
+        var el = qs('#mcmScoreTotal', bar);
+        if (el) el.textContent = (d.total > 0 ? '+' : '') + d.total;
+        toast(d.limited ? (d.msg || '已达上限') : (dir === 'up' ? '已顶 +1' : '已踩 −1'));
+      } else {
+        toast((r && r.msg) || '操作失败');
+      }
+    }).catch(function () { delete b.dataset.busy; toast('网络异常'); });
+  });
 
   /* 阅读页「更多」：分享链接 + 举报这篇 */
   function openReaderMore() {

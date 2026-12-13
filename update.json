@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.50.0",
+    "version": "3.51.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "黑名单：资料卡可把对方加入/移出黑名单（主题 private_blacklist user meta，被屏蔽者私信会被主题正常拦下）；设置里新增黑名单页，可查看并移出"
+    "changelog": "第 6 期完成：内容评分（顶/踩，score_detail 记每人分数、score 记总和，每人上限 ±5 与主题一致）；get_post 返回 score 与 score_my；修类名含 \"btn\" 被阅读页 [class*=\"btn\"] 规则误染品牌色的问题"
   },
   "apk": {
-    "versionCode": 89,
-    "versionName": "4.6.2",
+    "versionCode": 90,
+    "versionName": "4.6.3",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "黑名单：屏蔽用户私信，可在设置里管理"
+    "changelog": "内容评分：文章底部顶/踩，实时更新总分"
   }
 }
