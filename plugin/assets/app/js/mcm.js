@@ -79,7 +79,8 @@
     cartAdd: 'mobile_community_cart_add',
     cartUpdate: 'mobile_community_cart_update',
     cartDel: 'mobile_community_cart_del',
-    getDiscounts: 'mobile_community_get_discounts'
+    getDiscounts: 'mobile_community_get_discounts',
+    submitOrderComment: 'mobile_community_submit_order_comment'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -1972,7 +1973,9 @@
     el.innerHTML = stateHtml('loading');
     showPage('userlist');
     api(ACTIONS.orders || 'mobile_community_get_orders', { page: 1 }).then(function (res) {
-      var rows = (res && res.data && res.data.items) || [];
+      /* 后端返回 {items:[...]}；兜底兼容裸数组，避免格式变动后订单页永远空 */
+      var d = (res && res.data) || {};
+      var rows = Array.isArray(d) ? d : (d.items || []);
       if (res.code !== 200) { el.innerHTML = stateHtml('error', res.msg || '加载失败'); return; }
       if (!rows.length) { el.innerHTML = stateHtml('empty', '还没有订单'); return; }
       el.innerHTML = '<div class="mcm-order-list">' + rows.map(function (o) {
@@ -1990,10 +1993,100 @@
             '</div>' +
             '<div class="mcm-order-price">' + esc(o.price || '') + '</div>' +
           '</div>' +
+          (o.can_comment
+            ? '<div class="mcm-order-ops"><button type="button" class="mcm-order-cmt" data-ocmt="' + esc(o.id) + '">评价</button></div>'
+            : '') +
         '</div>';
       }).join('') + '</div>';
     }).catch(function () { el.innerHTML = skeletonHtml(); retryUntil(openOrders, 600); });
   }
+
+  /* 订单评价弹窗：三维评分 + 文字（分数阈值与主题一致，1-5 星） */
+  function openOrderComment(orderId, title) {
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask';
+    m.id = 'mcmOcmtModal';
+    var starRow = function (key, label) {
+      var st = '';
+      for (var i = 1; i <= 5; i++) {
+        st += '<button type="button" class="mcm-ocmt-star" data-k="' + key + '" data-v="' + i + '">★</button>';
+      }
+      return '<div class="mcm-ocmt-row">' +
+        '<span class="mcm-ocmt-lb">' + label + '</span>' +
+        '<span class="mcm-ocmt-stars" data-group="' + key + '">' + st + '</span>' +
+      '</div>';
+    };
+    m.innerHTML = '<div class="mcm-login-modal mcm-ocmt">' +
+      '<div class="mcm-login-title">评价订单</div>' +
+      (title ? '<p class="mcm-login-sub">' + esc(title) + '</p>' : '') +
+      starRow('product', '商品') +
+      starRow('service', '服务') +
+      starRow('shipping', '物流') +
+      '<textarea class="mcm-login-input mcm-ocmt-ta" id="mcmOcmtText" rows="3" placeholder="说说这次的体验（选填）"></textarea>' +
+      '<div class="mcm-login-err" id="mcmOcmtErr" hidden></div>' +
+      '<button class="mcm-login-submit" id="mcmOcmtGo">提交评价</button>' +
+      '<button class="mcm-login-cancel" id="mcmOcmtCancel">取消</button>' +
+    '</div>';
+    mountOverlay(m, m.id);
+    var scores = { product: 5, service: 5, shipping: 5 };
+    var err = qs('#mcmOcmtErr');
+    var paint = function () {
+      qsa('.mcm-ocmt-stars', m).forEach(function (g) {
+        var key = g.getAttribute('data-group');
+        qsa('.mcm-ocmt-star', g).forEach(function (b) {
+          b.classList.toggle('on', Number(b.getAttribute('data-v')) <= scores[key]);
+        });
+      });
+    };
+    paint();
+    m.addEventListener('click', function (e) {
+      var b = e.target.closest('.mcm-ocmt-star');
+      if (b) { scores[b.getAttribute('data-k')] = Number(b.getAttribute('data-v')); paint(); return; }
+      if (e.target === m) m.remove();
+    });
+    qs('#mcmOcmtCancel').addEventListener('click', function () { m.remove(); });
+    qs('#mcmOcmtGo').addEventListener('click', function () {
+      var go = this;
+      if (go.disabled) return;
+      if (scores.product < 1 || scores.service < 1) {
+        err.textContent = '请给商品和服务打分'; err.hidden = false; return;
+      }
+      err.hidden = true;
+      go.disabled = true; go.textContent = '提交中…';
+      apiWrite(ACTIONS.submitOrderComment, {
+        order_id: orderId,
+        comment: qs('#mcmOcmtText').value.trim(),
+        score_product: scores.product,
+        score_service: scores.service,
+        score_shipping: scores.shipping
+      }).then(function (r) {
+        if (r && r.code === 200) {
+          toast('评价成功');
+          m.remove();
+          var pge = qs('#mcmPageOrders');
+          if (pge) openOrders();
+        } else {
+          err.textContent = (r && r.msg) || '评价失败';
+          err.hidden = false;
+          go.disabled = false; go.textContent = '提交评价';
+        }
+      }).catch(function () {
+        err.textContent = '网络异常，请重试';
+        err.hidden = false;
+        go.disabled = false; go.textContent = '提交评价';
+      });
+    });
+  }
+
+  /* 订单评价入口（委托，订单列表是动态渲染的） */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ocmt]');
+    if (!b) return;
+    e.preventDefault();
+    var card = b.closest('.mcm-order-item');
+    var nm = card ? (qs('.mcm-order-name', card) || {}).textContent : '';
+    openOrderComment(b.getAttribute('data-ocmt'), nm);
+  });
 
   /* 列表页视频：点击就地播放，同一时间只允许一个在播 */
   document.addEventListener('click', function (e) {

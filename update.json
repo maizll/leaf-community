@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.42.0",
+    "version": "3.43.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "商品优惠活动展示（对齐主题 shop_discount 分类法）：满减/折扣/赠品三种类型，只展示可用项，不可用自动折叠；抵扣金额仍由主题 submit_order 计算，不在前端重算"
+    "changelog": "订单评价：复用主题 zib_shop_order_comment_handle（已评过/有售后/功能关闭全部由主题判定）；订单列表补 can_comment 标记；修订单页取数兼容裸数组，避免格式变动后订单永远为空"
   },
   "apk": {
-    "versionCode": 81,
-    "versionName": "4.3.1",
+    "versionCode": 82,
+    "versionName": "4.3.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "商品页显示优惠活动（满减/折扣/赠品）"
+    "changelog": "订单评价：三维评分 + 文字，提交后可评状态自动更新"
   }
 }

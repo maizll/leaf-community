@@ -4331,3 +4331,31 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-disc-off { margin-left: auto; font-size: 11px; color: #c6cad0; }
 .mcm-app .mcm-disc-item.invalid { opacity: .5; }
 .mcm-app .mcm-disc-item.invalid .mcm-disc-tag { background: #c6cad0; }
+
+/* 订单评价 */
+.mcm-app .mcm-order-ops {
+  display: flex; justify-content: flex-end; gap: 9px;
+  padding: 9px 14px; border-top: 1px solid var(--mcm-line, #f4f5f7);
+}
+.mcm-app .mcm-order-cmt {
+  height: 30px; padding: 0 16px; border-radius: 15px;
+  border: 1px solid var(--mcm-brand, #ff2442);
+  background: none; color: var(--mcm-brand, #ff2442);
+  font-size: 12.5px; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-ocmt-row {
+  display: flex; align-items: center; gap: 12px; padding: 7px 0;
+}
+.mcm-app .mcm-ocmt-lb {
+  flex: none; width: 40px; font-size: 13px; color: var(--mcm-text-2, #5d6570);
+}
+.mcm-app .mcm-ocmt-stars { display: flex; gap: 6px; }
+.mcm-app .mcm-ocmt-star {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  font-size: 22px; line-height: 1; color: #e3e6ea;
+  transition: color .12s;
+}
+.mcm-app .mcm-ocmt-star.on { color: #ffb400; }
+.mcm-app .mcm-ocmt-ta {
+  resize: none; height: 76px; line-height: 1.5; padding-top: 10px; margin-top: 8px;
+}
