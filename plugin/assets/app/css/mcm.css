@@ -4048,3 +4048,42 @@ button.mcm-icon-btn, button.mcm-tab-item {
   border: 1px dashed var(--mcm-line, #e3e6ea); background: none;
   color: var(--mcm-text-2, #5d6570); font-size: 12.5px; font-family: inherit; cursor: pointer;
 }
+
+/* ---------- 规格标签输入（大厂商家版做法） ---------- */
+.mcm-app .mcm-pub-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
+.mcm-app .mcm-pub-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 9px 5px 11px; border-radius: 999px;
+  background: #fff; border: 1px solid var(--mcm-line, #e3e6ea);
+  font-size: 12.5px; color: var(--mcm-text, #1a1a1a);
+}
+.mcm-app .mcm-pub-chip i {
+  font-style: normal; color: #c6cad0; cursor: pointer;
+  font-size: 13px; line-height: 1; padding: 0 1px;
+}
+.mcm-app .mcm-pub-chipinput { font-size: 13px; }
+
+/* SKU 组合表 */
+.mcm-app .mcm-pub-sku { margin-top: 12px; border-top: 1px dashed var(--mcm-line, #e3e6ea); padding-top: 10px; }
+.mcm-app .mcm-pub-sku-head {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11.5px; color: var(--mcm-text-4, #9aa0a6); margin-bottom: 8px;
+}
+.mcm-app .mcm-pub-sku-batch { display: flex; align-items: center; gap: 6px; }
+.mcm-app .mcm-pub-sku-batch input {
+  width: 84px; height: 28px; border: 1px solid var(--mcm-line, #e3e6ea);
+  border-radius: 14px; padding: 0 10px; font-size: 12px; font-family: inherit;
+}
+.mcm-app .mcm-pub-sku-batch button {
+  height: 28px; padding: 0 12px; border-radius: 14px; border: 0;
+  background: var(--mcm-bg-2, #f5f6f8); color: var(--mcm-text-2, #5d6570);
+  font-size: 12px; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-pub-skurow {
+  display: flex; align-items: center; gap: 9px;
+  padding: 7px 0; border-bottom: 1px solid #f6f7f9;
+}
+.mcm-app .mcm-pub-skurow:last-child { border-bottom: 0; }
+.mcm-app .mcm-pub-skurow-nm { flex: 1; min-width: 0; font-size: 12.5px; color: var(--mcm-text, #1a1a1a);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcm-app .mcm-pub-skurow-add { flex: none; font-size: 11px; color: #ff2442; }

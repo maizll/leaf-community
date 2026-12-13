@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.34.0",
+    "version": "3.35.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "商品发布对齐后台 product_config 全部可编辑字段：起始价、支付方式、库存类型与数量、商品规格（多规格组 + 选项名/加价/库存）、配送方式、配送说明、自动发货与卡密内容；发商品时「更多设置」默认展开"
+    "changelog": "商品规格改成大厂商家版做法：标签式选项（回车即变标签）+ 自动生成 SKU 组合表（笛卡尔积）+ 批量填充库存；组合键按子比 stock_opts 的 |规格_选项 格式写入，与后台完全兼容"
   },
   "apk": {
-    "versionCode": 73,
-    "versionName": "4.0.2",
+    "versionCode": 74,
+    "versionName": "4.0.3",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "商品发布补齐：价格/支付/库存/多规格/配送/自动发货/卡密"
+    "changelog": "商品规格：标签式输入 + 自动 SKU 表 + 批量填库存"
   }
 }

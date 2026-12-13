@@ -4214,11 +4214,22 @@
               '<input class="mcm-pub-title" style="font-size:16px;font-weight:500;flex:1" id="mcmPubStockAll" type="number" min="0" placeholder="999" value="999">' +
             '</div>' +
           '</div>' +
-          /* 商品规格：可加多组，每组多个选项 */
+          /* 商品规格：标签式输入（像淘宝那样，打完字回车变成标签）+ 自动 SKU 表 */
           '<div class="mcm-pub-section" id="mcmPubOptsSec" hidden>' +
-            '<div class="mcm-pub-label">商品规格<span class="mcm-pub-label-sub">（如颜色、尺寸，选填）</span></div>' +
+            '<div class="mcm-pub-label">商品规格<span class="mcm-pub-label-sub">（选填，最多 2 组）</span></div>' +
             '<div id="mcmPubOptsList"></div>' +
             '<button type="button" class="mcm-pub-vote-add" id="mcmPubOptsAdd">+ 添加规格组</button>' +
+            /* SKU 表：选完规格自动生成所有组合，逐行填库存 */
+            '<div class="mcm-pub-sku" id="mcmPubSkuWrap" hidden>' +
+              '<div class="mcm-pub-sku-head">' +
+                '<span>规格组合</span>' +
+                '<span class="mcm-pub-sku-batch">' +
+                  '<input type="number" min="0" id="mcmPubBatchStock" placeholder="批量库存">' +
+                  '<button type="button" id="mcmPubBatchApply">填充</button>' +
+                '</span>' +
+              '</div>' +
+              '<div id="mcmPubSkuList"></div>' +
+            '</div>' +
           '</div>' +
           /* 配送与发货 */
           '<div class="mcm-pub-section" id="mcmPubShipSec" hidden>' +
@@ -4451,54 +4462,128 @@
     /* 投票区按当前 bbs 类型初始化（话题/标签在 pubMeta 回调里填） */
     try { syncVoteSec(); } catch (e0) { }
 
-    /* ---- 商品规格组：每组一个规格名 + 若干选项（名称/加价/库存） ---- */
+    /* ==============================================================
+       商品规格（参考淘宝/拼多多商家版）
+       --------------------------------------------------------------
+       1. 规格名 + 标签式选项：输完按回车变成标签，点 × 删除
+       2. 选完自动生成 SKU 组合表（笛卡尔积），不用自己算
+       3. 支持批量填库存
+       4. 组合键按子比格式拼：|规格索引_选项索引|... → stock_opts
+       ============================================================== */
     var optsList = qs('#mcmPubOptsList', el);
-    var addOptGroup = function () {
-      if (!optsList || optsList.children.length >= 3) return;
-      var gi = optsList.children.length;
-      var box = document.createElement('div');
-      box.className = 'mcm-pub-optgroup';
-      box.innerHTML =
-        '<div class="mcm-pub-optgroup-head">' +
-          '<input class="mcm-pub-title" style="font-size:15px;flex:1" placeholder="规格名，如：颜色" data-opt-gname>' +
-          '<button type="button" class="mcm-pub-vote-del" data-opt-delgroup>×</button>' +
-        '</div>' +
-        '<div class="mcm-pub-optitems"></div>' +
-        '<button type="button" class="mcm-pub-optadd">+ 添加选项</button>';
-      optsList.appendChild(box);
-      addOptItem(box);
+    var skuWrap  = qs('#mcmPubSkuWrap', el);
+    var skuList  = qs('#mcmPubSkuList', el);
+
+    /* 规格数据：groups = [{name, opts:[{name, price}]}] */
+    var specGroups = [];
+
+    var renderSkuTable = function () {
+      if (!skuWrap || !skuList) return;
+      var valid = specGroups.filter(function (g) { return g.name && g.opts.length; });
+      if (!valid.length) { skuWrap.hidden = true; skuList.innerHTML = ''; return; }
+
+      /* 笛卡尔积：每组取一个选项 */
+      var combos = [[]];
+      valid.forEach(function (g, gi) {
+        var next = [];
+        combos.forEach(function (c) {
+          g.opts.forEach(function (o, oi) {
+            next.push(c.concat([{ gi: gi, oi: oi, name: o.name, price: o.price || 0 }]));
+          });
+        });
+        combos = next;
+      });
+      if (combos.length > 60) combos = combos.slice(0, 60);   /* 防爆表 */
+
+      skuWrap.hidden = false;
+      skuList.innerHTML = combos.map(function (c) {
+        var key = c.map(function (x) { return '|' + x.gi + '_' + x.oi; }).join('');
+        var label = c.map(function (x) { return x.name; }).join(' / ');
+        var idx = c.reduce(function (a, x) { return a + (x.price || 0); }, 0);
+        return '<div class="mcm-pub-skurow" data-sku="' + esc(key) + '">' +
+          '<span class="mcm-pub-skurow-nm">' + esc(label) + '</span>' +
+          (idx ? '<span class="mcm-pub-skurow-add">+' + idx + '</span>' : '') +
+          '<input class="mcm-pub-title mcm-pub-optnum" type="number" min="0" placeholder="库存" data-sku-stock>' +
+        '</div>';
+      }).join('');
     };
-    var addOptItem = function (groupBox) {
-      var items = qs('.mcm-pub-optitems', groupBox);
-      if (!items || items.children.length >= 10) return;
-      var row = document.createElement('div');
-      row.className = 'mcm-pub-optitem';
-      row.innerHTML =
-        '<input class="mcm-pub-title" style="font-size:14px;flex:1" placeholder="选项名，如：红色" data-opt-name>' +
-        '<input class="mcm-pub-title mcm-pub-optnum" type="number" step="0.01" placeholder="加价" data-opt-price>' +
-        '<input class="mcm-pub-title mcm-pub-optnum" type="number" placeholder="库存" data-opt-stock>' +
-        '<button type="button" class="mcm-pub-vote-del" data-opt-delitem>×</button>';
-      items.appendChild(row);
+
+    var renderGroups = function () {
+      if (!optsList) return;
+      optsList.innerHTML = specGroups.map(function (g, gi) {
+        return '<div class="mcm-pub-optgroup" data-g="' + gi + '">' +
+          '<div class="mcm-pub-optgroup-head">' +
+            '<input class="mcm-pub-title" style="font-size:15px;flex:1" placeholder="规格名，如：颜色" ' +
+              'value="' + esc(g.name || '') + '" data-gname>' +
+            '<button type="button" class="mcm-pub-vote-del" data-delgroup>×</button>' +
+          '</div>' +
+          '<div class="mcm-pub-chips">' +
+            g.opts.map(function (o, oi) {
+              return '<span class="mcm-pub-chip" data-oi="' + oi + '">' + esc(o.name) + '<i data-delchip>×</i></span>';
+            }).join('') +
+          '</div>' +
+          '<input class="mcm-pub-title mcm-pub-chipinput" placeholder="输入选项后回车，如：红色" data-chipinput>' +
+        '</div>';
+      }).join('');
+      renderSkuTable();
     };
+
     if (qs('#mcmPubOptsAdd', el)) {
-      qs('#mcmPubOptsAdd', el).addEventListener('click', function () { addOptGroup(); });
+      qs('#mcmPubOptsAdd', el).addEventListener('click', function () {
+        if (specGroups.length >= 2) { toast('最多 2 组规格'); return; }
+        specGroups.push({ name: '', opts: [] });
+        renderGroups();
+      });
     }
+
     if (optsList) {
+      /* 规格名输入 */
+      optsList.addEventListener('input', function (e) {
+        var gi = e.target.getAttribute('data-gname') !== null ? e.target.closest('[data-g]') : null;
+        if (gi) {
+          specGroups[+gi.getAttribute('data-g')].name = e.target.value;
+          renderSkuTable();
+        }
+      });
+      /* 选项：回车添加标签 */
+      optsList.addEventListener('keydown', function (e) {
+        if (!e.target.hasAttribute('data-chipinput') || e.key !== 'Enter') return;
+        e.preventDefault();
+        var box = e.target.closest('[data-g]');
+        var gi = +box.getAttribute('data-g');
+        var v = (e.target.value || '').trim();
+        if (!v) return;
+        if (specGroups[gi].opts.length >= 10) { toast('每组最多 10 个选项'); return; }
+        if (specGroups[gi].opts.some(function (o) { return o.name === v; })) { toast('该选项已存在'); return; }
+        specGroups[gi].opts.push({ name: v, price: 0 });
+        e.target.value = '';
+        renderGroups();
+        var fresh = qs('[data-g="' + gi + '"] [data-chipinput]', optsList);
+        if (fresh) fresh.focus();
+      });
+      /* 删除规格组 / 删除标签 */
       optsList.addEventListener('click', function (e) {
-        if (e.target.closest('[data-opt-delgroup]')) {
-          var g = e.target.closest('.mcm-pub-optgroup');
-          if (g) g.remove();
+        if (e.target.closest('[data-delgroup]')) {
+          var g = e.target.closest('[data-g]');
+          specGroups.splice(+g.getAttribute('data-g'), 1);
+          renderGroups();
           return;
         }
-        if (e.target.closest('[data-opt-delitem]')) {
-          var r = e.target.closest('.mcm-pub-optitem');
-          var its = r && r.parentNode;
-          if (r && its && its.children.length > 1) r.remove();
-          return;
+        if (e.target.closest('[data-delchip]')) {
+          var chip = e.target.closest('.mcm-pub-chip');
+          var box = e.target.closest('[data-g]');
+          specGroups[+box.getAttribute('data-g')].opts.splice(+chip.getAttribute('data-oi'), 1);
+          renderGroups();
         }
-        if (e.target.closest('.mcm-pub-optadd')) {
-          addOptItem(e.target.closest('.mcm-pub-optgroup'));
-        }
+      });
+    }
+
+    /* 批量填库存 */
+    if (qs('#mcmPubBatchApply', el)) {
+      qs('#mcmPubBatchApply', el).addEventListener('click', function () {
+        var v = (qs('#mcmPubBatchStock', el) || {}).value || '0';
+        qsa('[data-sku-stock]', el).forEach(function (n) { n.value = v; });
+        toast('已填充 ' + qsa('[data-sku-stock]', el).length + ' 个组合');
       });
     }
 
@@ -4590,19 +4675,26 @@
           payload.auto_delivery = 1;
           payload.fixed_content = qs('#mcmPubFixedContent', el) ? qs('#mcmPubFixedContent', el).value : '';
         }
-        /* 多规格：按 product_options[g][name] / [opts][i][name|price_change|stock] 组织 */
-        qsa('.mcm-pub-optgroup', el).forEach(function (g, gi) {
-          var gname = (qs('[data-opt-gname]', g) || {}).value || '';
-          if (!gname.trim()) return;
-          payload['product_options[' + gi + '][name]'] = gname.trim();
-          qsa('.mcm-pub-optitem', g).forEach(function (it, ii) {
-            var iname = (qs('[data-opt-name]', it) || {}).value || '';
-            if (!iname.trim()) return;
-            payload['product_options[' + gi + '][opts][' + ii + '][name]'] = iname.trim();
-            payload['product_options[' + gi + '][opts][' + ii + '][price_change]'] = (qs('[data-opt-price]', it) || {}).value || 0;
-            payload['product_options[' + gi + '][opts][' + ii + '][stock]'] = (qs('[data-opt-stock]', it) || {}).value || 0;
+        /* 规格：只提交有效的组（有名字且有选项） */
+        var validGroups = specGroups.filter(function (g) { return g.name && g.opts.length; });
+        validGroups.forEach(function (g, gi) {
+          payload['product_options[' + gi + '][name]'] = g.name;
+          g.opts.forEach(function (o, oi) {
+            payload['product_options[' + gi + '][opts][' + oi + '][name]'] = o.name;
+            payload['product_options[' + gi + '][opts][' + oi + '][price_change]'] = o.price || 0;
           });
         });
+        /* SKU 表：把每行库存按组合键提交，后端写进 stock_opts */
+        if (validGroups.length && skuList) {
+          var si = 0;
+          qsa('.mcm-pub-skurow', skuList).forEach(function (row) {
+            var st = (qs('[data-sku-stock]', row) || {}).value || 0;
+            payload['skus[' + si + '][key]'] = row.getAttribute('data-sku');
+            payload['skus[' + si + '][stock]'] = st;
+            si++;
+          });
+          if (si) payload.stock_type = 'opts';
+        }
       }
       var call = isEdit
         ? apiWrite(ACTIONS.updatePost, Object.assign({ id: editing.id }, payload))
