@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.31.0",
+    "version": "3.31.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复消息点不开看不了全文：列表只给了 50 词预览且无详情接口，点开只能跳网页版（被底栏挡住滚不到底）；新增 get_msg_detail 返回全文（含归属校验），App 内直接看完整消息"
+    "changelog": "消息分类与子比主题消息中心对齐：补上「未读消息」（所有类型未读汇总），名称改为「未读/文章评论/点赞喜欢/系统通知」，私信在下方单独列表"
   },
   "apk": {
-    "versionCode": 67,
-    "versionName": "3.9.0",
+    "versionCode": 68,
+    "versionName": "3.9.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "消息详情页：点消息直接看全文，不再跳网页版；修复消息项点击无响应"
+    "changelog": "消息页 4 个分类与网站一致（未读/文章评论/点赞喜欢/系统通知）"
   }
 }

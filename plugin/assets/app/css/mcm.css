@@ -822,7 +822,9 @@ button.mcm-icon-btn, button.mcm-tab-item {
    改成 grid 三等分，每个入口居中，视觉平衡。 */
 .mcm-app .mcm-msg-nav {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* 分类数与主题对齐后是 4 个（未读/文章评论/点赞喜欢/系统通知）。
+     用 auto-fit 让 3 个或 4 个都能均分，不会挤成一行细条。 */
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 6px;
   padding: 14px var(--mcm-gutter) 10px;
 }

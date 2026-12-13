@@ -3192,10 +3192,14 @@
   function isLogged() { return !!(userData && userData.logged); }
   /* 消息分类：严格对应子比 zib_message 的真实 type，一个分类一份数据，不重复映射
      posts=内容互动（评论/回复/投稿） | like=赞与关注 | system=系统与订单 */
+  /* 与子比主题消息中心（msg-center.php）的五个分类对齐：
+     未读消息 / 文章评论 / 点赞喜欢 / 私信消息 / 系统通知。
+     「私信消息」在下方单独有私聊列表，这里只放前四个消息分类。 */
   var msgNavDef = [
-    { key: 'posts', label: '互动', cat: 'posts', bg: '#e3effd', icon: 'comment', color: '#3d7eff' },
-    { key: 'like', label: '赞与关注', cat: 'like', bg: '#fde3ec', icon: 'heart', color: '#fb2c53' },
-    { key: 'system', label: '通知', cat: 'system', bg: '#fdeedd', icon: 'bell', color: '#ff9c2e' }
+    { key: 'news',   label: '未读',     cat: 'news',   bg: '#e0f5f3', icon: 'inbox',   color: '#12b3a1' },
+    { key: 'posts',  label: '文章评论', cat: 'posts',  bg: '#e3effd', icon: 'comment', color: '#3d7eff' },
+    { key: 'like',   label: '点赞喜欢', cat: 'like',   bg: '#fde3ec', icon: 'heart',   color: '#fb2c53' },
+    { key: 'system', label: '系统通知', cat: 'system', bg: '#fdeedd', icon: 'bell',    color: '#ff9c2e' }
   ];
   function initMessage() {
     var el = qs('#mcmPageMessage');
