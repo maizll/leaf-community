@@ -64,7 +64,10 @@
     getMedals: 'mobile_community_get_medals',
     getNotify: 'mobile_community_get_notify_prefs',
     setNotify: 'mobile_community_set_notify_prefs',
-    getWallet: 'mobile_community_get_wallet'
+    getWallet: 'mobile_community_get_wallet',
+    getAddresses: 'mobile_community_get_addresses',
+    saveAddress: 'mobile_community_save_address',
+    delAddress: 'mobile_community_del_address'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2561,6 +2564,7 @@
           '<input class="mcm-buy-in" id="mcmBuyName" placeholder="收货人姓名" maxlength="20">' +
           '<input class="mcm-buy-in" id="mcmBuyPhone" placeholder="手机号" type="tel" maxlength="20">' +
           '<textarea class="mcm-buy-in mcm-buy-textarea" id="mcmBuyAddr" placeholder="详细收货地址" rows="2"></textarea>' +
+          '<button type="button" class="mcm-buy-pickaddr" id="mcmBuyPickAddr">从地址簿选择</button>' +
         '</div>' +
         '<div class="mcm-buy-foot">' +
           '<div class="mcm-buy-total">合计 <b id="mcmBuyTotal">' + unit + esc(sh.price) + '</b></div>' +
@@ -2575,6 +2579,38 @@
     if (buyImg) {
       buyImg.addEventListener('error', function () { buyImg.classList.add('mcm-img-fail'); });
       if (buyImg.complete && buyImg.naturalWidth === 0) buyImg.classList.add('mcm-img-fail');
+    }
+
+    /* 自动带出默认收货地址，避免每次手填 */
+    api(ACTIONS.getAddresses, {}).then(function (res) {
+      var items = (res && res.data && res.data.items) || [];
+      if (!items.length) return;
+      var def = items.filter(function (x) { return x.default; })[0] || items[0];
+      if (qs('#mcmBuyName', m)) qs('#mcmBuyName', m).value = def.name || '';
+      if (qs('#mcmBuyPhone', m)) qs('#mcmBuyPhone', m).value = def.phone || '';
+      if (qs('#mcmBuyAddr', m)) {
+        qs('#mcmBuyAddr', m).value = [def.province, def.city, def.address].filter(Boolean).join(' ');
+      }
+    }).catch(function () { });
+
+    /* 从地址簿挑选 */
+    var pickBtn = qs('#mcmBuyPickAddr', m);
+    if (pickBtn) {
+      pickBtn.addEventListener('click', function () {
+        openAddressPage(true);
+        var pge = qs('#mcmPageAddress');
+        if (pge) {
+          pge.__pickCb = function (a) {
+            if (!a) return;
+            if (qs('#mcmBuyName', m)) qs('#mcmBuyName', m).value = a.name || '';
+            if (qs('#mcmBuyPhone', m)) qs('#mcmBuyPhone', m).value = a.phone || '';
+            if (qs('#mcmBuyAddr', m)) {
+              qs('#mcmBuyAddr', m).value = [a.province, a.city, a.address].filter(Boolean).join(' ');
+            }
+            toast('已填入收货地址');
+          };
+        }
+      });
     }
 
     var price = Number(sh.price) || 0;
@@ -2787,6 +2823,7 @@
           { icon: 'user', label: '每日签到', desc: '签到领积分（子比原生）', act: function () { doCheckin(); } },
           { icon: 'inbox', label: '我的钱包', desc: '余额、积分与收支明细', act: function () { openWalletPage(); } },
           { icon: 'doc', label: '我的订单', desc: '查看商城购买记录', act: function () { openOrders(); } },
+          { icon: 'user', label: '收货地址', desc: '管理常用收货信息', act: function () { openAddressPage(false); } },
           { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
@@ -3528,6 +3565,134 @@
         (logs ? '<div class="mcm-lv-logs">' + logs + '</div>'
               : '<div class="mcm-lv-empty">还没有经验记录</div>');
     }).catch(function () { el.innerHTML = skeletonHtml(); });
+  }
+
+  /* ==============================================================
+     收货地址簿（复用主题 shop_addresses user meta）
+     ============================================================== */
+  function openAddressPage(pickMode) {
+    var el = qs('#mcmPageAddress');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageAddress';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.address = 'mcmPageAddress';
+    el.innerHTML = skeletonHtml();
+    showPage('address');
+    /* pickMode：从下单面板进来时，选中地址后回填并返回 */
+    el.__pickMode = !!pickMode;
+
+    function paint(items) {
+      var list = items.map(function (a) {
+        var full = [a.province, a.city, a.address].filter(Boolean).join(' ');
+        return '<div class="mcm-addr" data-addr-id="' + esc(a.id) + '">' +
+          '<div class="mcm-addr-main" data-addr-pick>' +
+            '<div class="mcm-addr-top">' +
+              '<b>' + esc(a.name) + '</b>' +
+              '<span class="mcm-addr-phone">' + esc(a.phone) + '</span>' +
+              (a.default ? '<span class="mcm-addr-def">默认</span>' : '') +
+            '</div>' +
+            '<div class="mcm-addr-detail">' + esc(full) + '</div>' +
+          '</div>' +
+          '<div class="mcm-addr-ops">' +
+            '<button type="button" class="mcm-addr-op" data-addr-edit>编辑</button>' +
+            '<button type="button" class="mcm-addr-op" data-addr-del>删除</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+      el.innerHTML = '<div class="mcm-addr-list">' +
+        (list || '<div class="mcm-addr-empty">还没有收货地址，先添加一个吧</div>') +
+      '</div>' +
+      '<button class="mcm-addr-add" id="mcmAddrAdd">+ 新建收货地址</button>';
+    }
+
+    function load() {
+      api(ACTIONS.getAddresses, {}).then(function (res) {
+        if (!res || res.code !== 200) { el.innerHTML = skeletonHtml(); return; }
+        var d = res.data || {};
+        if (!d.logged) { el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">登录后管理收货地址</div></div>'; return; }
+        el.__items = d.items || [];
+        paint(el.__items);
+      }).catch(function () { el.innerHTML = skeletonHtml(); });
+    }
+    load();
+
+    if (!el.__mcmAddrBound) {
+      el.__mcmAddrBound = true;
+      el.addEventListener('click', function (e) {
+        /* 新建 / 编辑 */
+        if (e.target.closest('#mcmAddrAdd')) { addrForm(null, load); return; }
+        var card = e.target.closest('[data-addr-id]');
+        if (!card) return;
+        var id = card.getAttribute('data-addr-id');
+        var item = (el.__items || []).filter(function (x) { return String(x.id) === String(id); })[0];
+
+        if (e.target.closest('[data-addr-del]')) {
+          if (!confirm('删除这个收货地址？')) return;
+          apiWrite(ACTIONS.delAddress, { id: id }).then(function (r) {
+            if (r && r.code === 200) { toast('已删除'); load(); }
+            else toast((r && r.msg) || '删除失败');
+          }).catch(function () { toast('网络异常'); });
+          return;
+        }
+        if (e.target.closest('[data-addr-edit]')) { addrForm(item, load); return; }
+        /* 选地址：回填到下单面板 */
+        if (e.target.closest('[data-addr-pick]') && el.__pickMode && el.__pickCb) {
+          el.__pickCb(item);
+          history.back();
+        }
+      });
+    }
+  }
+
+  /* 地址新增/编辑表单 */
+  function addrForm(item, onDone) {
+    var it = item || {};
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask';
+    m.id = 'mcmAddrModal';
+    m.innerHTML = '<div class="mcm-login-modal">' +
+      '<div class="mcm-login-title">' + (item ? '编辑地址' : '新建地址') + '</div>' +
+      '<input class="mcm-login-input" id="mcmAddrName" placeholder="收货人姓名" value="' + esc(it.name || '') + '">' +
+      '<input class="mcm-login-input" id="mcmAddrPhone" type="tel" placeholder="手机号" maxlength="11" value="' + esc(it.phone || '') + '">' +
+      '<div class="mcm-addr-row2">' +
+        '<input class="mcm-login-input" id="mcmAddrProv" placeholder="省 / 直辖市" value="' + esc(it.province || '') + '">' +
+        '<input class="mcm-login-input" id="mcmAddrCity" placeholder="市 / 区" value="' + esc(it.city || '') + '">' +
+      '</div>' +
+      '<textarea class="mcm-login-input mcm-addr-ta" id="mcmAddrDetail" rows="2" placeholder="详细地址（街道、门牌号）">' + esc(it.address || '') + '</textarea>' +
+      '<label class="mcm-addr-defcheck"><input type="checkbox" id="mcmAddrDefault"' + (it.default ? ' checked' : '') + '> 设为默认地址</label>' +
+      '<div class="mcm-login-err" id="mcmAddrErr"></div>' +
+      '<button class="mcm-login-submit" id="mcmAddrSave">保存</button>' +
+      '<button class="mcm-login-cancel" id="mcmAddrCancel">取消</button>' +
+    '</div>';
+    mountOverlay(m, m.id);
+    qs('#mcmAddrCancel').addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+
+    qs('#mcmAddrSave').addEventListener('click', function () {
+      var err = qs('#mcmAddrErr');
+      var payload = {
+        name: qs('#mcmAddrName').value.trim(),
+        phone: qs('#mcmAddrPhone').value.trim(),
+        province: qs('#mcmAddrProv').value.trim(),
+        city: qs('#mcmAddrCity').value.trim(),
+        address: qs('#mcmAddrDetail').value.trim(),
+        is_default: qs('#mcmAddrDefault').checked ? 1 : 0
+      };
+      if (it.id) payload.id = it.id;
+      if (!payload.name || !payload.phone || !payload.address) {
+        err.textContent = '姓名、手机号、详细地址必填'; return;
+      }
+      if (!/^1[3-9]\d{9}$/.test(payload.phone)) { err.textContent = '手机号格式不正确'; return; }
+      apiWrite(ACTIONS.saveAddress, payload).then(function (r) {
+        if (r && r.code === 200) {
+          m.remove(); toast('已保存');
+          if (onDone) onDone();
+        } else { err.textContent = (r && r.msg) || '保存失败'; }
+      }).catch(function () { err.textContent = '网络异常'; });
+    });
   }
 
   /* ==============================================================
@@ -4818,7 +4983,7 @@
                   settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
                   level: 'mcmPageLevel', bindings: 'mcmPageBindings',
                   medals: 'mcmPageMedals', notify: 'mcmPageNotify', wallet: 'mcmPageWallet',
-                  msgdetail: 'mcmPageMsgDetail',
+                  msgdetail: 'mcmPageMsgDetail', address: 'mcmPageAddress',
                   forum: 'mcmPageForum', shop: 'mcmPageShop' };
   var tabPages = ['home', 'forum', 'shop', 'message', 'profile'];
   var currentPage = 'home';

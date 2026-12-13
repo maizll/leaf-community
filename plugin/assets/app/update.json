@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.35.0",
+    "version": "3.36.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "商品规格改成大厂商家版做法：标签式选项（回车即变标签）+ 自动生成 SKU 组合表（笛卡尔积）+ 批量填充库存；组合键按子比 stock_opts 的 |规格_选项 格式写入，与后台完全兼容"
+    "changelog": "新增收货地址簿（对齐主题 shop_addresses user meta）：设置项可增删改、设默认；下单面板自动带出默认地址，也可从地址簿一键选择，不用每次手填"
   },
   "apk": {
-    "versionCode": 74,
-    "versionName": "4.0.3",
+    "versionCode": 75,
+    "versionName": "4.1.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "商品规格：标签式输入 + 自动 SKU 表 + 批量填库存"
+    "changelog": "收货地址簿：管理常用地址，下单自动带出"
   }
 }

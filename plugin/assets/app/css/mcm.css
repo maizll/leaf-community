@@ -4087,3 +4087,57 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-pub-skurow-nm { flex: 1; min-width: 0; font-size: 12.5px; color: var(--mcm-text, #1a1a1a);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mcm-app .mcm-pub-skurow-add { flex: none; font-size: 11px; color: #ff2442; }
+
+/* =========================================================
+   收货地址簿
+   ========================================================= */
+.mcm-app .mcm-addr-list { padding: 12px 14px 0; }
+.mcm-app .mcm-addr {
+  background: var(--mcm-bg, #fff); border-radius: 12px;
+  margin-bottom: 10px; overflow: hidden;
+}
+.mcm-app .mcm-addr-main { padding: 13px 14px; cursor: pointer; }
+.mcm-app .mcm-addr-top { display: flex; align-items: center; gap: 9px; }
+.mcm-app .mcm-addr-top b { font-size: 14.5px; color: var(--mcm-text, #1a1a1a); }
+.mcm-app .mcm-addr-phone { font-size: 13px; color: var(--mcm-text-2, #5d6570); }
+.mcm-app .mcm-addr-def {
+  font-size: 10px; font-weight: 600; color: #ff2442;
+  background: #ffeef1; border-radius: 3px; padding: 1.5px 6px;
+}
+.mcm-app .mcm-addr-detail {
+  font-size: 12.5px; color: var(--mcm-text-4, #8a8f98);
+  line-height: 1.55; margin-top: 6px;
+}
+.mcm-app .mcm-addr-ops {
+  display: flex; gap: 0; border-top: 1px solid var(--mcm-line, #f4f5f7);
+}
+.mcm-app .mcm-addr-op {
+  flex: 1; height: 38px; border: 0; background: none;
+  font-size: 12.5px; color: var(--mcm-text-2, #5d6570);
+  font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-addr-op + .mcm-addr-op { border-left: 1px solid var(--mcm-line, #f4f5f7); }
+.mcm-app .mcm-addr-op:active { background: var(--mcm-bg-2, #f7f8fa); }
+.mcm-app .mcm-addr-empty {
+  text-align: center; padding: 40px 0; font-size: 13px;
+  color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-addr-add {
+  display: block; margin: 6px 14px 20px; width: calc(100% - 28px);
+  height: 44px; border-radius: 22px; border: 0;
+  background: var(--mcm-brand, #ff2442); color: #fff;
+  font-size: 14.5px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-addr-row2 { display: flex; gap: 8px; }
+.mcm-app .mcm-addr-row2 .mcm-login-input { flex: 1; min-width: 0; }
+.mcm-app .mcm-addr-ta { resize: none; height: 62px; line-height: 1.5; padding-top: 10px; }
+.mcm-app .mcm-addr-defcheck {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; color: var(--mcm-text-2, #5d6570); margin: 4px 0 12px;
+}
+.mcm-app .mcm-buy-pickaddr {
+  width: 100%; height: 34px; margin-top: 8px;
+  border-radius: 17px; border: 1px dashed var(--mcm-line, #e3e6ea);
+  background: none; color: var(--mcm-text-2, #5d6570);
+  font-size: 12.5px; font-family: inherit; cursor: pointer;
+}
