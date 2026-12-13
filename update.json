@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.31.1",
+    "version": "3.32.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "消息分类与子比主题消息中心对齐：补上「未读消息」（所有类型未读汇总），名称改为「未读/文章评论/点赞喜欢/系统通知」，私信在下方单独列表"
+    "changelog": "修复更新状态不刷新：WordPress 默认 12 小时才检查一次插件更新，期间后台一直显示「已是最新」、点更新也无效，必须先手动检测。现在每次进后台主动同步更新状态（60 秒节流 + 远程清单 300 秒缓存），有新版本立即显示并可直接升级"
   },
   "apk": {
     "versionCode": 68,
