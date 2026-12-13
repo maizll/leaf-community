@@ -80,7 +80,8 @@
     cartUpdate: 'mobile_community_cart_update',
     cartDel: 'mobile_community_cart_del',
     getDiscounts: 'mobile_community_get_discounts',
-    submitOrderComment: 'mobile_community_submit_order_comment'
+    submitOrderComment: 'mobile_community_submit_order_comment',
+    orderDetail: 'mobile_community_get_order_detail'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -1993,12 +1994,109 @@
             '</div>' +
             '<div class="mcm-order-price">' + esc(o.price || '') + '</div>' +
           '</div>' +
-          (o.can_comment
-            ? '<div class="mcm-order-ops"><button type="button" class="mcm-order-cmt" data-ocmt="' + esc(o.id) + '">评价</button></div>'
-            : '') +
+          '<div class="mcm-order-ops">' +
+            '<button type="button" class="mcm-order-det" data-odet="' + esc(o.id) + '">查看详情</button>' +
+            (o.can_comment ? '<button type="button" class="mcm-order-cmt" data-ocmt="' + esc(o.id) + '">评价</button>' : '') +
+          '</div>' +
         '</div>';
       }).join('') + '</div>';
     }).catch(function () { el.innerHTML = skeletonHtml(); retryUntil(openOrders, 600); });
+  }
+
+  /* ==============================================================
+     订单详情（商品 / 收货信息 / 支付 / 物流轨迹）
+     ============================================================== */
+  function openOrderDetail(orderId) {
+    var el = qs('#mcmPageOrderDetail');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageOrderDetail';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.orderdetail = 'mcmPageOrderDetail';
+    el.innerHTML = dynPageHead('订单详情') + skeletonHtml();
+    showPage('orderdetail');
+
+    api(ACTIONS.orderDetail, { id: orderId }).then(function (res) {
+      if (!res || res.code !== 200 || !res.data) {
+        el.innerHTML = dynPageHead('订单详情') + stateHtml('error', (res && res.msg) || '加载失败');
+        return;
+      }
+      var d = res.data;
+      var p = d.product || {};
+      var c = d.consignee || {};
+      var ex = d.express;
+
+      /* 物流轨迹 */
+      var expressHtml = '';
+      if (ex && (ex.number || (ex.traces && ex.traces.length))) {
+        expressHtml =
+          '<div class="mcm-od-card">' +
+            '<div class="mcm-od-h">物流信息</div>' +
+            (ex.company || ex.number
+              ? '<div class="mcm-od-ex">' + esc([ex.company, ex.number].filter(Boolean).join(' · ')) + '</div>'
+              : '') +
+            (ex.traces && ex.traces.length
+              ? '<div class="mcm-od-traces">' + ex.traces.map(function (t, i) {
+                  return '<div class="mcm-od-trace' + (i === 0 ? ' latest' : '') + '">' +
+                    '<span class="mcm-od-dot"></span>' +
+                    '<div class="mcm-od-tmain">' +
+                      '<div class="mcm-od-ttext">' + esc(t.text) + '</div>' +
+                      '<div class="mcm-od-ttime">' + esc(t.time) + '</div>' +
+                    '</div>' +
+                  '</div>';
+                }).join('') + '</div>'
+              : '<div class="mcm-od-nodata">暂无物流轨迹</div>') +
+          '</div>';
+      } else if (d.status === 'sended' || d.status === 'finished') {
+        expressHtml = '<div class="mcm-od-card"><div class="mcm-od-h">物流信息</div>' +
+          '<div class="mcm-od-nodata">该订单为虚拟发货或暂无物流单号</div></div>';
+      }
+
+      el.innerHTML = dynPageHead('订单详情') +
+        '<div class="mcm-od-wrap">' +
+          '<div class="mcm-od-status">' + esc(d.status_text || '') + '</div>' +
+
+          '<div class="mcm-od-card">' +
+            '<div class="mcm-od-prod">' +
+              (p.thumb
+                ? '<img class="mcm-od-img" src="' + esc(p.thumb) + '" alt="">'
+                : '<span class="mcm-od-img mcm-img-fallback">' + MCM_ICON.image(20) + '</span>') +
+              '<div class="mcm-od-pinfo">' +
+                '<div class="mcm-od-ptitle">' + esc(p.title || '') + '</div>' +
+                '<div class="mcm-od-pmeta">x' + esc(String(p.count || 1)) + '</div>' +
+              '</div>' +
+              '<div class="mcm-od-pprice">' + esc(d.price || '') + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          ((c.name || c.address)
+            ? '<div class="mcm-od-card">' +
+                '<div class="mcm-od-h">收货信息</div>' +
+                '<div class="mcm-od-kv"><span>收货人</span><b>' + esc(c.name) + '</b></div>' +
+                '<div class="mcm-od-kv"><span>电话</span><b>' + esc(c.phone) + '</b></div>' +
+                '<div class="mcm-od-kv"><span>地址</span><b>' + esc(c.address) + '</b></div>' +
+              '</div>'
+            : '') +
+
+          expressHtml +
+
+          '<div class="mcm-od-card">' +
+            '<div class="mcm-od-h">订单信息</div>' +
+            '<div class="mcm-od-kv"><span>订单号</span><b>' + esc(d.order_num) + '</b></div>' +
+            '<div class="mcm-od-kv"><span>下单时间</span><b>' + esc(d.time || '—') + '</b></div>' +
+            (d.pay_time ? '<div class="mcm-od-kv"><span>支付时间</span><b>' + esc(d.pay_time) + '</b></div>' : '') +
+            (d.pay_type ? '<div class="mcm-od-kv"><span>支付方式</span><b>' + esc(d.pay_type) + '</b></div>' : '') +
+          '</div>' +
+
+          (d.can_comment
+            ? '<button class="mcm-od-cmt" data-ocmt="' + esc(d.id) + '">评价这单</button>'
+            : '') +
+        '</div>';
+    }).catch(function () {
+      el.innerHTML = dynPageHead('订单详情') + stateHtml('error', '网络异常');
+    });
   }
 
   /* 订单评价弹窗：三维评分 + 文字（分数阈值与主题一致，1-5 星） */
@@ -2077,6 +2175,14 @@
       });
     });
   }
+
+  /* 订单详情入口 */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-odet]');
+    if (!b) return;
+    e.preventDefault();
+    openOrderDetail(b.getAttribute('data-odet'));
+  });
 
   /* 订单评价入口（委托，订单列表是动态渲染的） */
   document.addEventListener('click', function (e) {
