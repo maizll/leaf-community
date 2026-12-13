@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.64.0",
+    "version": "3.65.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "紧急修复升级后功能入口消失：新增的 7 个模块开关用 !empty() 判断，老用户配置里没有这些键 → 全部判成关闭 → 附件/评分/举报/海报/目录/草稿/黑名单集体消失。改为「未配置=开启」；同时解除授权对功能入口的静默拦截（未授权只在后台提示，不让功能凭空消失）"
+    "changelog": "授权安全加固：插件端不再包含签名密钥与签名算法（只做格式检查），验签全部在打包服务端完成；打包请求加时间戳+HMAC 防重放；服务端新增每授权码每日 10 次限流与 /verify 权威校验接口；授权仅控制打包，不影响 App 任何功能"
   },
   "apk": {
-    "versionCode": 103,
-    "versionName": "4.9.4",
+    "versionCode": 104,
+    "versionName": "4.9.5",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修复升级后部分功能入口消失"
+    "changelog": "配合授权安全加固"
   }
 }
