@@ -4309,3 +4309,25 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: var(--mcm-brand, #ff2442); color: #fff;
   font-size: 14.5px; font-weight: 600; font-family: inherit; cursor: pointer;
 }
+
+/* 商品优惠活动 */
+.mcm-app .mcm-disc {
+  margin: 16px 0 6px; padding: 12px 14px;
+  background: #fff7f8; border-radius: 11px;
+}
+.mcm-app .mcm-disc-title { font-size: 12px; color: #ff2442; margin-bottom: 8px; font-weight: 600; }
+.mcm-app .mcm-disc-item {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 7px 0; font-size: 12.5px;
+  border-top: 1px solid rgba(255,36,66,.08);
+}
+.mcm-app .mcm-disc-item:first-of-type { border-top: 0; }
+.mcm-app .mcm-disc-tag {
+  flex: none; font-size: 10.5px; font-weight: 600; color: #fff;
+  background: #ff2442; border-radius: 3px; padding: 1.5px 6px;
+}
+.mcm-app .mcm-disc-nm { color: var(--mcm-text, #1a1a1a); }
+.mcm-app .mcm-disc-desc { color: var(--mcm-text-4, #9aa0a6); font-size: 11.5px; }
+.mcm-app .mcm-disc-off { margin-left: auto; font-size: 11px; color: #c6cad0; }
+.mcm-app .mcm-disc-item.invalid { opacity: .5; }
+.mcm-app .mcm-disc-item.invalid .mcm-disc-tag { background: #c6cad0; }

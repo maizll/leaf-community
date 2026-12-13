@@ -78,7 +78,8 @@
     getCart: 'mobile_community_get_cart',
     cartAdd: 'mobile_community_cart_add',
     cartUpdate: 'mobile_community_cart_update',
-    cartDel: 'mobile_community_cart_del'
+    cartDel: 'mobile_community_cart_del',
+    getDiscounts: 'mobile_community_get_discounts'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2673,6 +2674,15 @@
       /* 正文白名单化：仅去掉 script/style（后端已过滤），保留图片/标题/引用/链接 */
       var box = document.createElement('div');
       box.innerHTML = (readerData.content || '') + attachmentsHtml(readerData.attachments);
+      /* 商品额外加载优惠活动 */
+      var shopId = readerData.shop ? readerData.id : (readerData.type === 'shop_product' ? readerData.id : 0);
+      if (shopId) {
+        api(ACTIONS.getDiscounts, { id: shopId }).then(function (r2) {
+          var ds = (r2 && r2.data && r2.data.items) || [];
+          if (!ds.length) return;
+          box.insertAdjacentHTML('beforeend', discountsHtml(ds));
+        }).catch(function () { });
+      }
       qsa('script,style', box).forEach(function (n) { n.remove(); });
       qsa('iframe,img', box).forEach(function (n) {
         n.removeAttribute('width'); n.removeAttribute('height');
@@ -2878,6 +2888,25 @@
     var cur = Math.round(pg.scrollLeft / (pg.clientWidth || 1)) + 1;
     idxEl.textContent = Math.min(n, Math.max(1, cur)) + '/' + n;
   }, true);
+
+  /* 商品优惠活动（主题 shop_discount）：只展示，抵扣由后端计算 */
+  function discountsHtml(list) {
+    if (!list || !list.length) return '';
+    var usable = list.filter(function (d) { return d.valid; });
+    var show = usable.length ? usable : list;
+    return '<div class="mcm-disc">' +
+      '<div class="mcm-disc-title">优惠活动</div>' +
+      show.map(function (d) {
+        var tag = { reduction: '满减', discount: '折扣', gift: '赠品' }[d.type] || '优惠';
+        return '<div class="mcm-disc-item' + (d.valid ? '' : ' invalid') + '">' +
+          '<span class="mcm-disc-tag">' + tag + '</span>' +
+          '<span class="mcm-disc-nm">' + esc(d.name) + '</span>' +
+          (d.desc ? '<span class="mcm-disc-desc">' + esc(d.desc) + '</span>' : '') +
+          (d.valid ? '' : '<span class="mcm-disc-off">不可用</span>') +
+        '</div>';
+      }).join('') +
+    '</div>';
+  }
 
   /* 文章附件（子比编辑器 data-download-file 插入的附件） */
   function attachmentsHtml(list) {

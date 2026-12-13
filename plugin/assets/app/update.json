@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.41.0",
+    "version": "3.42.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "第 3 期开场：购物车（复用主题 shop_cart user meta）——列表含商品详情与合计、加购、改数量、删除、结算；商品页「加入购物车」改为真实写入购物车，不再走下单面板"
+    "changelog": "商品优惠活动展示（对齐主题 shop_discount 分类法）：满减/折扣/赠品三种类型，只展示可用项，不可用自动折叠；抵扣金额仍由主题 submit_order 计算，不在前端重算"
   },
   "apk": {
-    "versionCode": 80,
-    "versionName": "4.3.0",
+    "versionCode": 81,
+    "versionName": "4.3.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "购物车：加购、改数量、删除、结算合计实时更新"
+    "changelog": "商品页显示优惠活动（满减/折扣/赠品）"
   }
 }
