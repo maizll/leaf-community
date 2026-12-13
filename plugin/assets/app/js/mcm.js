@@ -400,6 +400,8 @@
         window.MCM_PULL_REFRESH = bc.pullRefresh !== false;
         applyTheme(bc.theme);
         window.MCM_MODS = bc.mods || null;
+        window.MCM_LAYOUT = (bc.theme && bc.theme.layout) || 'waterfall';
+        window.MCM_COVER_RATIO = (bc.theme && bc.theme.coverRatio) || 'auto';
         if (bc.shopNav) circleData.shopNav = bc.shopNav;
         if (bc.shopSlides) circleData.shopSlides = bc.shopSlides;
         cacheSet('channels', bc.channels);   /* 同步刷新缓存，避免下次读到旧值 */
@@ -464,6 +466,28 @@
     return h;
   }
 
+  /* 单列列表式：图左文右，一屏能看更多条（文字型站点用） */
+  function cardListHtml(p) {
+    return '<div class="mcm-card mcm-card-row" data-post-id="' + esc(p.id) + '" data-url="' + esc(p.url || '') + '">' +
+      '<img class="mcm-card-thumb mcm-lazy" decoding="async" data-src="' + esc(p.cover || p.thumb || '') + '" alt="">' +
+      '<div class="mcm-card-body">' +
+        '<p class="mcm-card-title">' + esc(p.title) + '</p>' +
+        (p.desc ? '<p class="mcm-card-desc">' + esc(p.desc) + '</p>' : '') +
+        '<div class="mcm-card-foot">' +
+          '<span class="mcm-card-user">' + esc(p.user) + '</span>' +
+          optBadges(p) +
+          '<span class="mcm-card-like" data-pid="' + esc(p.id) + '">' + heartSvg + '<i>' + (p.likes || 0) + '</i></span>' +
+        '</div>' +
+      '</div></div>';
+  }
+  /* 三列网格：纯图浏览（图集型站点用） */
+  function cardGridHtml(p) {
+    return '<div class="mcm-card mcm-card-grid" data-post-id="' + esc(p.id) + '" data-url="' + esc(p.url || '') + '">' +
+      '<img class="mcm-card-cover mcm-lazy" decoding="async" data-src="' + esc(p.cover || p.thumb || '') + '" alt="">' +
+      '<span class="mcm-card-grid-like" data-pid="' + esc(p.id) + '">' + heartSvg + '<i>' + (p.likes || 0) + '</i></span>' +
+    '</div>';
+  }
+
   /* 双列瀑布流卡片 */
   function cardHtml(p) {
     return '<div class="mcm-card" data-post-id="' + esc(p.id) + '" data-url="' + esc(p.url || '') + '">' +
@@ -487,10 +511,25 @@
     '</div>';
   }
   function waterfallHtml(items, render) {
+    var layout = window.MCM_LAYOUT || 'waterfall';
+    var ratio = window.MCM_COVER_RATIO || 'auto';
+    var rcls = ratio === 'auto' ? '' : ' mcm-ratio-' + ratio;
+
+    /* 列表式：单列，图左文右 */
+    if (layout === 'list') {
+      var lr = render || cardListHtml;
+      return '<div class="mcm-list-flow">' + items.map(function (c) { return lr(c); }).join('') + '</div>';
+    }
+    /* 网格：三列纯图 */
+    if (layout === 'grid') {
+      var gr = render || cardGridHtml;
+      return '<div class="mcm-grid-flow' + rcls + '">' + items.map(function (c) { return gr(c); }).join('') + '</div>';
+    }
+    /* 瀑布流（默认） */
     render = render || cardHtml;
     var l = [], r = [];
     items.forEach(function (c, i) { (i % 2 === 0 ? l : r).push(render(c)); });
-    return '<div class="mcm-waterfall"><div class="mcm-waterfall-col">' + l.join('') +
+    return '<div class="mcm-waterfall' + rcls + '"><div class="mcm-waterfall-col">' + l.join('') +
       '</div><div class="mcm-waterfall-col">' + r.join('') + '</div></div>';
   }
 

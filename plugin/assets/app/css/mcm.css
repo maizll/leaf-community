@@ -4717,3 +4717,58 @@ button.mcm-icon-btn, button.mcm-tab-item {
 /* 密度变量：列表间距统一跟随后台「信息密度」 */
 .mcm-app[data-mcm-density] .mcm-card,
 .mcm-app[data-mcm-density] .mcm-thread { margin-bottom: var(--mcm-density-gap, 8px); }
+
+/* =========================================================
+   列表布局变体（后台「外观 → 列表布局」）
+   ========================================================= */
+
+/* 单列列表式：图左文右 */
+.mcm-app .mcm-list-flow { padding: 8px var(--mcm-gutter, 13px) 0; }
+.mcm-app .mcm-card-row {
+  display: flex; gap: 11px; padding: 11px;
+  background: #fff; border-radius: var(--mcm-r-md, 12px);
+  margin-bottom: var(--mcm-density-gap, 8px);
+}
+.mcm-app .mcm-card-thumb {
+  flex: none; width: 92px; height: 72px; border-radius: 8px;
+  object-fit: cover; background: var(--mcm-bg-2, #f5f6f8); display: block;
+}
+.mcm-app .mcm-card-row .mcm-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mcm-app .mcm-card-row .mcm-card-title {
+  font-size: 14px; line-height: 1.45; margin: 0 0 4px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mcm-app .mcm-card-row .mcm-card-desc {
+  font-size: 12px; color: var(--mcm-text-4, #8d939b); margin: 0 0 6px;
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mcm-app .mcm-card-row .mcm-card-foot { margin-top: auto; display: flex; align-items: center; gap: 7px; }
+.mcm-app .mcm-card-row .mcm-card-avatar { display: none; }
+
+/* 三列网格：纯图 */
+.mcm-app .mcm-grid-flow {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 3px; padding: 3px;
+}
+.mcm-app .mcm-card-grid {
+  position: relative; border-radius: 0; overflow: hidden; aspect-ratio: 1 / 1;
+  background: var(--mcm-bg-2, #f5f6f8);
+}
+.mcm-app .mcm-card-grid .mcm-card-cover {
+  width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 0;
+}
+.mcm-app .mcm-card-grid-like {
+  position: absolute; left: 5px; bottom: 5px;
+  display: flex; align-items: center; gap: 3px;
+  font-size: 10.5px; color: #fff;
+  text-shadow: 0 1px 3px rgba(0,0,0,.5);
+}
+.mcm-app .mcm-card-grid-like svg { width: 12px; height: 12px; }
+
+/* 封面比例（瀑布流 / 网格） */
+.mcm-app .mcm-waterfall.mcm-ratio-1x1 .mcm-card-cover,
+.mcm-app .mcm-grid-flow.mcm-ratio-1x1 .mcm-card-cover { aspect-ratio: 1 / 1; height: auto; object-fit: cover; }
+.mcm-app .mcm-waterfall.mcm-ratio-4x3 .mcm-card-cover,
+.mcm-app .mcm-grid-flow.mcm-ratio-4x3 .mcm-card-cover { aspect-ratio: 4 / 3; height: auto; object-fit: cover; }
+.mcm-app .mcm-waterfall.mcm-ratio-16x9 .mcm-card-cover,
+.mcm-app .mcm-grid-flow.mcm-ratio-16x9 .mcm-card-cover { aspect-ratio: 16 / 9; height: auto; object-fit: cover; }

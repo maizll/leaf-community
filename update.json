@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.57.0",
+    "version": "3.58.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "新增「外观」设置页与 DIY 基础：品牌名可改（默认取站点名）、信息密度三档（紧凑/标准/宽松）；7 个功能模块独立开关（附件/评分/举报/海报/目录/草稿/黑名单）。配色与圆角仍从子比主题读取，保证网站与 App 同一套视觉。前端品牌名不再写死，38 处硬编码品牌色已改为变量"
+    "changelog": "列表布局可配：双列瀑布流 / 单列列表式（图左文右）/ 三列网格（纯图），另加封面比例（自适应 / 1:1 / 4:3 / 16:9）。图片型站点用瀑布流、文字型用列表式、图集型用网格"
   },
   "apk": {
-    "versionCode": 96,
-    "versionName": "4.8.0",
+    "versionCode": 97,
+    "versionName": "4.8.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "DIY 基础：品牌名、信息密度、功能模块开关可在后台配置"
+    "changelog": "列表布局可选：瀑布流 / 列表式 / 网格，封面比例可调"
   }
 }
