@@ -84,7 +84,10 @@
     orderDetail: 'mobile_community_get_order_detail',
     getAfterSale: 'mobile_community_get_after_sale',
     applyAfterSale: 'mobile_community_apply_after_sale',
-    afterSaleRecords: 'mobile_community_after_sale_records'
+    afterSaleRecords: 'mobile_community_after_sale_records',
+    getRewards: 'mobile_community_get_rewards',
+    saveRewards: 'mobile_community_save_rewards',
+    userRewards: 'mobile_community_user_rewards'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2130,6 +2133,110 @@
     });
   }
 
+  /* ==============================================================
+     打赏收款设置（微信 / 支付宝收款码 + 打赏文案）
+     ============================================================== */
+  function openRewardsPage() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPageRewards');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageRewards';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.rewards = 'mcmPageRewards';
+    el.innerHTML = dynPageHead('打赏收款') + skeletonHtml();
+    showPage('rewards');
+
+    var state = { title: '', wechat: 0, alipay: 0, wechat_url: '', alipay_url: '' };
+
+    function paint() {
+      var slot = function (key, label, url) {
+        return '<div class="mcm-rw-slot" data-rw="' + key + '">' +
+          '<div class="mcm-rw-lb">' + label + '</div>' +
+          (url
+            ? '<img class="mcm-rw-img" src="' + esc(url) + '" alt="">' +
+              '<button type="button" class="mcm-rw-del" data-rwdel="' + key + '">移除</button>'
+            : '<button type="button" class="mcm-rw-add" data-rwadd="' + key + '">' +
+                MCM_ICON.image(22) + '<span>上传收款码</span></button>') +
+        '</div>';
+      };
+      el.innerHTML = dynPageHead('打赏收款') +
+        '<div class="mcm-rw-wrap">' +
+          '<div class="mcm-pub-label">打赏文案</div>' +
+          '<input class="mcm-login-input" id="mcmRwTitle" maxlength="30" placeholder="文章很赞！支持一下吧" value="' + esc(state.title || '') + '">' +
+          '<div class="mcm-pub-label" style="margin-top:16px">收款码</div>' +
+          '<div class="mcm-rw-slots">' +
+            slot('wechat', '微信', state.wechat_url) +
+            slot('alipay', '支付宝', state.alipay_url) +
+          '</div>' +
+          '<p class="mcm-rw-hint">读者点「打赏」时会看到这两张收款码，扫码即可支持你</p>' +
+          '<button class="mcm-rw-save" id="mcmRwSave">保存</button>' +
+          '<input type="file" id="mcmRwFile" accept="image/*" hidden>' +
+        '</div>';
+
+      var pending = null;
+      qsa('[data-rwadd]', el).forEach(function (b) {
+        b.addEventListener('click', function () {
+          pending = b.getAttribute('data-rwadd');
+          qs('#mcmRwFile').click();
+        });
+      });
+      qs('#mcmRwFile').addEventListener('change', function () {
+        var f = this.files[0];
+        if (!f || !pending) { this.value = ''; return; }
+        var input = this;
+        toast('上传中…');
+        ensureNonce().then(function () {
+          var fd = new FormData();
+          fd.append('file', f);
+          fd.append('action', ACTIONS.upload);
+          fd.append('_mcp_nonce', window.MCM_NONCE || '');
+          return fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'include' }).then(function (r) { return r.json(); });
+        }).then(function (res) {
+          if (res && res.code === 200) {
+            state[pending] = res.data.id;
+            state[pending + '_url'] = res.data.url;
+            save(function () { paint(); toast('已上传'); });
+          } else toast((res && res.msg) || '上传失败');
+        }).catch(function () { toast('网络异常'); }).then(function () { input.value = ''; });
+      });
+      qsa('[data-rwdel]', el).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var k = b.getAttribute('data-rwdel');
+          state[k] = 0; state[k + '_url'] = '';
+          save(function () { paint(); toast('已移除'); });
+        });
+      });
+      qs('#mcmRwSave').addEventListener('click', function () {
+        state.title = qs('#mcmRwTitle').value.trim();
+        save(function () { toast('已保存'); });
+      });
+    }
+
+    function save(cb) {
+      apiWrite(ACTIONS.saveRewards, {
+        title: state.title,
+        wechat: state.wechat,
+        alipay: state.alipay
+      }).then(function (r) {
+        if (r && r.code === 200) { if (cb) cb(); }
+        else toast((r && r.msg) || '保存失败');
+      }).catch(function () { toast('网络异常'); });
+    }
+
+    api(ACTIONS.getRewards, {}).then(function (res) {
+      var d = (res && res.data) || {};
+      state.title = d.title || '';
+      state.wechat = d.wechat || 0;
+      state.alipay = d.alipay || 0;
+      state.wechat_url = d.wechat_url || '';
+      state.alipay_url = d.alipay_url || '';
+      paint();
+    }).catch(function () { el.innerHTML = dynPageHead('打赏收款') + skeletonHtml(); });
+  }
+
   /* 售后申请：类型 + 原因 + 金额 + 说明（规则全在主题侧） */
   function openAfterSale(orderId) {
     api(ACTIONS.getAfterSale, { id: orderId }).then(function (res) {
@@ -3598,6 +3705,7 @@
           { icon: 'shop', label: '购物车', desc: '看看还没买的东西', act: function () { openCartPage(); } },
           { icon: 'user', label: '收货地址', desc: '管理常用收货信息', act: function () { openAddressPage(false); } },
           { icon: 'doc', label: '草稿箱', desc: '未发布的草稿，换设备也在', act: function () { openDraftsPage(); } },
+          { icon: 'wallet', label: '打赏收款', desc: '设置收款码，让读者支持你', act: function () { openRewardsPage(); } },
           { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },

@@ -4454,3 +4454,35 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-as-rec-kv span { flex: none; width: 62px; color: var(--mcm-text-4, #9aa0a6); }
 .mcm-app .mcm-as-rec-kv b { flex: 1; min-width: 0; font-weight: 400; color: var(--mcm-text-2, #5d6570); }
 .mcm-app .mcm-as-rec-time { font-size: 11px; color: var(--mcm-text-4, #9aa0a6); margin-top: 6px; }
+
+/* 打赏收款设置 */
+.mcm-app .mcm-rw-wrap { padding: 16px 16px 30px; }
+.mcm-app .mcm-rw-slots { display: flex; gap: 12px; }
+.mcm-app .mcm-rw-slot {
+  flex: 1; min-width: 0; background: #fff; border-radius: 12px;
+  padding: 12px; display: flex; flex-direction: column; align-items: center;
+}
+.mcm-app .mcm-rw-lb { font-size: 12px; color: var(--mcm-text-4, #9aa0a6); margin-bottom: 9px; }
+.mcm-app .mcm-rw-add {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 9px; border: 1px dashed var(--mcm-line, #e3e6ea);
+  background: var(--mcm-bg-2, #fafbfc); color: var(--mcm-text-4, #9aa0a6);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  font-size: 11.5px; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-rw-img {
+  width: 100%; aspect-ratio: 1 / 1; border-radius: 9px; object-fit: cover; display: block;
+}
+.mcm-app .mcm-rw-del {
+  margin-top: 8px; width: 100%; height: 28px; border-radius: 14px;
+  border: 1px solid var(--mcm-line, #e3e6ea); background: none;
+  color: var(--mcm-text-2, #5d6570); font-size: 12px; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-rw-hint {
+  font-size: 11.5px; color: var(--mcm-text-4, #9aa0a6);
+  line-height: 1.6; margin: 14px 0 18px;
+}
+.mcm-app .mcm-rw-save {
+  width: 100%; height: 44px; border-radius: 22px; border: 0;
+  background: var(--mcm-brand, #ff2442); color: #fff;
+  font-size: 14.5px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
