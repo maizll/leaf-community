@@ -1095,13 +1095,8 @@
     /* 底部 Tab 数量影响宽度：3~6 个都均分 */
     bar.style.setProperty('--mcm-tab-count', list.length + 1);
     /* 重新绑定发布按钮 */
-    var add = qs('#mcmAddBtn');
-    if (add) add.addEventListener('click', function () {
-      if (!isLogged()) { openLoginModal(); return; }
-      /* 按当前所在页面决定发布类型：首页→文章，论坛→论坛帖，商城→商品 */
-      var map = { feed: 'post', forum: 'forum', shop: 'shop', cat: 'post', msg: 'post', me: 'post' };
-      openPublish(null, map[currentChannelType] || 'post');
-    });
+    /* 发布按钮统一在下面的全局处理器里绑定（这里再绑一次会导致 openPublish 被调两次），
+       类型由 publishTypeForPage() 按当前页面决定。 */
   }
   function renderHomeTabs() {
     var host = qs('#mcmHomeTabs');
@@ -4153,7 +4148,11 @@
     var el = qs('#mcmPagePublish');
     var isEdit = !!editing;
     var draft = isEdit ? null : readDraft();
-    qs('#mcmPublishTitle').textContent = isEdit ? '编辑帖子' : '发布帖子';
+    /* 标题随锁定类型变化，别再一律叫「发布帖子」 */
+    var P_TITLE = { post: '发布文章', forum: '发布帖子', shop: '发布商品' };
+    qs('#mcmPublishTitle').textContent = isEdit
+      ? '编辑内容'
+      : (P_TITLE[presetType || 'post'] || '发布');
 
     var pubMeta = null;
     /* 布局按「写内容在前、配置在后、高级项折叠」重排：
@@ -4181,11 +4180,10 @@
           '<input type="file" id="mcmPubCoverFile" accept="image/*" hidden>' +
         '</div>' +
         '<div class="mcm-pub-sec-t">发布到</div>' +
-        '<div class="mcm-pub-section mcm-pub-flat" id="mcmPubTypeSec" hidden>' +
-          '<div class="mcm-pub-label">类型</div>' +
-          '<div class="mcm-pub-cat-list" id="mcmPubTypeList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
-          '<input type="hidden" id="mcmPubType" value="' + esc(presetType || 'post') + '">' +
-        '</div>' +
+        /* 类型完全由当前页面决定，界面上不出现任何类型相关的元素；
+           这里只留一个隐藏值供提交时使用。 */
+        '<input type="hidden" id="mcmPubType" value="' + esc(presetType || 'post') + '">' +
+
         '<div class="mcm-pub-section mcm-pub-flat mcm-pub-cats">' +
           '<div class="mcm-pub-label mcm-pub-cat-label">选择分类</div>' +
           '<div class="mcm-pub-cat-list" id="mcmPubCatList"><span class="mcm-pub-cat-empty">加载中…</span></div>' +
@@ -4248,7 +4246,6 @@
 
     /* 发布类型 + 分类（对齐子比：文章=category / 论坛帖=版块 / 商品=shop_cat） */
     var catList = qs('#mcmPubCatList', el);
-    var typeList = qs('#mcmPubTypeList', el);
     var typeSec = qs('#mcmPubTypeSec', el);
     var curType = function () { return qs('#mcmPubType', el).value || 'post'; };
     var metaOf = function (k) {
@@ -4266,19 +4263,18 @@
         return '<button type="button" class="mcm-pub-cat' + (String(c.id) === String(cur) ? ' on' : '') + '" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>';
       }).join('');
     };
-    var fillTypes = function () {
-      if (!pubMeta || !pubMeta.types || pubMeta.types.length <= 1) { typeSec.hidden = true; return; }
-      typeSec.hidden = false;
-      var cur = curType();
-      typeList.innerHTML = pubMeta.types.map(function (t) {
-        return '<button type="button" class="mcm-pub-cat' + (t.key === cur ? ' on' : '') + '" data-type="' + esc(t.key) + '">' + esc(t.label) + '</button>';
-      }).join('');
-    };
     api(ACTIONS.publishMeta, {}).then(function (res) {
       if (res.code === 200 && res.data) {
         pubMeta = res.data;
-        fillTypes();
         fillCats();
+        /* 类型已锁定，话题/标签必须在这里填 —— 放到下面 syncVoteSec 之后的话
+           pubMeta 还没回来，会渲染成「暂无」 */
+        if (curType() === 'forum') {
+          var ts0 = qs('#mcmPubTopicSec', el);
+          if (ts0) ts0.hidden = false;
+          fillMulti('#mcmPubTopicList', null, 'topics');
+          fillMulti('#mcmPubTagList', null, 'tags');
+        }
         /* 商品类型才显示价格 */
         var needPrice = metaOf(curType()) && metaOf(curType()).need_price;
         if (needPrice) qs('#mcmPubPriceSec', el) && (qs('#mcmPubPriceSec', el).hidden = false);
@@ -4317,7 +4313,6 @@
           if (paySec) paySec.hidden = (t === 'shop');   // 商品用单独价格字段
         };
         syncSections();
-        typeList && typeList.addEventListener('click', function () { setTimeout(syncSections, 0); });
 
         /* 原生编辑器入口 */
         var nat = qs('#mcmPubNative', el), natBtn = qs('#mcmPubNativeBtn', el);
@@ -4334,24 +4329,6 @@
       api(ACTIONS.cats, {}).then(function (res) {
         if (res.code === 200 && res.data) { publishCats = res.data; pubMeta = { types: [{ key: 'post', terms: publishCats, taxonomy: 'category' }] }; fillCats(); }
       }).catch(function () { });
-    });
-    typeList.addEventListener('click', function (e) {
-      var b = e.target.closest('.mcm-pub-cat');
-      if (!b) return;
-      qsa('.mcm-pub-cat', typeList).forEach(function (x) { x.classList.remove('on'); });
-      b.classList.add('on');
-      qs('#mcmPubType', el).value = b.getAttribute('data-type');
-      qs('#mcmPubCat', el).value = '';
-      fillCats();
-      var t = metaOf(curType());
-      if (qs('#mcmPubPriceSec', el)) qs('#mcmPubPriceSec', el).hidden = !(t && t.need_price);
-      /* 论坛帖才显示话题/标签/帖子类型 */
-      var isForum = curType() === 'forum';
-      var topicSec = qs('#mcmPubTopicSec', el);
-      if (topicSec) topicSec.hidden = !isForum;
-      if (isForum) { fillMulti('#mcmPubTopicList', null, 'topics'); fillMulti('#mcmPubTagList', null, 'tags'); }
-      syncVoteSec();
-      scheduleDraft();
     });
     catList.addEventListener('click', function (e) {
       var b = e.target.closest('.mcm-pub-cat');
@@ -4428,6 +4405,9 @@
       voteSec.hidden = !isVote;
       if (isVote && !voteList.children.length) { addVoteRow(''); addVoteRow(''); }
     };
+
+    /* 投票区按当前 bbs 类型初始化（话题/标签在 pubMeta 回调里填） */
+    try { syncVoteSec(); } catch (e0) { }
 
     /* 封面 */
     var attachId = 0;
@@ -4803,10 +4783,25 @@
     var t = e.target.closest('.mcm-tab-item');
     if (t) showPage(t.getAttribute('data-page'));
   });
-  qs('#mcmAddBtn').addEventListener('click', function () {
-    /* 【API】发布：get_circles 的 postUrl（子比投稿页）；游客先登录 */
-    if (userData && userData.logged) { openPublish(null); return; } /* 新建发布 */
-    openLoginModal(); /* 【API】postUrl 网页投稿已由原生发布页替代 */
+  /**
+   * 发布类型由「当前所在页面」锁死，不让用户自己选：
+   *   论坛页 → 只能发论坛帖
+   *   商城页 → 只能发商品
+   *   其他（首页/分类/消息等）→ 只能发文章
+   */
+  function publishTypeForPage() {
+    if (currentPage === 'forum') return 'forum';
+    if (currentPage === 'shop') return 'shop';
+    return 'post';
+  }
+
+  /* 用事件委托绑定：底栏是动态渲染的，脚本执行到这里时 #mcmAddBtn 可能还不存在，
+     直接 addEventListener 会绑到 null 上（表现为点发布按钮没反应）。 */
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#mcmAddBtn')) return;
+    e.preventDefault();
+    if (!(userData && userData.logged)) { openLoginModal(); return; }
+    openPublish(null, publishTypeForPage());
   });
   /* 全局 data-jump 占位：搜索 / 菜单 / 更多等，全部给可见反馈 */
   document.addEventListener('click', function (e) {

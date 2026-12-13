@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.33.0",
+    "version": "3.33.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "发布页重做并补齐主题能力：布局按「标题→正文→封面→发布到→更多设置」重排；新增话题（forum_topic）、标签（forum_tag）多选、投票选项、付费积分价、免费试读；「更多设置」默认折叠；create_post 后端同步支持写入 topics/tags/vote/points_price/pay_free"
+    "changelog": "发布类型按所在页面锁死：论坛只发论坛帖、商城只发商品、其余只发文章，界面上不再出现任何类型选项；标题随之变为「发布文章/发布帖子/发布商品」；修发布按钮双绑定与事件委托问题"
   },
   "apk": {
-    "versionCode": 71,
-    "versionName": "4.0.0",
+    "versionCode": 72,
+    "versionName": "4.0.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "发布页重做：标题置顶、更多设置折叠、新增话题/标签/投票/积分/免费试读"
+    "changelog": "发布类型按页面锁定，界面上不再显示类型选项"
   }
 }
