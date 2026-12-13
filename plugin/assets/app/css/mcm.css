@@ -4251,3 +4251,61 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-draft-empty {
   text-align: center; padding: 44px 0; font-size: 13px; color: var(--mcm-text-4, #9aa0a6);
 }
+
+/* 购物车 */
+.mcm-app .mcm-cart-list { padding: 12px 14px 88px; }
+.mcm-app .mcm-cart-item {
+  display: flex; gap: 11px; padding: 12px;
+  background: #fff; border-radius: 12px; margin-bottom: 10px; position: relative;
+}
+.mcm-app .mcm-cart-img {
+  width: 74px; height: 74px; border-radius: 9px; object-fit: cover; flex: none;
+  background: var(--mcm-bg-2, #f5f6f8);
+  display: flex; align-items: center; justify-content: center; color: #c6cad0;
+}
+.mcm-app .mcm-cart-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mcm-app .mcm-cart-title {
+  font-size: 13.5px; color: var(--mcm-text, #1a1a1a); line-height: 1.45;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  padding-right: 22px;
+}
+.mcm-app .mcm-cart-opt { font-size: 11.5px; color: var(--mcm-text-4, #9aa0a6); margin-top: 5px; }
+.mcm-app .mcm-cart-bottom {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: auto; padding-top: 8px;
+}
+.mcm-app .mcm-cart-price { font-size: 15px; font-weight: 700; color: #ff2442; }
+.mcm-app .mcm-cart-q {
+  display: flex; align-items: center; gap: 0;
+  border: 1px solid var(--mcm-line, #e3e6ea); border-radius: 6px; overflow: hidden;
+}
+.mcm-app .mcm-cart-q button {
+  width: 26px; height: 26px; border: 0; background: none;
+  font-size: 15px; color: var(--mcm-text-2, #5d6570); font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-cart-q i {
+  min-width: 26px; text-align: center; font-style: normal;
+  font-size: 12.5px; color: var(--mcm-text, #1a1a1a);
+}
+.mcm-app .mcm-cart-del {
+  position: absolute; top: 8px; right: 8px;
+  width: 24px; height: 24px; border: 0; border-radius: 50%;
+  background: var(--mcm-bg-2, #f5f6f8); color: #9aa0a6;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.mcm-app .mcm-cart-empty {
+  text-align: center; padding: 56px 0; font-size: 13px; color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-cart-foot {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: #fff; border-top: 1px solid var(--mcm-line, #f0f1f4); z-index: 30;
+}
+.mcm-app .mcm-cart-sum { flex: 1; font-size: 13px; color: var(--mcm-text-2, #5d6570); }
+.mcm-app .mcm-cart-sum b { font-size: 17px; color: #ff2442; margin-left: 3px; }
+.mcm-app .mcm-cart-go {
+  height: 40px; padding: 0 26px; border-radius: 20px; border: 0;
+  background: var(--mcm-brand, #ff2442); color: #fff;
+  font-size: 14.5px; font-weight: 600; font-family: inherit; cursor: pointer;
+}

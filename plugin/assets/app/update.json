@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.40.0",
+    "version": "3.41.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "服务端草稿箱（与主题一致：草稿即 post_status=draft 的自己的帖子）：列表/保存/删除三个接口；发布页「存草稿」改为写云端并保留本地兜底；新增草稿箱页面（继续编辑、删除）；动态创建的页面补统一头部导航"
+    "changelog": "第 3 期开场：购物车（复用主题 shop_cart user meta）——列表含商品详情与合计、加购、改数量、删除、结算；商品页「加入购物车」改为真实写入购物车，不再走下单面板"
   },
   "apk": {
-    "versionCode": 79,
-    "versionName": "4.2.2",
+    "versionCode": 80,
+    "versionName": "4.3.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "草稿箱：草稿存云端，换设备也能继续写"
+    "changelog": "购物车：加购、改数量、删除、结算合计实时更新"
   }
 }

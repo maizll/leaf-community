@@ -74,7 +74,11 @@
     userProfile: 'mobile_community_get_user_profile',
     getDrafts: 'mobile_community_get_drafts',
     saveDraft: 'mobile_community_save_draft',
-    delDraft: 'mobile_community_del_draft'
+    delDraft: 'mobile_community_del_draft',
+    getCart: 'mobile_community_get_cart',
+    cartAdd: 'mobile_community_cart_add',
+    cartUpdate: 'mobile_community_cart_update',
+    cartDel: 'mobile_community_cart_del'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -639,6 +643,106 @@
   }
 
   /* ================= App 内登录弹窗（不离开 App，wp_signon 静默种 Cookie） ================= */
+  /* ==============================================================
+     购物车（复用主题 shop_cart user meta）
+     ============================================================== */
+  function openCartPage() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPageCart');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageCart';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.cart = 'mcmPageCart';
+    el.innerHTML = dynPageHead('购物车') + skeletonHtml();
+    showPage('cart');
+
+    function paint(d) {
+      var items = d.items || [];
+      var body = items.length
+        ? items.map(function (it, i) {
+            return '<div class="mcm-cart-item" data-ci="' + i + '">' +
+              (it.thumb
+                ? '<img class="mcm-cart-img" src="' + esc(it.thumb) + '" alt="">'
+                : '<span class="mcm-cart-img mcm-img-fallback">' + MCM_ICON.image(20) + '</span>') +
+              '<div class="mcm-cart-main">' +
+                '<div class="mcm-cart-title">' + esc(it.title) + '</div>' +
+                (it.okey ? '<div class="mcm-cart-opt">' + esc(it.okey) + '</div>' : '') +
+                '<div class="mcm-cart-bottom">' +
+                  '<span class="mcm-cart-price">¥' + esc(String(it.price)) + '</span>' +
+                  '<span class="mcm-cart-q">' +
+                    '<button type="button" data-cq="-1">−</button>' +
+                    '<i>' + it.count + '</i>' +
+                    '<button type="button" data-cq="1">+</button>' +
+                  '</span>' +
+                '</div>' +
+              '</div>' +
+              '<button type="button" class="mcm-cart-del" data-cdel>' + MCM_ICON.clear(15) + '</button>' +
+            '</div>';
+          }).join('')
+        : '<div class="mcm-cart-empty">购物车还是空的</div>';
+
+      el.innerHTML = dynPageHead('购物车') + '<div class="mcm-cart-list">' + body + '</div>' +
+        (items.length
+          ? '<div class="mcm-cart-foot">' +
+              '<div class="mcm-cart-sum">合计 <b>¥' + esc(String(d.total)) + '</b></div>' +
+              '<button class="mcm-cart-go" id="mcmCartGo">结算（' + d.count + '）</button>' +
+            '</div>'
+          : '');
+      el.__items = items;
+    }
+
+    function load() {
+      api(ACTIONS.getCart, {}).then(function (res) {
+        var d = (res && res.data) || {};
+        if (!d.logged) { el.innerHTML = dynPageHead('购物车') + '<div class="mcm-cart-empty">登录后查看购物车</div>'; return; }
+        paint(d);
+      }).catch(function () { el.innerHTML = dynPageHead('购物车') + skeletonHtml(); });
+    }
+    load();
+
+    if (!el.__bound) {
+      el.__bound = true;
+      el.addEventListener('click', function (e) {
+        var card = e.target.closest('[data-ci]');
+        var go = document.querySelector('#mcmCartGo');
+        if (e.target.closest('#mcmCartGo')) {
+          /* 结算：把购物车塞进下单面板（取第一条，多条时提示） */
+          var its = el.__items || [];
+          if (!its.length) return;
+          if (its.length > 1) toast('暂支持单件结算，已为你选中第一件');
+          var it = its[0];
+          openBuyPanel('buy', { id: it.id, title: it.title, price: it.price, stock: 999 }, it.count);
+          return;
+        }
+        if (!card) return;
+        var idx = +card.getAttribute('data-ci');
+        var item = (el.__items || [])[idx];
+        if (!item) return;
+
+        if (e.target.closest('[data-cdel]')) {
+          apiWrite(ACTIONS.cartDel, { product_id: item.id, options: item.okey || '' }).then(function (r) {
+            if (r && r.code === 200) { toast('已移出购物车'); load(); }
+            else toast((r && r.msg) || '操作失败');
+          }).catch(function () { toast('网络异常'); });
+          return;
+        }
+        var q = e.target.closest('[data-cq]');
+        if (q) {
+          var next = item.count + Number(q.getAttribute('data-cq'));
+          if (next < 1) { toast('数量不能小于 1'); return; }
+          apiWrite(ACTIONS.cartUpdate, { product_id: item.id, options: item.okey || '', count: next })
+            .then(function (r) {
+              if (r && r.code === 200) load();
+              else toast((r && r.msg) || '操作失败');
+            }).catch(function () { toast('网络异常'); });
+        }
+      });
+    }
+  }
+
   /* 运行时创建的页面没有静态 header，用这个统一生成（带返回） */
   function dynPageHead(title) {
     return '<div class="mcm-header-page mcm-header-dyn">' +
@@ -2793,18 +2897,28 @@
   /* 商品：立即购买 / 加入购物车 → App 内下单面板（不跳网页） */
   document.addEventListener('click', function (e) {
     if (e.target.closest('#mcmShopBuy')) { openBuyPanel('buy'); }
-    else if (e.target.closest('#mcmShopCart')) { openBuyPanel('cart'); }
+    else if (e.target.closest('#mcmShopCart')) {
+      /* 加入购物车：直接写 shop_cart，不需要填地址、不进下单面板 */
+      if (!isLogged()) { openLoginModal(); return; }
+      if (!readerData || !readerData.id) return;
+      apiWrite(ACTIONS.cartAdd, { product_id: readerData.id, count: 1 }).then(function (r) {
+        if (r && r.code === 200) toast('已加入购物车');
+        else toast((r && r.msg) || '加入失败');
+      }).catch(function () { toast('网络异常'); });
+    }
   });
 
   /* ============ App 内购买面板 ============
      用户明确要求不要跳网页，所以下单流程放在 App 内：
      选数量 → 填/确认收货地址 → 提交（直接调子比 shop_submit_order） */
-  function openBuyPanel(mode) {
+  function openBuyPanel(mode, item, presetQty) {
     if (!isLogged()) { openLoginModal(); return; }
-    if (!readerData || !readerData.shop) return;
-    var sh = readerData.shop;
+    /* item：从购物车结算时直接传商品；否则取当前阅读页的商品数据 */
+    var sh = item || (readerData && readerData.shop);
+    if (!sh) return;
+    var qty0 = presetQty || 1;
     var unit = sh.unit === 'points' ? '积分' : '￥';
-    var qty = 1;
+    var qty = qty0;
     var addr = { name: '', phone: '', address: '' };
 
     var m = document.createElement('div');
@@ -3110,6 +3224,7 @@
           { icon: 'user', label: '每日签到', desc: '签到领积分（子比原生）', act: function () { doCheckin(); } },
           { icon: 'inbox', label: '我的钱包', desc: '余额、积分与收支明细', act: function () { openWalletPage(); } },
           { icon: 'doc', label: '我的订单', desc: '查看商城购买记录', act: function () { openOrders(); } },
+          { icon: 'shop', label: '购物车', desc: '看看还没买的东西', act: function () { openCartPage(); } },
           { icon: 'user', label: '收货地址', desc: '管理常用收货信息', act: function () { openAddressPage(false); } },
           { icon: 'doc', label: '草稿箱', desc: '未发布的草稿，换设备也在', act: function () { openDraftsPage(); } },
           { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
@@ -5299,7 +5414,7 @@
                   settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
                   level: 'mcmPageLevel', bindings: 'mcmPageBindings',
                   medals: 'mcmPageMedals', notify: 'mcmPageNotify', wallet: 'mcmPageWallet',
-                  msgdetail: 'mcmPageMsgDetail', address: 'mcmPageAddress', drafts: 'mcmPageDrafts',
+                  msgdetail: 'mcmPageMsgDetail', address: 'mcmPageAddress', drafts: 'mcmPageDrafts', cart: 'mcmPageCart',
                   forum: 'mcmPageForum', shop: 'mcmPageShop' };
   var tabPages = ['home', 'forum', 'shop', 'message', 'profile'];
   var currentPage = 'home';
