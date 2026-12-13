@@ -81,6 +81,8 @@
     cartDel: 'mobile_community_cart_del',
     getDiscounts: 'mobile_community_get_discounts',
     submitOrderComment: 'mobile_community_submit_order_comment',
+    orderPreview: 'mobile_community_order_preview',
+    shopReady: 'mobile_community_shop_ready',
     orderDetail: 'mobile_community_get_order_detail',
     getAfterSale: 'mobile_community_get_after_sale',
     applyAfterSale: 'mobile_community_apply_after_sale',
@@ -4441,20 +4443,52 @@
       goBtn.disabled = true;
       goBtn.textContent = '提交中…';
 
-      /* 直接调子比原生下单接口：products[post_id][count] */
-      var body = new URLSearchParams();
-      body.append('action', 'shop_submit_order');
-      body.append('products[' + readerData.id + '][count]', String(qty));
-      body.append('address_data[name]', name);
-      body.append('address_data[phone]', phone);
-      body.append('address_data[address]', address);
+      /* 先预览拿真实金额与支付方式，再提交。
+         主题下单会校验 round($_POST['price'],2) === 实际应付金额，
+         不传 price 就是 0，必然报「订单金额发生变化，请重新提交」——
+         这是 App 里「点了结算下不了单」的直接原因。 */
+      api(ACTIONS.orderPreview, { id: readerData.id, qty: qty }).then(function (pv) {
+        if (!pv || pv.code !== 200 || !pv.data) {
+          throw new Error((pv && pv.msg) || '无法获取订单金额');
+        }
+        var prev = pv.data;
 
-      fetchWithTimeout(ajaxUrl(), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-        body: body.toString(),
-        credentials: 'include'
-      }, 40000).then(function (r) { return r.json(); }).then(function (res) {
+        /* 没有支付插件时，直接给明确提示，不发注定失败的请求 */
+        if (!prev.canPay) {
+          errEl.textContent = '站点未启用在线支付，请先联系商家';
+          goBtn.disabled = false;
+          goBtn.textContent = mode === 'cart' ? '加入购物车' : '提交订单';
+          return;
+        }
+
+        var body = new URLSearchParams();
+        body.append('action', 'shop_submit_order');
+        body.append('products[' + readerData.id + '][count]', String(qty));
+        if (prev.needAddress) {
+          body.append('address_data[name]', name);
+          body.append('address_data[phone]', phone);
+          body.append('address_data[address]', address);
+        }
+        /* 金额与支付方式必须带上，否则主题校验不过 */
+        if (prev.payModo === 'points') {
+          body.append('points', String(prev.payPoints));
+        } else {
+          body.append('price', String(prev.payPrice));
+          var m0 = (prev.methods && prev.methods[0]) ? prev.methods[0].key : 'balance';
+          body.append('payment_method', m0);
+        }
+        if (prev.needEmail) body.append('user_email', '');
+        var nonce = window.MCM_NONCE || '';
+        if (nonce) body.append('_mcp_nonce', nonce);
+
+        return fetchWithTimeout(ajaxUrl(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+          body: body.toString(),
+          credentials: 'include'
+        }, 40000).then(function (r) { return r.json(); });
+      }).then(function (res) {
+        if (!res) return;   /* 上面已处理（无支付插件等） */
         if (res && (res.success || res.code === 200 || res.status === 'success')) {
           m.remove();
           toast(mode === 'cart' ? '已加入购物车' : '订单已提交');

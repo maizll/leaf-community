@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.81.1",
+    "version": "3.82.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "紧急修复所有写操作失效：MCP_Security::verify_write_nonce() 成功时隐式返回 null，而 23 处调用方写成 if (!verify_write_nonce()) —— !null 恒为真，于是「校验通过」被当成「校验失败」。表现为顶/踩、身份认证、禁封申诉、勋章佩戴、版主申请、内容审核、版块管理、草稿、购物车、地址、评价、售后等全部报错或静默不执行。改为显式 return true，并新增布尔返回值检查接入验收"
+    "changelog": "修下单：主题下单要校验 price 与 payment_method，前端一个都没传导致必然报「订单金额发生变化」。新增 order_preview 先拿真实金额与支付方式再提交；新增 shop_ready 检测 zibpay 是否可用，没装支付插件时给明确提示而不是报错。另外新增接口自测（tools/selftest.php），在真实 nonce/登录校验下跑所有写接口，接入验收"
   },
   "apk": {
-    "versionCode": 120,
-    "versionName": "4.11.9",
+    "versionCode": 121,
+    "versionName": "4.12.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "设置页重做（一屏放得下 + 搜索）；修顶/踩报「页面已过期」"
+    "changelog": "修下单流程（补金额与支付方式）；无支付插件时给明确提示"
   }
 }
