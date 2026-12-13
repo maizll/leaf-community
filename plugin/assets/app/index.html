@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>落叶社区</title>
 <!-- 子比主题 jQuery 已自带，无需重复引入；本 SPA 为原生 JS -->
-<link rel="stylesheet" href="css/mcm-tokens.min.css?v=3.28.1">
-<link rel="stylesheet" href="css/mcm.min.css?v=3.28.1" onerror="this.onerror=null;this.href='css/mcm.css?v=3.28.1'">
+<link rel="stylesheet" href="css/mcm-tokens.min.css?v=3.29.0">
+<link rel="stylesheet" href="css/mcm.min.css?v=3.29.0" onerror="this.onerror=null;this.href='css/mcm.css?v=3.29.0'">
 </head>
 <body class="mcm-body">
 <div class="mcm-app" id="mcmApp">
@@ -69,6 +69,22 @@
         <svg viewBox="0 0 24 24" class="mcm-svg"><path d="M15 19l-7-7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
       <h1 class="mcm-header-title">账户与安全</h1>
+    </div>
+
+    <!-- 我的勋章顶栏 -->
+    <div class="mcm-header-page" data-header="medals" hidden>
+      <button class="mcm-icon-btn mcm-back-btn" data-jump="back" aria-label="返回">
+        <svg viewBox="0 0 24 24" class="mcm-svg"><path d="M15 19l-7-7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h1 class="mcm-header-title">我的勋章</h1>
+    </div>
+
+    <!-- 消息通知设置顶栏 -->
+    <div class="mcm-header-page" data-header="notify" hidden>
+      <button class="mcm-icon-btn mcm-back-btn" data-jump="back" aria-label="返回">
+        <svg viewBox="0 0 24 24" class="mcm-svg"><path d="M15 19l-7-7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <h1 class="mcm-header-title">消息通知</h1>
     </div>
 
     <!-- 板块详情顶栏（透明浮于封面上，由页面自身渲染，这里留空壳） -->
@@ -228,9 +244,9 @@
   </nav>
 
 </div>
-<script>window.MCM_BUILD="3.28.1";</script>
+<script>window.MCM_BUILD="3.29.0";</script>
 <script src="js/mcm-icons.js"></script>
-<script src="js/mcm.min.js?v=3.28.1" onerror="var s=document.createElement('script');s.src='js/mcm.js?v=3.28.1';document.head.appendChild(s);"></script>
+<script src="js/mcm.min.js?v=3.29.0" onerror="var s=document.createElement('script');s.src='js/mcm.js?v=3.29.0';document.head.appendChild(s);"></script>
 <!-- min 失败已由上方 onerror 异步兜底；此处不再用 document.write 二次加载（否则 mcm.js 会执行两遍，事件重复绑定） -->
 </body>
 </html>

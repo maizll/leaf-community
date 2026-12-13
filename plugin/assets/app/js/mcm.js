@@ -59,7 +59,10 @@
     forumTabs: 'mobile_community_get_forum_tabs',
     forumPlates: 'mobile_community_get_forum_plates',
     getLevel: 'mobile_community_get_level',
-    getBindings: 'mobile_community_get_bindings'
+    getBindings: 'mobile_community_get_bindings',
+    getMedals: 'mobile_community_get_medals',
+    getNotify: 'mobile_community_get_notify_prefs',
+    setNotify: 'mobile_community_set_notify_prefs'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2775,13 +2778,15 @@
           { icon: 'star', label: '我的等级', desc: '查看经验值与升级进度', act: function () { openLevelPage(); } },
           { icon: 'lock', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
-          { icon: 'bell', label: '消息通知', desc: '互动消息、评论提醒', act: function () { toggleSwitch('notify', '消息通知'); } }
+          /* 原来这里是 toggleSwitch 假开关（点了只弹 toast），现在接真实页面 */
+          { icon: 'bell', label: '消息通知', desc: '评论 / 点赞 / 系统消息', act: function () { openNotifyPage(); } }
         ]
       },
       {
         title: '通用',
         items: [
           { icon: 'user', label: '每日签到', desc: '签到领积分（子比原生）', act: function () { doCheckin(); } },
+          { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
           { icon: 'grid', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
@@ -3521,6 +3526,111 @@
   }
 
   /* ==============================================================
+     我的勋章（主题 user_medal.php：medal_details + user_medal_args）
+     ============================================================== */
+  function openMedalsPage() {
+    var el = qs('#mcmPageMedals');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageMedals';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.medals = 'mcmPageMedals';
+    el.innerHTML = skeletonHtml();
+    showPage('medals');
+
+    api(ACTIONS.getMedals, {}).then(function (res) {
+      if (!res || res.code !== 200) { el.innerHTML = skeletonHtml(); return; }
+      var d = res.data || {};
+      if (!d.logged) { el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">登录后查看勋章</div></div>'; return; }
+      if (!d.enabled) { el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">站点未启用勋章功能</div></div>'; return; }
+
+      var groups = d.groups || [];
+      var head = '<div class="mcm-medal-head">' +
+        '<div class="mcm-medal-count"><b>' + esc(d.owned) + '</b><i>/ ' + esc(d.total) + '</i></div>' +
+        '<div class="mcm-medal-tip">已获得的勋章</div>' +
+      '</div>';
+
+      var body = groups.map(function (g) {
+        var got = g.items.filter(function (x) { return x.owned; }).length;
+        return '<div class="mcm-medal-sec">' +
+          '<div class="mcm-medal-sec-t">' + esc(g.cat) +
+            '<span>' + got + '/' + g.items.length + '</span></div>' +
+          '<div class="mcm-medal-grid">' +
+          g.items.map(function (it) {
+            return '<div class="mcm-medal' + (it.owned ? ' got' : '') + '">' +
+              '<div class="mcm-medal-ic">' +
+                (it.icon ? '<img src="' + esc(it.icon) + '" alt="">' : '<span>' + esc((it.name || '?').charAt(0)) + '</span>') +
+              '</div>' +
+              '<div class="mcm-medal-nm">' + esc(it.name) + '</div>' +
+              (it.desc ? '<div class="mcm-medal-ds">' + esc(it.desc) + '</div>' : '') +
+            '</div>';
+          }).join('') +
+          '</div></div>';
+      }).join('');
+
+      el.innerHTML = head + (body || '<div class="mcm-lv-empty">还没有配置勋章</div>');
+    }).catch(function () { el.innerHTML = skeletonHtml(); });
+  }
+
+  /* ==============================================================
+     消息通知设置（主题字段 message_shield = 屏蔽列表）
+     ============================================================== */
+  function openNotifyPage() {
+    var el = qs('#mcmPageNotify');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageNotify';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.notify = 'mcmPageNotify';
+    el.innerHTML = skeletonHtml();
+    showPage('notify');
+
+    function paint(items) {
+      el.innerHTML = '<div class="mcm-notify-tip">关闭后将不再收到该类通知，网页端设置同步生效。</div>' +
+        '<div class="mcm-notify-card">' +
+        items.map(function (it) {
+          return '<label class="mcm-notify-row">' +
+            '<span class="mcm-notify-mid"><b>' + esc(it.name) + '</b><i>' + esc(it.desc) + '</i></span>' +
+            '<span class="mcm-switch' + (it.receive ? ' on' : '') + '" data-nk="' + esc(it.key) + '"' +
+              ' data-on="' + (it.receive ? 1 : 0) + '"><i></i></span>' +
+          '</label>';
+        }).join('') + '</div>';
+    }
+
+    api(ACTIONS.getNotify, {}).then(function (res) {
+      if (!res || res.code !== 200) { el.innerHTML = skeletonHtml(); return; }
+      var d = res.data || {};
+      if (!d.logged) { el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">登录后设置通知</div></div>'; return; }
+      paint(d.items || []);
+    }).catch(function () { el.innerHTML = skeletonHtml(); });
+
+    /* 点开关 → 立即保存 */
+    if (!el.__mcmNotifyBound) {
+      el.__mcmNotifyBound = true;
+      el.addEventListener('click', function (e) {
+        var sw = e.target.closest('.mcm-switch');
+        if (!sw) return;
+        var on = sw.getAttribute('data-on') === '1' ? 0 : 1;
+        sw.setAttribute('data-on', on ? '1' : '0');
+        sw.classList.toggle('on', !!on);
+
+        var payload = {};
+        qsa('.mcm-switch', el).forEach(function (n) {
+          payload['receive_' + n.getAttribute('data-nk')] = (n.getAttribute('data-on') === '1' ? 1 : 0);
+        });
+        apiWrite(ACTIONS.setNotify, payload).then(function (r) {
+          if (r && r.code === 200) toast('已保存');
+          else toast((r && r.msg) || '保存失败');
+        }).catch(function () { toast('网络异常'); });
+      });
+    }
+  }
+
+  /* ==============================================================
      账户与安全（手机/邮箱/微信/QQ，读主题 oauth_{type}_openid）
      ============================================================== */
   function openBindingsPage() {
@@ -4234,6 +4344,7 @@
                   publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor',
                   settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
                   level: 'mcmPageLevel', bindings: 'mcmPageBindings',
+                  medals: 'mcmPageMedals', notify: 'mcmPageNotify',
                   forum: 'mcmPageForum', shop: 'mcmPageShop' };
   var tabPages = ['home', 'forum', 'shop', 'message', 'profile'];
   var currentPage = 'home';

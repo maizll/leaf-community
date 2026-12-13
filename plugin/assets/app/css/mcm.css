@@ -3749,3 +3749,89 @@ button.mcm-icon-btn, button.mcm-tab-item {
 /* 顶栏在沉浸模式下背景透明，让页面底色/背景图透上来 */
 .mcm-app.mcm-edge .mcm-header,
 .mcm-edge .mcm-header { background: transparent; }
+
+/* =========================================================
+   我的勋章
+   ========================================================= */
+.mcm-app .mcm-medal-head {
+  display: flex; align-items: baseline; gap: 8px;
+  padding: 18px 16px 12px;
+}
+.mcm-app .mcm-medal-count { display: flex; align-items: baseline; gap: 3px; }
+.mcm-app .mcm-medal-count b { font-size: 26px; font-weight: 800; color: var(--mcm-text, #111); letter-spacing: -.5px; }
+.mcm-app .mcm-medal-count i { font-size: 13px; font-style: normal; color: var(--mcm-text-4, #9aa0a6); }
+.mcm-app .mcm-medal-tip { font-size: 12px; color: var(--mcm-text-4, #9aa0a6); }
+
+.mcm-app .mcm-medal-sec { margin-bottom: 6px; }
+.mcm-app .mcm-medal-sec-t {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px 8px;
+  font-size: 13px; font-weight: 600; color: var(--mcm-text, #16181c);
+}
+.mcm-app .mcm-medal-sec-t span { font-size: 11.5px; font-weight: 500; color: var(--mcm-text-4, #9aa0a6); }
+
+.mcm-app .mcm-medal-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 10px; padding: 0 16px;
+}
+.mcm-app .mcm-medal {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 10px 4px 9px; border-radius: 12px;
+  background: var(--mcm-bg-2, #f7f8fa);
+  opacity: .45;                     /* 未获得：整体压暗 */
+}
+.mcm-app .mcm-medal.got { opacity: 1; background: #fff7f9; }
+.mcm-app .mcm-medal-ic {
+  width: 44px; height: 44px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: #fff; overflow: hidden;
+  box-shadow: 0 1px 4px rgba(16,24,40,.08);
+}
+.mcm-app .mcm-medal-ic img { width: 100%; height: 100%; object-fit: cover; }
+.mcm-app .mcm-medal-ic span { font-size: 18px; font-weight: 700; color: #c6cad0; }
+.mcm-app .mcm-medal.got .mcm-medal-ic { box-shadow: 0 2px 8px rgba(255,36,66,.16); }
+.mcm-app .mcm-medal-nm {
+  font-size: 11.5px; color: var(--mcm-text, #16181c); font-weight: 500;
+  margin-top: 7px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+.mcm-app .mcm-medal-ds {
+  font-size: 9.5px; color: var(--mcm-text-4, #9aa0a6);
+  margin-top: 2px; text-align: center; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+/* =========================================================
+   消息通知设置
+   ========================================================= */
+.mcm-app .mcm-notify-tip {
+  padding: 14px 16px 10px; font-size: 11.5px;
+  color: var(--mcm-text-4, #8a8f98); line-height: 1.6;
+}
+.mcm-app .mcm-notify-card {
+  margin: 0 16px; background: var(--mcm-bg, #fff);
+  border-radius: 12px; overflow: hidden;
+}
+.mcm-app .mcm-notify-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px; border-bottom: 1px solid var(--mcm-line, #f4f5f7);
+  cursor: pointer;
+}
+.mcm-app .mcm-notify-row:last-child { border-bottom: 0; }
+.mcm-app .mcm-notify-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mcm-app .mcm-notify-mid b { font-size: 13.5px; font-weight: 500; color: var(--mcm-text, #1a1a1a); }
+.mcm-app .mcm-notify-mid i { font-size: 11px; font-style: normal; color: var(--mcm-text-4, #9aa0a6); margin-top: 2px; }
+
+/* 开关：44x26 胶囊，滑块 22 */
+.mcm-app .mcm-switch {
+  flex: none; width: 44px; height: 26px; border-radius: 13px;
+  background: #e5e7ea; position: relative; transition: background .18s ease;
+}
+.mcm-app .mcm-switch i {
+  position: absolute; left: 2px; top: 2px;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18);
+  transition: transform .18s ease;
+}
+.mcm-app .mcm-switch.on { background: #16a34a; }
+.mcm-app .mcm-switch.on i { transform: translateX(18px); }

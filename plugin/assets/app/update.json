@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.28.1",
+    "version": "3.29.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "全屏沉浸式：顶栏按状态栏安全区留出内边距，带背景图的头部（我的页四套模板）背景一直铺到屏幕最顶端，不再出现顶部白条"
+    "changelog": "用户中心补全：新增「我的勋章」页（按分类展示已获得/未获得，读主题 medal_details 与 user_medal_args）；「消息通知」从假开关改为真实设置页（读写 message_shield 屏蔽列表，接收/屏蔽语义已对齐主题）"
   },
   "apk": {
-    "versionCode": 64,
-    "versionName": "3.7.1",
+    "versionCode": 65,
+    "versionName": "3.8.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "全屏沉浸式：状态栏透明、内容延伸到状态栏下，我的页背景图铺满顶部"
+    "changelog": "我的勋章页；消息通知设置（真实保存）"
   }
 }
