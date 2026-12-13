@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.61.0",
+    "version": "3.62.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "客户自助打包服务端（tools/pack-server.php）：提交域名/名称/授权码 → 异步构建 → 轮询状态 → 下载 APK；单并发排队、授权强校验、产物 2 小时自动清理。客户全程接触不到 Android 工程"
+    "changelog": "后台「生成 APP」页面：填应用名/传图标 → 一键打包 → 轮询进度 → 下载 APK；前置条件（授权 + 打包服务）不满足时如实提示，不让人对着按钮猜。新增 build_app / build_status 代理接口"
   },
   "apk": {
-    "versionCode": 100,
-    "versionName": "4.9.1",
+    "versionCode": 101,
+    "versionName": "4.9.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "配合自助打包服务使用"
+    "changelog": "配合自助打包使用"
   }
 }
