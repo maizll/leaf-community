@@ -4178,3 +4178,44 @@ button.mcm-icon-btn, button.mcm-tab-item {
   font-size: 13px; color: var(--mcm-text-4, #9aa0a6); cursor: pointer;
 }
 .mcm-app .mcm-login-switch b { color: var(--mcm-brand, #ff2442); font-weight: 600; }
+
+/* 用户资料卡 */
+.mcm-app .mcm-ucard {
+  width: 82%; max-width: 340px; background: #fff; border-radius: 16px;
+  padding: 20px 18px 18px; position: relative;
+  align-self: center; margin: auto;
+  max-height: 76vh; overflow-y: auto;
+}
+.mcm-app .mcm-modal-mask:has(.mcm-ucard) { align-items: center; }
+.mcm-app .mcm-ucard-x {
+  position: absolute; top: 12px; right: 12px; width: 30px; height: 30px;
+  border: 0; border-radius: 50%; background: var(--mcm-bg-2, #f5f6f8);
+  color: #9aa0a6; display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.mcm-app .mcm-ucard-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.mcm-app .mcm-ucard-av {
+  width: 54px; height: 54px; border-radius: 50%; object-fit: cover; flex: none;
+}
+.mcm-app .mcm-ucard-nm { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mcm-app .mcm-ucard-nm b { font-size: 16px; color: var(--mcm-text, #1a1a1a); }
+.mcm-app .mcm-ucard-lv {
+  font-size: 10.5px; font-weight: 600; color: #ff2442;
+  background: #ffeef1; border-radius: 999px; padding: 2px 8px; align-self: flex-start;
+}
+.mcm-app .mcm-ucard-body { border-top: 1px solid var(--mcm-line, #f4f5f7); padding-top: 4px; }
+.mcm-app .mcm-ucard-row {
+  display: flex; gap: 12px; padding: 9px 0;
+  font-size: 13px; border-bottom: 1px solid var(--mcm-line, #f7f8fa);
+}
+.mcm-app .mcm-ucard-row:last-child { border-bottom: 0; }
+.mcm-app .mcm-ucard-lb { flex: none; width: 62px; color: var(--mcm-text-4, #9aa0a6); }
+.mcm-app .mcm-ucard-vl { flex: 1; min-width: 0; color: var(--mcm-text, #1a1a1a); word-break: break-all; }
+.mcm-app .mcm-ucard-empty {
+  text-align: center; padding: 22px 0; font-size: 13px; color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-ucard-btn {
+  width: 100%; height: 40px; margin-top: 14px; border-radius: 20px; border: 0;
+  background: var(--mcm-brand, #ff2442); color: #fff;
+  font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-ucard-btn:disabled { opacity: .5; }

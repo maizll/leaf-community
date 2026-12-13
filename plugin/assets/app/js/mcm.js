@@ -70,7 +70,8 @@
     delAddress: 'mobile_community_del_address',
     delComment: 'mobile_community_del_comment',
     regStatus: 'mobile_community_reg_status',
-    appRegister: 'mobile_community_app_register'
+    appRegister: 'mobile_community_app_register',
+    userProfile: 'mobile_community_get_user_profile'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -635,6 +636,63 @@
   }
 
   /* ================= App 内登录弹窗（不离开 App，wp_signon 静默种 Cookie） ================= */
+  /* 用户资料卡：点昵称/头像查看（字段受对方隐私设置约束） */
+  function openUserCard(userId, userName) {
+    var params = {};
+    if (userId) params.id = userId;
+    else if (userName) params.name = userName;
+    else return;
+    if (qs('#mcmUserCard')) return;
+
+    api(ACTIONS.userProfile, params).then(function (res) {
+      if (!res || res.code !== 200 || !res.data) {
+        toast((res && res.msg) || '无法查看该用户资料');
+        return;
+      }
+      var u = res.data;
+      var rows = (u.rows || []).map(function (r) {
+        return '<div class="mcm-ucard-row">' +
+          '<span class="mcm-ucard-lb">' + esc(r.label) + '</span>' +
+          '<span class="mcm-ucard-vl">' + esc(r.value) + '</span>' +
+        '</div>';
+      }).join('');
+
+      var m = document.createElement('div');
+      m.className = 'mcm-modal-mask';
+      m.id = 'mcmUserCard';
+      m.innerHTML =
+        '<div class="mcm-ucard">' +
+          '<button type="button" class="mcm-ucard-x" id="mcmUcardClose">' + MCM_ICON.clear(18) + '</button>' +
+          '<div class="mcm-ucard-head">' +
+            (u.avatar
+              ? '<img class="mcm-ucard-av" src="' + esc(u.avatar) + '" alt="">'
+              : '<span class="mcm-ucard-av mcm-avatar-fallback">' + MCM_ICON.user(24) + '</span>') +
+            '<div class="mcm-ucard-nm">' +
+              '<b>' + esc(u.name) + '</b>' +
+              (u.lv ? '<span class="mcm-ucard-lv">LV' + u.lv + '</span>' : '') +
+            '</div>' +
+          '</div>' +
+          (rows ? '<div class="mcm-ucard-body">' + rows + '</div>'
+                : '<div class="mcm-ucard-empty">这位用户还没有公开更多资料</div>') +
+          (u.isSelf ? '' : '<button type="button" class="mcm-ucard-btn" id="mcmUcardFollow">关注 TA</button>') +
+        '</div>';
+      mountOverlay(m, m.id);
+      qs('#mcmUcardClose').addEventListener('click', function () { m.remove(); });
+      m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+
+      var fb = qs('#mcmUcardFollow');
+      if (fb) {
+        fb.addEventListener('click', function () {
+          if (!isLogged()) { openLoginModal(); return; }
+          apiWrite(ACTIONS.followUser, { id: u.id }).then(function (r) {
+            if (r && r.code === 200) { fb.textContent = '已关注'; fb.disabled = true; toast('已关注'); }
+            else toast((r && r.msg) || '操作失败');
+          }).catch(function () { toast('网络异常'); });
+        });
+      }
+    }).catch(function () { toast('网络异常'); });
+  }
+
   /* 注册弹窗：字段与主题 user_signup 一致 */
   function openRegisterModal() {
     if (qs('#mcmRegModal')) return;
@@ -2900,13 +2958,19 @@
             ? '<img class="mcm-cmt-avatar" src="' + esc(c.avatar) + '" data-name="' + esc(c.user) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
             : '<span class="mcm-cmt-avatar mcm-avatar-fallback">' + MCM_ICON.user(16) + '</span>') +
           '<div class="mcm-cmt-main">' +
-            '<div class="mcm-cmt-user">' + esc(c.user) + '</div>' +
+            '<div class="mcm-cmt-user" data-ucard-name="' + esc(c.user) + '">' + esc(c.user) + '</div>' +
             '<div class="mcm-cmt-content">' + parentName + esc(c.content) + '</div>' +
             '<div class="mcm-cmt-meta">' + metaBits.join('') + '</div>' +
           '</div>' +
           '<span class="mcm-cmt-like">' + MCM_ICON.heart(15) + '<i>' + (c.likes || 0) + '</i></span>' +
         '</div>';
       }).join('') : '<div class="mcm-cmt-empty">还没有评论，抢个沙发</div>';
+      /* 点昵称看资料卡 */
+      qsa('[data-ucard-name]', list).forEach(function (n) {
+        n.addEventListener('click', function () {
+          openUserCard(0, n.getAttribute('data-ucard-name'));
+        });
+      });
       qsa('.mcm-cmt-meta .del', list).forEach(function (d) {
         d.addEventListener('click', function () {
           var cid = d.getAttribute('data-delcid');
