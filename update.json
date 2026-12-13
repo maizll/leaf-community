@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.72.0",
+    "version": "3.73.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "补主题功能①投票：支持单选/多选/PK，vote_data 结构与主题 zib_bbs_ajax_submit_vote 一致，并补上主题没有的防重复投票；get_post 返回完整投票数据，阅读页渲染投票卡片（已投显示占比条，未投可点选）"
+    "changelog": "补主题功能②问答采纳：复刻 zib_bbs_answer_adopt（写 question_status + adopted meta 并触发 answer_adopted 挂钩，通知/积分/等级随之生效），权限走主题 zib_bbs_current_user_can；评论接口返回 adopted/canAdopt，App 内可采纳、已采纳显示徽章并高亮。顺带修私信改用 Zib_Private::add，与主题同标题、同开关"
   },
   "apk": {
-    "versionCode": 111,
-    "versionName": "4.11.0",
+    "versionCode": 112,
+    "versionName": "4.11.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "支持帖子投票（单选/多选/PK）"
+    "changelog": "支持问答采纳；私信与主题对齐"
   }
 }

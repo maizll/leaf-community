@@ -96,6 +96,7 @@
     toggleBlacklist: 'mobile_community_toggle_blacklist',
     scorePost: 'mobile_community_score_post',
     submitVote: 'mobile_community_submit_vote',
+    adoptAnswer: 'mobile_community_adopt_answer',
     hotSearch: 'mobile_community_hot_search',
     getPoster: 'mobile_community_get_poster'
   };
@@ -4521,9 +4522,12 @@
         if (c.time) metaBits.push('<span class="mcm-cmt-time">' + esc(c.time) + '</span>');
         if (c.location) metaBits.push('<span class="mcm-cmt-loc">' + esc(c.location) + '</span>');
         metaBits.push('<span class="reply" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">回复</span>');
+        /* 问答帖：已采纳显示徽章，能采纳的给出按钮 */
+        if (c.adopted) metaBits.push('<span class="mcm-cmt-adopted">✓ 已采纳</span>');
+        else if (c.canAdopt) metaBits.push('<span class="adopt" data-adoptcid="' + c.id + '">采纳</span>');
         /* 自己发的评论给个删除入口（权限最终由后端 zib_current_user_can 判定） */
         if (c.mine) metaBits.push('<span class="del" data-delcid="' + c.id + '">删除</span>');
-        return '<div class="mcm-cmt-item" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">' +
+        return '<div class="mcm-cmt-item' + (c.adopted ? ' is-adopted' : '') + '" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">' +
           (c.avatar
             ? '<img class="mcm-cmt-avatar" src="' + esc(c.avatar) + '" data-name="' + esc(c.user) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
             : '<span class="mcm-cmt-avatar mcm-avatar-fallback">' + MCM_ICON.user(16) + '</span>') +
@@ -4541,6 +4545,28 @@
           openUserCard(0, n.getAttribute('data-ucard-name'));
         });
       });
+      /* 采纳回答：确认后提交，成功后重绘评论区（不走整页刷新） */
+      qsa('.mcm-cmt-meta .adopt', list).forEach(function (a) {
+        a.addEventListener('click', function () {
+          if (!isLogged()) { openLoginModal(); return; }
+          if (!confirm('采纳这个回答？采纳后不可取消。')) return;
+          var cid = a.getAttribute('data-adoptcid');
+          a.textContent = '提交中…';
+          apiWrite(ACTIONS.adoptAnswer, { comment_id: cid, desc: '' }).then(function (r) {
+            if (r && r.code === 200) {
+              toast((r.data && r.data.msg) || '已采纳');
+              renderReaderComments();
+            } else {
+              a.textContent = '采纳';
+              toast((r && r.msg) || '采纳失败');
+            }
+          }).catch(function () {
+            a.textContent = '采纳';
+            toast('网络异常');
+          });
+        });
+      });
+
       qsa('.mcm-cmt-meta .del', list).forEach(function (d) {
         d.addEventListener('click', function () {
           var cid = d.getAttribute('data-delcid');
