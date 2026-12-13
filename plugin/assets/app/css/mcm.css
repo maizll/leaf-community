@@ -4219,3 +4219,35 @@ button.mcm-icon-btn, button.mcm-tab-item {
   font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer;
 }
 .mcm-app .mcm-ucard-btn:disabled { opacity: .5; }
+
+/* 草稿箱 */
+.mcm-app .mcm-draft-list { padding: 12px 14px 20px; }
+.mcm-app .mcm-draft {
+  background: #fff; border-radius: 12px; margin-bottom: 10px; overflow: hidden;
+}
+.mcm-app .mcm-draft-main { padding: 13px 14px; cursor: pointer; }
+.mcm-app .mcm-draft-title {
+  font-size: 14.5px; font-weight: 600; color: var(--mcm-text, #1a1a1a);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mcm-app .mcm-draft-ex {
+  font-size: 12.5px; color: var(--mcm-text-4, #8a8f98);
+  line-height: 1.5; margin-top: 6px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.mcm-app .mcm-draft-meta {
+  display: flex; gap: 9px; margin-top: 8px; font-size: 11px; color: var(--mcm-text-4, #9aa0a6);
+}
+.mcm-app .mcm-draft-type {
+  background: var(--mcm-bg-2, #f5f6f8); border-radius: 3px; padding: 1px 6px;
+}
+.mcm-app .mcm-draft-ops { display: flex; border-top: 1px solid var(--mcm-line, #f4f5f7); }
+.mcm-app .mcm-draft-op {
+  flex: 1; height: 38px; border: 0; background: none;
+  font-size: 12.5px; color: var(--mcm-text-2, #5d6570);
+  font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-draft-op + .mcm-draft-op { border-left: 1px solid var(--mcm-line, #f4f5f7); }
+.mcm-app .mcm-draft-empty {
+  text-align: center; padding: 44px 0; font-size: 13px; color: var(--mcm-text-4, #9aa0a6);
+}

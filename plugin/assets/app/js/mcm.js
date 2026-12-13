@@ -71,7 +71,10 @@
     delComment: 'mobile_community_del_comment',
     regStatus: 'mobile_community_reg_status',
     appRegister: 'mobile_community_app_register',
-    userProfile: 'mobile_community_get_user_profile'
+    userProfile: 'mobile_community_get_user_profile',
+    getDrafts: 'mobile_community_get_drafts',
+    saveDraft: 'mobile_community_save_draft',
+    delDraft: 'mobile_community_del_draft'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -636,6 +639,98 @@
   }
 
   /* ================= App 内登录弹窗（不离开 App，wp_signon 静默种 Cookie） ================= */
+  /* 运行时创建的页面没有静态 header，用这个统一生成（带返回） */
+  function dynPageHead(title) {
+    return '<div class="mcm-header-page mcm-header-dyn">' +
+      '<button class="mcm-icon-btn mcm-dyn-back" data-jump="back" aria-label="返回">' +
+        '<svg viewBox="0 0 24 24" class="mcm-svg" fill="none" stroke="currentColor" stroke-width="2.2">' +
+          '<path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+      '</button>' +
+      '<h1 class="mcm-header-title">' + esc(title) + '</h1>' +
+    '</div>';
+  }
+
+  /* ==============================================================
+     草稿箱（服务端：post_status=draft，换设备也能看到）
+     ============================================================== */
+  function openDraftsPage() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPageDrafts');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageDrafts';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.drafts = 'mcmPageDrafts';
+    el.innerHTML = dynPageHead('草稿箱') + skeletonHtml();
+    showPage('drafts');
+
+    function paint(items) {
+      el.innerHTML = dynPageHead('草稿箱') + '<div class="mcm-draft-list">' +
+        (items.length
+          ? items.map(function (d) {
+              return '<div class="mcm-draft" data-did="' + d.id + '">' +
+                '<div class="mcm-draft-main" data-dedit>' +
+                  '<div class="mcm-draft-title">' + esc(d.title || '（无标题草稿）') + '</div>' +
+                  '<div class="mcm-draft-ex">' + esc(d.excerpt || '还没有内容') + '</div>' +
+                  '<div class="mcm-draft-meta">' +
+                    '<span class="mcm-draft-type">' + ({ post: '文章', forum: '帖子', shop: '商品' }[d.type] || '文章') + '</span>' +
+                    '<span class="mcm-draft-time">' + esc(d.time) + '</span>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="mcm-draft-ops">' +
+                  '<button type="button" class="mcm-draft-op" data-dedit>继续编辑</button>' +
+                  '<button type="button" class="mcm-draft-op" data-ddel>删除</button>' +
+                '</div>' +
+              '</div>';
+            }).join('')
+          : '<div class="mcm-draft-empty">还没有草稿</div>') +
+      '</div>';
+    }
+
+    function load() {
+      api(ACTIONS.getDrafts, {}).then(function (res) {
+        var d = (res && res.data) || {};
+        el.__items = d.items || [];
+        paint(el.__items);
+      }).catch(function () { el.innerHTML = skeletonHtml(); });
+    }
+    load();
+
+    if (!el.__bound) {
+      el.__bound = true;
+      el.addEventListener('click', function (e) {
+        var card = e.target.closest('[data-did]');
+        if (!card) return;
+        var id = card.getAttribute('data-did');
+        var item = (el.__items || []).filter(function (x) { return String(x.id) === String(id); })[0];
+
+        if (e.target.closest('[data-ddel]')) {
+          if (!confirm('删除这篇草稿？删了就找不回来了')) return;
+          apiWrite(ACTIONS.delDraft, { id: id }).then(function (r) {
+            if (r && r.code === 200) { toast('已删除'); load(); }
+            else toast((r && r.msg) || '删除失败');
+          }).catch(function () { toast('网络异常'); });
+          return;
+        }
+        if (e.target.closest('[data-dedit]') && item) {
+          /* 拿全文再进发布页编辑 */
+          api(ACTIONS.getPost, { id: item.id, raw: 1 }).then(function (res2) {
+            var d2 = (res2 && res2.data) || {};
+            openPublish({
+              id: item.id,
+              title: item.title,
+              content: d2.content || '',
+              cat_id: '',
+              isDraft: true
+            }, item.type);
+          }).catch(function () { toast('打不开这篇草稿'); });
+        }
+      });
+    }
+  }
+
   /* 用户资料卡：点昵称/头像查看（字段受对方隐私设置约束） */
   function openUserCard(userId, userName) {
     var params = {};
@@ -3016,6 +3111,7 @@
           { icon: 'inbox', label: '我的钱包', desc: '余额、积分与收支明细', act: function () { openWalletPage(); } },
           { icon: 'doc', label: '我的订单', desc: '查看商城购买记录', act: function () { openOrders(); } },
           { icon: 'user', label: '收货地址', desc: '管理常用收货信息', act: function () { openAddressPage(false); } },
+          { icon: 'doc', label: '草稿箱', desc: '未发布的草稿，换设备也在', act: function () { openDraftsPage(); } },
           { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
@@ -3771,7 +3867,7 @@
       qs('#mcmContent').appendChild(el);
     }
     pageMap.address = 'mcmPageAddress';
-    el.innerHTML = skeletonHtml();
+    el.innerHTML = dynPageHead('收货地址') + skeletonHtml();
     showPage('address');
     /* pickMode：从下单面板进来时，选中地址后回填并返回 */
     el.__pickMode = !!pickMode;
@@ -3794,7 +3890,7 @@
           '</div>' +
         '</div>';
       }).join('');
-      el.innerHTML = '<div class="mcm-addr-list">' +
+      el.innerHTML = dynPageHead('收货地址') + '<div class="mcm-addr-list">' +
         (list || '<div class="mcm-addr-empty">还没有收货地址，先添加一个吧</div>') +
       '</div>' +
       '<button class="mcm-addr-add" id="mcmAddrAdd">+ 新建收货地址</button>';
@@ -4973,8 +5069,36 @@
         .then(function () { self.value = ''; });
     });
 
-    /* 存草稿 */
-    qs('#mcmPubDraft', el).addEventListener('click', function () { saveDraft(); toast('草稿已保存'); });
+    /* 存草稿：写到服务端（post_status=draft），换设备也能继续写 */
+    var draftId = isEdit && editing && editing.isDraft ? editing.id : 0;
+    qs('#mcmPubDraft', el).addEventListener('click', function () {
+      var title = qs('#mcmPubTitle', el).value.trim();
+      var content = editor.html();
+      if (!title && editor.isEmpty()) { toast('还没有内容可保存'); return; }
+      var btn = qs('#mcmPubDraft', el);
+      if (btn.disabled) return;
+      btn.disabled = true;
+      apiWrite(ACTIONS.saveDraft, {
+        id: draftId || '',
+        title: title,
+        content: content,
+        type: qs('#mcmPubType', el).value || 'post'
+      }).then(function (r) {
+        btn.disabled = false;
+        if (r && r.code === 200) {
+          draftId = (r.data && r.data.id) || draftId;
+          saveDraft();                 /* 本地也留一份，断网时不丢 */
+          toast('草稿已保存到云端');
+        } else {
+          saveDraft();
+          toast((r && r.msg) || '已存到本地');
+        }
+      }).catch(function () {
+        btn.disabled = false;
+        saveDraft();
+        toast('网络异常，已存到本地');
+      });
+    });
 
     /* 提交 */
     qs('#mcmPubGo', el).addEventListener('click', function () {
@@ -5175,7 +5299,7 @@
                   settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
                   level: 'mcmPageLevel', bindings: 'mcmPageBindings',
                   medals: 'mcmPageMedals', notify: 'mcmPageNotify', wallet: 'mcmPageWallet',
-                  msgdetail: 'mcmPageMsgDetail', address: 'mcmPageAddress',
+                  msgdetail: 'mcmPageMsgDetail', address: 'mcmPageAddress', drafts: 'mcmPageDrafts',
                   forum: 'mcmPageForum', shop: 'mcmPageShop' };
   var tabPages = ['home', 'forum', 'shop', 'message', 'profile'];
   var currentPage = 'home';

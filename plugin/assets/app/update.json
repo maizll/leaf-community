@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.39.0",
+    "version": "3.40.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "用户资料卡：点评论昵称查看签名/注册时间/最后登录/性别/地址/QQ/微信/微博/Github，字段严格按对方隐私设置（privacy meta）过滤，隐私项不返回；可直接关注"
+    "changelog": "服务端草稿箱（与主题一致：草稿即 post_status=draft 的自己的帖子）：列表/保存/删除三个接口；发布页「存草稿」改为写云端并保留本地兜底；新增草稿箱页面（继续编辑、删除）；动态创建的页面补统一头部导航"
   },
   "apk": {
-    "versionCode": 78,
-    "versionName": "4.2.1",
+    "versionCode": 79,
+    "versionName": "4.2.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "用户资料卡：点昵称看对方公开资料"
+    "changelog": "草稿箱：草稿存云端，换设备也能继续写"
   }
 }
