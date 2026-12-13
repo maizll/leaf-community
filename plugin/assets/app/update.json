@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.31.1",
+    "version": "3.32.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "消息分类与子比主题消息中心对齐：补上「未读消息」（所有类型未读汇总），名称改为「未读/文章评论/点赞喜欢/系统通知」，私信在下方单独列表"
+    "changelog": "编辑器修复与对齐主题：占位符不再常驻、字数只算真实文字（图片不计入）、图片加载失败显示占位而非裸文件名、正文末行不被底栏压住；工具栏从 7 个扩到 12 个（补有序列表/删除线/代码块/隐藏内容/付费可见），隐藏与付费用子比同一套短代码"
   },
   "apk": {
-    "versionCode": 68,
-    "versionName": "3.9.1",
+    "versionCode": 69,
+    "versionName": "3.9.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "消息页 4 个分类与网站一致（未读/文章评论/点赞喜欢/系统通知）"
+    "changelog": "编辑器：修占位符/字数/图片破损/末行裁切，工具栏补齐到 12 项"
   }
 }

@@ -3934,8 +3934,13 @@
           '<button type="button" data-cmd="h2" title="小标题">' + MCM_ICON.h2(17) + '</button>' +
           '<button type="button" data-cmd="italic" title="斜体">' + MCM_ICON.italic(17) + '</button>' +
           '<button type="button" data-cmd="quote" title="引用">' + MCM_ICON.quote(17) + '</button>' +
-          '<button type="button" data-cmd="ul" title="列表">' + MCM_ICON.list(17) + '</button>' +
+          '<button type="button" data-cmd="ul" title="无序列表">' + MCM_ICON.list(17) + '</button>' +
+          '<button type="button" data-cmd="ol" title="有序列表"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 6h11M9 12h11M9 18h11" stroke-linecap="round"/><text x="3" y="8" font-size="6" fill="currentColor" stroke="none">1</text><text x="3" y="14" font-size="6" fill="currentColor" stroke="none">2</text><text x="3" y="20" font-size="6" fill="currentColor" stroke="none">3</text></svg></button>' +
+          '<button type="button" data-cmd="strike" title="删除线"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 12h12" stroke-linecap="round"/><path d="M8 7c0-1.5 1.8-2.5 4-2.5s4 1 4 2.5M8 17c0 1.5 1.8 2.5 4 2.5s4-1 4-2.5" stroke-linecap="round"/></svg></button>' +
+          '<button type="button" data-cmd="code" title="代码块"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
           '<button type="button" data-cmd="link" title="链接">' + MCM_ICON.link(17) + '</button>' +
+          '<button type="button" data-cmd="hide" title="隐藏内容（回复可见）"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><path d="M4 4l16 16" stroke-linecap="round"/></svg></button>' +
+          '<button type="button" data-cmd="pay" title="付费可见"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.2 9.6h4.2a2 2 0 010 4H9.2" stroke-linecap="round"/></svg></button>' +
           '<button type="button" data-cmd="clear" title="清除格式">' + MCM_ICON.clear(17) + '</button>' +
         '</div>' +
         '<div class="mcm-editor-body" id="mcmEditorBody" contenteditable="true" data-ph="分享你的想法…"></div>' +
@@ -3959,6 +3964,19 @@
         else if (cmd === 'p') { document.execCommand('formatBlock', false, 'p'); }
         else if (cmd === 'ul') { document.execCommand('insertUnorderedList'); }
         else if (cmd === 'ol') { document.execCommand('insertOrderedList'); }
+        else if (cmd === 'strike') { document.execCommand('strikeThrough'); }
+        else if (cmd === 'code') {
+          /* 选中内容包进 <pre><code>，没选中就插入空代码块 */
+          var sel = window.getSelection();
+          var pick = sel && sel.toString();
+          if (pick) {
+            document.execCommand('insertHTML', false, '<pre><code>' + pick.replace(/[<>&]/g, function (c) {
+              return { '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c];
+            }) + '</code></pre>');
+          } else {
+            document.execCommand('insertHTML', false, '<pre><code>代码</code></pre>');
+          }
+        }
         else if (cmd === 'clear') { document.execCommand('removeFormat'); }
         else { document.execCommand(cmd, false, val || null); }
       } catch (e) { }
@@ -3976,6 +3994,18 @@
           return;
         }
         if (cmd === 'image') { qs('#mcmEditorImage', host).click(); return; }
+        /* 子比的两种隐藏短代码：与网站编辑器插入的是同一套标记，
+           这样发出去在网页端也能被主题正常解析 */
+        if (cmd === 'hide' || cmd === 'pay') {
+          var sel = window.getSelection();
+          var picked = sel ? sel.toString() : '';
+          var wrap = cmd === 'hide' ? ['[hide]', '[/hide]'] : ['[hide-pay]', '[/hide-pay]'];
+          var inner = picked || (cmd === 'hide' ? '回复后可见的内容' : '付费后可见的内容');
+          body.focus();
+          document.execCommand('insertHTML', false, wrap[0] + inner + wrap[1]);
+          updateCount(); scheduleDraft();
+          return;
+        }
         exec(cmd);
       });
     });
@@ -3995,11 +4025,32 @@
     body.addEventListener('keyup', syncActive);
     body.addEventListener('mouseup', syncActive);
     var count = qs('#mcmEditorCount', host);
-    var updateCount = function () {
-      var n = body.textContent.replace(/\s/g, '').length;
-      count.textContent = n + ' 字';
-      return n;
+
+    /* 占位符状态：:empty 对 <br>、零宽字符、图片节点都不生效，用类兜底 */
+    var syncEmpty = function () {
+      var t = (body.textContent || '').replace(/[\s\u200b\u200c\u200d]/g, '');
+      var hasMedia = !!body.querySelector('img,video,iframe,hr');
+      body.classList.toggle('is-empty', !t && !hasMedia);
     };
+
+    /* 字数：只算真实文字，图片/视频不算字数（原来 textContent 会把它们算进去，
+       出现过「正文 20 来字却显示 1041 字」） */
+    var updateCount = function () {
+      var clone = body.cloneNode(true);
+      /* 移除不参与计数的节点 */
+      clone.querySelectorAll('img,video,iframe,hr').forEach(function (n) { n.remove(); });
+      var t = (clone.textContent || '').replace(/[\s\u200b\u200c\u200d]/g, '');
+      count.textContent = t.length + ' 字';
+      syncEmpty();
+      return t.length;
+    };
+
+    /* 图片加载失败 → 加类显示占位块，避免 alt 文件名裸露 */
+    body.addEventListener('error', function (e) {
+      var t = e.target;
+      if (t && t.tagName === 'IMG') t.classList.add('mcm-img-broken');
+    }, true);
+
     body.addEventListener('input', function () { updateCount(); scheduleDraft(); });
     updateCount();
     /* 图片上传：直接内联触发，不依赖 pickAndUploadImage 的间接层（曾出现点了没反应） */

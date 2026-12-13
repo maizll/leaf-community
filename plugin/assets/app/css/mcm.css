@@ -1881,8 +1881,16 @@ button.mcm-icon-btn, button.mcm-tab-item {
   padding: var(--mcm-s2);
   background: var(--mcm-bg-2);
   border-bottom: 1px solid var(--mcm-line);
-  flex-wrap: wrap;
+  /* 按钮补到 12 个后一行放不下，改成横向滚动不换行 ——
+     换行会出现「第二行只有 3 个」的残缺观感 */
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.mcm-app .mcm-editor-bar::-webkit-scrollbar { display: none; }
+.mcm-app .mcm-editor-bar button { flex: none; }
 .mcm-app .mcm-editor-bar button {
   width: 34px; height: 32px;
   border: 0;
@@ -1902,16 +1910,35 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-editor-bar button .mcm-ic { color: inherit; }
 .mcm-app .mcm-editor-body {
   min-height: 200px;
-  padding: var(--mcm-s3) var(--mcm-gutter);
+  /* 底部多留一行的空间：原来内容滚到底时最后一行会被下方信息栏压掉半截 */
+  padding: var(--mcm-s3) var(--mcm-gutter) calc(var(--mcm-s3) + 22px);
   font-size: var(--mcm-f-15);
   line-height: 1.75;
   color: var(--mcm-text);
   outline: none;
   overflow-y: auto;
-  max-height: 46vh;
+  max-height: 52vh;
 }
-.mcm-app .mcm-editor-body::before { content: attr(data-ph); color: var(--mcm-text-4); }
-.mcm-app .mcm-editor-body img { max-width: 100%; border-radius: var(--mcm-r-sm); margin: var(--mcm-s2) 0; }
+/* 占位符必须绑 :empty —— 原来无条件显示，正文写满了「分享你的想法…」还挂在最上面。
+   另外 :empty 对含 <br>/空白节点的元素不生效，JS 会同步一个 is-empty 类兜底。 */
+.mcm-app .mcm-editor-body:empty::before,
+.mcm-app .mcm-editor-body.is-empty::before {
+  content: attr(data-ph);
+  color: var(--mcm-text-4, #9aa0a6);
+  pointer-events: none;
+}
+.mcm-app .mcm-editor-body img {
+  max-width: 100%; border-radius: var(--mcm-r-sm); margin: var(--mcm-s2) 0;
+  display: block;
+}
+/* 加载失败的图片：显示一块占位，不要把 alt 文件名裸奔在正文里 */
+.mcm-app .mcm-editor-body img.mcm-img-broken {
+  min-height: 72px; min-width: 120px;
+  background: var(--mcm-bg-2, #f5f6f8) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='%23c6cad0' stroke-width='1.6'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Cpath d='M3 16l5-5 4 4 3-3 6 6'/%3E%3C/svg%3E") center no-repeat;
+  border-radius: var(--mcm-r-sm, 8px);
+  font-size: 0;              /* 隐藏可能残留的 alt 文本 */
+  color: transparent;
+}
 .mcm-app .mcm-editor-body blockquote {
   margin: var(--mcm-s3) 0;
   padding: var(--mcm-s2) var(--mcm-s3);
