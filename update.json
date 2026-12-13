@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.62.0",
+    "version": "3.63.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "后台「生成 APP」页面：填应用名/传图标 → 一键打包 → 轮询进度 → 下载 APK；前置条件（授权 + 打包服务）不满足时如实提示，不让人对着按钮猜。新增 build_app / build_status 代理接口"
+    "changelog": "打包服务加固：队列持久化（重启不丢）、并发上限可配（config.json）、修致命串包 bug——共享工程目录的 site.json 未还原会导致客户 A 的 APK 里是客户 B 的站点，现加 flock 全局构建锁 + 成功失败都还原"
   },
   "apk": {
-    "versionCode": 101,
-    "versionName": "4.9.2",
+    "versionCode": 102,
+    "versionName": "4.9.3",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "配合自助打包使用"
+    "changelog": "配合打包服务加固"
   }
 }
