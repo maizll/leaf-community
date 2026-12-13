@@ -4141,3 +4141,32 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: none; color: var(--mcm-text-2, #5d6570);
   font-size: 12.5px; font-family: inherit; cursor: pointer;
 }
+
+/* 评论操作：删除 */
+.mcm-app .mcm-cmt-meta .del { color: var(--mcm-text-4, #9aa0a6); }
+.mcm-app .mcm-cmt-meta .del:active { color: #ff2442; }
+
+/* 文章附件 */
+.mcm-app .mcm-attach {
+  margin: 18px 0 6px; padding: 13px 14px;
+  background: var(--mcm-bg-2, #f7f8fa); border-radius: 11px;
+}
+.mcm-app .mcm-attach-title {
+  font-size: 12px; color: var(--mcm-text-4, #9aa0a6); margin-bottom: 9px;
+}
+.mcm-app .mcm-attach-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 10px 0; text-decoration: none;
+  border-top: 1px solid var(--mcm-line, #eceef2);
+}
+.mcm-app .mcm-attach-item:first-of-type { border-top: 0; }
+.mcm-app .mcm-attach-ic {
+  flex: none; width: 30px; height: 30px; border-radius: 8px;
+  background: #fff; color: #ff2442;
+  display: flex; align-items: center; justify-content: center;
+}
+.mcm-app .mcm-attach-nm {
+  flex: 1; min-width: 0; font-size: 13px; color: var(--mcm-text, #1a1a1a);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mcm-app .mcm-attach-sz { flex: none; font-size: 11.5px; color: var(--mcm-text-4, #9aa0a6); }

@@ -67,7 +67,8 @@
     getWallet: 'mobile_community_get_wallet',
     getAddresses: 'mobile_community_get_addresses',
     saveAddress: 'mobile_community_save_address',
-    delAddress: 'mobile_community_del_address'
+    delAddress: 'mobile_community_del_address',
+    delComment: 'mobile_community_del_comment'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2314,7 +2315,7 @@
       readerData = res.data;
       /* 正文白名单化：仅去掉 script/style（后端已过滤），保留图片/标题/引用/链接 */
       var box = document.createElement('div');
-      box.innerHTML = readerData.content || '';
+      box.innerHTML = (readerData.content || '') + attachmentsHtml(readerData.attachments);
       qsa('script,style', box).forEach(function (n) { n.remove(); });
       qsa('iframe,img', box).forEach(function (n) {
         n.removeAttribute('width'); n.removeAttribute('height');
@@ -2520,6 +2521,21 @@
     var cur = Math.round(pg.scrollLeft / (pg.clientWidth || 1)) + 1;
     idxEl.textContent = Math.min(n, Math.max(1, cur)) + '/' + n;
   }, true);
+
+  /* 文章附件（子比编辑器 data-download-file 插入的附件） */
+  function attachmentsHtml(list) {
+    if (!list || !list.length) return '';
+    return '<div class="mcm-attach">' +
+      '<div class="mcm-attach-title">附件（' + list.length + '）</div>' +
+      list.map(function (a) {
+        return '<a class="mcm-attach-item" href="' + esc(a.url) + '" target="_blank" rel="noopener" download>' +
+          '<span class="mcm-attach-ic">' + MCM_ICON.fileDown(16) + '</span>' +
+          '<span class="mcm-attach-nm">' + esc(a.name) + '</span>' +
+          (a.size ? '<span class="mcm-attach-sz">' + esc(a.size) + '</span>' : '') +
+        '</a>';
+      }).join('') +
+    '</div>';
+  }
 
   /* 商品：立即购买 / 加入购物车 → App 内下单面板（不跳网页） */
   document.addEventListener('click', function (e) {
@@ -2777,6 +2793,8 @@
         if (c.time) metaBits.push('<span class="mcm-cmt-time">' + esc(c.time) + '</span>');
         if (c.location) metaBits.push('<span class="mcm-cmt-loc">' + esc(c.location) + '</span>');
         metaBits.push('<span class="reply" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">回复</span>');
+        /* 自己发的评论给个删除入口（权限最终由后端 zib_current_user_can 判定） */
+        if (c.mine) metaBits.push('<span class="del" data-delcid="' + c.id + '">删除</span>');
         return '<div class="mcm-cmt-item" data-cid="' + c.id + '" data-cuser="' + esc(c.user) + '">' +
           (c.avatar
             ? '<img class="mcm-cmt-avatar" src="' + esc(c.avatar) + '" data-name="' + esc(c.user) + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
@@ -2789,6 +2807,16 @@
           '<span class="mcm-cmt-like">' + MCM_ICON.heart(15) + '<i>' + (c.likes || 0) + '</i></span>' +
         '</div>';
       }).join('') : '<div class="mcm-cmt-empty">还没有评论，抢个沙发</div>';
+      qsa('.mcm-cmt-meta .del', list).forEach(function (d) {
+        d.addEventListener('click', function () {
+          var cid = d.getAttribute('data-delcid');
+          if (!confirm('删除这条评论？')) return;
+          apiWrite(ACTIONS.delComment, { comment_id: cid }).then(function (r) {
+            if (r && r.code === 200) { toast('已删除'); renderReaderComments(); }
+            else toast((r && r.msg) || '删除失败');
+          }).catch(function () { toast('网络异常'); });
+        });
+      });
       qsa('.mcm-cmt-meta .reply', list).forEach(function (r) {
         r.addEventListener('click', function () {
           var bar = qs('.mcm-reader-input');

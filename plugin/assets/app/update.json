@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.36.0",
+    "version": "3.37.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "新增收货地址簿（对齐主题 shop_addresses user meta）：设置项可增删改、设默认；下单面板自动带出默认地址，也可从地址簿一键选择，不用每次手填"
+    "changelog": "第 1 期完成：文章附件（解析编辑器 data-download-file，带 nonce 下载链接，显示文件名与大小）；评论删除（自己的评论可删，权限走主题 zib_current_user_can）"
   },
   "apk": {
-    "versionCode": 75,
-    "versionName": "4.1.0",
+    "versionCode": 76,
+    "versionName": "4.1.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "收货地址簿：管理常用地址，下单自动带出"
+    "changelog": "文章附件下载区 + 自己的评论可删除"
   }
 }

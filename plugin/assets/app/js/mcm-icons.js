@@ -24,6 +24,8 @@ window.MCM_ICON = (function () {
     grid: function (s) { return wrap('<rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/>', s); },
 
     /* 状态/空态 */
+    /* 附件 */
+    fileDown: function (s) { return wrap('<path d="M14 3v5h5"/><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M12 12v5M9.5 14.5L12 17l2.5-2.5"/>', s); },
     leaf: function (s) { return wrap('<path d="M5 19c0-8 5-13 14-14 1 9-4 14-11 14H5z"/><path d="M5 19c3-4 6-6 10-8"/>', s); },
     user: function (s) { return wrap('<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.3-3.8 4-5.6 7.5-5.6s6.2 1.8 7.5 5.6"/>', s); },
     users: function (s) { return wrap('<circle cx="9" cy="8" r="3.2"/><path d="M2.5 19c1.1-3.3 3.4-5 6.5-5s5.4 1.7 6.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.5c2.6.3 4.4 1.8 5.3 4.5"/>', s); },
