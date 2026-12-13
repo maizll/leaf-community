@@ -64,7 +64,13 @@ button.mcm-icon-btn, button.mcm-tab-item {
    1. 顶栏（高 54 · 左右边距 14 · 统一内边距）
    ============================================================ */
 .mcm-app .mcm-header {
-  height: var(--mcm-header-h);
+  /* 全屏沉浸：高度 = 状态栏安全区 + 原顶栏高度。
+     原生侧把状态栏设成透明并把内容延伸到状态栏下，
+     这里用 --mcm-safe-top 把顶栏内容往下推，避免被状态栏压住。
+     背景色/背景图会一直铺到屏幕最顶上（不再有「白刘海」）。 */
+  height: calc(var(--mcm-header-h) + var(--mcm-safe-top, 0px));
+  padding-top: var(--mcm-safe-top, 0px);
+  box-sizing: border-box;
   flex: none;
   display: flex;
   align-items: center;
@@ -1065,7 +1071,10 @@ button.mcm-icon-btn, button.mcm-tab-item {
 /* ============================================================
    10. 我的页（无封面 · 资料置顶）
    ============================================================ */
-.mcm-app #mcmPageProfile { padding-top: calc(var(--mcm-s2) + env(safe-area-inset-top)); }
+/* 注意：这里是 ID 选择器，特异性高于 .mcm-page.has-bg-head。
+   有背景图时必须显式归零，否则背景铺不到屏幕顶端（顶部留 8px 白边）。 */
+.mcm-app #mcmPageProfile { padding-top: var(--mcm-s2); }
+.mcm-app #mcmPageProfile.has-bg-head { padding-top: 0; }
 .mcm-app .mcm-profile-hero { display: none; }
 .mcm-app .mcm-profile-bg { width: 100%; height: 120px; object-fit: cover; display: block; }
 .mcm-app .mcm-profile-card {
@@ -3708,3 +3717,35 @@ button.mcm-icon-btn, button.mcm-tab-item {
   font-size: 11.5px; color: var(--mcm-text-4, #8a8f98); line-height: 1.6;
 }
 .mcm-app .mcm-back-btn { margin-right: 4px; }
+
+/* ---------- 全屏沉浸：有背景图的头部要铺到状态栏后面 ---------- */
+/* 原生把内容延伸到状态栏下，但顶栏为安全区预留了 padding。
+   带背景图的头部必须把这段抵消掉，否则顶部还是会有「白刘海」。
+   父级还有 .mcm-page 的 8px 与 .mcm-ph-xhs 的 2px 内边距，
+   先归零，再用负 margin 抵消安全区，头部才能真正贴到屏幕顶端。 */
+.mcm-app .mcm-page.has-bg-head { padding-top: 0; }
+.mcm-app .mcm-ph-xhs.has-bg,
+.mcm-app .mcm-ph-compact.has-bg { padding-top: 0; }
+
+.mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-banner {
+  margin-top: calc(-1 * var(--mcm-safe-top, 0px));
+  height: calc(128px + var(--mcm-safe-top, 0px));
+  background-origin: border-box;
+}
+.mcm-app .mcm-ph-compact.has-bg .mcm-compact-banner {
+  margin-top: calc(-1 * var(--mcm-safe-top, 0px));
+  height: calc(84px + var(--mcm-safe-top, 0px));
+}
+.mcm-app .mcm-ph-immersive {
+  margin-top: calc(-1 * var(--mcm-safe-top, 0px));
+  padding-top: var(--mcm-safe-top, 0px);
+  min-height: calc(168px + var(--mcm-safe-top, 0px));
+}
+.mcm-app .mcm-ph-centered .mcm-ph-bg {
+  margin-top: calc(-1 * var(--mcm-safe-top, 0px));
+  height: calc(92px + var(--mcm-safe-top, 0px));
+}
+
+/* 顶栏在沉浸模式下背景透明，让页面底色/背景图透上来 */
+.mcm-app.mcm-edge .mcm-header,
+.mcm-edge .mcm-header { background: transparent; }

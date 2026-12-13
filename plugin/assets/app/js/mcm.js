@@ -3615,6 +3615,10 @@
         { n: u.likes, label: '获赞' }, { n: u.follow, label: '关注' }, { n: u.fans, label: '粉丝' }
       ];
       var tpl = profileTpl();
+      /* 有背景图时给页面加标记：让 CSS 把父级 padding 归零，
+         背景才能一直铺到状态栏后面（否则顶部留一条白边）。 */
+      el.classList.toggle('has-bg-head',
+        !!(u.bg && (tpl === 'xhs' || tpl === 'immersive' || tpl === 'compact')));
       el.innerHTML =
         profileHeadHtml(u, stats, tpl) +
         /* 功能行用图标按钮，不再把三个文字按钮堆在头像下面 */

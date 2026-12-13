@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.28.0",
+    "version": "3.28.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "新增「我的等级」页（等级卡/经验进度/获取方式/经验明细，全部读主题的 level 与 level_integral 字段）和「账户与安全」页（手机/邮箱/微信/QQ 绑定状态，读 oauth_{type}_openid）；设置页新增这两个入口；页面支持左右滑动切换频道"
+    "changelog": "全屏沉浸式：顶栏按状态栏安全区留出内边距，带背景图的头部（我的页四套模板）背景一直铺到屏幕最顶端，不再出现顶部白条"
   },
   "apk": {
-    "versionCode": 63,
-    "versionName": "3.7.0",
+    "versionCode": 64,
+    "versionName": "3.7.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "左右滑动切换频道；我的等级页；账户与安全页"
+    "changelog": "全屏沉浸式：状态栏透明、内容延伸到状态栏下，我的页背景图铺满顶部"
   }
 }
