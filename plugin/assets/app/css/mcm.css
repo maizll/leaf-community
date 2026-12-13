@@ -4849,3 +4849,20 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 /* 隐藏块里的段落不要撑成整行高 */
 .mcm-app .mcm-reader-content [reply-show] p { display: block !important; }
+
+/* 头像 + 主题头像框（VIP / 等级）叠层 */
+.mcm-app .mcm-ucard-avwrap {
+  position: relative; flex: none;
+  width: 52px; height: 52px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.mcm-app .mcm-ucard-avwrap .mcm-ucard-av {
+  width: 52px; height: 52px; border-radius: 50%; object-fit: cover; display: block;
+}
+.mcm-app .mcm-ucard-frame {
+  position: absolute; left: 50%; top: 50%;
+  width: 68px; height: 68px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  object-fit: contain;
+}

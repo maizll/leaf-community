@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.70.0",
+    "version": "3.71.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修评分（顶/踩）：按主题 zib_bbs_ajax_posts_score 的完整逻辑重写，补上作者总分、bbs_user_score_extra 等挂钩和缓存（原来只写 score_detail，用户积分和等级不动）；nonce 失效不再静默 return（那会让前端只看到「操作失败」）。修「评论可见」隐藏块样式错乱（绿虚线改灰虚线、绿按钮改品牌色胶囊）；Toast 从 bottom:130px 移到顶部，不再压住「共 N 条评论」"
+    "changelog": "修头像不同步主题：子比把自定义头像存在 user meta custom_avatar，用 pre_get_avatar filter 替换 get_avatar() 的 HTML，但 get_avatar_url() 绕过这个 filter，导致 App 里显示 Gravatar 默认图。新增 mcp_avatar_url() 统一优先取主题头像，11 处调用全部替换；用户资料接口加返回头像框，前端支持叠加 VIP/等级头像框"
   },
   "apk": {
-    "versionCode": 109,
-    "versionName": "4.10.0",
+    "versionCode": 110,
+    "versionName": "4.10.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修评分、评论可见样式、Toast 遮挡；修更新提示误报（客户端比服务端新也提示更新）"
+    "changelog": "头像同步主题自定义头像；支持显示 VIP/等级头像框"
   }
 }

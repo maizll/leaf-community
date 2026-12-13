@@ -1014,7 +1014,11 @@
           '<button type="button" class="mcm-ucard-x" id="mcmUcardClose">' + MCM_ICON.clear(18) + '</button>' +
           '<div class="mcm-ucard-head">' +
             (u.avatar
-              ? '<img class="mcm-ucard-av" src="' + esc(u.avatar) + '" alt="">'
+              ? '<span class="mcm-ucard-avwrap">' +
+                  '<img class="mcm-ucard-av" src="' + esc(u.avatar) + '" alt="">' +
+                  /* 主题的 VIP/等级头像框，有就叠在头像上 */
+                  (u.avatarBadge ? '<img class="mcm-ucard-frame" src="' + esc(u.avatarBadge) + '" alt="">' : '') +
+                '</span>'
               : '<span class="mcm-ucard-av mcm-avatar-fallback">' + MCM_ICON.user(24) + '</span>') +
             '<div class="mcm-ucard-nm">' +
               '<b>' + esc(u.name) + '</b>' +
