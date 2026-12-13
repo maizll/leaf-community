@@ -4772,3 +4772,15 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-grid-flow.mcm-ratio-4x3 .mcm-card-cover { aspect-ratio: 4 / 3; height: auto; object-fit: cover; }
 .mcm-app .mcm-waterfall.mcm-ratio-16x9 .mcm-card-cover,
 .mcm-app .mcm-grid-flow.mcm-ratio-16x9 .mcm-card-cover { aspect-ratio: 16 / 9; height: auto; object-fit: cover; }
+
+/* 关于页：主体信息 / 隐私政策 / 备案 */
+.mcm-app .mcm-about-links {
+  display: flex; justify-content: center; gap: 18px; margin: 4px 0 10px;
+}
+.mcm-app .mcm-about-link {
+  font-size: 13px; color: var(--mcm-brand, #e35d6a); text-decoration: none;
+}
+.mcm-app .mcm-about-foot {
+  text-align: center; font-size: 11px; color: var(--mcm-text-4, #9aa0a6);
+  line-height: 1.7;
+}

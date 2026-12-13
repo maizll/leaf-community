@@ -4485,7 +4485,7 @@
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },
           { icon: 'grid', label: '界面主题', desc: '跟随系统', act: function () { toast('主题跟随系统，无需设置'); } },
           { icon: 'share', label: '检查更新', desc: '当前 v' + (u.name ? '' : '') + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
-          { icon: 'inbox', label: '关于麦麦', desc: '版本与备案信息', act: function () { showAbout(); } }
+          { icon: 'inbox', label: '关于' + brandName(), desc: '版本与备案信息', act: function () { showAbout(); } }
         ].concat(u.logged ? [
           { icon: 'logout', label: '退出登录', desc: '切换账号或退出当前账号', act: function () { doLogout(); }, danger: true }
         ] : [])
@@ -4730,13 +4730,32 @@
     var v = localVer();
     var m = document.createElement('div');
     m.className = 'mcm-modal-mask'; m.id = 'mcmAboutModal';
+    /* 关于页信息全部来自后台「品牌与主体信息」，不写死任何公司/版权 */
+    var org = (window.MCM_BOOT_CFG && window.MCM_BOOT_CFG.org) || {};
+    var rows = '';
+    var row = function (label, val) {
+      return val ? '<div><span>' + esc(label) + '</span><b>' + esc(val) + '</b></div>' : '';
+    };
+    rows += row('产品名称', org.name || brandName());
+    rows += row('主体', org.company);
+    rows += row('联系方式', org.contact);
+    rows += row('客户端版本', 'v' + (v.name || '—') + ' (' + (v.code || 0) + ')');
+    rows += row('前端构建', window.MCM_BUILD || '未知');
+    rows += row('页面来源', location.host);
+
+    var links = '';
+    if (org.privacyUrl) {
+      links += '<a class="mcm-about-link" href="' + esc(org.privacyUrl) + '" target="_blank" rel="noopener">隐私政策</a>';
+    }
+    var foot = '';
+    if (org.icp) foot += '<div class="mcm-about-foot">' + esc(org.icp) + '</div>';
+    if (org.copyright) foot += '<div class="mcm-about-foot">' + esc(org.copyright) + '</div>';
+
     m.innerHTML = '<div class="mcm-login-modal">' +
-      '<div class="mcm-login-title">关于麦麦</div>' +
-      '<div class="mcm-update-meta">' +
-        '<div><span>客户端版本</span><b>v' + esc(v.name || '—') + ' (' + (v.code || 0) + ')</b></div>' +
-        '<div><span>前端构建</span><b>' + esc(window.MCM_BUILD || '未知') + '</b></div>' +
-        '<div><span>页面来源</span><b>' + esc(location.host) + '</b></div>' +
-      '</div>' +
+      '<div class="mcm-login-title">关于' + esc(org.name || brandName()) + '</div>' +
+      '<div class="mcm-update-meta">' + rows + '</div>' +
+      (links ? '<div class="mcm-about-links">' + links + '</div>' : '') +
+      foot +
       '<button class="mcm-login-cancel" id="mcmAboutClose">关闭</button>' +
     '</div>';
     mountOverlay(m, m.id);
