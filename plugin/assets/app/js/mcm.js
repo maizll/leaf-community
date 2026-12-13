@@ -58,6 +58,7 @@
     getNonce: 'mobile_community_get_nonce',
     forumTabs: 'mobile_community_get_forum_tabs',
     forumPlates: 'mobile_community_get_forum_plates',
+    msgDetail: 'mobile_community_get_msg_detail',
     getLevel: 'mobile_community_get_level',
     getBindings: 'mobile_community_get_bindings',
     getMedals: 'mobile_community_get_medals',
@@ -954,11 +955,13 @@
         }).catch(function () { like.classList.toggle('liked'); toast('网络异常'); });
         return;
       }
-      /* 所有可点卡片类型都要认：文章/作品/商品/论坛帖条目
-         （曾漏了 .mcm-shop-card 与 .mcm-thread，导致商城和论坛点了没反应） */
-      var card = e.target.closest('.mcm-card, .mcm-work-card, .mcm-shop-card, .mcm-thread');
+      /* 所有可点卡片类型都要认：文章/作品/商品/论坛帖/消息条目
+         （先后漏过 .mcm-shop-card、.mcm-thread、.mcm-msglist-item，
+           表现都是「点了没反应」—— 消息列表点不开详情就是最后一个） */
+      var card = e.target.closest('.mcm-card, .mcm-work-card, .mcm-shop-card, .mcm-thread, .mcm-msglist-item');
       if (card) {
-        var pid = card.getAttribute('data-post-id');
+        /* 消息条目用的是 data-msg-id，其它卡片用 data-post-id */
+        var pid = card.getAttribute('data-post-id') || card.getAttribute('data-msg-id');
         var item = null;
         for (var i = 0; i < state.items.length; i++) {
           if (String(state.items[i].id) === String(pid)) { item = state.items[i]; break; }
@@ -4355,6 +4358,58 @@
 
   /* ================= 页面：消息分类列表（获赞/评论/粉丝/提到我/通知） ================= */
   var msgListCtrl = null;
+  /* ==============================================================
+     消息详情（App 内看全文，不再跳网页版）
+     ============================================================== */
+  function openMsgDetail(msgId) {
+    var el = qs('#mcmPageMsgDetail');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageMsgDetail';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.msgdetail = 'mcmPageMsgDetail';
+    el.innerHTML = skeletonHtml();
+    showPage('msgdetail');
+
+    api(ACTIONS.msgDetail, { id: msgId }).then(function (res) {
+      if (!res || res.code !== 200) {
+        /* 接口失败时不要留空白：把后端给的提示显示出来 */
+        el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">' +
+          esc((res && res.msg) || '消息加载失败') + '</div></div>';
+        return;
+      }
+      var d = res.data || {};
+      var body = (d.content || '').split('\n').map(function (line) {
+        var t = line.trim();
+        return t ? '<p class="mcm-md-p">' + esc(t) + '</p>' : '';
+      }).join('');
+
+      el.innerHTML =
+        '<div class="mcm-md-card">' +
+          '<h1 class="mcm-md-title">' + esc(d.title || '消息') + '</h1>' +
+          '<div class="mcm-md-meta">' + esc(d.time || '') + '</div>' +
+          '<div class="mcm-md-body">' + (body || '<p class="mcm-md-p">（无正文）</p>') + '</div>' +
+        '</div>' +
+        (d.post_id
+          ? '<button class="mcm-md-go" data-post="' + esc(d.post_id) + '">查看相关帖子</button>'
+          : '');
+    }).catch(function () {
+      el.innerHTML = skeletonHtml();
+    });
+
+    /* 「查看相关帖子」 */
+    if (!el.__mcmMsgDetailBound) {
+      el.__mcmMsgDetailBound = true;
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-post]');
+        if (!b) return;
+        openReader(parseInt(b.getAttribute('data-post'), 10));
+      });
+    }
+  }
+
   function openMsgList(cat, label) {
     if (!isLogged()) { openLoginModal(); return; }
     var el = qs('#mcmPageMsgList');
@@ -4385,17 +4440,10 @@
         }).join('') + '</div>';
       },
       onOpen: function (item) {
-        /* 优先 App 内打开帖子详情（后端已从消息内容解析出 post_id），不跳出 H5 */
-        if (item && item.post_id) { openReader(item.post_id); return; }
-        if (item && item.link) {
-          /* 极少数消息（如系统公告外链）没有对应帖子，才退化为站内网页 */
-          var pid2 = 0;
-          var m2 = String(item.link).match(/[?&](?:p|post_id)=(\d+)/) || String(item.link).match(/\/archives\/(\d+)/);
-          if (m2) pid2 = parseInt(m2[1], 10);
-          if (pid2) { openReader(pid2); return; }
-          window.location.href = withClean(item.link);
-          return;
-        }
+        /* 一律先进 App 内的消息详情页看全文 ——
+           原来只有带 post_id 的消息能打开，其余要么跳网页版（在 WebView 里
+           被底栏挡住、滚不到底），要么直接 toast「暂无详情」。 */
+        if (item && item.id) { openMsgDetail(item.id); return; }
         toast('该消息暂无详情');
       }
     }); });
@@ -4410,6 +4458,7 @@
                   settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
                   level: 'mcmPageLevel', bindings: 'mcmPageBindings',
                   medals: 'mcmPageMedals', notify: 'mcmPageNotify', wallet: 'mcmPageWallet',
+                  msgdetail: 'mcmPageMsgDetail',
                   forum: 'mcmPageForum', shop: 'mcmPageShop' };
   var tabPages = ['home', 'forum', 'shop', 'message', 'profile'];
   var currentPage = 'home';

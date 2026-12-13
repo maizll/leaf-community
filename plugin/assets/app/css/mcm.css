@@ -3883,3 +3883,52 @@ button.mcm-icon-btn, button.mcm-tab-item {
   color: #16a34a; font-variant-numeric: tabular-nums;
 }
 .mcm-app .mcm-wallet-log-r.neg { color: #ef4444; }
+
+/* =========================================================
+   消息详情
+   ========================================================= */
+.mcm-app .mcm-md-card {
+  margin: 14px 14px 0;
+  background: var(--mcm-bg, #fff);
+  border-radius: 14px;
+  padding: 18px 16px 20px;
+}
+.mcm-app .mcm-md-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--mcm-text, #16181c);
+  margin: 0 0 8px;
+}
+.mcm-app .mcm-md-meta {
+  font-size: 11.5px;
+  color: var(--mcm-text-4, #9aa0a6);
+  margin-bottom: 14px;
+}
+.mcm-app .mcm-md-body {
+  border-top: 1px solid var(--mcm-line, #f1f2f4);
+  padding-top: 14px;
+}
+.mcm-app .mcm-md-p {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--mcm-text-2, #3f4650);
+  margin: 0 0 11px;
+  word-break: break-word;
+}
+.mcm-app .mcm-md-p:last-child { margin-bottom: 0; }
+.mcm-app .mcm-md-go {
+  display: block;
+  margin: 16px 14px 24px;
+  width: calc(100% - 28px);
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--mcm-brand, #ff2442);
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+}
+.mcm-app .mcm-md-go:active { opacity: .85; }
