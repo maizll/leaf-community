@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.82.0",
+    "version": "3.82.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修下单：主题下单要校验 price 与 payment_method，前端一个都没传导致必然报「订单金额发生变化」。新增 order_preview 先拿真实金额与支付方式再提交；新增 shop_ready 检测 zibpay 是否可用，没装支付插件时给明确提示而不是报错。另外新增接口自测（tools/selftest.php），在真实 nonce/登录校验下跑所有写接口，接入验收"
+    "changelog": "接口自测扩到 8 用例，新增「无 zibpay 环境」检查：确认没装支付插件时 shop_ready 能正确返回 canPay=0，而不是致命错误"
   },
   "apk": {
     "versionCode": 121,
