@@ -1206,21 +1206,35 @@
       var pr = qs('#mcmPullRefresh');
       var startY = 0, pulling = false;
       content.addEventListener('touchstart', function (e) {
-        if (content.scrollTop > 0) { pulling = false; return; }
+        if (content.scrollTop > 0 || !e.touches || !e.touches[0]) { pulling = false; return; }
         startY = e.touches[0].clientY; pulling = true;
       }, { passive: true });
       content.addEventListener('touchmove', function (e) {
-        if (!pulling) return;
+        if (!pulling || !e.touches || !e.touches[0]) return;
         var dy = e.touches[0].clientY - startY;
+        /* 只允许「向下拉」；向上滑属于正常滚动，不触发刷新 */
         if (dy > 60) { pulling = false; each('onPull'); }
       }, { passive: true });
-      content.addEventListener('touchend', function () {
+      /*
+        [刷新停不下来的根因之一]
+        原来只在 touchend 里等 600ms 收圈，而且定时器不可取消：
+        · 手指按着不动就一直没有 touchend → 转圈无限
+        · 手势被系统打断（来电、多指、切后台）只发 touchcancel → 收不到 touchend
+        · 连续下拉会叠加多个 600ms 定时器，先到的把转圈关掉、后到的又关一次
+        现在：touchend / touchcancel 都收圈，定时器存句柄并可取消，
+        收圈本身也由各 controller 的加载结束驱动（见 notifyPullEnd）。
+      */
+      var endTimer = null;
+      var onGestureEnd = function () {
         pulling = false;
-        setTimeout(function () {
-          if (pr) { pr.classList.remove('mcm-refreshing'); var t = qs('.mcm-pull-text', pr); if (t) t.textContent = '下拉刷新'; }
+        if (endTimer) { clearTimeout(endTimer); endTimer = null; }
+        endTimer = setTimeout(function () {
+          endTimer = null;
           each('onPullEnd');
         }, 600);
-      }, { passive: true });
+      };
+      content.addEventListener('touchend', onGestureEnd, { passive: true });
+      content.addEventListener('touchcancel', onGestureEnd, { passive: true });
     }
     hub.register = register;
     return hub;
@@ -1253,10 +1267,22 @@
 
     var retryCount = 0;
     /* 持续重试：间隔递增到 8 秒封顶，永不放弃，永不显示错误 */
+    /* 重试必须有上限。
+       无限重试 + 下拉转圈绑定在重试上 = 接口一直非 200 时永远转圈（用户说的「一直刷新」）。
+       超过上限就停下来，把决定权交回用户（下拉可再试）。 */
+    var MAX_RETRY = 6;
     function scheduleRetry() {
       if (destroyed) return;
       retryCount++;
       state.loading = false;
+      notifyPullEnd();                 /* 立刻结束转圈，不要挂在重试链上 */
+      if (retryCount > MAX_RETRY) {
+        renderFoot('none');
+        if (!listHost.children.length) {
+          foot.innerHTML = stateHtml('empty', opts.emptyText || '暂无内容');
+        }
+        return;
+      }
       renderFoot('loading');
       var delay = Math.min(8000, 500 * retryCount);
       setTimeout(function () { if (!destroyed) load(true); }, delay);
@@ -1368,7 +1394,10 @@
         }
         /* 兜底：没有任何错误态可渲染，继续重试 */
         scheduleRetry();
-      }).then(function () { state.loading = false; });
+      }).then(function () {
+        state.loading = false;
+        notifyPullEnd();
+      });
     }
 
     var content = qs('#mcmContent');
@@ -1379,15 +1408,23 @@
     function onPull() {
       if (destroyed || pageEl.hidden) return;
       if (state.loading) return;
+      retryCount = 0;                 /* 用户主动下拉 = 重置重试计数 */
       var pr = qs('#mcmPullRefresh');
       if (pr) { pr.classList.add('mcm-refreshing'); var t = qs('.mcm-pull-text', pr); if (t) t.textContent = '刷新中…'; }
       load(true);
+      /* 兜底：无论请求是否回来，最多 8 秒一定收圈，绝不永久转 */
+      if (pullWatchdog) clearTimeout(pullWatchdog);
+      pullWatchdog = setTimeout(function () { pullWatchdog = null; notifyPullEnd(); }, 8000);
     }
-    function onPullEnd() {
-      if (destroyed) return;
+    /* 只有「当前可见页」的 controller 才有权收圈 */
+    var pullWatchdog = null;
+    function notifyPullEnd() {
+      if (destroyed || pageEl.hidden) return;
+      if (pullWatchdog) { clearTimeout(pullWatchdog); pullWatchdog = null; }
       var pr = qs('#mcmPullRefresh');
       if (pr) { pr.classList.remove('mcm-refreshing'); var t = qs('.mcm-pull-text', pr); if (t) t.textContent = '下拉刷新'; }
     }
+    function onPullEnd() { notifyPullEnd(); }
     /* 注册到单例 hub；destroy 时自动注销 */
     var unregister = listScrollHub.register({
       onScroll: onScroll,

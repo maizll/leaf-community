@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.55.0",
+    "version": "3.56.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "第 7 期完成「性能复检」：修图片懒加载失效——IntersectionObserver 在容器内滚动+动态插入场景下不触发，首屏图片一直停在 data-src 显示灰色占位；改为 bindLazy 时同步判断视口 + 滚动兜底补加载（200ms 节流），实测待加载数 22→0"
+    "changelog": "修下拉刷新一直转圈：重试加 6 次上限（原来无限重试导致接口非 200 时永远转）、加载结束即收圈、下拉加 8 秒看门狗、补 touchcancel 处理、手势定时器可取消、只响应向下拉"
   },
   "apk": {
-    "versionCode": 94,
-    "versionName": "4.7.3",
+    "versionCode": 95,
+    "versionName": "4.7.4",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修图片懒加载不触发导致首屏封面显示灰块的问题"
+    "changelog": "修下拉刷新停不下来的问题"
   }
 }
