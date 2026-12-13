@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.81.0",
+    "version": "3.81.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "设置页按方案 B 重构：身份卡 + 搜索框 + 首屏 7 项（一屏无滚动，818px；原来 26 项 1815px 要滚 2.2 屏）+「查看全部 19 项」；7 个功能入口（钱包/订单/购物车/地址/草稿/打赏/签到）移到「我的」页横向功能行。修 nonce 过期导致写操作报「页面已过期」：失败时自动换新 nonce 重试，并加 6 小时主动刷新"
+    "changelog": "紧急修复所有写操作失效：MCP_Security::verify_write_nonce() 成功时隐式返回 null，而 23 处调用方写成 if (!verify_write_nonce()) —— !null 恒为真，于是「校验通过」被当成「校验失败」。表现为顶/踩、身份认证、禁封申诉、勋章佩戴、版主申请、内容审核、版块管理、草稿、购物车、地址、评价、售后等全部报错或静默不执行。改为显式 return true，并新增布尔返回值检查接入验收"
   },
   "apk": {
     "versionCode": 120,
