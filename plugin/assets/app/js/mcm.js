@@ -68,7 +68,9 @@
     getAddresses: 'mobile_community_get_addresses',
     saveAddress: 'mobile_community_save_address',
     delAddress: 'mobile_community_del_address',
-    delComment: 'mobile_community_del_comment'
+    delComment: 'mobile_community_del_comment',
+    regStatus: 'mobile_community_reg_status',
+    appRegister: 'mobile_community_app_register'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -633,6 +635,99 @@
   }
 
   /* ================= App 内登录弹窗（不离开 App，wp_signon 静默种 Cookie） ================= */
+  /* 注册弹窗：字段与主题 user_signup 一致 */
+  function openRegisterModal() {
+    if (qs('#mcmRegModal')) return;
+    /* 先查注册开闸状态，站点不开放或强制验证码时如实告知 */
+    api(ACTIONS.regStatus, {}).then(function (res) {
+      var d = (res && res.data) || {};
+      if (!d.open) { toast('本站暂未开放注册，请联系站长'); return; }
+      if (d.needVerify) {
+        /* 站点开了人机验证：不在 App 内硬闯，引导去网页 */
+        toast('本站注册需要人机验证，正在打开网页版…');
+        var u = (window.MCM_BOOT_CFG && MCM_BOOT_CFG.siteUrl ? MCM_BOOT_CFG.siteUrl : (location.origin)) + '/wp-login.php?action=register';
+        setTimeout(function () { window.open(u, '_blank'); }, 900);
+        return;
+      }
+      buildRegisterModal(d);
+    }).catch(function () { toast('网络异常'); });
+  }
+
+  function buildRegisterModal(cfg) {
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask mcm-login-mask';
+    m.id = 'mcmRegModal';
+    m.innerHTML =
+      '<div class="mcm-login-modal" role="dialog" aria-modal="true">' +
+        '<button type="button" class="mcm-login-close" id="mcmRegClose" aria-label="关闭">' + MCM_ICON.clear(18) + '</button>' +
+        '<div class="mcm-login-brand">' + MCM_ICON.leaf(30) + '</div>' +
+        '<h2 class="mcm-login-title">注册账号</h2>' +
+        '<p class="mcm-login-sub">注册后可发帖、评论、私信</p>' +
+        '<label class="mcm-field">' +
+          '<span class="mcm-field-label">用户名</span>' +
+          '<input class="mcm-login-input" id="mcmRegName" type="text" autocomplete="username" placeholder="登录时使用，不可重复">' +
+        '</label>' +
+        '<label class="mcm-field">' +
+          '<span class="mcm-field-label">邮箱</span>' +
+          '<input class="mcm-login-input" id="mcmRegEmail" type="email" inputmode="email" autocomplete="email" placeholder="用于找回密码">' +
+        '</label>' +
+        '<label class="mcm-field mcm-pwd-wrap">' +
+          '<span class="mcm-field-label">密码</span>' +
+          '<input class="mcm-login-input" id="mcmRegPass" type="password" autocomplete="new-password" placeholder="至少 ' + (cfg.minPass || 6) + ' 位">' +
+        '</label>' +
+        '<label class="mcm-field">' +
+          '<span class="mcm-field-label">确认密码</span>' +
+          '<input class="mcm-login-input" id="mcmRegPass2" type="password" autocomplete="new-password" placeholder="再输入一次">' +
+        '</label>' +
+        '<div class="mcm-login-err" id="mcmRegErr" role="alert" hidden></div>' +
+        '<button class="mcm-login-submit" id="mcmRegGo">注 册</button>' +
+        '<button class="mcm-login-switch" id="mcmBackLogin">已有账号？<b>去登录</b></button>' +
+      '</div>';
+    mountOverlay(m, m.id);
+    var err = qs('#mcmRegErr'), go = qs('#mcmRegGo');
+    var showErr = function (t) { err.textContent = t; err.hidden = !t; };
+    var close = function () { m.remove(); };
+    qs('#mcmRegClose').addEventListener('click', close);
+    m.addEventListener('click', function (e) { if (e.target === m) close(); });
+    qs('#mcmBackLogin').addEventListener('click', function () { close(); openLoginModal(); });
+
+    qs('#mcmRegGo').addEventListener('click', function () {
+      if (go.disabled) return;
+      var name = qs('#mcmRegName').value.trim();
+      var email = qs('#mcmRegEmail').value.trim();
+      var p1 = qs('#mcmRegPass').value;
+      var p2 = qs('#mcmRegPass2').value;
+      if (!name) { showErr('请填写用户名'); return; }
+      if (!/^[\w\-.]{2,20}$/.test(name)) { showErr('用户名只能用字母数字和 _ - .'); return; }
+      if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { showErr('请填写有效邮箱'); return; }
+      if (p1.length < (cfg.minPass || 6)) { showErr('密码至少 ' + (cfg.minPass || 6) + ' 位'); return; }
+      if (p1 !== p2) { showErr('两次输入的密码不一致'); return; }
+      showErr('');
+      go.disabled = true; go.textContent = '注册中…';
+      /* 注册是 nopriv 接口，不需要 nonce；用 api() 而不是 apiWrite()，
+         否则游客状态下 ensureNonce() 取不到 nonce 会直接报「网络异常」 */
+      api(ACTIONS.appRegister, { name: name, email: email, password2: p1, repassword: p2 })
+        .then(function (r) {
+          if (r && r.code === 200) {
+            if (r.data && r.data.need_verify) {
+              showErr(r.data.msg || '本站注册需要人机验证');
+              go.disabled = false; go.textContent = '注 册';
+              return;
+            }
+            toast('注册成功');
+            close();
+            refreshUser().then(function () { if (homeCtrl) homeCtrl.reload(); });
+          } else {
+            showErr((r && r.msg) || '注册失败');
+            go.disabled = false; go.textContent = '注 册';
+          }
+        }).catch(function () {
+          showErr('网络异常，请重试');
+          go.disabled = false; go.textContent = '注 册';
+        });
+    });
+  }
+
   function openLoginModal(opts) {
     opts = opts || {};
     if (qs('#mcmLoginModal')) return;
@@ -665,6 +760,7 @@
         '</div>' +
         '<div class="mcm-login-err" id="mcmLoginErr" role="alert" hidden></div>' +
         '<button class="mcm-login-submit" id="mcmLoginGo">登 录</button>' +
+        '<button class="mcm-login-switch" id="mcmGoRegister">还没有账号？<b>立即注册</b></button>' +
         '<button class="mcm-login-cancel" id="mcmLoginCancel">暂不登录，先逛逛</button>' +
       '</div>';
     mountOverlay(m, m.id);
@@ -681,6 +777,10 @@
     });
     qs('#mcmForgot').addEventListener('click', function () {
       toast('请到网站「找回密码」页面重置');
+    });
+    qs('#mcmGoRegister').addEventListener('click', function () {
+      close();
+      openRegisterModal();
     });
     var submit = function () {
       if (go.disabled) return;

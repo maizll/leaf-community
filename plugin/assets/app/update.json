@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.37.0",
+    "version": "3.38.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "第 1 期完成：文章附件（解析编辑器 data-download-file，带 nonce 下载链接，显示文件名与大小）；评论删除（自己的评论可删，权限走主题 zib_current_user_can）"
+    "changelog": "第 2 期：App 内注册（登录弹窗新增入口，字段与主题 user_signup 一致；站点开启人机验证时如实引导去网页，不绕过）；注册接口 nopriv 免 nonce；修 mb_strlen 依赖 mbstring 在无该扩展环境的致命错误"
   },
   "apk": {
-    "versionCode": 76,
-    "versionName": "4.1.1",
+    "versionCode": 77,
+    "versionName": "4.2.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "文章附件下载区 + 自己的评论可删除"
+    "changelog": "App 内注册：登录弹窗可直接注册账号"
   }
 }
