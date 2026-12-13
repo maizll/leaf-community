@@ -99,6 +99,8 @@
     adoptAnswer: 'mobile_community_adopt_answer',
     authApply: 'mobile_community_auth_apply',
     authStatus: 'mobile_community_auth_status',
+    banAppeal: 'mobile_community_ban_appeal',
+    banStatus: 'mobile_community_ban_status',
     hotSearch: 'mobile_community_hot_search',
     getPoster: 'mobile_community_get_poster'
   };
@@ -4593,6 +4595,82 @@
   /* ================= 页面：设置 ================= */
   var settingsCache = {};
   /**
+   * 账号禁封申诉页
+   * 禁封状态下用户登不上，所以这个页面允许未登录访问（user_id 从链接带过来或取当前登录）。
+   */
+  function openBanAppeal() {
+    var el = qs('#mcmPageBanAppeal');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageBanAppeal';
+      el.hidden = true;
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.banAppeal = 'mcmPageBanAppeal';
+    el.innerHTML = dynPageHead('账号申诉') + stateHtml('loading');
+    showPage('banAppeal');
+
+    api(ACTIONS.banStatus, {}).then(function (r) {
+      var d = (r && r.data) || {};
+      if (!d.banned) {
+        el.innerHTML = dynPageHead('账号申诉') +
+          '<div class="mcm-auth-done"><p class="mcm-auth-tip">当前账号状态正常，无需申诉。</p></div>';
+        return;
+      }
+      if (d.pending) {
+        el.innerHTML = dynPageHead('账号申诉') +
+          '<div class="mcm-auth-done">' +
+            '<div class="mcm-auth-badge mcm-auth-pending">⏳ 已提交申诉</div>' +
+            '<p class="mcm-auth-tip">你的申诉正在处理中，请耐心等待结果。</p>' +
+          '</div>';
+        return;
+      }
+      el.innerHTML = dynPageHead('账号申诉') +
+        '<div class="mcm-auth-form">' +
+          '<div class="mcm-ban-info">' +
+            '<div class="mcm-ban-row"><span>状态</span><b>' + (d.type === 2 ? '禁止登录' : '小黑屋') + '</b></div>' +
+            (d.reason ? '<div class="mcm-ban-row"><span>原因</span><b>' + esc(d.reason) + '</b></div>' : '') +
+            (d.time ? '<div class="mcm-ban-row"><span>开始</span><b>' + esc(d.time) + '</b></div>' : '') +
+            '<div class="mcm-ban-row"><span>结束</span><b>' + esc(d.expire || '永久') + '</b></div>' +
+          '</div>' +
+          '<label class="mcm-auth-lb">申诉说明</label>' +
+          '<textarea class="mcm-auth-textarea" id="mcmBanMsg" rows="5" maxlength="500" placeholder="说明情况，方便管理员复核"></textarea>' +
+          '<label class="mcm-auth-lb">联系方式</label>' +
+          '<input class="mcm-auth-input" id="mcmBanContact" maxlength="60" placeholder="邮箱或手机号，方便回复你（选填）">' +
+          '<button type="button" class="mcm-btn-primary mcm-auth-submit" id="mcmBanSubmit">提交申诉</button>' +
+        '</div>';
+
+      qs('#mcmBanSubmit').addEventListener('click', function () {
+        var btn = this;
+        var msg = (qs('#mcmBanMsg').value || '').trim();
+        if (msg.length < 5) { toast('请把申诉说明写清楚一些'); return; }
+        var contact = (qs('#mcmBanContact').value || '').trim();
+        var payload = { '申诉说明': msg };
+        if (contact) payload['联系方式'] = contact;
+        btn.disabled = true;
+        btn.textContent = '提交中…';
+        apiWrite(ACTIONS.banAppeal, { data: payload }).then(function (res) {
+          if (res && res.code === 200) {
+            toast((res.data && res.data.msg) || '申诉已提交');
+            openBanAppeal();
+          } else {
+            btn.disabled = false;
+            btn.textContent = '提交申诉';
+            toast((res && res.msg) || '提交失败');
+          }
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = '提交申诉';
+          toast('网络异常');
+        });
+      });
+    }).catch(function () {
+      el.innerHTML = dynPageHead('账号申诉') + stateHtml('error', '加载失败，请稍后再试');
+    });
+  }
+
+  /**
    * 身份认证页
    * 三种状态：未申请（表单）/ 审核中（提示）/ 已认证（展示身份）
    */
@@ -4685,6 +4763,7 @@
           { icon: 'user', label: '账号资料', desc: u.name ? u.name : '未登录', act: function () { openAvatarModal(); } },
           { icon: 'star', label: '我的等级', desc: '查看经验值与升级进度', act: function () { openLevelPage(); } },
           { icon: 'lock', label: '身份认证', desc: '申请认证身份，显示专属标识', act: function () { openAuthPage(); } },
+          { icon: 'bell', label: '账号申诉', desc: '账号被限制时提交申诉', act: function () { openBanAppeal(); } },
           { icon: 'lock', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
           /* 原来这里是 toggleSwitch 假开关（点了只弹 toast），现在接真实页面 */

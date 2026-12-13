@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.74.0",
+    "version": "3.75.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "补主题功能③身份认证：按主题流程把申请写成 type=auth_apply 的站内消息发给管理员（meta 带名称/简介/说明/图片），后台点「立即处理」直接审核；状态用主题 zib_is_user_auth / zib_get_user_auth_apply_ing 判定，支持未申请/审核中/已认证三态"
+    "changelog": "补主题功能④账号禁封申诉：按主题流程写成 type=ban_appeal 消息发给管理员（meta.data 原样保存申诉字段，站长自定义表单也不会丢字段），走主题 zib_get_user_ban_appeal_ing 防重复、可选发管理员邮件；允许未登录提交（禁止登录状态正是最需要申诉时），App 内展示禁封状态/原因/起止时间"
   },
   "apk": {
-    "versionCode": 113,
-    "versionName": "4.11.2",
+    "versionCode": 114,
+    "versionName": "4.11.3",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "支持身份认证申请"
+    "changelog": "支持账号禁封申诉"
   }
 }
