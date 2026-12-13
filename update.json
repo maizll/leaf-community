@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.58.0",
+    "version": "3.59.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "列表布局可配：双列瀑布流 / 单列列表式（图左文右）/ 三列网格（纯图），另加封面比例（自适应 / 1:1 / 4:3 / 16:9）。图片型站点用瀑布流、文字型用列表式、图集型用网格"
+    "changelog": "商业授权体系：授权码（域名绑定 + 到期日 + HMAC 签名），后台「外观 → 授权」填入即生效；能力分级（专业版解锁列表布局/封面比例/分享长图，免费版回落到默认）；授权状态实时显示在后台页顶"
   },
   "apk": {
-    "versionCode": 97,
-    "versionName": "4.8.1",
+    "versionCode": 98,
+    "versionName": "4.8.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "列表布局可选：瀑布流 / 列表式 / 网格，封面比例可调"
+    "changelog": "授权体系（服务端能力分级，App 无需更新逻辑）"
   }
 }
