@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.27.1",
+    "version": "3.28.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "四套「我的」页模板全部支持自定义背景图：小红书式/极简式为顶部横幅（头像白边压在下沿），居中式替换顶部渐变条，沉浸式为整头背景"
+    "changelog": "新增「我的等级」页（等级卡/经验进度/获取方式/经验明细，全部读主题的 level 与 level_integral 字段）和「账户与安全」页（手机/邮箱/微信/QQ 绑定状态，读 oauth_{type}_openid）；设置页新增这两个入口；页面支持左右滑动切换频道"
   },
   "apk": {
-    "versionCode": 62,
-    "versionName": "3.6.2",
+    "versionCode": 63,
+    "versionName": "3.7.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内置前端同步：四套模板都显示背景图"
+    "changelog": "左右滑动切换频道；我的等级页；账户与安全页"
   }
 }

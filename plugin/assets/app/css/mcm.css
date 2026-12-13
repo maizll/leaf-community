@@ -3614,3 +3614,97 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-ph-compact.has-bg .mcm-profile-avatar {
   border: 3px solid var(--mcm-bg, #fff);
 }
+
+/* =========================================================
+   我的等级
+   ========================================================= */
+.mcm-app .mcm-pad { padding: 20px 16px; }
+.mcm-app .mcm-login-hint { font-size: 13px; color: var(--mcm-text-4, #8d939b); text-align: center; padding: 40px 0; }
+
+.mcm-app .mcm-lv-card {
+  margin: 14px 16px; border-radius: 14px; padding: 16px; color: #fff;
+  background: linear-gradient(135deg, #FFB88C 0%, #F78CA0 45%, #8E6CF0 100%);
+  position: relative; overflow: hidden;
+}
+.mcm-app .mcm-lv-card::after {
+  content: ''; position: absolute; right: -24px; top: -24px;
+  width: 110px; height: 110px; border-radius: 50%;
+  background: rgba(255,255,255,.14);
+}
+.mcm-app .mcm-lv-top { display: flex; align-items: center; gap: 8px; }
+.mcm-app .mcm-lv-badge { font-size: 22px; font-weight: 800; letter-spacing: -.5px; }
+.mcm-app .mcm-lv-name {
+  font-size: 12px; font-weight: 600;
+  background: rgba(255,255,255,.24); border-radius: 999px; padding: 3px 9px;
+}
+.mcm-app .mcm-lv-bar {
+  margin-top: 14px; height: 7px; border-radius: 4px;
+  background: rgba(255,255,255,.28); overflow: hidden;
+}
+.mcm-app .mcm-lv-bar i { display: block; height: 100%; border-radius: 4px; background: #fff; transition: width .4s ease; }
+.mcm-app .mcm-lv-meta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11px; opacity: .92; }
+.mcm-app .mcm-lv-tip { margin-top: 11px; font-size: 11.5px; opacity: .9; }
+
+.mcm-app .mcm-lv-today {
+  margin: 0 16px 4px; padding: 10px 13px;
+  background: var(--mcm-bg-2, #f7f8fa); border-radius: 10px;
+  font-size: 12px; color: var(--mcm-text-2, #4b5563);
+  display: flex; align-items: center; gap: 8px;
+}
+.mcm-app .mcm-lv-today b { color: #ff2442; font-size: 14px; }
+.mcm-app .mcm-lv-today i { font-style: normal; font-size: 10.5px; color: var(--mcm-text-4, #8d939b); margin-left: auto; }
+
+.mcm-app .mcm-lv-sec-t { padding: 14px 16px 8px; font-size: 12px; color: var(--mcm-text-4, #8d939b); }
+.mcm-app .mcm-lv-tasks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 16px; }
+.mcm-app .mcm-lv-task {
+  background: var(--mcm-bg-2, #f7f8fa); border-radius: 11px;
+  padding: 11px 4px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.mcm-app .mcm-lv-task.done { background: #f0fdf4; }
+.mcm-app .mcm-lv-task-e { font-size: 18px; line-height: 1; }
+.mcm-app .mcm-lv-task-n { font-size: 10.5px; color: var(--mcm-text-2, #5d6570); }
+.mcm-app .mcm-lv-task-p { font-size: 10px; font-weight: 600; color: #ff2442; }
+.mcm-app .mcm-lv-task.done .mcm-lv-task-p { color: #16a34a; }
+
+.mcm-app .mcm-lv-logs { margin: 0 16px; background: var(--mcm-bg, #fff); border-radius: 12px; overflow: hidden; }
+.mcm-app .mcm-lv-log {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 13px; border-bottom: 1px solid var(--mcm-line, #f4f5f7);
+  font-size: 12.5px;
+}
+.mcm-app .mcm-lv-log:last-child { border-bottom: 0; }
+.mcm-app .mcm-lv-log-l { color: var(--mcm-text-2, #5d6570); display: flex; align-items: center; gap: 8px; }
+.mcm-app .mcm-lv-log-l i { font-style: normal; font-size: 10.5px; color: #c6cad0; }
+.mcm-app .mcm-lv-log-r { color: #16a34a; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mcm-app .mcm-lv-log-r.neg { color: #ef4444; }
+.mcm-app .mcm-lv-empty { margin: 0 16px; padding: 28px 0; text-align: center; font-size: 12.5px; color: var(--mcm-text-4, #8d939b); }
+
+/* =========================================================
+   账户与安全
+   ========================================================= */
+.mcm-app .mcm-bind-sec-t { padding: 14px 16px 8px; font-size: 12px; color: var(--mcm-text-4, #8d939b); }
+.mcm-app .mcm-bind-card { margin: 0 16px; background: var(--mcm-bg, #fff); border-radius: 12px; overflow: hidden; }
+.mcm-app .mcm-bind-row {
+  display: flex; align-items: center; gap: 11px;
+  padding: 12px 13px; border-bottom: 1px solid var(--mcm-line, #f4f5f7);
+}
+.mcm-app .mcm-bind-row:last-child { border-bottom: 0; }
+.mcm-app .mcm-bind-ic {
+  width: 30px; height: 30px; border-radius: 8px; flex: none;
+  display: flex; align-items: center; justify-content: center; font-size: 14px;
+}
+.mcm-app .mcm-bind-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mcm-app .mcm-bind-mid b { font-size: 13.5px; font-weight: 500; color: var(--mcm-text, #1a1a1a); }
+.mcm-app .mcm-bind-mid i { font-size: 11px; font-style: normal; color: var(--mcm-text-4, #9aa0a6); margin-top: 2px; }
+.mcm-app .mcm-bind-rt { flex: none; display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.mcm-app .mcm-bind-act { color: var(--mcm-brand, #ff2442); }
+.mcm-app .mcm-pill { font-size: 10px; border-radius: 999px; padding: 1.5px 6px; font-weight: 600; }
+.mcm-app .mcm-pill.on { background: #e8f7ee; color: #16a34a; }
+.mcm-app .mcm-pill.off { background: #f2f3f5; color: #9aa0a6; }
+.mcm-app .mcm-bind-note {
+  margin: 0 16px 20px; padding: 12px 13px;
+  background: var(--mcm-bg-2, #f7f8fa); border-radius: 12px;
+  font-size: 11.5px; color: var(--mcm-text-4, #8a8f98); line-height: 1.6;
+}
+.mcm-app .mcm-back-btn { margin-right: 4px; }

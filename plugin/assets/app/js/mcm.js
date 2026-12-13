@@ -57,7 +57,9 @@
     appLogout: 'mobile_community_app_logout',
     getNonce: 'mobile_community_get_nonce',
     forumTabs: 'mobile_community_get_forum_tabs',
-    forumPlates: 'mobile_community_get_forum_plates'
+    forumPlates: 'mobile_community_get_forum_plates',
+    getLevel: 'mobile_community_get_level',
+    getBindings: 'mobile_community_get_bindings'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -2770,6 +2772,8 @@
         title: '账号与安全',
         items: [
           { icon: 'user', label: '账号资料', desc: u.name ? u.name : '未登录', act: function () { openAvatarModal(); } },
+          { icon: 'star', label: '我的等级', desc: '查看经验值与升级进度', act: function () { openLevelPage(); } },
+          { icon: 'lock', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
           { icon: 'bell', label: '消息通知', desc: '互动消息、评论提醒', act: function () { toggleSwitch('notify', '消息通知'); } }
         ]
@@ -3457,6 +3461,117 @@
     '</div>';
   }
 
+  /* ==============================================================
+     我的等级（数据全部来自主题的 level / level_integral 字段）
+     ============================================================== */
+  function openLevelPage() {
+    var el = qs('#mcmPageLevel');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageLevel';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.level = 'mcmPageLevel';
+    el.innerHTML = skeletonHtml();
+    showPage('level');
+
+    api(ACTIONS.getLevel, {}).then(function (res) {
+      if (!res || res.code !== 200) { el.innerHTML = skeletonHtml(); return; }
+      var d = res.data || {};
+      if (!d.logged) {
+        el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">登录后查看等级与经验</div></div>';
+        return;
+      }
+      var tips = (d.tips || []).map(function (t, i) {
+        return '<div class="mcm-lv-task' + (i === 0 ? ' done' : '') + '">' +
+          '<span class="mcm-lv-task-e">' + (i === 0 ? '✅' : ['💬', '📤', '👥'][i % 3]) + '</span>' +
+          '<span class="mcm-lv-task-n">' + esc(t.name) + '</span>' +
+          '<span class="mcm-lv-task-p">+' + t.value + '</span></div>';
+      }).join('');
+
+      var logs = (d.detail || []).map(function (r) {
+        return '<div class="mcm-lv-log">' +
+          '<span class="mcm-lv-log-l">' + esc(r.name) + '<i>' + esc(r.time) + '</i></span>' +
+          '<span class="mcm-lv-log-r' + (r.value < 0 ? ' neg' : '') + '">' + (r.value > 0 ? '+' : '') + r.value + '</span>' +
+        '</div>';
+      }).join('');
+
+      el.innerHTML =
+        '<div class="mcm-lv-card">' +
+          '<div class="mcm-lv-top">' +
+            '<span class="mcm-lv-badge">LV.' + esc(d.level) + '</span>' +
+            '<span class="mcm-lv-name">' + esc(d.levelName) + '</span>' +
+          '</div>' +
+          '<div class="mcm-lv-bar"><i style="width:' + esc(d.percent) + '%"></i></div>' +
+          '<div class="mcm-lv-meta"><span>' + esc(d.integral) + ' EXP</span>' +
+            '<span>' + (d.isMax ? '已满级' : esc(d.nextIntegral) + ' EXP') + '</span></div>' +
+          '<div class="mcm-lv-tip">' + (d.isMax ? '已达到最高等级' :
+            ('距 LV.' + (d.level + 1) + ' 还差 ' + Math.max(0, d.nextIntegral - d.integral) + ' EXP')) + '</div>' +
+        '</div>' +
+        (d.todayIntegral > 0
+          ? '<div class="mcm-lv-today">今日累计 <b>+' + esc(d.todayIntegral) + '</b>' +
+            (d.dayMax ? '<i>单日超过 ' + esc(d.dayMax) + ' 后不再累计</i>' : '') + '</div>'
+          : '') +
+        (tips ? '<div class="mcm-lv-sec-t">如何获得经验</div><div class="mcm-lv-tasks">' + tips + '</div>' : '') +
+        '<div class="mcm-lv-sec-t">经验明细</div>' +
+        (logs ? '<div class="mcm-lv-logs">' + logs + '</div>'
+              : '<div class="mcm-lv-empty">还没有经验记录</div>');
+    }).catch(function () { el.innerHTML = skeletonHtml(); });
+  }
+
+  /* ==============================================================
+     账户与安全（手机/邮箱/微信/QQ，读主题 oauth_{type}_openid）
+     ============================================================== */
+  function openBindingsPage() {
+    var el = qs('#mcmPageBindings');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageBindings';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.bindings = 'mcmPageBindings';
+    el.innerHTML = skeletonHtml();
+    showPage('bindings');
+
+    api(ACTIONS.getBindings, {}).then(function (res) {
+      if (!res || res.code !== 200) { el.innerHTML = skeletonHtml(); return; }
+      var d = res.data || {};
+      if (!d.logged) {
+        el.innerHTML = '<div class="mcm-pad"><div class="mcm-login-hint">登录后查看账户信息</div></div>';
+        return;
+      }
+      var row = function (icon, bg, name, desc, bound, masked, actionText) {
+        return '<div class="mcm-bind-row">' +
+          '<span class="mcm-bind-ic" style="background:' + bg + '">' + icon + '</span>' +
+          '<span class="mcm-bind-mid"><b>' + esc(name) + '</b>' +
+            (desc ? '<i>' + esc(desc) + '</i>' : '') + '</span>' +
+          '<span class="mcm-bind-rt">' +
+            (bound ? '<span class="mcm-pill on">' + (masked ? esc(masked) : '已绑定') + '</span>'
+                   : '<span class="mcm-pill off">未绑定</span>' +
+                     (actionText ? '<span class="mcm-bind-act">' + actionText + '</span>' : '')) +
+          '</span>' +
+        '</div>';
+      };
+      var ph = d.phone || {}, em = d.email || {}, wx = d.wechat || {}, qq = d.qq || {};
+      el.innerHTML =
+        '<div class="mcm-bind-sec-t">账号信息</div>' +
+        '<div class="mcm-bind-card">' +
+          row('📱', '#eef6ff', '手机号', '', ph.bound, ph.masked, '去绑定') +
+          row('✉️', '#fff4e6', '邮箱', '', em.bound, em.masked, '去绑定') +
+        '</div>' +
+        '<div class="mcm-bind-sec-t">第三方账号</div>' +
+        '<div class="mcm-bind-card">' +
+          row('💚', '#e8f7ee', wx.title || '微信', wx.bound ? (wx.name || '') : '', wx.bound, '', '去绑定') +
+          row('🐧', '#eef4ff', qq.title || 'QQ', qq.bound ? (qq.name || '') : '', qq.bound, '', '去绑定') +
+        '</div>' +
+        '<div class="mcm-bind-sec-t">说明</div>' +
+        '<div class="mcm-bind-note">绑定信息与网站账号完全一致，由子比主题统一管理。' +
+          '绑定手机号可用于找回密码，绑定第三方账号可一键登录。</div>';
+    }).catch(function () { el.innerHTML = skeletonHtml(); });
+  }
+
   /** 「我的」页布局切换：三套模板，选完立即重绘并记住 */
   function openProfileTplModal() {
     var cur = profileTpl();
@@ -4114,9 +4229,70 @@
                   reader: 'mcmPageReader', search: 'mcmPageSearch',
                   publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor',
                   settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
+                  level: 'mcmPageLevel', bindings: 'mcmPageBindings',
                   forum: 'mcmPageForum', shop: 'mcmPageShop' };
   var tabPages = ['home', 'forum', 'shop', 'message', 'profile'];
   var currentPage = 'home';
+
+  /* ==============================================================
+     左右滑动切换频道（App 基本交互）
+     --------------------------------------------------------------
+     规则：
+       · 水平位移 > 55px 且明显大于垂直位移（避免误触发）
+       · 触摸目标在横向滚动容器里时不拦截（频道 Tab、九宫格、视频等）
+       · 首尾到底不循环，跟手机会一样有边界
+     ============================================================== */
+  var swX = 0, swY = 0, swLock = false, swOn = false;
+  var SWIPE_MIN = 55;      /* 触发阈值 px */
+  var SWIPE_RATIO = 1.5;   /* 横向位移要是纵向的几倍才算滑动 */
+
+  function swipePageList() {
+    var list = (channelsData && channelsData.length) ? channelsData : [
+      { key: 'home', type: 'feed' }, { key: 'forum', type: 'forum' },
+      { key: 'shop', type: 'shop' }, { key: 'me', type: 'me' }
+    ];
+    return list.map(function (c) { return channelPage(c); });
+  }
+
+  function bindSwipe() {
+    var host = qs('#mcmContent') || document.body;
+    if (host.__mcmSwipeBound) return;
+    host.__mcmSwipeBound = true;
+
+    /* 只拦真正横向滚动的容器 + 表单 + 全屏浮层。
+       【关键】不能拦 .mcm-waterfall —— 那是首页/论坛的主内容区，
+       拦了就等于全站不能滑动（第一版就是这么错的）。 */
+    var BLOCK = '.mcm-board-tabs,.mcm-home-tabs,.mcm-scroll-x,.mcm-tabbar,' +
+                'input,textarea,select,.mcm-modal-mask,.mcm-reader';
+
+    host.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) { swOn = false; return; }
+      var t = e.target;
+      swLock = !!(t.closest && t.closest(BLOCK));
+      swX = e.touches[0].clientX;
+      swY = e.touches[0].clientY;
+      swOn = !swLock;
+    }, { passive: true });
+
+    host.addEventListener('touchend', function (e) {
+      if (!swOn || swLock) return;
+      var t = e.changedTouches && e.changedTouches[0];
+      if (!t) return;
+      var dx = t.clientX - swX;
+      var dy = t.clientY - swY;
+      if (Math.abs(dx) < SWIPE_MIN) return;
+      if (Math.abs(dx) < Math.abs(dy) * SWIPE_RATIO) return;
+
+      var pages = swipePageList();
+      var idx = pages.indexOf(currentPage);
+      if (idx < 0) return;
+      var next = dx < 0 ? idx + 1 : idx - 1;
+      if (next < 0 || next >= pages.length) return;
+
+      try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) { }
+      showPage(pages[next]);
+    }, { passive: true });
+  }
 
   function showPage(name, noPush) {
     currentPage = name;
@@ -4189,6 +4365,8 @@
       var key = j.getAttribute('data-jump');
       if (key === 'chat-more') toast('更多设置对接中');
       else if (key === 'search') openSearchModal();
+      /* 二级页返回：等级/账户安全等页面的顶栏返回按钮 */
+      else if (key === 'back') { history.back(); return; }
       /* 顶栏个人中心固定入口：底栏「我的」被删掉时仍可进入 */
       else if (key === 'me') {
         if (!isLogged()) { openLoginModal(); return; }
@@ -4322,6 +4500,9 @@
       else setTimeout(run, 3000);
     } catch (e) { setTimeout(run, 3000); }
   }
+
+  /* 左右滑动切换频道：DOM 就绪后绑定一次 */
+  try { bindSwipe(); } catch (e) { }
 
   /* 启动 4 秒后静默检查更新：不打扰启动，只在真有新版本时主动弹提示。
      只在原生 App 里做（浏览器访问时 localAppInfo().code 为 0，会直接跳过）。 */
