@@ -87,7 +87,9 @@
     afterSaleRecords: 'mobile_community_after_sale_records',
     getRewards: 'mobile_community_get_rewards',
     saveRewards: 'mobile_community_save_rewards',
-    userRewards: 'mobile_community_user_rewards'
+    userRewards: 'mobile_community_user_rewards',
+    reportReasons: 'mobile_community_report_reasons',
+    submitReport: 'mobile_community_submit_report'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -882,12 +884,21 @@
           '</div>' +
           (rows ? '<div class="mcm-ucard-body">' + rows + '</div>'
                 : '<div class="mcm-ucard-empty">这位用户还没有公开更多资料</div>') +
-          (u.isSelf ? '' : '<button type="button" class="mcm-ucard-btn" id="mcmUcardFollow">关注 TA</button>') +
+          (u.isSelf ? '' :
+            '<button type="button" class="mcm-ucard-btn" id="mcmUcardFollow">关注 TA</button>' +
+            '<button type="button" class="mcm-ucard-report" id="mcmUcardReport">举报 TA</button>') +
         '</div>';
       mountOverlay(m, m.id);
       qs('#mcmUcardClose').addEventListener('click', function () { m.remove(); });
       m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
 
+      var rb = qs('#mcmUcardReport');
+      if (rb) {
+        rb.addEventListener('click', function () {
+          m.remove();
+          openReportModal({ userId: u.id, name: u.name });
+        });
+      }
       var fb = qs('#mcmUcardFollow');
       if (fb) {
         fb.addEventListener('click', function () {
@@ -2134,6 +2145,90 @@
   }
 
   /* ==============================================================
+     举报（原因取自站点配置，提交后给管理员发站内信）
+     ============================================================== */
+  function openReportModal(opt) {
+    opt = opt || {};
+    if (!isLogged()) { openLoginModal(); return; }
+    if (qs('#mcmReportModal')) return;
+
+    api(ACTIONS.reportReasons, {}).then(function (res) {
+      var d = (res && res.data) || {};
+      if (!d.enabled) { toast('本站未开启举报功能'); return; }
+      var reasons = d.reasons || [];
+
+      var m = document.createElement('div');
+      m.className = 'mcm-modal-mask';
+      m.id = 'mcmReportModal';
+      m.innerHTML = '<div class="mcm-login-modal">' +
+        '<div class="mcm-login-title">举报</div>' +
+        (opt.name ? '<p class="mcm-login-sub">' + esc(opt.name) + '</p>' : '') +
+        '<div class="mcm-pub-label">选择原因</div>' +
+        '<div class="mcm-rp-reasons" id="mcmRpReasons">' +
+          reasons.map(function (r, i) {
+            return '<button type="button" class="mcm-rp-reason" data-r="' + esc(r) + '">' + esc(r) + '</button>';
+          }).join('') +
+          '<button type="button" class="mcm-rp-reason" data-r="other">其它原因</button>' +
+        '</div>' +
+        '<textarea class="mcm-login-input mcm-ocmt-ta" id="mcmRpOther" rows="2" placeholder="请填写举报原因" hidden></textarea>' +
+        '<div class="mcm-pub-label" style="margin-top:10px">补充说明<span class="mcm-pub-label-sub">（选填）</span></div>' +
+        '<textarea class="mcm-login-input mcm-ocmt-ta" id="mcmRpDesc" rows="2" placeholder="描述一下具体情况"></textarea>' +
+        '<div class="mcm-login-err" id="mcmRpErr" hidden></div>' +
+        '<button class="mcm-login-submit" id="mcmRpGo">提交举报</button>' +
+        '<button class="mcm-login-cancel" id="mcmRpCancel">取消</button>' +
+      '</div>';
+      mountOverlay(m, m.id);
+
+      var picked = '';
+      var err = qs('#mcmRpErr');
+      var showErr = function (t) { err.textContent = t; err.hidden = !t; };
+      m.addEventListener('click', function (e) {
+        var b = e.target.closest('.mcm-rp-reason');
+        if (b) {
+          qsa('.mcm-rp-reason', m).forEach(function (x) { x.classList.remove('on'); });
+          b.classList.add('on');
+          picked = b.getAttribute('data-r');
+          qs('#mcmRpOther').hidden = (picked !== 'other');
+          if (picked === 'other') qs('#mcmRpOther').focus();
+          showErr('');
+          return;
+        }
+        if (e.target === m) m.remove();
+      });
+      qs('#mcmRpCancel').addEventListener('click', function () { m.remove(); });
+
+      qs('#mcmRpGo').addEventListener('click', function () {
+        var go = this;
+        if (go.disabled) return;
+        if (!picked) { showErr('请选择举报原因'); return; }
+        var payload = {
+          user_id: opt.userId || '',
+          post_id: opt.postId || '',
+          reason: picked === 'other' ? 'other' : picked,
+          reason_other: picked === 'other' ? qs('#mcmRpOther').value.trim() : '',
+          desc: qs('#mcmRpDesc').value.trim(),
+          url: opt.url || ''
+        };
+        if (picked === 'other' && !payload.reason_other) { showErr('请填写举报原因'); return; }
+        showErr('');
+        go.disabled = true; go.textContent = '提交中…';
+        apiWrite(ACTIONS.submitReport, payload).then(function (r) {
+          if (r && r.code === 200) {
+            toast('已提交，感谢你的反馈');
+            m.remove();
+          } else {
+            showErr((r && r.msg) || '提交失败');
+            go.disabled = false; go.textContent = '提交举报';
+          }
+        }).catch(function () {
+          showErr('网络异常，请重试');
+          go.disabled = false; go.textContent = '提交举报';
+        });
+      });
+    }).catch(function () { toast('网络异常'); });
+  }
+
+  /* ==============================================================
      打赏收款设置（微信 / 支付宝收款码 + 打赏文案）
      ============================================================== */
   function openRewardsPage() {
@@ -2417,6 +2512,18 @@
       });
     });
   }
+
+  /* 文章举报（阅读页头部更多菜单里用 data-report-post 触发） */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-report-post]');
+    if (!b) return;
+    e.preventDefault();
+    openReportModal({
+      postId: b.getAttribute('data-report-post'),
+      name: b.getAttribute('data-report-title') || '',
+      url: b.getAttribute('data-report-url') || ''
+    });
+  });
 
   /* 售后入口 */
   document.addEventListener('click', function (e) {
@@ -3099,7 +3206,7 @@
         }).catch(function () { toast('网络异常'); }).then(function () { delete followBtn.dataset.busy; });
         return;
       }
-      if (e.target.closest('#mcmReaderShare')) { toast('分享功能对接中'); return; }
+      if (e.target.closest('#mcmReaderShare')) { openReaderMore(); return; }
       var ed = e.target.closest('#mcmReaderEdit');
       if (ed && !ed.hidden) { if (readerData) openPublish(readerData); return; }
       if (e.target.closest('.mcm-reader-peer-avatar, .mcm-reader-peer-name')) {
@@ -3355,6 +3462,53 @@
         '</div>';
       }).join('') +
     '</div>';
+  }
+
+  /* 阅读页「更多」：分享链接 + 举报这篇 */
+  function openReaderMore() {
+    if (!readerData) return;
+    if (qs('#mcmReaderMore')) return;
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask';
+    m.id = 'mcmReaderMore';
+    m.innerHTML = '<div class="mcm-sheet">' +
+      '<button type="button" class="mcm-sheet-item" id="mcmRmShare">分享这篇</button>' +
+      '<button type="button" class="mcm-sheet-item danger" id="mcmRmReport">举报这篇</button>' +
+      '<button type="button" class="mcm-sheet-item" id="mcmRmCancel">取消</button>' +
+    '</div>';
+    mountOverlay(m, m.id);
+    var close = function () { m.remove(); };
+    m.addEventListener('click', function (e) { if (e.target === m) close(); });
+    qs('#mcmRmCancel').addEventListener('click', close);
+
+    qs('#mcmRmShare').addEventListener('click', function () {
+      close();
+      var url = readerData.url || location.href;
+      var title = readerData.title || '';
+      if (navigator.share) {
+        navigator.share({ title: title, url: url }).catch(function () { });
+        return;
+      }
+      /* 没有原生分享就复制链接 */
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast('链接已复制');
+      } catch (err) { toast('复制失败，请手动复制地址栏'); }
+    });
+
+    qs('#mcmRmReport').addEventListener('click', function () {
+      close();
+      openReportModal({
+        postId: readerData.id,
+        name: readerData.title || '',
+        url: readerData.url || location.href
+      });
+    });
   }
 
   /* 文章附件（子比编辑器 data-download-file 插入的附件） */

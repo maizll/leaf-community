@@ -4486,3 +4486,35 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: var(--mcm-brand, #ff2442); color: #fff;
   font-size: 14.5px; font-weight: 600; font-family: inherit; cursor: pointer;
 }
+
+/* 举报弹窗 */
+.mcm-app .mcm-rp-reasons { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 12px; }
+.mcm-app .mcm-rp-reason {
+  padding: 6px 13px; border-radius: 999px;
+  border: 1px solid var(--mcm-line, #e3e6ea); background: #fff;
+  color: var(--mcm-text-2, #5d6570); font-size: 12.5px; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-rp-reason.on {
+  border-color: var(--mcm-brand, #ff2442); background: #ffeef1;
+  color: var(--mcm-brand, #ff2442); font-weight: 600;
+}
+.mcm-app .mcm-ucard-report {
+  width: 100%; height: 36px; margin-top: 8px; border-radius: 18px; border: 0;
+  background: none; color: var(--mcm-text-4, #9aa0a6);
+  font-size: 12.5px; font-family: inherit; cursor: pointer;
+}
+
+/* 底部动作面板 */
+.mcm-app .mcm-sheet {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background: #fff; border-radius: 16px 16px 0 0;
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+}
+.mcm-app .mcm-sheet-item {
+  width: 100%; height: 50px; border: 0; background: none;
+  font-size: 15px; color: var(--mcm-text, #1a1a1a);
+  font-family: inherit; cursor: pointer;
+  border-bottom: 1px solid var(--mcm-line, #f4f5f7);
+}
+.mcm-app .mcm-sheet-item:last-child { border-bottom: 0; color: var(--mcm-text-4, #9aa0a6); }
+.mcm-app .mcm-sheet-item.danger { color: #ff2442; }

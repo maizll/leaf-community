@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.47.0",
+    "version": "3.48.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "第 5 期开场：打赏收款设置（打赏文案 + 微信/支付宝收款码上传，字段对齐主题 rewards_title / rewards_wechat_image_id / rewards_alipay_image_id）；他人查看打赏码接口"
+    "changelog": "第 6 期开场：举报（原因取自主题 ban_preset_reason 配置，提交后用 ZibMsg 给管理员发站内信，与网页端举报链路一致）；阅读页分享按钮改为动作面板（分享链接 / 举报这篇），用户资料卡加「举报 TA」"
   },
   "apk": {
-    "versionCode": 86,
-    "versionName": "4.5.0",
+    "versionCode": 87,
+    "versionName": "4.6.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "打赏收款：设置收款码与打赏文案"
+    "changelog": "举报：文章和用户都能举报，原因可选可自填"
   }
 }
