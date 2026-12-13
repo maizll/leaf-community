@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.59.0",
+    "version": "3.60.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "商业授权体系：授权码（域名绑定 + 到期日 + HMAC 签名），后台「外观 → 授权」填入即生效；能力分级（专业版解锁列表布局/封面比例/分享长图，免费版回落到默认）；授权状态实时显示在后台页顶"
+    "changelog": "自助打包支持：App 站点地址改为运行时读 assets/app/site.json（源码不再含客户域名，客户只拿产物不拿工程）；新增 app_info 接口与「自助打包服务地址」配置"
   },
   "apk": {
-    "versionCode": 98,
-    "versionName": "4.8.2",
+    "versionCode": 99,
+    "versionName": "4.9.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "授权体系（服务端能力分级，App 无需更新逻辑）"
+    "changelog": "站点地址改为读本地配置，为多客户打包做准备"
   }
 }
