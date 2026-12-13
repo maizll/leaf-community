@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.73.0",
+    "version": "3.74.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "补主题功能②问答采纳：复刻 zib_bbs_answer_adopt（写 question_status + adopted meta 并触发 answer_adopted 挂钩，通知/积分/等级随之生效），权限走主题 zib_bbs_current_user_can；评论接口返回 adopted/canAdopt，App 内可采纳、已采纳显示徽章并高亮。顺带修私信改用 Zib_Private::add，与主题同标题、同开关"
+    "changelog": "补主题功能③身份认证：按主题流程把申请写成 type=auth_apply 的站内消息发给管理员（meta 带名称/简介/说明/图片），后台点「立即处理」直接审核；状态用主题 zib_is_user_auth / zib_get_user_auth_apply_ing 判定，支持未申请/审核中/已认证三态"
   },
   "apk": {
-    "versionCode": 112,
-    "versionName": "4.11.1",
+    "versionCode": 113,
+    "versionName": "4.11.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "支持问答采纳；私信与主题对齐"
+    "changelog": "支持身份认证申请"
   }
 }

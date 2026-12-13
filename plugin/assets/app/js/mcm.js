@@ -97,6 +97,8 @@
     scorePost: 'mobile_community_score_post',
     submitVote: 'mobile_community_submit_vote',
     adoptAnswer: 'mobile_community_adopt_answer',
+    authApply: 'mobile_community_auth_apply',
+    authStatus: 'mobile_community_auth_status',
     hotSearch: 'mobile_community_hot_search',
     getPoster: 'mobile_community_get_poster'
   };
@@ -4590,6 +4592,89 @@
 
   /* ================= 页面：设置 ================= */
   var settingsCache = {};
+  /**
+   * 身份认证页
+   * 三种状态：未申请（表单）/ 审核中（提示）/ 已认证（展示身份）
+   */
+  function openAuthPage() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPageAuth');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageAuth';
+      el.hidden = true;
+      /* 必须挂在 #mcmContent（滚动容器）里：挂到 .mcm-app 下会脱离
+         flex 布局上下文，header 会被推到屏幕底部、内容区塌成空白。 */
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.auth = 'mcmPageAuth';
+    el.innerHTML = dynPageHead('身份认证') + stateHtml('loading');
+    showPage('auth');
+
+    api(ACTIONS.authStatus, {}).then(function (r) {
+      var d = (r && r.data) || {};
+      if (d.authed) {
+        el.innerHTML = dynPageHead('身份认证') +
+          '<div class="mcm-auth-done">' +
+            '<div class="mcm-auth-badge">✓ 已认证</div>' +
+            '<div class="mcm-auth-name">' + esc(d.name || '认证用户') + '</div>' +
+            (d.desc ? '<div class="mcm-auth-desc">' + esc(d.desc) + '</div>' : '') +
+            '<p class="mcm-auth-tip">你的身份已通过审核，会在昵称旁显示认证标识。</p>' +
+          '</div>';
+        return;
+      }
+      if (d.pending) {
+        el.innerHTML = dynPageHead('身份认证') +
+          '<div class="mcm-auth-done">' +
+            '<div class="mcm-auth-badge mcm-auth-pending">⏳ 审核中</div>' +
+            '<p class="mcm-auth-tip">你的申请已提交，管理员审核后会通知你。审核期间不能重复提交。</p>' +
+          '</div>';
+        return;
+      }
+      /* 未申请：表单 */
+      el.innerHTML = dynPageHead('身份认证') +
+        '<div class="mcm-auth-form">' +
+          '<p class="mcm-auth-tip">认证后昵称旁会显示专属标识。提交后由管理员审核。</p>' +
+          '<label class="mcm-auth-lb">身份名称</label>' +
+          '<input class="mcm-auth-input" id="mcmAuthName" maxlength="16" placeholder="4-16 个字，如「某某科技官方」">' +
+          '<label class="mcm-auth-lb">身份简介</label>' +
+          '<input class="mcm-auth-input" id="mcmAuthDesc" maxlength="60" placeholder="一句话说明你的身份（选填）">' +
+          '<label class="mcm-auth-lb">申请说明</label>' +
+          '<textarea class="mcm-auth-textarea" id="mcmAuthMsg" rows="4" maxlength="300" placeholder="说明申请理由，方便管理员核对（选填）"></textarea>' +
+          '<button type="button" class="mcm-btn-primary mcm-auth-submit" id="mcmAuthSubmit">提交申请</button>' +
+        '</div>';
+
+      qs('#mcmAuthSubmit').addEventListener('click', function () {
+        var btn = this;
+        var name = (qs('#mcmAuthName').value || '').trim();
+        if (name.length < 4) { toast('身份名称不能少于 4 个字'); return; }
+        btn.disabled = true;
+        btn.textContent = '提交中…';
+        apiWrite(ACTIONS.authApply, {
+          name: name,
+          desc: (qs('#mcmAuthDesc').value || '').trim(),
+          msg: (qs('#mcmAuthMsg').value || '').trim()
+        }).then(function (res) {
+          if (res && res.code === 200) {
+            toast((res.data && res.data.msg) || '申请已提交');
+            openAuthPage();
+          } else {
+            btn.disabled = false;
+            btn.textContent = '提交申请';
+            toast((res && res.msg) || '提交失败');
+          }
+        }).catch(function () {
+          btn.disabled = false;
+          btn.textContent = '提交申请';
+          toast('网络异常');
+        });
+      });
+    }).catch(function () {
+      el.innerHTML = dynPageHead('身份认证') + stateHtml('error', '加载失败，请稍后再试');
+    });
+  }
+
   function openSettings() {
     var el = qs('#mcmPageSettings');
     var u = userData || {};
@@ -4599,6 +4684,7 @@
         items: [
           { icon: 'user', label: '账号资料', desc: u.name ? u.name : '未登录', act: function () { openAvatarModal(); } },
           { icon: 'star', label: '我的等级', desc: '查看经验值与升级进度', act: function () { openLevelPage(); } },
+          { icon: 'lock', label: '身份认证', desc: '申请认证身份，显示专属标识', act: function () { openAuthPage(); } },
           { icon: 'lock', label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定', act: function () { openBindingsPage(); } },
           { icon: 'lock', label: '隐私设置', desc: '落叶号、关注列表可见性', act: function () { togglePrivacy(); } },
           /* 原来这里是 toggleSwitch 假开关（点了只弹 toast），现在接真实页面 */
@@ -6821,6 +6907,7 @@
                   reader: 'mcmPageReader', search: 'mcmPageSearch',
                   publish: 'mcmPagePublish', msglist: 'mcmPageMsgList', author: 'mcmPageAuthor',
                   settings: 'mcmPageSettings', userlist: 'mcmPageUserList',
+                  auth: 'mcmPageAuth',
                   level: 'mcmPageLevel', bindings: 'mcmPageBindings',
                   medals: 'mcmPageMedals', notify: 'mcmPageNotify', wallet: 'mcmPageWallet',
                   msgdetail: 'mcmPageMsgDetail', address: 'mcmPageAddress', drafts: 'mcmPageDrafts', cart: 'mcmPageCart',

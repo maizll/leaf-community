@@ -4943,3 +4943,43 @@ button.mcm-icon-btn, button.mcm-tab-item {
   padding: 8px 10px;
   margin: 0 -10px;
 }
+
+/* 身份认证页 */
+.mcm-app .mcm-auth-form { padding: 16px var(--mcm-gutter, 13px) 30px; }
+.mcm-app .mcm-auth-tip {
+  font-size: 12.5px; color: var(--mcm-text-3, #6e747c);
+  line-height: 1.7; margin: 0 0 16px;
+}
+.mcm-app .mcm-auth-lb {
+  display: block; font-size: 13px; font-weight: 600;
+  color: var(--mcm-text, #16181c); margin: 14px 0 7px;
+}
+.mcm-app .mcm-auth-input,
+.mcm-app .mcm-auth-textarea {
+  width: 100%; box-sizing: border-box;
+  background: var(--mcm-bg-2, #f5f6f8); border: 1px solid transparent;
+  border-radius: 10px; padding: 11px 13px;
+  font-family: inherit; font-size: 14px; color: var(--mcm-text, #16181c);
+  outline: none;
+}
+.mcm-app .mcm-auth-input:focus,
+.mcm-app .mcm-auth-textarea:focus { border-color: var(--mcm-brand, #e35d6a); background: #fff; }
+.mcm-app .mcm-auth-textarea { resize: none; line-height: 1.6; }
+.mcm-app .mcm-auth-submit {
+  width: 100%; height: 44px; margin-top: 24px;
+  border: 0; border-radius: 999px; font-size: 15px; font-weight: 600;
+}
+.mcm-app .mcm-auth-done { padding: 40px var(--mcm-gutter, 13px); text-align: center; }
+.mcm-app .mcm-auth-badge {
+  display: inline-block; padding: 5px 16px; border-radius: 999px;
+  background: var(--mcm-accent-green, #35d05e); color: #fff;
+  font-size: 13px; font-weight: 600;
+}
+.mcm-app .mcm-auth-badge.mcm-auth-pending { background: var(--mcm-accent-orange, #ff9c2e); }
+.mcm-app .mcm-auth-name {
+  margin-top: 14px; font-size: 17px; font-weight: 700;
+  color: var(--mcm-text, #16181c);
+}
+.mcm-app .mcm-auth-desc {
+  margin-top: 6px; font-size: 13px; color: var(--mcm-text-3, #6e747c);
+}
