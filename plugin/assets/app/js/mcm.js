@@ -91,7 +91,9 @@
     reportReasons: 'mobile_community_report_reasons',
     submitReport: 'mobile_community_submit_report',
     followPlate: 'mobile_community_follow_plate',
-    getFollowPlates: 'mobile_community_get_follow_plates'
+    getFollowPlates: 'mobile_community_get_follow_plates',
+    getBlacklist: 'mobile_community_get_blacklist',
+    toggleBlacklist: 'mobile_community_toggle_blacklist'
   };
 
   /* URL 调试钩子：?api_base=http://127.0.0.1:8099&use_mock=1&mcm_page=profile&mcm_login=1 */
@@ -888,12 +890,25 @@
                 : '<div class="mcm-ucard-empty">这位用户还没有公开更多资料</div>') +
           (u.isSelf ? '' :
             '<button type="button" class="mcm-ucard-btn" id="mcmUcardFollow">关注 TA</button>' +
-            '<button type="button" class="mcm-ucard-report" id="mcmUcardReport">举报 TA</button>') +
+            '<button type="button" class="mcm-ucard-report" id="mcmUcardReport">举报 TA</button>' +
+            '<button type="button" class="mcm-ucard-report" id="mcmUcardBlock">加入黑名单</button>') +
         '</div>';
       mountOverlay(m, m.id);
       qs('#mcmUcardClose').addEventListener('click', function () { m.remove(); });
       m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
 
+      var bb = qs('#mcmUcardBlock');
+      if (bb) {
+        bb.addEventListener('click', function () {
+          apiWrite(ACTIONS.toggleBlacklist, { user_id: u.id }).then(function (r) {
+            if (r && r.code === 200) {
+              var on = !!(r.data && r.data.blocked);
+              bb.textContent = on ? '已在黑名单' : '加入黑名单';
+              toast(on ? '已加入黑名单，不再接收对方私信' : '已移出黑名单');
+            } else toast((r && r.msg) || '操作失败');
+          }).catch(function () { toast('网络异常'); });
+        });
+      }
       var rb = qs('#mcmUcardReport');
       if (rb) {
         rb.addEventListener('click', function () {
@@ -2144,6 +2159,63 @@
     }).catch(function () {
       el.innerHTML = dynPageHead('订单详情') + stateHtml('error', '网络异常');
     });
+  }
+
+  /* ==============================================================
+     黑名单（屏蔽后不再接收对方私信）
+     ============================================================== */
+  function openBlacklistPage() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var el = qs('#mcmPageBlacklist');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageBlacklist';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.blacklist = 'mcmPageBlacklist';
+    el.innerHTML = dynPageHead('黑名单') + skeletonHtml();
+    showPage('blacklist');
+
+    function paint(items) {
+      el.innerHTML = dynPageHead('黑名单') +
+        '<div class="mcm-bl-list">' +
+          (items.length
+            ? items.map(function (u) {
+                return '<div class="mcm-bl" data-bl="' + u.id + '">' +
+                  (u.avatar
+                    ? '<img class="mcm-bl-av" src="' + esc(u.avatar) + '" alt="">'
+                    : '<span class="mcm-bl-av mcm-avatar-fallback">' + MCM_ICON.user(18) + '</span>') +
+                  '<div class="mcm-bl-nm">' + esc(u.name) + '</div>' +
+                  '<button type="button" class="mcm-bl-btn" data-unbl="' + u.id + '">移出</button>' +
+                '</div>';
+              }).join('')
+            : '<div class="mcm-bl-empty">黑名单是空的<br><span>屏蔽的用户不会再给你发私信</span></div>') +
+        '</div>';
+    }
+
+    function load() {
+      api(ACTIONS.getBlacklist, {}).then(function (res) {
+        var d = (res && res.data) || {};
+        el.__items = d.items || [];
+        paint(el.__items);
+      }).catch(function () { el.innerHTML = dynPageHead('黑名单') + skeletonHtml(); });
+    }
+    load();
+
+    if (!el.__bound) {
+      el.__bound = true;
+      el.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-unbl]');
+        if (!b) return;
+        e.preventDefault();
+        var id = b.getAttribute('data-unbl');
+        apiWrite(ACTIONS.toggleBlacklist, { user_id: id }).then(function (r) {
+          if (r && r.code === 200) { toast('已移出黑名单'); load(); }
+          else toast((r && r.msg) || '操作失败');
+        }).catch(function () { toast('网络异常'); });
+      });
+    }
   }
 
   /* ==============================================================
@@ -3958,6 +4030,7 @@
           { icon: 'doc', label: '草稿箱', desc: '未发布的草稿，换设备也在', act: function () { openDraftsPage(); } },
           { icon: 'wallet', label: '打赏收款', desc: '设置收款码，让读者支持你', act: function () { openRewardsPage(); } },
           { icon: 'forum', label: '关注的版块', desc: '你关注的论坛版块', act: function () { openFollowPlatesPage(); } },
+          { icon: 'user', label: '黑名单', desc: '屏蔽后不再接收对方私信', act: function () { openBlacklistPage(); } },
           { icon: 'star', label: '我的勋章', desc: '查看已获得的成就勋章', act: function () { openMedalsPage(); } },
           { icon: 'image', label: '个人页背景图', desc: '自定义你的主页背景（可上传或填链接）', act: function () { setCover(); } },
           { icon: 'doc', label: '清除缓存', desc: '释放本地存储的列表缓存', act: function () { clearCache(); } },

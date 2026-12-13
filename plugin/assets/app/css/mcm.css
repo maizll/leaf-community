@@ -4560,3 +4560,24 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-fp-empty {
   text-align: center; padding: 50px 0; font-size: 13px; color: var(--mcm-text-4, #9aa0a6);
 }
+
+/* 黑名单 */
+.mcm-app .mcm-bl-list { padding: 12px 14px 20px; }
+.mcm-app .mcm-bl {
+  display: flex; align-items: center; gap: 12px;
+  background: #fff; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;
+}
+.mcm-app .mcm-bl-av {
+  flex: none; width: 42px; height: 42px; border-radius: 50%; object-fit: cover;
+}
+.mcm-app .mcm-bl-nm { flex: 1; min-width: 0; font-size: 14px; color: var(--mcm-text, #1a1a1a); }
+.mcm-app .mcm-bl-btn {
+  flex: none; height: 30px; padding: 0 15px; border-radius: 15px;
+  border: 1px solid var(--mcm-line, #e3e6ea); background: none;
+  color: var(--mcm-text-2, #5d6570); font-size: 12.5px; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-bl-empty {
+  text-align: center; padding: 60px 0 40px;
+  font-size: 13.5px; color: var(--mcm-text-2, #5d6570); line-height: 1.9;
+}
+.mcm-app .mcm-bl-empty span { font-size: 12px; color: var(--mcm-text-4, #9aa0a6); }
