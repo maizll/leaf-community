@@ -3384,7 +3384,10 @@
       /* 小红书式：头像独占一行 → 昵称另起一行 → 号 → 简介 → 数据 → 按钮。
          关键差别是「头像和昵称不挤同一行」，这是显不显土的分水岭。 */
       var bio = (u.bio || u.description || '').toString().trim();
-      return '<div class="mcm-profile-head mcm-ph-xhs">' +
+      var xbg = (u.bg || '');
+      return '<div class="mcm-profile-head mcm-ph-xhs' + (xbg ? ' has-bg' : '') + '">' +
+        /* 有自定义背景图时，顶部铺一条横幅，头像压在下边缘（小红书的做法） */
+        (xbg ? '<div class="mcm-xhs-banner" style="background-image:url(&quot;' + esc(xbg) + '&quot;)"></div>' : '') +
         '<div class="mcm-xhs-top">' +
           '<div class="mcm-xhs-avatar">' + avatar + '</div>' +
           '<button type="button" class="mcm-xhs-qr" data-ptool="qrcode" aria-label="二维码">' +
@@ -3410,8 +3413,9 @@
 
     if (tpl === 'centered') {
       /* 居中式：渐变底 + 头像居中 + 数据三栏 */
+      var cbg = (u.bg || '');
       return '<div class="mcm-profile-head mcm-ph-centered">' +
-        '<div class="mcm-ph-bg"></div>' +
+        '<div class="mcm-ph-bg"' + (cbg ? ' style="background-image:url(&quot;' + esc(cbg) + '&quot;);background-size:cover;background-position:center"' : '') + '></div>' +
         '<div class="mcm-ph-body">' +
           '<div class="mcm-ph-avatar-wrap">' + avatar + '</div>' +
           '<div class="mcm-ph-name">' + esc(u.name || '未登录') + lv + '</div>' +
@@ -3423,7 +3427,9 @@
 
     if (tpl === 'compact') {
       /* 极简式：头像左、信息右，数据一行，占用高度最小 */
-      return '<div class="mcm-profile-head mcm-ph-compact">' +
+      var kbg = (u.bg || '');
+      return '<div class="mcm-profile-head mcm-ph-compact' + (kbg ? ' has-bg' : '') + '">' +
+        (kbg ? '<div class="mcm-xhs-banner mcm-compact-banner" style="background-image:url(&quot;' + esc(kbg) + '&quot;)"></div>' : '') +
         '<div class="mcm-ph-row">' +
           avatar +
           '<div class="mcm-ph-info">' +

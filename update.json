@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.27.0",
+    "version": "3.27.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "「我的」页新增小红书式模板并设为默认：头像独占一行、昵称另起一行、数据横向排列、两个等宽按钮、Tab 红色下划线；修复旧 flex 规则泄漏导致头像被挤扁、按钮宽度异常、数据行纵向排列"
+    "changelog": "四套「我的」页模板全部支持自定义背景图：小红书式/极简式为顶部横幅（头像白边压在下沿），居中式替换顶部渐变条，沉浸式为整头背景"
   },
   "apk": {
-    "versionCode": 61,
-    "versionName": "3.6.1",
+    "versionCode": 62,
+    "versionName": "3.6.2",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "内置前端同步：我的页小红书式布局（新默认模板）"
+    "changelog": "内置前端同步：四套模板都显示背景图"
   }
 }

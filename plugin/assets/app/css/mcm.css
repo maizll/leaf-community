@@ -3585,3 +3585,32 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 .mcm-app .mcm-ph-xhs + .mcm-profile-tools .mcm-ptool svg { width: 18px; height: 18px; }
 .mcm-app .mcm-ph-xhs + .mcm-profile-tools .mcm-ptool i { font-size: 10.5px; }
+
+/* ---------- 背景图：各模板的呈现方式 ---------- */
+
+/* 顶部横幅（xhs / compact 共用）：128px 高，头像压在下边缘 */
+.mcm-app .mcm-xhs-banner {
+  margin: 0 -16px;                       /* 抵消 .mcm-ph-xhs 的左右内边距，铺满整宽 */
+  height: 128px;
+  background-size: cover;
+  background-position: center;
+  background-color: #e6e9ee;
+}
+/* xhs 有背景图时，头像往上压 34px，形成「头像压在横幅下沿」的小红书式效果 */
+.mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-top { margin-top: -34px; position: relative; }
+.mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-avatar .mcm-profile-avatar,
+.mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-avatar .mcm-avatar-fallback {
+  border: 3px solid var(--mcm-bg, #fff);   /* 白边，把头像从背景里托出来 */
+  width: 74px; height: 74px;
+}
+.mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-qr { color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.45)); }
+
+/* compact：窄条更矮，不抢空间 */
+.mcm-app .mcm-compact-banner {
+  margin: 0 calc(-1 * var(--mcm-gutter, 14px));
+  height: 84px;
+}
+.mcm-app .mcm-ph-compact.has-bg .mcm-ph-row { margin-top: -26px; position: relative; }
+.mcm-app .mcm-ph-compact.has-bg .mcm-profile-avatar {
+  border: 3px solid var(--mcm-bg, #fff);
+}
