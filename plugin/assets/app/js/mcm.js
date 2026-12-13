@@ -3401,6 +3401,8 @@
       /* 正文白名单化：仅去掉 script/style（后端已过滤），保留图片/标题/引用/链接 */
       var box = document.createElement('div');
       box.innerHTML = (readerData.content || '') + scoreBarHtml(readerData) + attachmentsHtml(readerData.attachments);
+      /* 正文标题够多就挂目录 */
+      try { mountToc(tocFromContent(box)); } catch (e0) { }
       /* 商品额外加载优惠活动 */
       var shopId = readerData.shop ? readerData.id : (readerData.type === 'shop_product' ? readerData.id : 0);
       if (shopId) {
@@ -3635,7 +3637,74 @@
     '</div>';
   }
 
+  /* 长文目录：从正文 h2/h3 生成，悬浮按钮展开侧栏 */
+  function tocFromContent(box) {
+    if (!box) return [];
+    var hs = qsa('h2, h3', box);
+    var list = [];
+    hs.forEach(function (h, i) {
+      var t = (h.textContent || '').trim();
+      if (!t) return;
+      var id = 'mcmH' + i;
+      h.id = id;
+      list.push({ id: id, text: t, level: h.tagName === 'H2' ? 2 : 3 });
+    });
+    return list;
+  }
+
+  function mountToc(list) {
+    var old = qs('#mcmTocBtn');
+    if (old) old.remove();
+    var oldPanel = qs('#mcmTocPanel');
+    if (oldPanel) oldPanel.remove();
+    /* 少于 3 个标题不值得做目录 */
+    if (!list || list.length < 3) return;
+
+    var btn = document.createElement('button');
+    btn.id = 'mcmTocBtn';
+    btn.className = 'mcm-toc-btn';
+    btn.setAttribute('aria-label', '目录');
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>';
+    qs('#mcmContent').appendChild(btn);
+
+    var panel = document.createElement('div');
+    panel.id = 'mcmTocPanel';
+    panel.className = 'mcm-toc-panel';
+    panel.innerHTML = '<div class="mcm-toc-head">目录<span class="mcm-toc-x" id="mcmTocX">×</span></div>' +
+      '<div class="mcm-toc-list">' +
+        list.map(function (t, i) {
+          return '<button type="button" class="mcm-toc-item lv' + t.level + '" data-tocid="' + t.id + '">' +
+            (i + 1) + '. ' + esc(t.text) + '</button>';
+        }).join('') +
+      '</div>';
+    qs('#mcmContent').appendChild(panel);
+
+    var close = function () { panel.classList.remove('open'); };
+    btn.addEventListener('click', function () {
+      panel.classList.toggle('open');
+    });
+    qs('#mcmTocX', panel).addEventListener('click', close);
+    panel.addEventListener('click', function (e) {
+      if (e.target === panel) close();
+      var b = e.target.closest('[data-tocid]');
+      if (!b) return;
+      var t = document.getElementById(b.getAttribute('data-tocid'));
+      if (t) {
+        t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        close();
+      }
+    });
+  }
+
   /* 内容评分条（子比 score / score_detail） */
+  /* 切页时移除目录浮层，避免留在别的页面上 */
+  function clearToc() {
+    ['#mcmTocBtn', '#mcmTocPanel'].forEach(function (sel) {
+      var n = qs(sel);
+      if (n) n.remove();
+    });
+  }
+
   function scoreBarHtml(d) {
     if (!d) return '';
     var total = Number(d.score || 0);
@@ -6385,6 +6454,13 @@
       var o = document.getElementById(id);
       if (o && o.parentNode) o.parentNode.removeChild(o);
     });
+    /* 目录浮层同理：只在阅读页生效，切走就清掉 */
+    if (name !== 'reader') {
+      ['mcmTocBtn', 'mcmTocPanel'].forEach(function (id) {
+        var o = document.getElementById(id);
+        if (o && o.parentNode) o.parentNode.removeChild(o);
+      });
+    }
     /* DIY 频道页可能尚未创建：先按需创建，再统一设置可见性，
        否则新页创建在遍历之后，会停在 hidden 状态（表现为点了没内容）。 */
     if (name.indexOf('ch_') === 0 && channelsData) {

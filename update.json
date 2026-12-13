@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.52.0",
+    "version": "3.53.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "第 7 期开场：搜索弹窗重做——最近搜索（本地最多 10 条，可一键清空）+ 热门搜索（直接读主题维护的 search_keywords，不另做统计），点标签即搜"
+    "changelog": "长文目录：正文 h2/h3 自动生成目录（少于 3 个标题不显示），悬浮按钮展开底部面板，点条目平滑跳转；切页自动清理浮层"
   },
   "apk": {
-    "versionCode": 91,
-    "versionName": "4.7.0",
+    "versionCode": 92,
+    "versionName": "4.7.1",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "搜索：最近搜索 + 热门搜索，点标签直接搜"
+    "changelog": "长文目录：标题多的文章可展开目录快速跳转"
   }
 }
