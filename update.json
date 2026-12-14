@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.89.7",
+    "version": "3.89.8",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "图标升级（iconfont 取 32 个新图标）；首页卡片补多图/视频/置顶/公告/LV 角标；下发 following 关注状态，阅读页/作者页关注初态正确"
+    "changelog": "原生版：应用内在线更新（检查/下载/安装）；商城页顶部精简（购物车/订单移到顶栏图标，去掉重复入口行）"
   },
   "apk": {
-    "versionCode": 130,
-    "versionName": "5.0.4-native",
+    "versionCode": 131,
+    "versionName": "5.0.5-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "新图标（阿里图标库）、多图/视频/置顶/公告/LV 角标、关注状态初态修复"
+    "changelog": "新增应用内在线更新；商城页顶部精简，购物车/订单移到右上角图标"
   }
 }

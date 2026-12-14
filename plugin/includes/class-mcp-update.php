@@ -31,7 +31,7 @@ class MCP_Update {
 	 *   3) 同步 assets/app/update.json（以及站点/APK 内/仓库里的副本）的 apk.versionCode、versionName
 	 * 只改其中一处会出现「update.json 说有新版、下载下来还是旧版」或反过来的死循环。
 	 */
-	const BUNDLED_APK_CODE = 130;              // 当前内置：5.0.4-native / versionCode 130（原生版）
+	const BUNDLED_APK_CODE = 131;              // 当前内置：5.0.5-native / versionCode 131（原生版）
 
 	public static function init() {
 		add_action('admin_menu', array(__CLASS__, 'menu'), 20);
@@ -46,6 +46,10 @@ class MCP_Update {
 		add_action('wp_ajax_mcp_admin_upgrade', array(__CLASS__, 'ajax_upgrade'));
 		add_action('wp_ajax_mcp_admin_upload', array(__CLASS__, 'ajax_upload'));
 		add_action('wp_ajax_mcp_admin_cache_flush', array(__CLASS__, 'ajax_cache_flush'));
+		// 本站更新仓库（uploads/mcp-package）：后台上传与清单维护
+		add_action('wp_ajax_mcp_repo_upload_zip', array(__CLASS__, 'ajax_repo_upload_zip'));
+		add_action('wp_ajax_mcp_repo_upload_apk', array(__CLASS__, 'ajax_repo_upload_apk'));
+		add_action('wp_ajax_mcp_repo_save_manifest', array(__CLASS__, 'ajax_repo_save_manifest'));
 		add_action('wp_ajax_mobile_community_check_update', array(__CLASS__, 'app_check'));
 		add_action('wp_ajax_nopriv_mobile_community_check_update', array(__CLASS__, 'app_check'));
 	}
@@ -165,12 +169,107 @@ class MCP_Update {
 		return null;
 	}
 
+	/* ------------------------------------------------------------ 本站更新仓库 */
+
 	/**
-	 * 合并：取新不取旧。
-	 * 远程镜像（尤其 jsDelivr）可能缓存旧版本；若远程版本低于本地副本，
-	 * 必须沿用本地，否则会出现「明明有新版本却显示已是最新」。
+	 * 本站更新仓库目录（uploads/mcp-package）的路径与 URL。
+	 * 站点自己当更新仓库：清单、插件 zip、APK 都放这里，全程不依赖 GitHub。
+	 */
+	public static function repo_paths() {
+		$up      = function_exists('wp_upload_dir') ? wp_upload_dir() : array();
+		$baseDir = isset($up['basedir']) ? rtrim((string)$up['basedir'], '/') : '';
+		$baseUrl = isset($up['baseurl']) ? rtrim((string)$up['baseurl'], '/') : '';
+		$dir     = $baseDir !== '' ? $baseDir . '/mcp-package' : '';
+		return array(
+			'dir'      => $dir,
+			'url'      => $baseUrl !== '' ? $baseUrl . '/mcp-package' : '',
+			'manifest' => $dir !== '' ? $dir . '/update.json' : '',
+			'zip'      => $dir !== '' ? $dir . '/mobile-community-panel.zip' : '',
+			'apk'      => $dir !== '' ? $dir . '/maizll-leaf-community.apk' : '',
+		);
+	}
+
+	/** 读取本站仓库 update.json 原始内容（不联网、不改写 URL） */
+	private static function repo_manifest_raw() {
+		$p = self::repo_paths();
+		if ($p['manifest'] === '' || !is_readable($p['manifest'])) return null;
+		$raw = @file_get_contents($p['manifest']);
+		if (!is_string($raw) || trim($raw) === '') return null;
+		$d = json_decode($raw, true);
+		if (!is_array($d)) return null;
+		if (empty($d['plugin']) && empty($d['apk'])) return null;
+		return $d;
+	}
+
+	/**
+	 * 本站仓库清单（只读本地文件，绝不联网）。
+	 * 下载地址在读取时动态改写成本站 URL，站点换域名/路径后清单不会失效。
+	 * @return array|null
+	 */
+	public static function repo_info() {
+		$d = self::repo_manifest_raw();
+		if (!is_array($d)) return null;
+		$p = self::repo_paths();
+		$d['_source'] = '本站仓库';
+		if ($p['url'] !== '') {
+			if (isset($d['plugin']) && is_array($d['plugin'])) {
+				$d['plugin']['zip_url'] = $p['url'] . '/mobile-community-panel.zip';
+			}
+			if (isset($d['apk']) && is_array($d['apk'])) {
+				$d['apk']['url'] = $p['url'] . '/maizll-leaf-community.apk';
+			}
+		}
+		return $d;
+	}
+
+	/** 仓库状态：供后台面板展示（三个必需文件是否就位、大小、修改时间） */
+	public static function repo_status() {
+		$p     = self::repo_paths();
+		$rows  = array();
+		$files = array(
+			'update.json'                  => $p['manifest'],
+			'mobile-community-panel.zip'   => $p['zip'],
+			'maizll-leaf-community.apk'    => $p['apk'],
+		);
+		foreach ($files as $name => $file) {
+			$exists = ($file !== '' && is_file($file));
+			$rows[$name] = array(
+				'name'   => $name,
+				'exists' => $exists,
+				'size'   => $exists ? size_format((int)@filesize($file)) : '—',
+				'mtime'  => $exists ? date('Y-m-d H:i', (int)@filemtime($file)) : '—',
+			);
+		}
+		$manifest = self::repo_info();
+		return array(
+			'paths'    => $p,
+			'rows'     => $rows,
+			'manifest' => $manifest,
+			'active'   => is_array($manifest),
+		);
+	}
+
+	/** 仓库内容变更后清掉远程缓存与更新检查节流，让后台立即重新读取本站清单 */
+	private static function repo_flush_caches() {
+		delete_transient(self::CACHE_KEY);
+		delete_transient('mcp_remote_info');
+		delete_site_transient('update_plugins');
+		update_option('mcp_sync_last', 0, false);
+	}
+
+	/**
+	 * 合并：本站仓库 → 远程镜像 → 插件自带，取新不取旧。
+	 *
+	 * ① 本站仓库（uploads/mcp-package/update.json）存在且合法 → 直接返回，
+	 *    不发起任何远程请求，也不写入远程缓存（mcp_update_remote）。
+	 *    本站仓库是运营者自己维护的权威来源，不再按「远程 5 分钟缓存」限制。
+	 * ② 没有本站清单才走原来的远程镜像链（GitHub / jsDelivr / ghproxy 兜底）。
+	 * ③ 远程与本地插件自带清单都有时按版本取较大者，防止镜像缓存旧版本。
 	 */
 	public static function merged_info($force = false) {
+		$repo = self::repo_info();
+		if (is_array($repo)) return $repo;
+
 		$remote = self::remote_info($force);
 		$local  = self::local_info();
 		if (!$remote) return $local;
@@ -252,9 +351,138 @@ class MCP_Update {
 		$off       = self::offline_report();
 		$bundleRel = 'assets/app/maizll-leaf-community.apk';
 		$hasBundle = is_readable(MCP_DIR . $bundleRel);
+		$repo      = self::repo_status();
+		$repoInfo  = $repo['manifest'];
+		$repoSrc   = isset($info['_source']) ? (string)$info['_source'] : '不可达';
+		$repoPaths = $repo['paths'];
+		$repoVer   = ($repoInfo && isset($repoInfo['plugin']['version'])) ? (string)$repoInfo['plugin']['version'] : '';
+		$repoCode  = ($repoInfo && isset($repoInfo['apk']['versionCode'])) ? intval($repoInfo['apk']['versionCode']) : 0;
+		$repoApkName = ($repoInfo && isset($repoInfo['apk']['versionName'])) ? (string)$repoInfo['apk']['versionName'] : '';
 
 		ob_start(); ?>
 		<div class="mcp-upd">
+
+			<!-- 本站更新仓库：站点自己当更新源，不依赖 GitHub -->
+			<div class="mcp-upd-card" id="mcpRepoCard">
+				<div class="mcp-upd-card-h">更新仓库（本站）</div>
+				<div class="mcp-upd-ver-row">
+					<span class="mcp-upd-ver">本站仓库</span>
+					<?php if ($repo['active']): ?>
+						<span class="mcp-tag mcp-tag-ok">已启用</span>
+					<?php else: ?>
+						<span class="mcp-tag mcp-tag-warn">未启用（回退远程源）</span>
+					<?php endif; ?>
+					<span class="mcp-tag">当前更新源：<?php echo esc_html($repoSrc); ?></span>
+					<?php if ($repoVer !== ''): ?><span class="mcp-tag mcp-tag-ok">清单插件 v<?php echo esc_html($repoVer); ?></span><?php endif; ?>
+					<?php if ($repoCode > 0): ?><span class="mcp-tag mcp-tag-ok">清单 APK <?php echo esc_html($repoApkName ?: '—'); ?> / build <?php echo intval($repoCode); ?></span><?php endif; ?>
+				</div>
+				<p class="mcp-upd-hint">
+					仓库目录：<code><?php echo esc_html($repoPaths['dir'] !== '' ? $repoPaths['dir'] : '（找不到 uploads 目录）'); ?></code><br>
+					访问前缀：<code><?php echo esc_html($repoPaths['url'] !== '' ? $repoPaths['url'] : '—'); ?></code><br>
+					清单与包都由站点自己提供。只要 <code>update.json</code> 存在且合法，App 检查更新与插件升级就<b>直接读本站文件，不再请求 GitHub</b>；清单里的下载地址读取时会自动改写为上面的访问前缀。
+				</p>
+				<?php foreach ($repo['rows'] as $rr): ?>
+					<div class="mcp-upd-off-row">
+						<span class="mcp-tag <?php echo $rr['exists'] ? 'mcp-tag-ok' : 'mcp-tag-warn'; ?>"><?php echo esc_html($rr['name']); ?> · <?php echo $rr['exists'] ? '已就位' : '缺失'; ?></span>
+						<?php if ($rr['exists']): ?>
+							<span class="mcp-tag"><?php echo esc_html($rr['size'] . ' · ' . $rr['mtime']); ?></span>
+						<?php endif; ?>
+					</div>
+				<?php endforeach; ?>
+
+				<table class="form-table mcp-upd-repo-form" role="presentation">
+					<tr>
+						<th scope="row"><label for="mcpRepoZip">插件包 zip</label></th>
+						<td>
+							<input type="file" id="mcpRepoZip" accept=".zip">
+							<button type="button" class="button" id="mcpRepoUploadZip">上传 zip 到仓库</button>
+							<p class="description">保存为 <code>mcp-package/mobile-community-panel.zip</code>（zip 内需含 <code>mobile-community-panel/</code> 目录）。</p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="mcpRepoApkFile">安卓 APK</label></th>
+						<td>
+							<input type="file" id="mcpRepoApkFile" accept=".apk">
+							<button type="button" class="button" id="mcpRepoUploadApk">上传 APK 到仓库</button>
+							<p class="description">保存为 <code>mcp-package/maizll-leaf-community.apk</code>；下方填了 versionCode 时同时生成 <code>uploads/mcp-apk/leaf-community-&lt;code&gt;.apk</code> 缓存。</p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="mcpRepoPluginVer">插件 version</label></th>
+						<td><input type="text" class="regular-text" id="mcpRepoPluginVer" value="<?php echo esc_attr($repoVer !== '' ? $repoVer : $remote); ?>" placeholder="3.89.8"><p class="description">写入 update.json 的 <code>plugin.version</code>，需与 zip 里插件头版本一致。</p></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="mcpRepoPluginLog">插件 changelog</label></th>
+						<td><textarea class="large-text" rows="2" id="mcpRepoPluginLog"><?php echo esc_textarea(($repoInfo && isset($repoInfo['plugin']['changelog'])) ? (string)$repoInfo['plugin']['changelog'] : (isset($plugin['changelog']) ? (string)$plugin['changelog'] : '')); ?></textarea></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="mcpRepoApkCode">APK versionCode</label></th>
+						<td><input type="number" min="1" class="small-text" id="mcpRepoApkCode" value="<?php echo esc_attr($repoCode > 0 ? $repoCode : (isset($apk['versionCode']) ? intval($apk['versionCode']) : '')); ?>" placeholder="130"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="mcpRepoApkName">APK versionName</label></th>
+						<td><input type="text" class="regular-text" id="mcpRepoApkName" value="<?php echo esc_attr($repoApkName !== '' ? $repoApkName : (isset($apk['versionName']) ? (string)$apk['versionName'] : '')); ?>" placeholder="5.0.5-native"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="mcpRepoApkLog">APK changelog</label></th>
+						<td><textarea class="large-text" rows="2" id="mcpRepoApkLog"><?php echo esc_textarea(($repoInfo && isset($repoInfo['apk']['changelog'])) ? (string)$repoInfo['apk']['changelog'] : (isset($apk['changelog']) ? (string)$apk['changelog'] : '')); ?></textarea></td>
+					</tr>
+				</table>
+				<div class="mcp-upd-actions">
+					<button type="button" class="button button-primary" id="mcpRepoSave">保存并生成 update.json</button>
+					<button type="button" class="button" id="mcpRepoRebuild">重建清单</button>
+					<span class="mcp-upd-msg" id="mcpRepoMsg"></span>
+				</div>
+				<p class="mcp-upd-hint">先上传 zip / APK，填好版本与更新日志，再点「保存并生成 update.json」。全程只读写本站 uploads 目录。</p>
+			</div>
+			<script>
+			(function(){
+				var N = <?php echo wp_json_encode(wp_create_nonce('mcp_admin_upd')); ?>,
+					A = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
+				function byId(i){ return document.getElementById(i); }
+				function say(t, ok){ var n = byId('mcpRepoMsg'); if (!n) return; n.textContent = t; n.style.color = ok ? '#0a7a3f' : '#b32d2e'; }
+				function post(act, fields){
+					var d = new FormData(); d.append('action', act); d.append('nonce', N);
+					if (fields) { for (var k in fields) d.append(k, fields[k]); }
+					return fetch(A, {method:'POST', body:d, credentials:'include'}).then(function(r){ return r.json(); });
+				}
+				function upload(fileId, act){
+					var f = byId(fileId);
+					if (!f || !f.files || !f.files[0]) { say('请先选择文件', false); return; }
+					var d = new FormData(); d.append('action', act); d.append('nonce', N); d.append('file', f.files[0]);
+					var code = byId('mcpRepoApkCode');
+					if (act === 'mcp_repo_upload_apk' && code && code.value) d.append('apk_code', code.value);
+					say('上传中…', true);
+					fetch(A, {method:'POST', body:d, credentials:'include'}).then(function(r){ return r.json(); }).then(function(r){
+						if (r.success) {
+							var dd = r.data || {}, extra = '';
+							if (dd.version) { extra = '（检测到插件 v' + dd.version + '）'; var pv = byId('mcpRepoPluginVer'); if (pv && !pv.value) pv.value = dd.version; }
+							say((dd.msg || '上传成功') + extra, true);
+						} else { say((r.data && r.data.msg) || r.data || '上传失败', false); }
+					}).catch(function(){ say('网络异常', false); });
+				}
+				document.addEventListener('click', function(e){
+					var t = e.target;
+					if (t.id === 'mcpRepoUploadZip') { e.preventDefault(); upload('mcpRepoZip', 'mcp_repo_upload_zip'); }
+					if (t.id === 'mcpRepoUploadApk') { e.preventDefault(); upload('mcpRepoApkFile', 'mcp_repo_upload_apk'); }
+					if (t.id === 'mcpRepoSave' || t.id === 'mcpRepoRebuild') {
+						e.preventDefault();
+						var fields = {
+							plugin_version: (byId('mcpRepoPluginVer') || {}).value || '',
+							plugin_changelog: (byId('mcpRepoPluginLog') || {}).value || '',
+							apk_code: (byId('mcpRepoApkCode') || {}).value || '',
+							apk_name: (byId('mcpRepoApkName') || {}).value || '',
+							apk_changelog: (byId('mcpRepoApkLog') || {}).value || ''
+						};
+						say('保存中…', true);
+						post('mcp_repo_save_manifest', fields).then(function(r){
+							if (r.success) { say((r.data && r.data.msg) || '已生成 update.json', true); setTimeout(function(){ location.reload(); }, 600); }
+							else { say((r.data && r.data.msg) || r.data || '保存失败', false); }
+						}).catch(function(){ say('网络异常', false); });
+					}
+				});
+			})();
+			</script>
 
 			<!-- 插件版本 -->
 			<div class="mcp-upd-card">
