@@ -170,17 +170,19 @@ class MCP_Content {
 	public static function fix_img_tag($tag) {
 		$tag = (string)$tag;
 
-		/* src：`(?<![-\w])` 排除 data-src 之类带连字符的同类属性 */
+		/* src：`(?<![-\w])` 排除 data-src 之类带连字符的同类属性
+		   注意：值没变就原样返回，绝不能无脑过 esc_url —— esc_url() 会把
+		   不在协议白名单里的 data: 内联图抹成空串（正文里的 base64 图会消失）。 */
 		$tag = preg_replace_callback('#((?<![-\w])src=)(["\'])(.*?)\2#i', function ($m) {
 			$new = self::app_img_url($m[3]);
-			if ($new === '') return $m[0];
+			if ($new === '' || $new === $m[3]) return $m[0];
 			return $m[1] . $m[2] . esc_url($new) . $m[2];
 		}, $tag);
 
 		/* data-src：主题开懒加载时图片真实地址在这里，只看 src 会整页失效 */
 		$tag = preg_replace_callback('#(data-src=)(["\'])(.*?)\2#i', function ($m) {
 			$new = self::app_img_url($m[3]);
-			if ($new === '') return $m[0];
+			if ($new === '' || $new === $m[3]) return $m[0];
 			return $m[1] . $m[2] . esc_url($new) . $m[2];
 		}, $tag);
 

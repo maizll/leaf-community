@@ -87,6 +87,10 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_shop_ready', array(__CLASS__, 'shop_ready'));
 		add_action('wp_ajax_nopriv_mobile_community_shop_ready', array(__CLASS__, 'shop_ready'));
 		add_action('wp_ajax_mobile_community_shop_nonce', array(__CLASS__, 'shop_nonce'));
+		/* 必须同时给游客：子比 zib_shop_ajax_submit_order() 是「先校验 nonce 再判登录」，
+		   游客拿不到 nonce 时会先撞上 nonce 校验失败，报「环境异常」而不是「请先登录」——
+		   这正是「APP 能浏览、一下单就环境异常」的原因。 */
+		add_action('wp_ajax_nopriv_mobile_community_shop_nonce', array(__CLASS__, 'shop_nonce'));
 		add_action('wp_ajax_mobile_community_charge_card', array(__CLASS__, 'charge_card'));
 		add_action('wp_ajax_mobile_community_charge_offline', array(__CLASS__, 'charge_offline'));
 		add_action('wp_ajax_mobile_community_charge_info', array(__CLASS__, 'charge_info'));
@@ -2400,8 +2404,182 @@ class MCP_Ajax {
 	}
 
 	/* ================================================================
+	   商城订单公共入口（表名 / 查询 / 状态文案 / order_data 兼容）
+	   ----------------------------------------------------------------
+	   表名依据：zibll 9.2 zibpay/class/order-class.php:15
+	       $wpdb->zibpay_order = $wpdb->prefix . 'zibpay_order';
+	   同文件 :28 又给了 ZibPay::$order_table_name = 'zibpay_order'。
+	   9.2 全库没有任何 zib_order 建表语句，旧代码写的 {prefix}zib_order 一定不存在。
+	   兼容层 class-zibpay-lite.php:67-70 / :100 建的表同样是 {prefix}zibpay_order，
+	   列名与主题一致，所以两条路径可以共用一套字段名。
+	   ================================================================ */
+
+	/** 订单表名：优先用主题/兼容层已经登记的名字，绝不硬编码 */
+	private static function order_table() {
+		global $wpdb;
+		/* 主题在 order-class.php:15 就把表名挂到 $wpdb 上了 */
+		if (!empty($wpdb->zibpay_order)) return $wpdb->zibpay_order;
+		/* 兼容层 class-zibpay-lite.php:67-70 zibpay::tbl('order') → {prefix}zibpay_order */
+		if (class_exists('zibpay') && method_exists('zibpay', 'tbl')) return zibpay::tbl('order');
+		return $wpdb->prefix . 'zibpay_order';
+	}
+
+	/** 订单表是否存在（站点没启用商城时用来保持原有降级路径） */
+	private static function order_table_exists() {
+		global $wpdb;
+		$table = self::order_table();
+		return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
+	}
+
+	/**
+	 * order_data 可能是数组、序列化字符串或 JSON
+	 * （主题 ZibPay::get_all_meta() 里存的是序列化值，兼容层 maybe_unserialize 后再取）
+	 */
+	private static function meta_array($value) {
+		if (is_string($value) && $value !== '') {
+			$un = maybe_unserialize($value);
+			if (is_array($un)) return $un;
+			$json = json_decode($value, true);
+			if (is_array($json)) return $json;
+			return array();
+		}
+		return is_array($value) ? $value : array();
+	}
+
+	/** 读订单 order_data（统一走主题入口，兼容序列化/JSON） */
+	private static function order_data_meta($oid) {
+		$od = array();
+		if (class_exists('zibpay') && method_exists('zibpay', 'get_meta')) {
+			$od = zibpay::get_meta((int)$oid, 'order_data');
+		}
+		return self::meta_array($od);
+	}
+
+	/**
+	 * 订单状态文案
+	 * 依据 zibll 9.2 zibpay/functions/zibpay-func.php:291-305：
+	 *   -2 已退款 / -1 已关闭 / 0 待支付 / 1 已支付（status 列是 varchar，zibpay/class/order-class.php:67）
+	 * 兼容层多一个 2=已退款（class-zibpay-lite.php:61-64 ST_REFUND=2）。
+	 */
+	private static function order_status_text($status) {
+		$status = (string)$status;
+		$map = array(
+			'-2' => '已退款',
+			'-1' => '已关闭',
+			'0'  => '待支付',
+			'1'  => '已支付',
+		);
+		if (defined('MCP_ZIBPAY_LITE')) $map['2'] = '已退款';
+
+		if (function_exists('zibpay_get_order_status_name')) {
+			$name = zibpay_get_order_status_name($status);
+			/* 主题函数里 `if (!$status) return $name;`，传 '0'/0 会把整张映射表返回，
+			   这里只取对应项，避免把数组当字符串输出 */
+			if (is_array($name)) {
+				$name = isset($name[(int)$status]) ? (string)$name[(int)$status] : '';
+			}
+			if (is_string($name) && $name !== '') return $name;
+		}
+		return isset($map[$status]) ? $map[$status] : $status;
+	}
+
+	/**
+	 * 查某用户的订单
+	 * 主题 order_query() 返回 ['orders'=>[], 'total'=>n]（zibpay/class/order-class.php:443-660），
+	 * 兼容层 order_query() 直接返回行数组（class-zibpay-lite.php:257-274），这里统一成行数组。
+	 */
+	private static function query_user_orders($uid, $limit = 40, $status = null) {
+		$uid   = (int)$uid;
+		$limit = max(1, (int)$limit);
+		if (!$uid) return array();
+
+		if (class_exists('zibpay') && method_exists('zibpay', 'order_query')) {
+			$args = array(
+				'user_id'  => $uid,
+				'per_page' => $limit,   /* 主题分页参数 */
+				'number'   => $limit,   /* 兼容层分页参数 */
+				'orderby'  => 'id',
+				'order'    => 'DESC',
+			);
+			if ($status !== null) $args['status'] = (string)$status;
+			$res = zibpay::order_query($args);
+			if (is_array($res) && isset($res['orders']) && is_array($res['orders'])) {
+				return array_values($res['orders']);
+			}
+			if (is_array($res)) return array_values($res);
+		}
+
+		/* 兜底：直接查表（表名仍然取自 self::order_table()，不硬编码） */
+		global $wpdb;
+		if (!self::order_table_exists()) return array();
+		$table  = self::order_table();
+		$sql    = "SELECT * FROM `{$table}` WHERE user_id = %d";
+		$params = array($uid);
+		if ($status !== null) {
+			$sql     .= ' AND status = %s';
+			$params[] = (string)$status;
+		}
+		$sql     .= ' ORDER BY id DESC LIMIT %d';
+		$params[] = $limit;
+		$rows     = $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+		return is_array($rows) ? $rows : array();
+	}
+
+	/** 取单笔订单（主题 zibpay/class/order-class.php:232，兼容层 class-zibpay-lite.php:245） */
+	private static function order_fetch_one($oid) {
+		$oid = (int)$oid;
+		if (!$oid) return array();
+		if (!self::order_table_exists()) return array();
+
+		if (class_exists('zibpay') && method_exists('zibpay', 'get_order')) {
+			$row = zibpay::get_order($oid);
+			if (is_object($row)) $row = (array)$row;
+			if (is_array($row) && $row) return $row;
+			/* 主题找不到订单时返回 []，兼容层返回 false */
+			return array();
+		}
+
+		global $wpdb;
+		$table = self::order_table();
+		$row   = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$table}` WHERE id = %d", $oid), ARRAY_A);
+		return is_array($row) ? $row : array();
+	}
+
+	/** 订单实付金额：pay_price 为空时回落 order_price
+	 *  （主题 zibpay/functions/zibpay-user.php:644 `$order['pay_price'] ?: $order['order_price']`）
+	 */
+	private static function order_price_value($row) {
+		$pay   = isset($row['pay_price']) ? (float)$row['pay_price'] : 0;
+		$order = isset($row['order_price']) ? (float)$row['order_price'] : 0;
+		return $pay > 0 ? $pay : $order;
+	}
+
+	/* ================================================================
 	   售后（对齐主题 after-sale：5 种类型 + 5 种状态，可申请类型由主题判定）
 	   ================================================================ */
+
+	/**
+	 * 真正「当前可申请」的售后类型列表
+	 *
+	 * zib_shop_get_order_after_sale_opt() 返回的是**全量选项数组**：
+	 *   refund / refund_max_day / refund_return / replacement / warranty / insured_price ...
+	 * 末尾才是 'can_apply' => ['refund', 'refund_return', ...]
+	 * 依据：zibll 9.2 inc/functions/shop/inc/after-sale.php:262-359（结尾 $after_sale_opt['can_apply'] = $can_apply;）
+	 * 旧代码把整个选项数组当类型列表，foreach 出来的是布尔/数字（refund=1、refund_max_day=7…），
+	 * 白名单里永远没有真实类型，售后申请必然被拒。
+	 */
+	private static function after_sale_can_apply($order) {
+		if (!function_exists('zib_shop_get_order_after_sale_opt') || !is_array($order)) return array();
+		$opt = zib_shop_get_order_after_sale_opt($order);
+		if (!is_array($opt)) return array();
+		$can = isset($opt['can_apply']) && is_array($opt['can_apply']) ? $opt['can_apply'] : array();
+		$out = array();
+		foreach ($can as $t) {
+			if (!is_string($t) || $t === '') continue;
+			$out[] = $t;
+		}
+		return array_values(array_unique($out));
+	}
 	private static function after_sale_order($oid) {
 		if (!class_exists('zibpay') || !method_exists('zibpay', 'get_order')) return null;
 		$order = zibpay::get_order($oid);
@@ -2423,13 +2601,20 @@ class MCP_Ajax {
 		/* 当前售后状态 */
 		$status = function_exists('zib_shop_get_order_after_sale_status')
 			? (int)zib_shop_get_order_after_sale_status($oid) : 0;
-		$statusName = function_exists('zib_shop_get_order_after_sale_status_name')
-			? (string)zib_shop_get_order_after_sale_status_name($status) : '';
+		/* 状态名同样只在「非 0」时才是个字符串：
+		   主题 zib_shop_get_order_after_sale_status_name() 传 0/空 会返回整张映射表
+		   （after-sale.php:130-160），此时取子项，避免 Array 转字符串 */
+		$statusName = '';
+		if (function_exists('zib_shop_get_order_after_sale_status_name')) {
+			$sn = zib_shop_get_order_after_sale_status_name($status);
+			if (is_array($sn)) $sn = isset($sn[$status]) ? (string)$sn[$status] : '';
+			$statusName = is_string($sn) ? $sn : '';
+		}
 
-		/* 可申请的类型 + 每种类型可选原因 */
+		/* 可申请的类型 + 每种类型可选原因（只认 can_apply，见 self::after_sale_can_apply()） */
 		$types = array();
-		if (function_exists('zib_shop_get_order_after_sale_opt')) {
-			$canTypes = (array)zib_shop_get_order_after_sale_opt($order);
+		$canTypes = self::after_sale_can_apply($order);
+		if ($canTypes) {
 			$typeNames = function_exists('zib_shop_get_after_sale_type_name')
 				? (array)zib_shop_get_after_sale_type_name() : array();
 			foreach ($canTypes as $t) {
@@ -2450,8 +2635,9 @@ class MCP_Ajax {
 
 		/* 可退上限 */
 		$max = 0;
-		if (function_exists('zibpay') || (class_exists('zibpay') && method_exists('zibpay', 'get_meta'))) {
-			$od = (array)zibpay::get_meta($oid, 'order_data');
+		if (class_exists('zibpay') && method_exists('zibpay', 'get_meta')) {
+			/* order_data 可能是序列化字符串，统一走 self::order_data_meta() */
+			$od  = self::order_data_meta($oid);
 			$max = (float)($od['prices']['pay_price'] ?? 0);
 		}
 
@@ -2474,9 +2660,15 @@ class MCP_Ajax {
 		if ($order === null) self::err('订单不存在或本站未启用商城', 404);
 		if ($order === false) self::err('没有权限操作这个订单', 403);
 
-		/* 订单类型必须匹配 */
+		/* 订单类型必须匹配
+		   主题 zib_shop_get_order_type() 返回 int 10（9.2 该函数已做商业加密，
+		   直接调用实测 var_dump 得到 int(10)），而 order_type 列是 varchar(50)
+		   （zibpay/class/order-class.php:52），从库里读出来是字符串 '10'。
+		   用 !== 比较时 '10' !== 10 恒真 → 售后永远被拒，故按主题自身 20 处的写法统一用宽松比较
+		   （action.php:686/781/805/857/1120/2045、inc/order.php:682/710/735/760/796、
+		     inc/pay.php:102/121/135、inc/user.php:125/292 全部是 !=） */
 		if (function_exists('zib_shop_get_order_type') && isset($order['order_type'])
-			&& $order['order_type'] !== zib_shop_get_order_type()) {
+			&& (string)$order['order_type'] !== (string)zib_shop_get_order_type()) {
 			self::err('当前订单类型不支持申请售后', 400);
 		}
 
@@ -2491,9 +2683,8 @@ class MCP_Ajax {
 		$reason = sanitize_text_field(wp_unslash($_REQUEST['reason'] ?? ''));
 		if ($type === '') self::err('请选择售后类型', 400);
 
-		/* 类型必须在主题给的可申请列表里 */
-		$allowed = function_exists('zib_shop_get_order_after_sale_opt')
-			? (array)zib_shop_get_order_after_sale_opt($order) : array();
+		/* 类型必须在主题给的可申请列表里（只认 can_apply，见 self::after_sale_can_apply()） */
+		$allowed = self::after_sale_can_apply($order);
 		if ($allowed && !in_array($type, $allowed, true)) {
 			self::err('该售后类型当前不可申请', 400);
 		}
@@ -2501,7 +2692,8 @@ class MCP_Ajax {
 		/* 退款金额上限（主题按实付金额限制） */
 		$max = 0;
 		if (class_exists('zibpay') && method_exists('zibpay', 'get_meta')) {
-			$od  = (array)zibpay::get_meta($oid, 'order_data');
+			/* order_data 可能是序列化字符串，统一走 self::order_data_meta() */
+			$od  = self::order_data_meta($oid);
 			$max = (float)($od['prices']['pay_price'] ?? 0);
 		}
 		if (in_array($type, array('refund', 'refund_return', 'insured_price'), true)) {
@@ -2530,22 +2722,19 @@ class MCP_Ajax {
 	 * 只在「授权码为空」时兜底使用，不覆盖用户已填的值。
 	 */
 	public static function license_from_order() {
-		global $wpdb;
 		$uid = get_current_user_id();
 		if (!$uid) return '';
-		$table = $wpdb->prefix . 'zib_order';
-		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) return '';
 
-		/* 找出最近一笔已付款订单，从 order_data 里捞自动发货内容 */
-		$rows = $wpdb->get_results($wpdb->prepare(
-			"SELECT id FROM `{$table}` WHERE user_id = %d AND status IN ('payed','finished') ORDER BY id DESC LIMIT 5",
-			$uid
-		), ARRAY_A);
+		/* 找出最近一笔已付款订单，从 order_data 里捞自动发货内容。
+		   表名：9.2 是 {prefix}zibpay_order（zibpay/class/order-class.php:15），不是 zib_order。
+		   状态值：status 列存 '0'/'1'/'-1'/'-2'（zibpay/class/order-class.php:67 +
+		   zibpay/functions/zibpay-func.php:291-305），旧代码的 'payed'/'finished' 永远匹配不上。 */
+		$rows = self::query_user_orders($uid, 5, '1');
 		if (!$rows) return '';
 
 		foreach ($rows as $r) {
 			if (!class_exists('zibpay') || !method_exists('zibpay', 'get_meta')) continue;
-			$od = (array)zibpay::get_meta((int)$r['id'], 'order_data');
+			$od = self::order_data_meta((int)$r['id']);
 			/* 卡密可能落在这几个位置，按常见形态依次尝试 */
 			$candidates = array();
 			foreach (array('fixed_content', 'auto_content', 'delivery_content') as $k) {
@@ -2784,9 +2973,24 @@ class MCP_Ajax {
 		if ($len($desc) > 60) self::err('简介太长，不能超过 60 个字', 400);
 		if ($len($desc) < 6)  self::err('简介太短，至少 6 个字', 400);
 
-		if ($type && function_exists('zib_bbs_get_user_can_plate_type')) {
-			$allowed = (array)zib_bbs_get_user_can_plate_type($plate_id);
-			if (!isset($allowed[$type])) self::err('您暂无选择该版块类型的权限', 403);
+		/* 版块类型白名单
+		 *
+		 * 不能用 zib_bbs_get_user_can_plate_type()：9.2 里它是**空实现**，
+		 * inc/functions/bbs/inc/user.php:35-38 函数体第一行就是 return array();（后面全是死代码），
+		 * 而且参数是「是否编辑」布尔值（$is_edit），旧代码却把 $plate_id 传了进去（签名错位）。
+		 * 用 isset($allowed[$type]) 判权限 → 只要前端传了 type 就恒假，建/改版块永远 403。
+		 *
+		 * 主题里同源的两个枚举同样被注释停用：
+		 *   inc/functions/bbs/inc/plate.php:35-43  zib_bbs_get_plate_type_options() 也是 return array();
+		 *   inc/functions/bbs/action/ajax-plate.php:225 主题自己的保存逻辑用的就是这个空函数，
+		 *   所以主题网页端同样存不进类型 —— 这是主题侧的停用功能，不是权限校验。
+		 *
+		 * 这里按主题死代码里保留的设计枚举做白名单（标准/图片/视频），
+		 * 真正的「能不能在某个分类建/改版块」由上面的 plate_add / plate_edit / select_plate_cat
+		 * 走 zib_bbs_current_user_can()（inc/functions/bbs/inc/user.php:425 起，实现真实可用）判定。 */
+		if ($type !== '') {
+			$allowedTypes = array('' => 1, 'image' => 1, 'video' => 1);
+			if (!isset($allowedTypes[$type])) self::err('未知的版块类型', 400);
 		}
 
 		if (!$plate_id && !$iconId) self::err('请上传版块图标', 400);
@@ -2867,22 +3071,40 @@ class MCP_Ajax {
 	/**
 	 * 下单所需的 nonce
 	 *
-	 * 子比 9.2 起下单接口强制校验 nonce：
-	 *   zibpay/functions/zibpay-order.php — zibpay_ajax_submit_order() 第一行
-	 *   zib_ajax_verify_nonce('submit_order')
-	 *   → wp_verify_nonce($_REQUEST['_wpnonce'], 'submit_order') 失败时直接
-	 *     zib_send_json_error('环境异常，请刷新页面后稍候再试')
+	 * 【关键】子比有两条互不相同下单接口，nonce 的 action 名**不能混用**：
 	 *
-	 * 所以这里下发的必须是 action = submit_order 的 nonce，前端下单时作为
-	 * _wpnonce 原样附上。9.1 及更早版本的 zib_shop_ajax_submit_order() 不校验，
-	 * 多带这个字段无害 —— 不会因为版本差异导致下单失败。
+	 *   ① 商城买商品 → zib_shop_ajax_submit_order()
+	 *        inc/functions/shop/action/action.php
+	 *        zib_ajax_verify_nonce('shop_submit_order');
+	 *        （同文件 zib_shop_ajax_shop_confirm_modal() 下发 wp_create_nonce('shop_submit_order')）
+	 *
+	 *   ② 通用支付（付费阅读 / VIP / 充值 / 积分）→ zibpay_ajax_submit_order()
+	 *        zibpay/functions/zibpay-order.php
+	 *        zib_ajax_verify_nonce('submit_order');
+	 *
+	 * APP 商城下单走的是 ①，所以这里必须下发 action = shop_submit_order。
+	 *
+	 * 踩过的坑：曾误按 ② 的 action 改成 submit_order，导致 wp_verify_nonce 必假、
+	 * 商城下单全部报「环境异常，请刷新页面后稍候再试」。改成 submit_order 是错的。
 	 */
 	public static function shop_nonce() {
+		/* nonce 与会话绑定，任何缓存都会把它发给错误的用户 → 校验必假。
+		   这里显式禁缓存，避免被页面缓存/CDN 命中。 */
+		if (class_exists('MCP_Security') && method_exists('MCP_Security', 'browser_cache_headers')) {
+			MCP_Security::browser_cache_headers();
+		} else {
+			nocache_headers();
+		}
 		self::ok(array(
-			/* action 必须是 submit_order：zib_ajax_verify_nonce('submit_order') 显式传参 */
-			'submit' => wp_create_nonce('submit_order'),
+			/* 商城下单：与 zib_shop_ajax_submit_order() 的校验一致 */
+			'submit' => wp_create_nonce('shop_submit_order'),
+			/* 通用支付链路的 action，仅当走 zibpay_ajax_submit_order 时才用得上 */
+			'pay'    => wp_create_nonce('submit_order'),
 			/* 点赞/收藏走的另一个 action（action/action.php 校验 post_action） */
 			'action' => wp_create_nonce('post_action'),
+			/* 前端据此在提交前先给出「请先登录」，而不是让用户看到「环境异常」 */
+			'logged' => is_user_logged_in() ? 1 : 0,
+			'userId' => get_current_user_id(),
 		));
 	}
 
@@ -3102,9 +3324,24 @@ class MCP_Ajax {
 		if ($post->post_status === 'pending') {
 			if ($method === 'reject') {
 				if ($reason === '') self::err('请填写驳回原因或修改建议', 400);
-				/* 主题这里调 zib_newmsg_publish_to_pending() 通知作者 */
+				/* 通知作者
+				 *
+				 * 9.2 的签名只有 1 个参数：zib_newmsg_publish_to_pending($post)
+				 * （inc/functions/message/functions/new.php:345），多传的第二参数会被 PHP 静默丢弃。
+				 * 它真正的取数方式：
+				 *   :348   if (empty($post->post_author) || empty($_REQUEST['msg_s'])) return;  ← 没有 msg_s 就完全不通知
+				 *   :352   $msg = trim(strip_tags($_REQUEST['msg']))                          ← 驳回原因读的是请求里的 msg
+				 * 主题自己的审核弹窗也是这么提交的：inc/functions/bbs/inc/edit.php:2386 传 msg_s=1、:2318 传 msg。
+				 * 所以这里不传第二参，改为把 msg_s / msg 写进请求再调，保证作者真的收到带原因的待审消息。 */
 				if (function_exists('zib_newmsg_publish_to_pending')) {
-					zib_newmsg_publish_to_pending($post, $reason);
+					$old_msg_s = isset($_REQUEST['msg_s']) ? $_REQUEST['msg_s'] : null;
+					$old_msg   = isset($_REQUEST['msg']) ? $_REQUEST['msg'] : null;
+					$_REQUEST['msg_s'] = '1';
+					$_REQUEST['msg']   = $reason;
+					zib_newmsg_publish_to_pending($post);
+					/* 还原请求，避免影响同一请求里的后续逻辑 */
+					if ($old_msg_s === null) unset($_REQUEST['msg_s']); else $_REQUEST['msg_s'] = $old_msg_s;
+					if ($old_msg === null) unset($_REQUEST['msg']); else $_REQUEST['msg'] = $old_msg;
 				}
 				self::ok(array('status' => 'pending', 'msg' => '已驳回此内容，并已通知作者'));
 			}
@@ -3941,52 +4178,60 @@ class MCP_Ajax {
 	 */
 	public static function get_order_detail() {
 		if (!is_user_logged_in()) self::err('请先登录', 401);
-		global $wpdb;
 		$oid = absint($_REQUEST['id'] ?? 0);
 		if (!$oid) self::err('缺少订单号', 400);
 		$uid = get_current_user_id();
-		$table = $wpdb->prefix . 'zib_order';
-		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+		/* 表名：9.2 是 {prefix}zibpay_order（zibpay/class/order-class.php:15），旧代码写的
+		   {prefix}zib_order 并不存在，导致「订单详情」恒返回「本站未启用商城」。 */
+		if (!self::order_table_exists()) {
 			self::err('本站未启用商城', 400);
 		}
-		$r = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$table}` WHERE id = %d", $oid), ARRAY_A);
+		$r = self::order_fetch_one($oid);
 		if (!$r) self::err('订单不存在', 404);
 		if ((int)($r['user_id'] ?? 0) !== $uid) self::err('没有权限查看这个订单', 403);
 
-		$statusMap = array(
-			'wait_pay' => '待付款', 'payed' => '已付款', 'wait_send' => '待发货',
-			'sended' => '已发货', 'finished' => '已完成', 'closed' => '已关闭', 'refund' => '已退款',
-		);
 		$pid = intval($r['post_id'] ?? 0);
 		$st  = (string)($r['status'] ?? '');
 
-		/* order_data 里有 consignee / shipping_data / express_data */
-		$meta = array();
-		if (class_exists('zibpay') && method_exists('zibpay', 'get_meta')) {
-			$meta = (array)zibpay::get_meta($oid, 'order_data');
-		}
+		/* order_data 里有 consignee / shipping_data / express_data
+		   （可能是数组 / 序列化字符串 / JSON，统一走 self::order_data_meta()） */
+		$meta = self::order_data_meta($oid);
 		$consignee = isset($meta['consignee']) && is_array($meta['consignee']) ? $meta['consignee'] : array();
 
-		/* 物流轨迹 */
+		/* 快递公司与单号：在 order_data.shipping_data 里，不在 zib_shop_get_express_data() 的返回体里。
+		   依据：inc/functions/shop/inc/shipping.php:408-409（发货时写入 express_number / express_company_name）、
+		        inc/functions/shop/inc/user-center.php:542-543（展示时读同一对字段）、
+		        inc/functions/shop/inc/shipping.php:133-187（zib_shop_get_express_data 只返回 traces/state/signed） */
+		$shipping_data = isset($meta['shipping_data']) && is_array($meta['shipping_data'])
+			? $meta['shipping_data'] : array();
 		$express = null;
-		if (function_exists('zib_shop_get_express_data')) {
-			$orderArr = is_array($r) ? $r : (array)$r;
-			$ex = zib_shop_get_express_data($orderArr);
-			if (is_array($ex)) {
-				$express = array(
-					'company' => (string)($ex['express_company'] ?? ($ex['company'] ?? '')),
-					'number'  => (string)($ex['express_number'] ?? ($ex['number'] ?? '')),
-					'state'   => (string)($ex['state'] ?? ''),
-					'traces'  => array(),
-				);
-				$traces = $ex['data'] ?? ($ex['traces'] ?? array());
-				foreach ((array)$traces as $t) {
-					if (!is_array($t)) continue;
-					$express['traces'][] = array(
-						'time' => (string)($t['time'] ?? ($t['ftime'] ?? '')),
-						'text' => (string)($t['context'] ?? ($t['desc'] ?? '')),
-					);
+		$shipping_number  = (string)($shipping_data['express_number'] ?? '');
+		$shipping_company = (string)($shipping_data['express_company_name'] ?? '');
+		if ($shipping_number !== '' || $shipping_company !== '' || function_exists('zib_shop_get_express_data')) {
+			$express = array(
+				'company' => $shipping_company,
+				'number'  => $shipping_number,
+				'state'   => '',
+				'traces'  => array(),
+			);
+			if (function_exists('zib_shop_get_express_data')) {
+				$orderArr = is_array($r) ? $r : (array)$r;
+				$ex = zib_shop_get_express_data($orderArr);
+				if (is_array($ex)) {
+					$express['state'] = (string)($ex['state'] ?? '');
+					$traces = $ex['traces'] ?? ($ex['data'] ?? array());
+					foreach ((array)$traces as $t) {
+						if (!is_array($t)) continue;
+						$express['traces'][] = array(
+							'time' => (string)($t['time'] ?? ($t['ftime'] ?? '')),
+							'text' => (string)($t['context'] ?? ($t['desc'] ?? '')),
+						);
+					}
 				}
+			}
+			/* 没有任何物流信息时不返回空壳，保持原有 null 语义 */
+			if ($express['company'] === '' && $express['number'] === '' && !$express['traces'] && $express['state'] === '') {
+				$express = null;
 			}
 		}
 
@@ -3999,10 +4244,12 @@ class MCP_Ajax {
 			'id'           => $oid,
 			'order_num'    => (string)($r['order_num'] ?? $oid),
 			'status'       => $st,
-			'status_text'  => $statusMap[$st] ?? $st,
+			'status_text'  => self::order_status_text($st),
 			'time'         => (string)($r['create_time'] ?? ($r['time'] ?? '')),
 			'pay_time'     => (string)($r['pay_time'] ?? ''),
-			'price'        => (string)($r['price'] ?? ($r['order_price'] ?? '')),
+			/* 金额列是 pay_price / order_price，表里没有 price 列
+			   （order_price 见 zibpay/class/order-class.php:51，pay_price 见 :57） */
+			'price'        => (string)self::order_price_value($r),
 			'pay_type'     => (string)($r['pay_type'] ?? ''),
 			'product'      => array(
 				'id'    => $pid,
@@ -4656,39 +4903,41 @@ class MCP_Ajax {
 		wp_send_json(array('code' => 200, 'msg' => 'success', 'data' => $data, 'has_more' => false, 'total' => 0));
 	}
 
-	/** 我的订单：读子比 zib_order 表（App 内展示，不跳网页） */
+	/** 我的订单：读子比订单表（App 内展示，不跳网页）
+	 *  表名：{prefix}zibpay_order（zibpay/class/order-class.php:15），不是 zib_order */
 	public static function get_orders() {
 		self::$t0 = microtime(true);
 		if (!is_user_logged_in()) self::err('请先登录', 401);
-		global $wpdb;
 		$uid = get_current_user_id();
-		$table = $wpdb->prefix . 'zib_order';
 		$rows = array();
 		// 表不存在时优雅返回空列表（站点未启用商城）
-		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table) {
-			$list = $wpdb->get_results($wpdb->prepare(
-				"SELECT * FROM `{$table}` WHERE user_id = %d ORDER BY id DESC LIMIT 40", $uid
-			), ARRAY_A);
-			$statusMap = array(
-				'wait_pay' => '待付款', 'payed' => '已付款', 'wait_send' => '待发货',
-				'sended' => '已发货', 'finished' => '已完成', 'closed' => '已关闭', 'refund' => '已退款',
-			);
+		if (self::order_table_exists()) {
+			$list = self::query_user_orders($uid, 40);
 			foreach ((array)$list as $r) {
+				if (!is_array($r)) continue;
+				/* 循环变量是 $r，闭包里必须捕获 $r['id']：
+				   旧代码 use ($oid) 但本函数里从没定义 $oid（只有循环变量 $r），
+				   结果传给主题的是 null → comment_status 恒为「可评价」。 */
+				$oid = (int)($r['id'] ?? 0);
 				$pid = intval($r['post_id'] ?? 0);
 				$st  = isset($r['status']) ? (string)$r['status'] : '';
 				$rows[] = array(
-					'id'          => intval($r['id'] ?? 0),
+					'id'          => $oid,
 					'order_num'   => (string)($r['order_num'] ?? ($r['id'] ?? '')),
 					'post_id'     => $pid,
 					'title'       => $pid ? get_the_title($pid) : '',
 					'thumb'       => $pid ? (get_the_post_thumbnail_url($pid, 'medium') ?: '') : '',
 					'count'       => intval($r['count'] ?? 1),
-					'price'       => (string)($r['price'] ?? ''),
+					/* 金额列是 pay_price / order_price，表里没有 price 列
+					   （order_price 见 zibpay/class/order-class.php:51，pay_price 见 :57） */
+					'price'       => (string)self::order_price_value($r),
 					'status'      => $st,
-					'status_text' => isset($statusMap[$st]) ? $statusMap[$st] : $st,
+					/* status 列存 '0'/'1'/'-1'/'-2'，不是 wait_pay/payed/finished
+					   （zibpay/class/order-class.php:67 + zibpay/functions/zibpay-func.php:291-305） */
+					'status_text' => self::order_status_text($st),
 					/* 是否可评价：对齐主题 comment_status（0=可评） */
 					'can_comment' => (function () use ($oid) {
-						if (!function_exists('zib_shop_get_order_comment_status')) return 0;
+						if (!$oid || !function_exists('zib_shop_get_order_comment_status')) return 0;
 						return (int)zib_shop_get_order_comment_status($oid) === 0 ? 1 : 0;
 					})(),
 					'time'        => !empty($r['create_time']) ? date('Y-m-d H:i', strtotime($r['create_time'])) : '',
