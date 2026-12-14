@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.89.4",
+    "version": "3.89.5",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "原生版改小红书风格：首页双列瀑布流、阅读页图片轮播与底部操作栏、我的页 xhs 模板；新增发布/搜索/作者页/商城售后评价等"
+    "changelog": "原生版高仿小红书：真实图片比例、双击点赞、骨架屏、品牌红 #FF2442、实心导航图标、新 App 图标与启动页；发布页/我的二级页/消息/搜索/作者页统一风格；底栏 4 tab 对称、论坛改首页子页；插件设置接入原生（品牌色/mods/每页条数等）"
   },
   "apk": {
-    "versionCode": 127,
-    "versionName": "5.0.1-native",
+    "versionCode": 128,
+    "versionName": "5.0.2-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "小红书风格原生界面 + 发布页 + 搜索/作者页 + 我的页 xhs 模板 + 商城评价/售后"
+    "changelog": "高仿小红书打磨：小红书红 #FF2442、真实图片比例、双击点赞、骨架屏、新图标与启动页、底栏 4 tab 对称、插件配置生效"
   }
 }
