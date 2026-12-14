@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.89.10",
+    "version": "3.89.11",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "后台清理（删生成APP/授权/无效设置）；新增编辑资料与分享主页；论坛分页/消息未读角标；底栏图标 iconfont；阅读页付费隐藏与评论可见；商城金刚区恢复"
+    "changelog": "后台「在线更新」页面重做（概览条 + 状态卡 + 本站仓库文件表 + 折叠诊断区）"
   },
   "apk": {
     "versionCode": 132,

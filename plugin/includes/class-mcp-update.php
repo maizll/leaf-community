@@ -46,6 +46,8 @@ class MCP_Update {
 		add_action('wp_ajax_mcp_admin_upgrade', array(__CLASS__, 'ajax_upgrade'));
 		add_action('wp_ajax_mcp_admin_upload', array(__CLASS__, 'ajax_upload'));
 		add_action('wp_ajax_mcp_admin_cache_flush', array(__CLASS__, 'ajax_cache_flush'));
+		// 逐镜像探测（后台「更新源探测」折叠区，按需触发）
+		add_action('wp_ajax_mcp_admin_probe', array(__CLASS__, 'ajax_probe'));
 		// 本站更新仓库（uploads/mcp-package）：后台上传与清单维护
 		add_action('wp_ajax_mcp_repo_upload_zip', array(__CLASS__, 'ajax_repo_upload_zip'));
 		add_action('wp_ajax_mcp_repo_upload_apk', array(__CLASS__, 'ajax_repo_upload_apk'));
@@ -344,7 +346,7 @@ class MCP_Update {
 		$onDisk = self::plugin_version_on_disk();
 		$local  = $onDisk ?: MCP_VER;
 		$remote = !empty($plugin['version']) ? (string)$plugin['version'] : '';
-		$hasNew = $remote && version_compare($remote, $local, '>');
+		$hasNew = (bool)($remote && version_compare($remote, $local, '>'));
 		$reach  = !empty($remote);
 		$off       = self::offline_report();
 		$bundleRel = 'assets/app/maizll-leaf-community.apk';
@@ -357,254 +359,607 @@ class MCP_Update {
 		$repoCode  = ($repoInfo && isset($repoInfo['apk']['versionCode'])) ? intval($repoInfo['apk']['versionCode']) : 0;
 		$repoApkName = ($repoInfo && isset($repoInfo['apk']['versionName'])) ? (string)$repoInfo['apk']['versionName'] : '';
 
+		/* —— 展示层派生数据：纯计算，不新增任何网络请求 —— */
+		$apkName  = isset($apk['versionName']) ? (string)$apk['versionName'] : '';
+		$apkCode  = isset($apk['versionCode']) ? intval($apk['versionCode']) : 0;
+		$apkLog   = isset($apk['changelog']) ? (string)$apk['changelog'] : '';
+		$plugLog  = isset($plugin['changelog']) ? (string)$plugin['changelog'] : '';
+		$proxyUrl = admin_url('admin-ajax.php?action=mobile_community_download_apk');
+		$repoApkUrl = '';
+		if ($repoPaths['url'] !== '' && !empty($repo['rows']['maizll-leaf-community.apk']['exists'])) {
+			$repoApkUrl = $repoPaths['url'] . '/maizll-leaf-community.apk';
+		}
+		/* 更新源胶囊：本站仓库（绿）/ 远程镜像（蓝）/ 本地副本（黄）/ 不可达（红） */
+		if ($repo['active']) {
+			$srcKind = 'ok'; $srcLabel = '本站仓库';
+		} elseif (!$reach) {
+			$srcKind = 'bad'; $srcLabel = '不可达';
+		} elseif (preg_match('#^https?://#i', $repoSrc)) {
+			$srcKind = 'info'; $srcLabel = '远程镜像';
+		} else {
+			$srcKind = 'warn'; $srcLabel = '本地副本';
+		}
+		$sumState  = !$reach ? '不可达' : ($hasNew ? '有新版' : '已是最新');
+		$customUrl = (string)get_option(self::OPT_URL);
+		$pluginDir = defined('MCP_DIR') ? MCP_DIR : WP_PLUGIN_DIR . '/mobile-community-panel';
+		$envChecks = array(
+			array('插件目录', $pluginDir, is_dir($pluginDir)),
+			array('插件目录可写（升级必需）', $pluginDir, is_writable($pluginDir)),
+			array('站点根目录可写', ABSPATH, is_writable(ABSPATH)),
+			array('ZipArchive 扩展（解包必需）', 'PHP 扩展', class_exists('ZipArchive')),
+			array('临时目录可写', get_temp_dir(), is_writable(get_temp_dir())),
+			array('上传大小上限', ini_get('upload_max_filesize') . ' / post_max_size ' . ini_get('post_max_size'), true),
+		);
+
 		ob_start(); ?>
-		<div class="mcp-upd">
+		<style>
+		/* ===== MCP 在线更新面板（作用域全部限定在 .mcp-upd 内，不污染 CSF） ===== */
+		.mcp-upd{--mcp-fg:#1d2327;--mcp-fg2:#646970;--mcp-fg3:#8c8f94;--mcp-blue:#2271b1;--mcp-blue-d:#135e96;--mcp-bg:#f6f7f7;--mcp-line:#dcdcde;--mcp-ok:#007017;--mcp-ok-bg:#edfaef;--mcp-ok-line:#b8e6c1;--mcp-info:#0a4b78;--mcp-info-bg:#e5f5ff;--mcp-info-line:#bcdff7;--mcp-warn:#8a6d00;--mcp-warn-bg:#fcf9e8;--mcp-warn-line:#f0e3a8;--mcp-bad:#b32d2e;--mcp-bad-bg:#fcf0f1;--mcp-bad-line:#f3c3c4;--mcp-r:10px;max-width:1100px;margin:0;color:var(--mcp-fg);font-size:13px;line-height:1.6;-webkit-font-smoothing:antialiased}
+		.mcp-upd *,.mcp-upd *::before,.mcp-upd *::after{box-sizing:border-box}
+		.mcp-upd h2,.mcp-upd h3,.mcp-upd p{margin:0}
+		.mcp-upd code{font-family:Menlo,Consolas,"Liberation Mono",monospace;font-size:12px;background:var(--mcp-bg);border:1px solid var(--mcp-line);border-radius:4px;padding:1px 5px;word-break:break-all}
+		.mcp-upd .button{border-radius:6px;font-weight:500}
+		.mcp-upd .button-primary{background:var(--mcp-blue);border-color:var(--mcp-blue)}
+		.mcp-upd .button-primary:hover,.mcp-upd .button-primary:focus{background:var(--mcp-blue-d);border-color:var(--mcp-blue-d)}
+		.mcp-upd .button[disabled]{opacity:.6;cursor:default}
 
-			<!-- 本站更新仓库：站点自己当更新源，不依赖 GitHub -->
-			<div class="mcp-upd-card" id="mcpRepoCard">
-				<div class="mcp-upd-card-h">更新仓库（本站）</div>
-				<div class="mcp-upd-ver-row">
-					<span class="mcp-upd-ver">本站仓库</span>
-					<?php if ($repo['active']): ?>
-						<span class="mcp-tag mcp-tag-ok">已启用</span>
-					<?php else: ?>
-						<span class="mcp-tag mcp-tag-warn">未启用（回退远程源）</span>
-					<?php endif; ?>
-					<span class="mcp-tag">当前更新源：<?php echo esc_html($repoSrc); ?></span>
-					<?php if ($repoVer !== ''): ?><span class="mcp-tag mcp-tag-ok">清单插件 v<?php echo esc_html($repoVer); ?></span><?php endif; ?>
-					<?php if ($repoCode > 0): ?><span class="mcp-tag mcp-tag-ok">清单 APK <?php echo esc_html($repoApkName ?: '—'); ?> / build <?php echo intval($repoCode); ?></span><?php endif; ?>
-				</div>
-				<p class="mcp-upd-hint">
-					仓库目录：<code><?php echo esc_html($repoPaths['dir'] !== '' ? $repoPaths['dir'] : '（找不到 uploads 目录）'); ?></code><br>
-					访问前缀：<code><?php echo esc_html($repoPaths['url'] !== '' ? $repoPaths['url'] : '—'); ?></code><br>
-					清单与包都由站点自己提供。只要 <code>update.json</code> 存在且合法，App 检查更新与插件升级就<b>直接读本站文件，不再请求 GitHub</b>；清单里的下载地址读取时会自动改写为上面的访问前缀。
-				</p>
-				<?php foreach ($repo['rows'] as $rr): ?>
-					<div class="mcp-upd-off-row">
-						<span class="mcp-tag <?php echo $rr['exists'] ? 'mcp-tag-ok' : 'mcp-tag-warn'; ?>"><?php echo esc_html($rr['name']); ?> · <?php echo $rr['exists'] ? '已就位' : '缺失'; ?></span>
-						<?php if ($rr['exists']): ?>
-							<span class="mcp-tag"><?php echo esc_html($rr['size'] . ' · ' . $rr['mtime']); ?></span>
-						<?php endif; ?>
+		/* —— 顶部概览条 —— */
+		.mcp-upd-top{background:#fff;border:1px solid var(--mcp-line);border-radius:var(--mcp-r);padding:16px 20px;margin:0 0 16px}
+		.mcp-upd-top-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+		.mcp-upd-top-main{min-width:260px;flex:1 1 380px}
+		.mcp-upd-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:18px;font-weight:600;line-height:1.4;color:var(--mcp-fg)}
+		.mcp-upd-summary{margin-top:6px!important;color:var(--mcp-fg2);font-variant-numeric:tabular-nums}
+		.mcp-upd-summary b{color:var(--mcp-fg);font-weight:600}
+		.mcp-upd-top-act{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+		/* —— 状态胶囊 / 徽章 —— */
+		.mcp-pill{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid transparent;white-space:nowrap;line-height:1}
+		.mcp-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 6px}
+		.mcp-pill-ok{color:var(--mcp-ok);background:var(--mcp-ok-bg);border-color:var(--mcp-ok-line)}
+		.mcp-pill-info{color:var(--mcp-info);background:var(--mcp-info-bg);border-color:var(--mcp-info-line)}
+		.mcp-pill-warn{color:var(--mcp-warn);background:var(--mcp-warn-bg);border-color:var(--mcp-warn-line)}
+		.mcp-pill-bad{color:var(--mcp-bad);background:var(--mcp-bad-bg);border-color:var(--mcp-bad-line)}
+		.mcp-tag{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:10px;background:#f0f0f1;color:#50575e;white-space:nowrap}
+		.mcp-tag-ok{background:var(--mcp-ok-bg);color:var(--mcp-ok)}
+		.mcp-tag-new{background:var(--mcp-info-bg);color:var(--mcp-info);font-weight:600}
+		.mcp-tag-warn{background:var(--mcp-warn-bg);color:var(--mcp-warn)}
+
+		/* —— 两张并排状态卡 —— */
+		.mcp-upd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin:0 0 16px}
+		.mcp-upd-card{background:#fff;border:1px solid var(--mcp-line);border-radius:var(--mcp-r);padding:18px 20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+		.mcp-upd-card-h{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mcp-fg)}
+		.mcp-upd-card-h .dashicons{font-size:18px;width:18px;height:18px;color:var(--mcp-fg3)}
+		.mcp-upd-card-h .mcp-pill{margin-left:auto}
+		.mcp-upd-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+		.mcp-upd-kv-i{min-width:0}
+		.mcp-upd-k{display:block;font-size:12px;color:var(--mcp-fg2);margin-bottom:2px}
+		.mcp-upd-v{display:block;font-size:22px;font-weight:600;line-height:1.3;letter-spacing:-.01em;font-variant-numeric:tabular-nums;word-break:break-all}
+		.mcp-upd-v small{font-size:12px;font-weight:400;color:var(--mcp-fg2);letter-spacing:0}
+		.mcp-upd-card-f{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto}
+		.mcp-upd-hint{font-size:12.5px;color:var(--mcp-fg2);line-height:1.65}
+		.mcp-upd-hint code{font-size:12px}
+
+		/* —— changelog 折叠 —— */
+		.mcp-upd-log{border:1px solid var(--mcp-line);border-radius:8px;background:var(--mcp-bg)}
+		.mcp-upd-log>summary{cursor:pointer;padding:8px 12px;font-size:12.5px;color:var(--mcp-blue);list-style:none;display:flex;align-items:center;gap:6px}
+		.mcp-upd-log>summary::-webkit-details-marker{display:none}
+		.mcp-upd-log>summary::before{content:"\25B8";font-size:11px;color:var(--mcp-fg3)}
+		.mcp-upd-log[open]>summary::before{content:"\25BE"}
+		.mcp-upd-log>summary:hover{text-decoration:underline}
+		.mcp-upd-log-b{padding:0 12px 10px;font-size:12.5px;color:var(--mcp-fg2);white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto}
+
+		/* —— 分区（本站更新仓库） —— */
+		.mcp-upd-sec{background:#fff;border:1px solid var(--mcp-line);border-radius:var(--mcp-r);margin:0 0 16px;overflow:hidden}
+		.mcp-upd-sec-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--mcp-line)}
+		.mcp-upd-sec-h h3{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mcp-fg);margin:0}
+		.mcp-upd-sec-h .dashicons{font-size:18px;width:18px;height:18px;color:var(--mcp-fg3)}
+		.mcp-upd-sec-note{margin-left:auto}
+		.mcp-upd-sec-b{padding:16px 20px 20px}
+		.mcp-upd-sub{font-size:12px;font-weight:600;color:var(--mcp-fg2);letter-spacing:.04em;margin:0 0 8px}
+		.mcp-upd-sec-b>.mcp-upd-sub:not(:first-child){margin-top:18px}
+		.mcp-upd-paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px;margin-bottom:16px}
+		.mcp-upd-path{background:var(--mcp-bg);border:1px solid var(--mcp-line);border-radius:8px;padding:8px 12px;min-width:0}
+		.mcp-upd-path>span{display:block;font-size:11.5px;color:var(--mcp-fg2);margin-bottom:2px}
+		.mcp-upd-path code{background:#fff}
+
+		/* —— 文件状态表 —— */
+		.mcp-upd-tablewrap{border:1px solid var(--mcp-line);border-radius:8px;overflow:auto}
+		.mcp-upd-table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+		.mcp-upd-table th{text-align:left;font-weight:600;font-size:12px;color:var(--mcp-fg2);background:var(--mcp-bg);padding:9px 14px;border-bottom:1px solid var(--mcp-line);white-space:nowrap}
+		.mcp-upd-table td{padding:10px 14px;border-bottom:1px solid #f0f0f1;vertical-align:middle;font-variant-numeric:tabular-nums}
+		.mcp-upd-table tbody tr:last-child td{border-bottom:0}
+		.mcp-upd-table .mcp-fn{font-family:Menlo,Consolas,"Liberation Mono",monospace;font-size:12.5px;word-break:break-all}
+		.mcp-upd-table .mcp-num{white-space:nowrap;color:var(--mcp-fg2)}
+
+		/* —— 上传槽 —— */
+		.mcp-upd-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+		.mcp-upd-slot{border:1px dashed #c3c4c7;border-radius:var(--mcp-r);padding:14px 16px;background:#fff;display:flex;flex-direction:column;gap:10px;min-width:0}
+		.mcp-upd-slot-h{display:flex;align-items:center;gap:8px;font-weight:600}
+		.mcp-upd-slot-h .dashicons{font-size:18px;width:18px;height:18px;color:var(--mcp-fg3)}
+		.mcp-upd-slot-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:auto}
+		.mcp-upd input[type=file]{font-size:12.5px;max-width:100%}
+
+		/* —— 版本与 changelog 表单 —— */
+		.mcp-upd-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+		.mcp-upd-fset{border:1px solid var(--mcp-line);border-radius:var(--mcp-r);padding:14px 16px;min-width:0}
+		.mcp-upd-fset-h{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:12px}
+		.mcp-upd-fset-h .dashicons{font-size:18px;width:18px;height:18px;color:var(--mcp-fg3)}
+		.mcp-upd-f{margin-bottom:12px;min-width:0}
+		.mcp-upd-f:last-child{margin-bottom:0}
+		.mcp-upd-f>label{display:block;font-size:12.5px;font-weight:500;color:var(--mcp-fg);margin-bottom:4px}
+		.mcp-upd-f input[type=text],.mcp-upd-f input[type=number],.mcp-upd-f input[type=url],.mcp-upd-f textarea{display:block;width:100%;max-width:100%;border:1px solid #8c8f94;border-radius:6px;padding:6px 10px;font-size:13px;line-height:1.5;background:#fff;color:var(--mcp-fg);box-shadow:none}
+		.mcp-upd-f textarea{min-height:64px;resize:vertical}
+		.mcp-upd-f input:focus,.mcp-upd-f textarea:focus{border-color:var(--mcp-blue);box-shadow:0 0 0 2px rgba(34,113,177,.18);outline:0}
+		.mcp-upd-f .mcp-upd-hint{margin-top:4px}
+		.mcp-upd-inline{display:flex;gap:10px;flex-wrap:wrap}
+		.mcp-upd-inline>.mcp-upd-f{flex:1 1 130px;min-width:0}
+
+		/* —— 操作行 / 消息 —— */
+		.mcp-upd-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+		.mcp-upd-msg{font-size:13px;line-height:20px}
+		.mcp-upd-top>.mcp-upd-msg{display:block;margin-top:8px}
+		.mcp-upd-top>.mcp-upd-msg:empty{display:none}
+		.mcp-upd-upload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 8px}
+
+		/* —— 次要信息折叠 —— */
+		.mcp-upd-more{display:grid;gap:8px}
+		.mcp-upd-more>details{border:1px solid var(--mcp-line);border-radius:var(--mcp-r);background:#fff;overflow:hidden}
+		.mcp-upd-more>details>summary{cursor:pointer;padding:12px 20px;font-size:13px;font-weight:600;color:var(--mcp-fg);display:flex;align-items:center;gap:8px;list-style:none}
+		.mcp-upd-more>details>summary::-webkit-details-marker{display:none}
+		.mcp-upd-more>details>summary::before{content:"\25B8";font-size:11px;color:var(--mcp-fg3)}
+		.mcp-upd-more>details[open]>summary::before{content:"\25BE"}
+		.mcp-upd-more>details>summary .dashicons{font-size:18px;width:18px;height:18px;color:var(--mcp-fg3)}
+		.mcp-upd-more>details>summary .mcp-upd-hint{font-weight:400;margin-left:auto;text-align:right}
+		.mcp-upd-more-b{padding:14px 20px 18px;border-top:1px solid #f0f0f1}
+		.mcp-upd-off-row{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:10px 0;border-top:1px solid #f0f0f1}
+		.mcp-upd-off-row:first-child{border-top:0;padding-top:0}
+		.mcp-upd-off-path{flex:1 1 100%;font-size:12px;color:var(--mcp-fg2);line-height:1.7}
+		.mcp-upd-off-path b{color:var(--mcp-fg);font-weight:600}
+		.mcp-upd-chips{display:flex;gap:6px;flex-wrap:wrap}
+		@media (max-width:782px){
+			.mcp-upd-top{padding:14px 16px}
+			.mcp-upd-sec-h,.mcp-upd-sec-b,.mcp-upd-more-b{padding-left:16px;padding-right:16px}
+			.mcp-upd-more>details>summary{padding-left:16px;padding-right:16px}
+			.mcp-upd-more>details>summary .mcp-upd-hint{display:none}
+		}
+		</style>
+		<div class="mcp-upd" id="mcpUpdPanel">
+
+			<!-- ① 顶部概览条 -->
+			<div class="mcp-upd-top">
+				<div class="mcp-upd-top-row">
+					<div class="mcp-upd-top-main">
+						<h2 class="mcp-upd-title">在线更新<span class="mcp-pill mcp-pill-<?php echo esc_attr($srcKind); ?>" title="<?php echo esc_attr($repoSrc); ?>">更新源：<?php echo esc_html($srcLabel); ?></span></h2>
+						<p class="mcp-upd-summary">
+							当前插件 <b>v<?php echo esc_html($local); ?></b> ・
+							最新 <b><?php echo $reach ? 'v' . esc_html($remote) : '—'; ?></b>（<?php echo esc_html($sumState); ?>） ・
+							安卓客户端 <b><?php echo esc_html($apkName !== '' ? $apkName : '—'); ?></b>（versionCode <?php echo $apkCode > 0 ? intval($apkCode) : '—'; ?>）
+						</p>
 					</div>
-				<?php endforeach; ?>
-
-				<table class="form-table mcp-upd-repo-form" role="presentation">
-					<tr>
-						<th scope="row"><label for="mcpRepoZip">插件包 zip</label></th>
-						<td>
-							<input type="file" id="mcpRepoZip" accept=".zip">
-							<button type="button" class="button" id="mcpRepoUploadZip">上传 zip 到仓库</button>
-							<p class="description">保存为 <code>mcp-package/mobile-community-panel.zip</code>（zip 内需含 <code>mobile-community-panel/</code> 目录）。</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="mcpRepoApkFile">安卓 APK</label></th>
-						<td>
-							<input type="file" id="mcpRepoApkFile" accept=".apk">
-							<button type="button" class="button" id="mcpRepoUploadApk">上传 APK 到仓库</button>
-							<p class="description">保存为 <code>mcp-package/maizll-leaf-community.apk</code>；下方填了 versionCode 时同时生成 <code>uploads/mcp-apk/leaf-community-&lt;code&gt;.apk</code> 缓存。</p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="mcpRepoPluginVer">插件 version</label></th>
-						<td><input type="text" class="regular-text" id="mcpRepoPluginVer" value="<?php echo esc_attr($repoVer !== '' ? $repoVer : $remote); ?>" placeholder="3.89.8"><p class="description">写入 update.json 的 <code>plugin.version</code>，需与 zip 里插件头版本一致。</p></td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="mcpRepoPluginLog">插件 changelog</label></th>
-						<td><textarea class="large-text" rows="2" id="mcpRepoPluginLog"><?php echo esc_textarea(($repoInfo && isset($repoInfo['plugin']['changelog'])) ? (string)$repoInfo['plugin']['changelog'] : (isset($plugin['changelog']) ? (string)$plugin['changelog'] : '')); ?></textarea></td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="mcpRepoApkCode">APK versionCode</label></th>
-						<td><input type="number" min="1" class="small-text" id="mcpRepoApkCode" value="<?php echo esc_attr($repoCode > 0 ? $repoCode : (isset($apk['versionCode']) ? intval($apk['versionCode']) : '')); ?>" placeholder="130"></td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="mcpRepoApkName">APK versionName</label></th>
-						<td><input type="text" class="regular-text" id="mcpRepoApkName" value="<?php echo esc_attr($repoApkName !== '' ? $repoApkName : (isset($apk['versionName']) ? (string)$apk['versionName'] : '')); ?>" placeholder="5.0.5-native"></td>
-					</tr>
-					<tr>
-						<th scope="row"><label for="mcpRepoApkLog">APK changelog</label></th>
-						<td><textarea class="large-text" rows="2" id="mcpRepoApkLog"><?php echo esc_textarea(($repoInfo && isset($repoInfo['apk']['changelog'])) ? (string)$repoInfo['apk']['changelog'] : (isset($apk['changelog']) ? (string)$apk['changelog'] : '')); ?></textarea></td>
-					</tr>
-				</table>
-				<div class="mcp-upd-actions">
-					<button type="button" class="button button-primary" id="mcpRepoSave">保存并生成 update.json</button>
-					<button type="button" class="button" id="mcpRepoRebuild">重建清单</button>
-					<span class="mcp-upd-msg" id="mcpRepoMsg"></span>
-				</div>
-				<p class="mcp-upd-hint">先上传 zip / APK，填好版本与更新日志，再点「保存并生成 update.json」。全程只读写本站 uploads 目录。</p>
-			</div>
-			<script>
-			(function(){
-				var N = <?php echo wp_json_encode(wp_create_nonce('mcp_admin_upd')); ?>,
-					A = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>;
-				function byId(i){ return document.getElementById(i); }
-				function say(t, ok){ var n = byId('mcpRepoMsg'); if (!n) return; n.textContent = t; n.style.color = ok ? '#0a7a3f' : '#b32d2e'; }
-				function post(act, fields){
-					var d = new FormData(); d.append('action', act); d.append('nonce', N);
-					if (fields) { for (var k in fields) d.append(k, fields[k]); }
-					return fetch(A, {method:'POST', body:d, credentials:'include'}).then(function(r){ return r.json(); });
-				}
-				function upload(fileId, act){
-					var f = byId(fileId);
-					if (!f || !f.files || !f.files[0]) { say('请先选择文件', false); return; }
-					var d = new FormData(); d.append('action', act); d.append('nonce', N); d.append('file', f.files[0]);
-					var code = byId('mcpRepoApkCode');
-					if (act === 'mcp_repo_upload_apk' && code && code.value) d.append('apk_code', code.value);
-					say('上传中…', true);
-					fetch(A, {method:'POST', body:d, credentials:'include'}).then(function(r){ return r.json(); }).then(function(r){
-						if (r.success) {
-							var dd = r.data || {}, extra = '';
-							if (dd.version) { extra = '（检测到插件 v' + dd.version + '）'; var pv = byId('mcpRepoPluginVer'); if (pv && !pv.value) pv.value = dd.version; }
-							say((dd.msg || '上传成功') + extra, true);
-						} else { say((r.data && r.data.msg) || r.data || '上传失败', false); }
-					}).catch(function(){ say('网络异常', false); });
-				}
-				document.addEventListener('click', function(e){
-					var t = e.target;
-					if (t.id === 'mcpRepoUploadZip') { e.preventDefault(); upload('mcpRepoZip', 'mcp_repo_upload_zip'); }
-					if (t.id === 'mcpRepoUploadApk') { e.preventDefault(); upload('mcpRepoApkFile', 'mcp_repo_upload_apk'); }
-					if (t.id === 'mcpRepoSave' || t.id === 'mcpRepoRebuild') {
-						e.preventDefault();
-						var fields = {
-							plugin_version: (byId('mcpRepoPluginVer') || {}).value || '',
-							plugin_changelog: (byId('mcpRepoPluginLog') || {}).value || '',
-							apk_code: (byId('mcpRepoApkCode') || {}).value || '',
-							apk_name: (byId('mcpRepoApkName') || {}).value || '',
-							apk_changelog: (byId('mcpRepoApkLog') || {}).value || ''
-						};
-						say('保存中…', true);
-						post('mcp_repo_save_manifest', fields).then(function(r){
-							if (r.success) { say((r.data && r.data.msg) || '已生成 update.json', true); setTimeout(function(){ location.reload(); }, 600); }
-							else { say((r.data && r.data.msg) || r.data || '保存失败', false); }
-						}).catch(function(){ say('网络异常', false); });
-					}
-				});
-			})();
-			</script>
-
-			<!-- 插件版本 -->
-			<div class="mcp-upd-card">
-				<div class="mcp-upd-card-h">插件</div>
-				<div class="mcp-upd-ver-row">
-					<span class="mcp-upd-ver">v<?php echo esc_html($local); ?></span>
-					<?php if (!$reach): ?>
-						<span class="mcp-tag mcp-tag-warn">无法检查更新</span>
-					<?php elseif ($hasNew): ?>
-						<span class="mcp-tag mcp-tag-new">有新版本 v<?php echo esc_html($remote); ?></span>
-					<?php else: ?>
-						<span class="mcp-tag mcp-tag-ok">已是最新</span>
-					<?php endif; ?>
-				</div>
-				<?php if ($hasNew): ?>
-					<div class="mcp-upd-actions">
-						<a class="button button-primary" href="<?php echo esc_url(admin_url('plugins.php')); ?>">去插件页更新</a>
-					</div>
-					<p class="mcp-upd-hint">点「去插件页更新」后，在本插件那一行点「现在更新」。下载与替换由 WordPress 完成。</p>
-				<?php elseif ($reach): ?>
-					<p class="mcp-upd-hint">当前已是最新版本。</p>
-				<?php else: ?>
-					<p class="mcp-upd-hint">服务器无法访问更新源（GitHub 及其镜像均不可达）。可用下方「手动上传」离线升级。</p>
-				<?php endif; ?>
-			</div>
-
-			<!-- 安卓客户端 -->
-			<div class="mcp-upd-card">
-				<div class="mcp-upd-card-h">安卓客户端</div>
-				<div class="mcp-upd-ver-row">
-					<span class="mcp-upd-ver">v<?php echo esc_html($apk['versionName'] ?: '—'); ?></span>
-					<?php if (!empty($apk['versionCode'])): ?><span class="mcp-tag">build <?php echo intval($apk['versionCode']); ?></span><?php endif; ?>
-				</div>
-				<p class="mcp-upd-hint">客户端在 App 内「我的 → 检查更新」中下载安装。</p>
-			</div>
-
-			<!-- 离线包：服务器出口有问题时的兜底，全部走本站文件，不访问外网 -->
-			<div class="mcp-upd-card">
-				<div class="mcp-upd-card-h">离线包（不依赖外网）</div>
-				<div class="mcp-upd-ver-row">
-					<span class="mcp-upd-ver">内置 APK</span>
-					<?php if ($hasBundle): ?>
-						<span class="mcp-tag mcp-tag-ok">已内置 · build <?php echo intval(self::BUNDLED_APK_CODE); ?></span>
-					<?php else: ?>
-						<span class="mcp-tag mcp-tag-warn">缺少 <?php echo esc_html($bundleRel); ?></span>
-					<?php endif; ?>
-				</div>
-				<p class="mcp-upd-hint">
-					手机下载地址：<code><?php echo esc_html(admin_url('admin-ajax.php?action=mobile_community_download_apk')); ?></code><br>
-					命中内置 APK 时，服务器<b>不会</b>访问 GitHub 或任何外部主机，直接从插件目录读出文件。
-				</p>
-				<?php foreach (array('package' => '插件包目录 uploads/mcp-package/', 'apk' => 'APK 缓存目录 uploads/mcp-apk/') as $offKey => $offLabel): $d = $off[$offKey]; ?>
-					<div class="mcp-upd-off-row">
-						<div class="mcp-upd-off-path">
-							<b><?php echo esc_html($offLabel); ?></b>
-							<code><?php echo esc_html($d['dir'] !== '' ? $d['dir'] : '（找不到 uploads 目录）'); ?></code>
-						</div>
-						<?php if (!empty($d['rows'])): ?>
-							<?php foreach ($d['rows'] as $r): ?>
-								<span class="mcp-tag mcp-tag-ok"><?php echo esc_html($r['name'] . ' · ' . ($r['ver'] !== '' ? $r['ver'] : '版本未知') . ' · ' . $r['size'] . ' · ' . $r['mtime']); ?></span>
-							<?php endforeach; ?>
-						<?php elseif (!empty($d['exists'])): ?>
-							<span class="mcp-tag mcp-tag-warn">目录为空</span>
+					<div class="mcp-upd-top-act">
+						<button type="button" class="button" id="mcpUpdCheck">重新检查</button>
+						<?php if ($hasNew): ?>
+							<button type="button" class="button button-primary" id="mcpUpdUpgradeTop" data-mcp-upgrade="1">更新到 v<?php echo esc_html($remote); ?></button>
 						<?php else: ?>
-							<span class="mcp-tag mcp-tag-warn">目录不存在</span>
+							<button type="button" class="button" disabled>已是最新</button>
 						<?php endif; ?>
 					</div>
-				<?php endforeach; ?>
-				<p class="mcp-upd-hint">
-					离线放包（FTP/宝塔上传即可，无需联网）：<br>
-					· 插件包 <code>mobile-community-panel-v版本号.zip</code> 放进 <b>插件包目录</b> → 后台升级直接改用本站地址，不再连 GitHub；<br>
-					· APK 命名为 <code>leaf-community-&lt;versionCode&gt;.apk</code> 放进 <b>APK 缓存目录</b> → 手机下载命中该文件。
-				</p>
-			</div>
-
-			<!-- 检查 -->
-			<div class="mcp-upd-actions">
-				<button type="button" class="button" id="mcpUpdCheck">重新检查</button>
+				</div>
 				<span class="mcp-upd-msg" id="mcpUpdMsg"></span>
 			</div>
 
-			<!-- 离线兜底：默认折叠，只有主源不可达时才需要展开 -->
-			<details class="mcp-upd-fallback">
-				<summary>服务器连不上 GitHub？点这里手动上传升级包</summary>
-				<div class="mcp-upd-upload">
-					<input type="file" id="mcpUpdFile" accept=".zip">
-					<button type="button" class="button" id="mcpUpdUpload">上传并升级</button>
+			<!-- ② 两张并排状态卡 -->
+			<div class="mcp-upd-grid">
+				<div class="mcp-upd-card">
+					<h3 class="mcp-upd-card-h">
+						<span class="dashicons dashicons-admin-plugins"></span>插件后端
+						<?php if (!$reach): ?>
+							<span class="mcp-pill mcp-pill-bad">不可达</span>
+						<?php elseif ($hasNew): ?>
+							<span class="mcp-pill mcp-pill-info">可升级</span>
+						<?php else: ?>
+							<span class="mcp-pill mcp-pill-ok">已是最新</span>
+						<?php endif; ?>
+					</h3>
+					<div class="mcp-upd-kv">
+						<div class="mcp-upd-kv-i"><span class="mcp-upd-k">当前版本</span><span class="mcp-upd-v">v<?php echo esc_html($local); ?></span></div>
+						<div class="mcp-upd-kv-i"><span class="mcp-upd-k">最新版本</span><span class="mcp-upd-v"><?php echo $reach ? 'v' . esc_html($remote) : '—'; ?></span></div>
+					</div>
+					<?php if ($plugLog !== ''): ?>
+						<details class="mcp-upd-log"><summary>更新日志</summary><div class="mcp-upd-log-b"><?php echo esc_html($plugLog); ?></div></details>
+					<?php endif; ?>
+					<?php if (!$reach): ?>
+						<p class="mcp-upd-hint">服务器无法访问更新源（GitHub 及其镜像均不可达）。可在下方「离线包与兜底升级」里手动上传 zip 升级，或在「本站更新仓库」上传新包。</p>
+					<?php elseif ($hasNew): ?>
+						<p class="mcp-upd-hint">「一键升级」会下载 v<?php echo esc_html($remote); ?> 并覆盖当前插件目录；也可以去插件页由 WordPress 完成更新。</p>
+					<?php else: ?>
+						<p class="mcp-upd-hint">当前已是最新版本，无需操作。</p>
+					<?php endif; ?>
+					<div class="mcp-upd-card-f">
+						<?php if ($hasNew): ?>
+							<button type="button" class="button button-primary" id="mcpUpdUpgrade" data-mcp-upgrade="1">一键升级到 v<?php echo esc_html($remote); ?></button>
+						<?php endif; ?>
+						<a class="button" href="<?php echo esc_url(admin_url('plugins.php')); ?>">去插件页</a>
+					</div>
 				</div>
-				<span class="mcp-upd-msg" id="mcpUpdUpMsg"></span>
-				<p class="mcp-upd-hint">
-					这里上传的是<b>插件包 zip</b>（文件名如 <code>mobile-community-panel-v<?php echo esc_html($local); ?>.zip</code>），
-					上传后立即解包覆盖当前插件目录，全程不访问外网。<br>
-					也可以不走这里：用 SFTP/宝塔把同一个 zip 放进
-					<code><?php echo esc_html(!empty($off['package']['dir']) ? $off['package']['dir'] : 'wp-content/uploads/mcp-package/'); ?></code>，
-					效果相同且打包体不占用上传大小限制。
-				</p>
-			</details>
+
+				<div class="mcp-upd-card">
+					<h3 class="mcp-upd-card-h">
+						<span class="dashicons dashicons-smartphone"></span>安卓客户端
+						<span class="mcp-pill mcp-pill-info">App 内自动更新</span>
+					</h3>
+					<div class="mcp-upd-kv">
+						<div class="mcp-upd-kv-i"><span class="mcp-upd-k">versionName</span><span class="mcp-upd-v"><?php echo esc_html($apkName !== '' ? $apkName : '—'); ?></span></div>
+						<div class="mcp-upd-kv-i"><span class="mcp-upd-k">versionCode</span><span class="mcp-upd-v"><?php echo $apkCode > 0 ? intval($apkCode) : '—'; ?></span></div>
+					</div>
+					<?php if ($apkLog !== ''): ?>
+						<details class="mcp-upd-log"><summary>更新日志</summary><div class="mcp-upd-log-b"><?php echo esc_html($apkLog); ?></div></details>
+					<?php endif; ?>
+					<p class="mcp-upd-hint">客户端在 App 内「我的 → 检查更新」中自动下载安装，无需人工干预。下方链接可直接下载当前 APK。</p>
+					<div class="mcp-upd-card-f">
+						<a class="button" href="<?php echo esc_url($proxyUrl); ?>" target="_blank" rel="noopener">下载 APK</a>
+						<?php if ($repoApkUrl !== ''): ?>
+							<a class="button" href="<?php echo esc_url($repoApkUrl); ?>" target="_blank" rel="noopener">仓库直链</a>
+						<?php endif; ?>
+					</div>
+				</div>
+			</div>
+
+			<!-- ③ 本站更新仓库 -->
+			<div class="mcp-upd-sec" id="mcpRepoCard">
+				<div class="mcp-upd-sec-h">
+					<h3><span class="dashicons dashicons-archive"></span>本站更新仓库</h3>
+					<?php if ($repo['active']): ?>
+						<span class="mcp-pill mcp-pill-ok">已启用</span>
+					<?php else: ?>
+						<span class="mcp-pill mcp-pill-warn">未启用 · 回退远程源</span>
+					<?php endif; ?>
+					<?php if ($repoVer !== ''): ?><span class="mcp-tag mcp-tag-ok">清单插件 v<?php echo esc_html($repoVer); ?></span><?php endif; ?>
+					<?php if ($repoCode > 0): ?><span class="mcp-tag mcp-tag-ok">清单 APK <?php echo esc_html($repoApkName ?: '—'); ?> / build <?php echo intval($repoCode); ?></span><?php endif; ?>
+					<span class="mcp-upd-sec-note mcp-upd-hint">站点自己当更新源，不依赖 GitHub。</span>
+				</div>
+				<div class="mcp-upd-sec-b">
+					<div class="mcp-upd-paths">
+						<div class="mcp-upd-path"><span>仓库目录</span><code><?php echo esc_html($repoPaths['dir'] !== '' ? $repoPaths['dir'] : '（找不到 uploads 目录）'); ?></code></div>
+						<div class="mcp-upd-path"><span>访问前缀</span><code><?php echo esc_html($repoPaths['url'] !== '' ? $repoPaths['url'] : '—'); ?></code></div>
+					</div>
+					<p class="mcp-upd-hint" style="margin-bottom:16px">清单与包都由站点自己提供。只要 <code>update.json</code> 存在且合法，App 检查更新与插件升级就<b>直接读本站文件，不再请求 GitHub</b>；清单里的下载地址读取时会自动改写为上面的访问前缀。</p>
+
+					<div class="mcp-upd-sub">文件状态</div>
+					<div class="mcp-upd-tablewrap">
+						<table class="mcp-upd-table">
+							<thead><tr><th>文件</th><th style="width:110px">状态</th><th style="width:110px">大小</th><th style="width:150px">修改时间</th></tr></thead>
+							<tbody>
+							<?php foreach ($repo['rows'] as $rr): ?>
+								<tr>
+									<td class="mcp-fn"><?php echo esc_html($rr['name']); ?></td>
+									<td><span class="mcp-pill <?php echo $rr['exists'] ? 'mcp-pill-ok' : 'mcp-pill-bad'; ?>"><?php echo $rr['exists'] ? '已就位' : '缺失'; ?></span></td>
+									<td class="mcp-num"><?php echo esc_html($rr['size']); ?></td>
+									<td class="mcp-num"><?php echo esc_html($rr['mtime']); ?></td>
+								</tr>
+							<?php endforeach; ?>
+							</tbody>
+						</table>
+					</div>
+
+					<div class="mcp-upd-sub">上传安装包</div>
+					<div class="mcp-upd-slots">
+						<div class="mcp-upd-slot">
+							<div class="mcp-upd-slot-h"><span class="dashicons dashicons-media-archive"></span>插件包 zip</div>
+							<p class="mcp-upd-hint">保存为 <code>mcp-package/mobile-community-panel.zip</code>（zip 内需含 <code>mobile-community-panel/</code> 目录）。</p>
+							<div class="mcp-upd-slot-row">
+								<input type="file" id="mcpRepoZip" accept=".zip">
+								<button type="button" class="button" id="mcpRepoUploadZip">上传 zip 到仓库</button>
+							</div>
+						</div>
+						<div class="mcp-upd-slot">
+							<div class="mcp-upd-slot-h"><span class="dashicons dashicons-smartphone"></span>安卓 APK</div>
+							<p class="mcp-upd-hint">保存为 <code>mcp-package/maizll-leaf-community.apk</code>；下方填了 versionCode 时同时生成 <code>uploads/mcp-apk/leaf-community-&lt;code&gt;.apk</code> 缓存。</p>
+							<div class="mcp-upd-slot-row">
+								<input type="file" id="mcpRepoApkFile" accept=".apk">
+								<button type="button" class="button" id="mcpRepoUploadApk">上传 APK 到仓库</button>
+							</div>
+						</div>
+					</div>
+
+					<div class="mcp-upd-sub">版本与更新日志（写入 update.json）</div>
+					<div class="mcp-upd-form mcp-upd-repo-form">
+						<div class="mcp-upd-fset">
+							<div class="mcp-upd-fset-h"><span class="dashicons dashicons-admin-plugins"></span>插件后端</div>
+							<div class="mcp-upd-f">
+								<label for="mcpRepoPluginVer">插件 version</label>
+								<input type="text" id="mcpRepoPluginVer" value="<?php echo esc_attr($repoVer !== '' ? $repoVer : $remote); ?>" placeholder="3.89.8">
+								<p class="mcp-upd-hint">写入 update.json 的 <code>plugin.version</code>，需与 zip 里插件头版本一致。</p>
+							</div>
+							<div class="mcp-upd-f">
+								<label for="mcpRepoPluginLog">插件 changelog</label>
+								<textarea id="mcpRepoPluginLog" rows="3"><?php echo esc_textarea(($repoInfo && isset($repoInfo['plugin']['changelog'])) ? (string)$repoInfo['plugin']['changelog'] : $plugLog); ?></textarea>
+							</div>
+						</div>
+						<div class="mcp-upd-fset">
+							<div class="mcp-upd-fset-h"><span class="dashicons dashicons-smartphone"></span>安卓客户端</div>
+							<div class="mcp-upd-inline">
+								<div class="mcp-upd-f">
+									<label for="mcpRepoApkCode">APK versionCode</label>
+									<input type="number" min="1" id="mcpRepoApkCode" value="<?php echo esc_attr($repoCode > 0 ? $repoCode : ($apkCode > 0 ? $apkCode : '')); ?>" placeholder="130">
+								</div>
+								<div class="mcp-upd-f">
+									<label for="mcpRepoApkName">APK versionName</label>
+									<input type="text" id="mcpRepoApkName" value="<?php echo esc_attr($repoApkName !== '' ? $repoApkName : $apkName); ?>" placeholder="5.0.5-native">
+								</div>
+							</div>
+							<div class="mcp-upd-f">
+								<label for="mcpRepoApkLog">APK changelog</label>
+								<textarea id="mcpRepoApkLog" rows="3"><?php echo esc_textarea(($repoInfo && isset($repoInfo['apk']['changelog'])) ? (string)$repoInfo['apk']['changelog'] : $apkLog); ?></textarea>
+							</div>
+						</div>
+					</div>
+
+					<div class="mcp-upd-actions" style="margin-top:18px">
+						<button type="button" class="button button-primary" id="mcpRepoSave">保存并生成 update.json</button>
+						<button type="button" class="button" id="mcpRepoRebuild">重建清单</button>
+						<span class="mcp-upd-msg" id="mcpRepoMsg"></span>
+					</div>
+					<p class="mcp-upd-hint" style="margin-top:8px">先上传 zip / APK，填好版本与更新日志，再点「保存并生成 update.json」。全程只读写本站 uploads 目录。</p>
+				</div>
+			</div>
+
+			<!-- ④ 次要信息（默认折叠） -->
+			<div class="mcp-upd-more">
+
+				<details class="mcp-upd-fallback" id="mcpUpdOffline">
+					<summary><span class="dashicons dashicons-media-archive"></span>离线包与兜底升级<span class="mcp-upd-hint">内置 APK、uploads 目录、手动上传 zip，全程不访问外网</span></summary>
+					<div class="mcp-upd-more-b">
+						<div class="mcp-upd-off-row">
+							<div class="mcp-upd-off-path"><b>内置 APK</b> <code><?php echo esc_html($bundleRel); ?></code></div>
+							<div class="mcp-upd-chips">
+								<?php if ($hasBundle): ?>
+									<span class="mcp-pill mcp-pill-ok">已内置 · build <?php echo intval(self::BUNDLED_APK_CODE); ?></span>
+								<?php else: ?>
+									<span class="mcp-pill mcp-pill-bad">缺少 <?php echo esc_html($bundleRel); ?></span>
+								<?php endif; ?>
+							</div>
+						</div>
+						<div class="mcp-upd-off-row">
+							<div class="mcp-upd-off-path"><b>手机下载地址</b> <code><?php echo esc_html($proxyUrl); ?></code><br>命中内置 APK 时，服务器<b>不会</b>访问 GitHub 或任何外部主机，直接从插件目录读出文件。</div>
+						</div>
+						<?php foreach (array('package' => '插件包目录 uploads/mcp-package/', 'apk' => 'APK 缓存目录 uploads/mcp-apk/') as $offKey => $offLabel): $d = $off[$offKey]; ?>
+							<div class="mcp-upd-off-row">
+								<div class="mcp-upd-off-path"><b><?php echo esc_html($offLabel); ?></b> <code><?php echo esc_html($d['dir'] !== '' ? $d['dir'] : '（找不到 uploads 目录）'); ?></code></div>
+								<div class="mcp-upd-chips">
+									<?php if (!empty($d['rows'])): ?>
+										<?php foreach ($d['rows'] as $r): ?>
+											<span class="mcp-tag mcp-tag-ok"><?php echo esc_html($r['name'] . ' · ' . ($r['ver'] !== '' ? $r['ver'] : '版本未知') . ' · ' . $r['size'] . ' · ' . $r['mtime']); ?></span>
+										<?php endforeach; ?>
+									<?php elseif (!empty($d['exists'])): ?>
+										<span class="mcp-tag mcp-tag-warn">目录为空</span>
+									<?php else: ?>
+										<span class="mcp-tag mcp-tag-warn">目录不存在</span>
+									<?php endif; ?>
+								</div>
+							</div>
+						<?php endforeach; ?>
+						<p class="mcp-upd-hint" style="margin-top:12px">
+							离线放包（FTP/宝塔上传即可，无需联网）：插件包 <code>mobile-community-panel-v版本号.zip</code> 放进<b>插件包目录</b> → 后台升级直接改用本站地址，不再连 GitHub；APK 命名为 <code>leaf-community-&lt;versionCode&gt;.apk</code> 放进<b>APK 缓存目录</b> → 手机下载命中该文件。
+						</p>
+						<div class="mcp-upd-upload">
+							<input type="file" id="mcpUpdFile" accept=".zip">
+							<button type="button" class="button" id="mcpUpdUpload">上传并升级</button>
+							<span class="mcp-upd-msg" id="mcpUpdUpMsg"></span>
+						</div>
+						<p class="mcp-upd-hint">
+							这里上传的是<b>插件包 zip</b>（文件名如 <code>mobile-community-panel-v<?php echo esc_html($local); ?>.zip</code>），上传后立即解包覆盖当前插件目录，全程不访问外网。<br>
+							也可以不走这里：用 SFTP/宝塔把同一个 zip 放进 <code><?php echo esc_html(!empty($off['package']['dir']) ? $off['package']['dir'] : 'wp-content/uploads/mcp-package/'); ?></code>，效果相同且打包体不占用上传大小限制。
+						</p>
+					</div>
+				</details>
+
+				<details id="mcpUpdProbeBox">
+					<summary><span class="dashicons dashicons-networking"></span>更新源探测<span class="mcp-upd-hint">逐个测试各镜像可达性与返回版本</span></summary>
+					<div class="mcp-upd-more-b">
+						<p class="mcp-upd-hint">哪个是绿色就用哪个；全部失败说明服务器访问不了 GitHub，请用上面的「离线包与兜底升级」。本站仓库已启用时，后台升级与 App 检查更新直接读本站文件，不会走这些镜像。</p>
+						<div class="mcp-upd-actions" style="margin:12px 0">
+							<button type="button" class="button" id="mcpUpdProbe">开始探测</button>
+							<span class="mcp-upd-msg" id="mcpProbeMsg"></span>
+						</div>
+						<div class="mcp-upd-tablewrap" id="mcpProbeWrap" hidden>
+							<table class="mcp-upd-table">
+								<thead><tr><th style="width:90px">状态</th><th style="width:190px">返回版本</th><th>镜像地址</th><th style="width:90px">耗时</th></tr></thead>
+								<tbody id="mcpProbeBody"></tbody>
+							</table>
+						</div>
+					</div>
+				</details>
+
+				<details id="mcpUpdEnvBox">
+					<summary><span class="dashicons dashicons-yes-alt"></span>环境自检<span class="mcp-upd-hint">升级所需的目录权限与 PHP 扩展</span></summary>
+					<div class="mcp-upd-more-b">
+						<div class="mcp-upd-tablewrap">
+							<table class="mcp-upd-table">
+								<thead><tr><th style="width:240px">检查项</th><th style="width:100px">结果</th><th>值</th></tr></thead>
+								<tbody>
+								<?php foreach ($envChecks as $c): ?>
+									<tr>
+										<td><?php echo esc_html($c[0]); ?></td>
+										<td><span class="mcp-pill <?php echo $c[2] ? 'mcp-pill-ok' : 'mcp-pill-bad'; ?>"><?php echo $c[2] ? '正常' : '异常'; ?></span></td>
+										<td class="mcp-fn"><?php echo esc_html($c[1]); ?></td>
+									</tr>
+								<?php endforeach; ?>
+								</tbody>
+							</table>
+						</div>
+						<p class="mcp-upd-hint" style="margin-top:10px">若「插件目录可写」为异常，一键升级必然失败（会显示失败原因，但无法写入）。此时请用服务器面板改权限，或用手动上传（同一目录仍需可写）。</p>
+					</div>
+				</details>
+
+				<details id="mcpUpdSrcBox">
+					<summary><span class="dashicons dashicons-admin-links"></span>自定义更新源<span class="mcp-upd-hint">留空则使用内置镜像链</span></summary>
+					<div class="mcp-upd-more-b">
+						<div class="mcp-upd-f">
+							<label for="mcpUpdCustomUrl">自定义源（可选）</label>
+							<input type="url" id="mcpUpdCustomUrl" value="<?php echo esc_attr($customUrl); ?>" placeholder="留空则使用内置镜像链（gh-proxy → ghproxy → ghfast → GitHub → jsDelivr）">
+							<p class="mcp-upd-hint">内置镜像链会自动依次尝试，服务器在国内也能用。当前实际取数源：<code><?php echo esc_html($repoSrc); ?></code></p>
+						</div>
+						<div class="mcp-upd-actions">
+							<button type="button" class="button" id="mcpUpdSaveSource">保存并刷新</button>
+							<span class="mcp-upd-msg" id="mcpSrcMsg"></span>
+						</div>
+					</div>
+				</details>
+
+			</div>
 
 		</div>
-		<style>
-		.mcp-upd{max-width:760px}
-		.mcp-upd-card{background:#fff;border:1px solid #e3e5e8;border-radius:8px;padding:16px 18px;margin:0 0 14px}
-		.mcp-upd-card-h{font-size:13px;font-weight:600;color:#50575e;margin:0 0 10px;letter-spacing:.02em}
-		.mcp-upd-ver-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-		.mcp-upd-ver{font-size:20px;font-weight:700;color:#1d2327;font-variant-numeric:tabular-nums}
-		.mcp-tag{display:inline-block;font-size:12px;line-height:20px;padding:0 8px;border-radius:10px;background:#f0f0f1;color:#50575e}
-		.mcp-tag-new{background:#fcf0f1;color:#b32d2e;font-weight:600}
-		.mcp-tag-ok{background:#edfaef;color:#007017}
-		.mcp-tag-warn{background:#fcf9e8;color:#8a6d00}
-		.mcp-upd-hint{margin:10px 0 0;font-size:13px;color:#646970;line-height:1.6}
-		.mcp-upd-actions{display:flex;align-items:center;gap:10px;margin:0 0 14px;flex-wrap:wrap}
-		.mcp-upd-upload{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
-		.mcp-upd-msg{font-size:13px}
-		.mcp-upd-fallback{margin-top:6px;font-size:13px;color:#646970}
-		.mcp-upd-fallback summary{cursor:pointer;padding:8px 0;color:#2271b1}
-		.mcp-upd-fallback summary:hover{text-decoration:underline}
-		.mcp-upd-off-row{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px dashed #e3e5e8}
-		.mcp-upd-off-path{flex:0 0 100%;font-size:12px;color:#50575e;line-height:1.6}
-		.mcp-upd-off-path code{font-size:12px;word-break:break-all}
-		.mcp-upd-hint code{font-size:12px;word-break:break-all}
-		</style>
+		<script>
+		(function(){
+			/* 防止面板被重复渲染时重复绑定（重复绑定会导致一次点击发两次上传） */
+			if (window.__mcpUpdBound) return;
+			window.__mcpUpdBound = true;
+			var N = <?php echo wp_json_encode(wp_create_nonce('mcp_admin_upd')); ?>,
+				A = <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>,
+				P = <?php echo wp_json_encode(admin_url('admin-post.php')); ?>,
+				NS = <?php echo wp_json_encode(wp_create_nonce('mcp_update_check')); ?>,
+				UP_VER = <?php echo wp_json_encode($remote); ?>;
+			function byId(i){ return document.getElementById(i); }
+			function say(id, t, ok){ var n = byId(id); if (!n) return; n.textContent = t; n.style.color = ok ? '#007017' : '#b32d2e'; }
+			function post(act, fields){
+				var d = new FormData(); d.append('action', act); d.append('nonce', N);
+				if (fields) { for (var k in fields) d.append(k, fields[k]); }
+				return fetch(A, {method:'POST', body:d, credentials:'include'}).then(function(r){ return r.json(); });
+			}
+			function upload(fileId, act, btn){
+				var f = byId(fileId);
+				if (!f || !f.files || !f.files[0]) { say('mcpRepoMsg', '请先选择文件', false); return; }
+				var d = new FormData(); d.append('action', act); d.append('nonce', N); d.append('file', f.files[0]);
+				var code = byId('mcpRepoApkCode');
+				if (act === 'mcp_repo_upload_apk' && code && code.value) d.append('apk_code', code.value);
+				if (btn) btn.disabled = true;
+				say('mcpRepoMsg', '上传中…', true);
+				fetch(A, {method:'POST', body:d, credentials:'include'}).then(function(r){ return r.json(); }).then(function(r){
+					if (btn) btn.disabled = false;
+					if (r.success) {
+						var dd = r.data || {}, extra = '';
+						if (dd.version) { extra = '（检测到插件 v' + dd.version + '）'; var pv = byId('mcpRepoPluginVer'); if (pv && !pv.value) pv.value = dd.version; }
+						say('mcpRepoMsg', (dd.msg || '上传成功') + extra, true);
+					} else { say('mcpRepoMsg', (r.data && r.data.msg) || r.data || '上传失败', false); }
+				}).catch(function(){ if (btn) btn.disabled = false; say('mcpRepoMsg', '网络异常', false); });
+			}
+			function saveManifest(){
+				var fields = {
+					plugin_version: (byId('mcpRepoPluginVer') || {}).value || '',
+					plugin_changelog: (byId('mcpRepoPluginLog') || {}).value || '',
+					apk_code: (byId('mcpRepoApkCode') || {}).value || '',
+					apk_name: (byId('mcpRepoApkName') || {}).value || '',
+					apk_changelog: (byId('mcpRepoApkLog') || {}).value || ''
+				};
+				say('mcpRepoMsg', '保存中…', true);
+				post('mcp_repo_save_manifest', fields).then(function(r){
+					if (r.success) { say('mcpRepoMsg', (r.data && r.data.msg) || '已生成 update.json', true); setTimeout(function(){ location.reload(); }, 600); }
+					else { say('mcpRepoMsg', (r.data && r.data.msg) || r.data || '保存失败', false); }
+				}).catch(function(){ say('mcpRepoMsg', '网络异常', false); });
+			}
+			function upgrade(btn){
+				if (!confirm('将下载 v' + UP_VER + ' 并覆盖当前插件目录，确定继续？')) return;
+				if (btn) btn.disabled = true;
+				say('mcpUpdMsg', '升级中，请勿关闭页面…', true);
+				post('mcp_admin_upgrade').then(function(r){
+					if (r.success) { say('mcpUpdMsg', '升级完成，正在刷新…', true); setTimeout(function(){ location.reload(); }, 800); }
+					else { if (btn) btn.disabled = false; say('mcpUpdMsg', (r.data && r.data.msg) || r.data || '升级失败', false); }
+				}).catch(function(){ if (btn) btn.disabled = false; say('mcpUpdMsg', '网络异常', false); });
+			}
+			function probe(btn){
+				if (btn) btn.disabled = true;
+				say('mcpProbeMsg', '探测中（逐个镜像，最长约 20 秒）…', true);
+				post('mcp_admin_probe').then(function(r){
+					if (btn) btn.disabled = false;
+					var rows = (r.data && r.data.rows) || [], wrap = byId('mcpProbeWrap'), body = byId('mcpProbeBody');
+					if (!wrap || !body) return;
+					body.textContent = '';
+					var okCount = 0;
+					rows.forEach(function(m){
+						if (m.ok) okCount++;
+						var tr = document.createElement('tr');
+						var td1 = document.createElement('td'), pill = document.createElement('span');
+						pill.className = 'mcp-pill ' + (m.ok ? 'mcp-pill-ok' : 'mcp-pill-bad');
+						pill.textContent = m.ok ? '可达' : '失败';
+						td1.appendChild(pill);
+						var td2 = document.createElement('td'); td2.className = 'mcp-num';
+						td2.textContent = m.ok ? ((m.ver || '-') + ' / ' + (m.apk || '-')) : (m.err || '失败');
+						var td3 = document.createElement('td'); td3.className = 'mcp-fn'; td3.textContent = m.url || '';
+						var td4 = document.createElement('td'); td4.className = 'mcp-num'; td4.textContent = (m.ms || 0) + ' ms';
+						tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+						body.appendChild(tr);
+					});
+					wrap.hidden = false;
+					say('mcpProbeMsg', r.success ? ('探测完成：' + okCount + '/' + rows.length + ' 个源可达') : ((r.data && r.data.msg) || r.data || '探测失败'), !!r.success);
+				}).catch(function(){ if (btn) btn.disabled = false; say('mcpProbeMsg', '网络异常', false); });
+			}
+			function saveSource(){
+				var u = byId('mcpUpdCustomUrl'), url = u ? (u.value || '').trim() : '';
+				var d = new FormData();
+				d.append('action', 'mcp_update_check'); d.append('_wpnonce', NS); d.append('url', url); d.append('save', '1');
+				say('mcpSrcMsg', '保存中…', true);
+				fetch(P, {method:'POST', body:d, credentials:'include'}).then(function(){
+					say('mcpSrcMsg', '已保存，正在刷新…', true);
+					setTimeout(function(){ location.reload(); }, 600);
+				}).catch(function(){ say('mcpSrcMsg', '网络异常', false); });
+			}
+			document.addEventListener('click', function(e){
+				var t = (e.target && e.target.closest) ? e.target.closest('button') : e.target;
+				if (!t || !t.id) return;
+				if (t.id === 'mcpRepoUploadZip') { e.preventDefault(); upload('mcpRepoZip', 'mcp_repo_upload_zip', t); return; }
+				if (t.id === 'mcpRepoUploadApk') { e.preventDefault(); upload('mcpRepoApkFile', 'mcp_repo_upload_apk', t); return; }
+				if (t.id === 'mcpRepoSave' || t.id === 'mcpRepoRebuild') { e.preventDefault(); saveManifest(); return; }
+				if (t.id === 'mcpUpdProbe') { e.preventDefault(); probe(t); return; }
+				if (t.id === 'mcpUpdSaveSource') { e.preventDefault(); saveSource(); return; }
+				if (t.getAttribute && t.getAttribute('data-mcp-upgrade')) { e.preventDefault(); upgrade(t); }
+			});
+		})();
+		</script>
 		<?php return ob_get_clean();
 	}
 
+	/**
+	 * 逐镜像探测（后台可见，解决"到底哪个源能用、返回什么版本"的黑箱）。
+	 * 只在后台点击「开始探测」时执行，单个镜像 3 秒超时、总预算 20 秒，
+	 * 避免探测期间 PHP 执行超时。
+	 * @return array 每行：url / ok / ver / apk / err / ms
+	 */
+	private static function probe_mirrors() {
+		$rows = array();
+		$t0   = microtime(true);
+		foreach (self::mirrors() as $u) {
+			if (microtime(true) - $t0 > 20) break;   // 超总预算：剩余镜像不再探测
+			$s    = microtime(true);
+			$body = self::http_get(self::bust_cache($u), 3);
+			$ms   = (int)round((microtime(true) - $s) * 1000);
+			if (is_wp_error($body)) {
+				$rows[] = array('url' => $u, 'ok' => false, 'ver' => '', 'apk' => '', 'err' => $body->get_error_message(), 'ms' => $ms);
+				continue;
+			}
+			$d = json_decode((string)$body, true);
+			if (!is_array($d)) {
+				$rows[] = array('url' => $u, 'ok' => false, 'ver' => '', 'apk' => '', 'err' => '返回内容不是 JSON', 'ms' => $ms);
+				continue;
+			}
+			$rows[] = array(
+				'url' => $u,
+				'ok'  => true,
+				'ver' => isset($d['plugin']['version']) ? (string)$d['plugin']['version'] : '',
+				'apk' => isset($d['apk']['versionName']) ? (string)$d['apk']['versionName'] : '',
+				'err' => '',
+				'ms'  => $ms,
+			);
+		}
+		return $rows;
+	}
+
+	/** AJAX：逐镜像探测（后台「更新源探测」折叠区） */
+	public static function ajax_probe() {
+		if (!current_user_can('manage_options')) wp_send_json_error('权限不足', 403);
+		check_ajax_referer('mcp_admin_upd', 'nonce');
+		wp_send_json_success(array('rows' => self::probe_mirrors()));
+	}
 	public static function page() {
 		if (!current_user_can('manage_options')) wp_die('权限不足');
 		$info   = self::merged_info(true);
