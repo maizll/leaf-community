@@ -10,11 +10,14 @@ class MCP_Admin {
 	}
 
 	public static function menu() {
+		/* 顶层菜单这里注册（CSF 不可用时的回退）。
+		   「生成 APP」子菜单统一在主文件里注册 —— 那里会根据 CSF 是否可用
+		   选择正确的父菜单 slug，避免挂到不存在的父级上导致菜单不显示。 */
 		add_menu_page('移动端社区面板', '社区面板', 'manage_options', 'mcp-panel', array(__CLASS__, 'page'), 'dashicons-smartphone', 59);
 	}
 
 	public static function assets($hook) {
-		if ($hook !== 'toplevel_page_mcp-panel') return;
+		if ($hook !== 'toplevel_page_mcp-panel' && strpos((string)$hook, 'mcp-build-app') === false) return;
 		// 拖拽排序：仅 8 行原生 JS（HTML5 draggable），不引第三方库
 		$js = "
 		document.addEventListener('DOMContentLoaded', function(){
@@ -49,6 +52,168 @@ class MCP_Admin {
 			foreach (get_pages(array('number' => 500)) as $pg) $p[$pg->ID] = $pg->post_title . " (ID:{$pg->ID})";
 		}
 		return $p;
+	}
+
+	/**
+	 * 生成 APP：客户自己点按钮，服务端构建，拿到的只有 APK。
+	 * 页面上如实显示授权状态与打包服务连通性，避免客户对着按钮猜。
+	 */
+	public static function build_page() {
+		$o = mcp_get_opt();
+		$lic = class_exists('MCP_License') ? MCP_License::info() : array('valid' => 0, 'label' => '未授权', 'expire' => '', 'reason' => '');
+		$packer = rtrim((string)($o['packer_url'] ?? ''), '/');
+		$siteName = get_bloginfo('name');
+		$brand = (string)($o['brand_name'] ?? '') ?: $siteName;
+		$nonce = wp_create_nonce('mcp_write');
+		$ajax = admin_url('admin-ajax.php');
+
+		echo '<div class="wrap"><h1>生成 APP</h1>';
+
+		/* 前置条件检查 */
+		$blockers = array();
+		if (!$lic['valid']) $blockers[] = '授权未激活（' . esc_html($lic['reason'] ?: '请到「外观 → 授权」填写授权码') . '）——仅影响打包，App 功能不受影响';
+		if ($packer === '') $blockers[] = '未配置「自助打包服务地址」（外观 → 授权）';
+
+		if ($blockers) {
+			echo '<div class="notice notice-warning"><p><b>还不能打包：</b></p><ul style="margin-left:20px;list-style:disc">';
+			foreach ($blockers as $b) echo '<li>' . $b . '</li>';
+			echo '</ul></div>';
+		} else {
+			echo '<div class="notice notice-success inline"><p>前置条件已满足，可以开始打包。</p></div>';
+		}
+
+		echo '<table class="form-table"><tbody>';
+		echo '<tr><th>站点地址</th><td><code>' . esc_html(home_url()) . '</code> <span class="description">自动使用，不需要填</span></td></tr>';
+		echo '<tr><th>授权状态</th><td>' . ($lic['valid']
+			? '<span style="color:#0a7a3f">● 已授权（到期：' . esc_html($lic['expire'] === 'lifetime' ? '永久' : $lic['expire']) . '）</span>'
+			: '<span style="color:#d01b42">● 未授权</span> <span class="description">不影响 App 内功能，只是不能打包</span>') . '</td></tr>';
+		echo '<tr><th><label for="mcp-app-name">应用名</label></th><td>'
+			. '<input type="text" id="mcp-app-name" class="regular-text" maxlength="20" value="' . esc_attr($brand) . '">'
+			. ' <span class="description">桌面显示的名字，最多 20 字</span></td></tr>';
+		echo '<tr><th>应用图标</th><td>'
+			. '<input type="file" id="mcp-app-icon" accept="image/png">'
+			. ' <span class="description">建议 512×512 PNG，不传则用默认图标</span></td></tr>';
+		echo '<tr><th><label for="mcp-app-slogan">启动标语</label></th><td>'
+			. '<input type="text" id="mcp-app-slogan" class="regular-text" maxlength="24" value="' . esc_attr((string)($o['org_slogan'] ?? '')) . '">'
+			. ' <span class="description">启动页名称下面那行小字</span></td></tr>';
+		echo '<tr><th><label for="mcp-app-company">公司 / 主体</label></th><td>'
+			. '<input type="text" id="mcp-app-company" class="regular-text" value="' . esc_attr((string)($o['org_company'] ?? '')) . '">'
+			. ' <span class="description">展示在 App「关于」页</span></td></tr>';
+		echo '<tr><th><label for="mcp-app-contact">联系方式</label></th><td>'
+			. '<input type="text" id="mcp-app-contact" class="regular-text" value="' . esc_attr((string)($o['org_contact'] ?? '')) . '">'
+			. ' <span class="description">邮箱或电话</span></td></tr>';
+		echo '<tr><th><label for="mcp-app-privacy">隐私政策链接</label></th><td>'
+			. '<input type="url" id="mcp-app-privacy" class="regular-text" value="' . esc_attr((string)($o['org_privacy_url'] ?? '')) . '">'
+			. ' <span class="description">上架应用商店通常要求</span></td></tr>';
+		echo '<tr><th><label for="mcp-app-copyright">版权声明</label></th><td>'
+			. '<input type="text" id="mcp-app-copyright" class="regular-text" value="' . esc_attr((string)($o['org_copyright'] ?? '')) . '">'
+			. ' <span class="description">留空自动生成「© 年份 站点名」</span></td></tr>';
+		echo '<tr><th><label for="mcp-app-ver">版本号</label></th><td>'
+			. '<input type="text" id="mcp-app-ver" class="small-text" placeholder="1.0.0" value="">'
+			. ' <input type="number" id="mcp-app-build" class="small-text" placeholder="1" min="1">'
+			. ' <span class="description">版本名 + 构建号，留空沿用模板版本</span></td></tr>';
+		echo '</tbody></table>';
+
+		echo '<p><button type="button" class="button button-primary" id="mcp-build-go"' . ($blockers ? ' disabled' : '') . '>开始打包</button>'
+			. ' <span id="mcp-build-state" style="margin-left:10px"></span></p>';
+		echo '<div id="mcp-build-result"></div>';
+
+		echo '</div>';
+
+		/* 交互：上传图标 → 提交 → 轮询 → 出下载按钮 */
+		echo '<script>
+		(function(){
+			var AJAX = ' . wp_json_encode($ajax) . ', NONCE = ' . wp_json_encode($nonce) . ';
+			var go = document.getElementById("mcp-build-go");
+			if (!go) return;
+			var st = document.getElementById("mcp-build-state");
+			var res = document.getElementById("mcp-build-result");
+			var iconData = "";
+
+			document.getElementById("mcp-app-icon").addEventListener("change", function(){
+				var f = this.files[0];
+				if (!f) { iconData = ""; return; }
+				var r = new FileReader();
+				r.onload = function(){ iconData = r.result; };
+				r.readAsDataURL(f);
+			});
+
+			function post(action, data){
+				var b = new URLSearchParams();
+				b.append("action", action);
+				b.append("_mcp_nonce", NONCE);
+				for (var k in data) b.append(k, data[k]);
+				return fetch(AJAX, { method: "POST", credentials: "include",
+					headers: {"Content-Type":"application/x-www-form-urlencoded"}, body: b.toString()
+				}).then(function(r){ return r.json(); });
+			}
+
+			go.addEventListener("click", function(){
+				go.disabled = true;
+				st.textContent = "提交中…";
+				res.innerHTML = "";
+				post("mobile_community_build_app", {
+					name:      document.getElementById("mcp-app-name").value,
+					icon:      iconData,
+					slogan:    document.getElementById("mcp-app-slogan").value,
+					company:   document.getElementById("mcp-app-company").value,
+					contact:   document.getElementById("mcp-app-contact").value,
+					privacy:   document.getElementById("mcp-app-privacy").value,
+					copyright: document.getElementById("mcp-app-copyright").value,
+					version:   document.getElementById("mcp-app-ver").value,
+					build:     document.getElementById("mcp-app-build").value
+				}).then(function(r){
+					if (!r || r.code !== 200) {
+						st.textContent = "";
+						res.innerHTML = "<div class=\"notice notice-error inline\"><p>" + ((r && r.msg) || "提交失败") + "</p></div>";
+						go.disabled = false;
+						return;
+					}
+					poll(r.data.task);
+				}).catch(function(){
+					st.textContent = "";
+					res.innerHTML = "<div class=\"notice notice-error inline\"><p>网络异常</p></div>";
+					go.disabled = false;
+				});
+			});
+
+			function poll(task){
+				var tries = 0;
+				var tick = function(){
+					tries++;
+					post("mobile_community_build_status", { task: task }).then(function(r){
+						var d = (r && r.data) || {};
+						if (d.state === "building" || d.state === "queued") {
+							st.textContent = (d.state === "queued" ? "排队中" : "构建中") + " " + (d.progress || 0) + "%（约需 40-60 秒）";
+						}
+						if (d.state === "done") {
+							st.textContent = "";
+							res.innerHTML = "<div class=\"notice notice-success\"><p><b>打包完成</b>（" +
+								Math.round((d.size || 0) / 1024) + " KB）</p><p>" +
+								"<a class=\"button button-primary\" href=\"" + d.download + "\" target=\"_blank\">下载 APK</a></p>" +
+								"<p class=\"description\">把这个 APK 发给用户安装即可。Android 首次安装需要允许「未知来源」。</p></div>";
+							go.disabled = false;
+							return;
+						}
+						if (d.state === "failed") {
+							st.textContent = "";
+							res.innerHTML = "<div class=\"notice notice-error\"><p>构建失败：" + (d.msg || "") + "</p></div>";
+							go.disabled = false;
+							return;
+						}
+						if (tries > 100) {
+							st.textContent = "";
+							res.innerHTML = "<div class=\"notice notice-error inline\"><p>超时，请到打包服务查看日志</p></div>";
+							go.disabled = false;
+							return;
+						}
+						setTimeout(tick, 3000);
+					}).catch(function(){ setTimeout(tick, 5000); });
+				};
+				tick();
+			}
+		})();
+		</script>';
 	}
 
 	public static function page() {

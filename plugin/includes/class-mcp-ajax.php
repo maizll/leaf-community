@@ -40,7 +40,70 @@ class MCP_Ajax {
 		add_action('wp_ajax_nopriv_mobile_community_get_comments', array(__CLASS__, 'get_comments'));
 		add_action('wp_ajax_mobile_community_add_comment', array(__CLASS__, 'add_comment'));
 		add_action('wp_ajax_mobile_community_get_publish_meta', array(__CLASS__, 'get_publish_meta'));
+		add_action('wp_ajax_mobile_community_get_addresses', array(__CLASS__, 'get_addresses'));
+		add_action('wp_ajax_mobile_community_save_address', array(__CLASS__, 'save_address'));
+		add_action('wp_ajax_mobile_community_del_address', array(__CLASS__, 'del_address'));
+		add_action('wp_ajax_mobile_community_del_comment', array(__CLASS__, 'del_comment'));
+		add_action('wp_ajax_nopriv_mobile_community_reg_status', array(__CLASS__, 'reg_status'));
+		add_action('wp_ajax_nopriv_mobile_community_app_register', array(__CLASS__, 'app_register'));
+		add_action('wp_ajax_mobile_community_get_user_profile', array(__CLASS__, 'get_user_profile'));
+		add_action('wp_ajax_nopriv_mobile_community_get_user_profile', array(__CLASS__, 'get_user_profile'));
+		add_action('wp_ajax_mobile_community_get_drafts', array(__CLASS__, 'get_drafts'));
+		add_action('wp_ajax_mobile_community_save_draft', array(__CLASS__, 'save_draft'));
+		add_action('wp_ajax_mobile_community_del_draft', array(__CLASS__, 'del_draft'));
+		add_action('wp_ajax_mobile_community_get_cart', array(__CLASS__, 'get_cart'));
+		add_action('wp_ajax_mobile_community_cart_add', array(__CLASS__, 'cart_add'));
+		add_action('wp_ajax_mobile_community_cart_update', array(__CLASS__, 'cart_update'));
+		add_action('wp_ajax_mobile_community_cart_del', array(__CLASS__, 'cart_del'));
+		add_action('wp_ajax_nopriv_mobile_community_get_discounts', array(__CLASS__, 'get_discounts'));
+		add_action('wp_ajax_mobile_community_submit_order_comment', array(__CLASS__, 'submit_order_comment'));
+		add_action('wp_ajax_mobile_community_get_order_detail', array(__CLASS__, 'get_order_detail'));
+		add_action('wp_ajax_mobile_community_get_after_sale', array(__CLASS__, 'get_after_sale'));
+		add_action('wp_ajax_mobile_community_apply_after_sale', array(__CLASS__, 'apply_after_sale'));
+		add_action('wp_ajax_mobile_community_after_sale_records', array(__CLASS__, 'after_sale_records'));
+		add_action('wp_ajax_mobile_community_get_rewards', array(__CLASS__, 'get_rewards'));
+		add_action('wp_ajax_mobile_community_save_rewards', array(__CLASS__, 'save_rewards'));
+		add_action('wp_ajax_nopriv_mobile_community_user_rewards', array(__CLASS__, 'user_rewards'));
+		add_action('wp_ajax_nopriv_mobile_community_report_reasons', array(__CLASS__, 'report_reasons'));
+		add_action('wp_ajax_mobile_community_submit_report', array(__CLASS__, 'submit_report'));
+		add_action('wp_ajax_mobile_community_follow_plate', array(__CLASS__, 'follow_plate'));
+		add_action('wp_ajax_mobile_community_get_follow_plates', array(__CLASS__, 'get_follow_plates'));
+		add_action('wp_ajax_mobile_community_get_blacklist', array(__CLASS__, 'get_blacklist'));
+		add_action('wp_ajax_mobile_community_toggle_blacklist', array(__CLASS__, 'toggle_blacklist'));
+		add_action('wp_ajax_mobile_community_score_post', array(__CLASS__, 'score_post'));
+		add_action('wp_ajax_mobile_community_submit_vote', array(__CLASS__, 'submit_vote'));
+		add_action('wp_ajax_mobile_community_adopt_answer', array(__CLASS__, 'adopt_answer'));
+		add_action('wp_ajax_mobile_community_auth_apply', array(__CLASS__, 'auth_apply'));
+		add_action('wp_ajax_mobile_community_auth_status', array(__CLASS__, 'auth_status'));
+		add_action('wp_ajax_mobile_community_ban_appeal', array(__CLASS__, 'ban_appeal'));
+		add_action('wp_ajax_nopriv_mobile_community_ban_appeal', array(__CLASS__, 'ban_appeal'));
+		add_action('wp_ajax_mobile_community_ban_status', array(__CLASS__, 'ban_status'));
+		add_action('wp_ajax_mobile_community_apply_moderator', array(__CLASS__, 'apply_moderator'));
+		add_action('wp_ajax_mobile_community_moderator_status', array(__CLASS__, 'moderator_status'));
+		add_action('wp_ajax_mobile_community_audit_post', array(__CLASS__, 'audit_post'));
+		add_action('wp_ajax_mobile_community_audit_list', array(__CLASS__, 'audit_list'));
+		add_action('wp_ajax_mobile_community_save_plate', array(__CLASS__, 'save_plate'));
+		add_action('wp_ajax_mobile_community_plate_admin_data', array(__CLASS__, 'plate_admin_data'));
+		add_action('wp_ajax_mobile_community_shop_ready', array(__CLASS__, 'shop_ready'));
+		add_action('wp_ajax_nopriv_mobile_community_shop_ready', array(__CLASS__, 'shop_ready'));
+		add_action('wp_ajax_mobile_community_shop_nonce', array(__CLASS__, 'shop_nonce'));
+		add_action('wp_ajax_mobile_community_charge_card', array(__CLASS__, 'charge_card'));
+		add_action('wp_ajax_mobile_community_charge_offline', array(__CLASS__, 'charge_offline'));
+		add_action('wp_ajax_mobile_community_charge_info', array(__CLASS__, 'charge_info'));
+		add_action('wp_ajax_mobile_community_order_preview', array(__CLASS__, 'order_preview'));
+		add_action('wp_ajax_nopriv_mobile_community_ban_status', array(__CLASS__, 'ban_status'));
+		add_action('wp_ajax_nopriv_mobile_community_hot_search', array(__CLASS__, 'hot_search'));
+		add_action('wp_ajax_nopriv_mobile_community_get_poster', array(__CLASS__, 'get_poster'));
+		add_action('wp_ajax_mobile_community_app_info', array(__CLASS__, 'app_info'));
+		add_action('wp_ajax_mobile_community_build_app', array(__CLASS__, 'build_app'));
+		add_action('wp_ajax_mobile_community_build_status', array(__CLASS__, 'build_status'));
 		add_action('wp_ajax_mobile_community_get_orders', array(__CLASS__, 'get_orders'));
+		add_action('wp_ajax_nopriv_mobile_community_splash_ad', array(__CLASS__, 'splash_ad'));
+
+		/* 后台任何方式保存选项都清缓存（CSF 面板的保存不经过旧设置页） */
+		add_action('update_option_mcp_options', array(__CLASS__, 'on_option_saved'), 10, 3);
+		add_action('add_option_mcp_options', array(__CLASS__, 'on_option_saved'), 10, 3);
+		add_action('wp_ajax_mobile_community_splash_ad', array(__CLASS__, 'splash_ad'));
 		add_action('wp_ajax_mobile_community_create_post', array(__CLASS__, 'create_post'));
 		// 功能加强：点赞落库 / 图片上传 / 评论回复（get_comments 已含 parent）
 		add_action('wp_ajax_mobile_community_like_post', array(__CLASS__, 'like_post'));
@@ -53,6 +116,18 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_get_user_list', array(__CLASS__, 'get_user_list'));
 		add_action('wp_ajax_mobile_community_get_forum_tabs', array(__CLASS__, 'get_forum_tabs'));
 		add_action('wp_ajax_nopriv_mobile_community_get_forum_tabs', array(__CLASS__, 'get_forum_tabs'));
+		add_action('wp_ajax_mobile_community_get_forum_plates', array(__CLASS__, 'get_forum_plates'));
+		add_action('wp_ajax_nopriv_mobile_community_get_forum_plates', array(__CLASS__, 'get_forum_plates'));
+		add_action('wp_ajax_mobile_community_get_level', array(__CLASS__, 'get_level'));
+		add_action('wp_ajax_nopriv_mobile_community_get_level', array(__CLASS__, 'get_level'));
+		add_action('wp_ajax_mobile_community_get_bindings', array(__CLASS__, 'get_bindings'));
+		add_action('wp_ajax_mobile_community_get_medals', array(__CLASS__, 'get_medals'));
+		add_action('wp_ajax_mobile_community_wear_medal', array(__CLASS__, 'wear_medal'));
+		add_action('wp_ajax_mobile_community_get_notify_prefs', array(__CLASS__, 'get_notify_prefs'));
+		add_action('wp_ajax_mobile_community_set_notify_prefs', array(__CLASS__, 'set_notify_prefs'));
+		add_action('wp_ajax_mobile_community_get_wallet', array(__CLASS__, 'get_wallet'));
+		add_action('wp_ajax_mobile_community_get_msg_detail', array(__CLASS__, 'get_msg_detail'));
+		add_action('wp_ajax_mobile_community_get_publish_meta', array(__CLASS__, 'get_publish_meta'));
 		add_action('wp_ajax_nopriv_mobile_community_like_post', array(__CLASS__, 'like_post'));
 		add_action('wp_ajax_mobile_community_upload_image', array(__CLASS__, 'upload_image'));
 		add_action('wp_ajax_mobile_community_update_post', array(__CLASS__, 'update_post'));
@@ -67,6 +142,10 @@ class MCP_Ajax {
 		// 写操作 CSRF 令牌：静态 /app/ 入口无 PHP 注入，由前端启动时自取（nonce 非机密，标准 WP 做法）
 		add_action('wp_ajax_mobile_community_get_nonce', array(__CLASS__, 'get_nonce'));
 		add_action('wp_ajax_nopriv_mobile_community_get_nonce', array(__CLASS__, 'get_nonce'));
+		// App 图片代理：CDN 按 Referer 防盗链（带 Referer 必 403），站点自带的 hlx_img_proxy
+		// 只注册了登录态 action（匿名 400）—— 所以由插件自己同源转发，游客也必须能取图
+		add_action('wp_ajax_mobile_community_img', array(__CLASS__, 'img'));
+		add_action('wp_ajax_nopriv_mobile_community_img', array(__CLASS__, 'img'));
 	}
 
 	/* ---------------------------------------------------------------- 输出 */
@@ -76,7 +155,9 @@ class MCP_Ajax {
 		MCP_Security::browser_cache_headers();
 		wp_send_json($resp);
 	}
-	private static function err($msg, $code = 400) {
+	/* public：MCP_Security::verify_write_nonce() 校验失败时也要调用它。
+	   旧实现是 private，外部调用会直接致命错误（Fatal error）而不是返回 403。 */
+	public static function err($msg, $code = 400) {
 		$resp = array('code' => (int)$code, 'msg' => $msg, 'data' => array(), 'has_more' => false, 'total' => 0);
 		if (mcp_get_opt('debug')) $resp['debug'] = self::debug_info();
 		wp_send_json($resp);
@@ -385,6 +466,14 @@ class MCP_Ajax {
 
 		$thumb = get_the_post_thumbnail_url($id, 'medium');
 
+		/* 九宫格图片与视频：只算一次，imgCount 与 images 共用同一份结果 */
+		$cardImages = self::card_images($post);
+		$cardVideo  = self::card_video($post);
+		/* 回复数 / 置顶 / 公告：前端版块页要用来分组和展示 */
+		$cardComments = (int)get_comments_number($id);
+		$cardTop      = self::card_flag($id, array('topping', 'is_top', 'sticky'));
+		$cardNotice   = self::card_flag($id, array('notice', 'is_notice', 'announcement'));
+
 		// ---- App 协议扩展字段：瀑布流卡片（作者 / 等级 / 点赞 / 摘要 / 大图）----
 		$author_id = (int)$post->post_author;
 		$author    = $author_id ? get_userdata($author_id) : null;
@@ -418,14 +507,227 @@ class MCP_Ajax {
 			/* 论坛帖：话题（子比 topic 术语）与图片组张数，供列表富卡片使用 */
 			'topic'        => ($post->post_type === 'forum_post' && taxonomy_exists('forum_topic'))
 				? (function ($p2, $i2) { $t = get_the_terms($i2, 'forum_topic'); return (is_array($t) && $t) ? $t[0]->name : ''; })($post, $id) : '',
-			'imgCount'     => ($post->post_type === 'forum_post')
-				? count((array)preg_match_all('/<img[^>]+src=/i', (string)$post->post_content)) : 0,
+			/* 【旧实现的 bug】count((array)preg_match_all(...)) —— preg_match_all 返回的是
+			   匹配数（int），(array) 包装后 count 恒为 1，与实际图片数无关。
+			   现在直接用 images 数组的长度，口径一致。 */
+			'imgCount'     => count($cardImages),
+			/* 九宫格：正文图（按顺序）+ 特色图补位，最多 9 张；非 forum_post / post 为空数组 */
+			'images'       => $cardImages,
+			/* 列表页直接播放：正文 <video> / <source> / 子比视频 meta，都没有则 null */
+			'video'        => $cardVideo,
+			/* 版块页用来分组：回复数、置顶、公告 */
+			'comments'     => $cardComments,
+			'is_top'       => $cardTop,
+			'is_notice'    => $cardNotice,
 			'cover'        => get_the_post_thumbnail_url($id, 'large') ?: ($thumb ?: ''),
-			'avatar'       => $author ? get_avatar_url($author_id, array('size' => 48)) : '',
+			'avatar'       => $author ? mcp_avatar_url($author_id, 48) : '',
 			'user'         => $author ? $author->display_name : '',
 			'lv_num'       => $lv,
 			'likes'        => intval(get_post_meta($id, 'like', true)), // 子比点赞 meta：like
 		);
+	}
+
+	/**
+	 * 卡片图片数组（前端九宫格用）。
+	 * 规则：
+	 *  1. 先取正文 <img src>，按出现顺序
+	 *  2. 正文图不足 9 张时，把特色图（medium）补到数组开头
+	 *  3. 去重（同一 URL 只保留一次，保留先出现的那一个）
+	 *  4. 只取前 9 张
+	 *  5. 过滤 data: 内联图（base64 占位，不是真实资源）
+	 *  6. 只对 forum_post / post 生效，其他类型返回空数组
+	 */
+	/**
+	 * 读取帖子标记位（置顶 / 公告）。
+	 * 按给定的 meta 键顺序取第一个有效值，都没有则返回 0。
+	 * 兼容子比 topping、WP 原生 sticky 等不同来源。
+	 */
+	/**
+	 * 版块统计：热度（浏览量合计）/ 话题数 / 参与用户头像 / 子分类。
+	 * 查不到就返回 0 或空数组 —— 前端会优雅降级，不显示该行。
+	 *
+	 * @param string $kind post|forum|shop
+	 * @param int    $tax  分类/版块 ID
+	 * @param string $src  cat|forum|shop|plate
+	 * @param string $what heat|topics|avatars|subs
+	 */
+	private static function board_stat($kind, $tax, $src, $what) {
+		if (!$tax) return ($what === 'heat' || $what === 'topics') ? 0 : array();
+
+		$args = array(
+			'post_type' => ($kind === 'forum') ? 'forum_post' : (($kind === 'shop') ? 'shop_product' : 'post'),
+			'post_status' => 'publish',
+			'posts_per_page' => ($what === 'avatars') ? 6 : 30,
+			'fields' => 'ids',
+			'no_found_rows' => true,
+			'ignore_sticky_posts' => true,
+		);
+		if ($kind === 'forum') {
+			$args['meta_query'] = array(array('key' => 'plate_id', 'value' => $tax));
+		} elseif ($kind === 'shop' && taxonomy_exists('shop_cat')) {
+			$args['tax_query'] = array(array('taxonomy' => 'shop_cat', 'field' => 'term_id', 'terms' => $tax));
+		} else {
+			$args['cat'] = $tax;
+		}
+
+		$q = new WP_Query($args);
+		$ids = (array)$q->posts;
+		wp_reset_postdata();
+
+		if ($what === 'heat') {
+			$sum = 0;
+			foreach ($ids as $pid) $sum += intval(get_post_meta($pid, 'views', true));
+			return $sum;
+		}
+		if ($what === 'topics') {
+			if (!taxonomy_exists('forum_topic')) return 0;
+			$set = array();
+			foreach ($ids as $pid) {
+				$ts = get_the_terms($pid, 'forum_topic');
+				if (is_array($ts)) foreach ($ts as $t) $set[$t->term_id] = 1;
+			}
+			return count($set);
+		}
+		if ($what === 'avatars') {
+			$out = array(); $seen = array();
+			foreach ($ids as $pid) {
+				$aid = (int)get_post_field('post_author', $pid);
+				if (!$aid || isset($seen[$aid])) continue;
+				$seen[$aid] = 1;
+				$u = mcp_avatar_url($aid, 64);
+				if ($u) $out[] = $u;
+				if (count($out) >= 4) break;
+			}
+			return $out;
+		}
+		if ($what === 'subs') {
+			/* 子分类：论坛版块取 plate 的子级；其余类型暂不提供 */
+			if ($kind !== 'forum' || !post_type_exists('plate')) return array();
+			$children = get_posts(array(
+				'post_type' => 'plate', 'post_parent' => $tax, 'posts_per_page' => 20,
+				'post_status' => 'publish', 'orderby' => 'menu_order', 'order' => 'ASC',
+			));
+			$out = array();
+			foreach ((array)$children as $c) {
+				$out[] = array('id' => $c->ID, 'name' => $c->post_title, 'tax' => $c->ID);
+			}
+			return $out;
+		}
+		return 0;
+	}
+
+	private static function card_flag($id, $keys) {
+		foreach ((array)$keys as $k) {
+			$v = get_post_meta($id, $k, true);
+			/* '' / false / null / 0 / '0' 都视为未设置 */
+			if ($v === '' || $v === false || $v === null || $v === 0 || $v === '0') continue;
+			return 1;
+		}
+		/* WordPress 原生置顶 */
+		if (in_array('sticky', (array)$keys, true) && function_exists('is_sticky')) {
+			if (is_sticky($id)) return 1;
+		}
+		return 0;
+	}
+
+	private static function card_images($post) {
+		$pt = isset($post->post_type) ? (string)$post->post_type : '';
+		if ($pt !== 'forum_post' && $pt !== 'post') return array();
+
+		$content = isset($post->post_content) ? (string)$post->post_content : '';
+		$imgs    = array();
+		/* \ssrc：要求 src 前是空白符，避免把 data-src / lazyload 占位当成真实地址 */
+		if ($content !== '' && preg_match_all('/<img[^>]*?\ssrc\s*=\s*["\']([^"\']+)["\']/i', $content, $mm)) {
+			foreach ($mm[1] as $u) {
+				/* 这里读的是数据库原文（没走 the_content / normalize），
+				   所以 URL 修复必须自己过一遍：代理地址还原 + 协议补全 + 同源代理。
+				   漏掉这一步就是「详情页正常、列表页九宫格全裂」的直接原因。 */
+				$u = MCP_Content::app_img_url(trim((string)$u));
+				if ($u === '' || stripos($u, 'data:') === 0) continue; // 内联 base64 不是真实资源
+				$imgs[] = $u;
+			}
+		}
+		$imgs = array_values(array_unique($imgs));
+
+		if (count($imgs) < 9) {
+			$feat = get_the_post_thumbnail_url((int)$post->ID, 'medium');
+			$feat = is_string($feat) ? MCP_Content::app_img_url(trim($feat)) : '';
+			if ($feat !== '' && stripos($feat, 'data:') !== 0) {
+				array_unshift($imgs, $feat);                        // 特色图补到开头
+				$imgs = array_values(array_unique($imgs));          // 特色图与正文首图同源时只留一份（留开头那份）
+			}
+		}
+
+		return array_slice($imgs, 0, 9);
+	}
+
+	/**
+	 * 卡片视频信息（列表页直接播放用）。
+	 * 按优先级取第一个有效地址（必须是 http:// 或 https:// 开头）：
+	 *  ① 正文 <video src>
+	 *  ② 正文 <video> 嵌套 <source src>
+	 *  ③ 子比主题视频 meta：video → _video → zib_video
+	 * 都没有 → 返回 null。poster 取特色图，没有则空字符串。
+	 */
+	private static function card_video($post) {
+		$id      = isset($post->ID) ? (int)$post->ID : 0;
+		$content = isset($post->post_content) ? (string)$post->post_content : '';
+		$url     = '';
+
+		/* ① <video src="..."> */
+		if ($content !== '' && preg_match_all('/<video[^>]*?\ssrc\s*=\s*["\']([^"\']+)["\']/i', $content, $mm)) {
+			foreach ($mm[1] as $u) {
+				$v = self::card_video_url($u);
+				if ($v) { $url = $v; break; }
+			}
+		}
+
+		/* ② <video> ... <source src="..."> ... </video> */
+		if ($url === '' && $content !== '' && preg_match_all('/<video\b[^>]*>(.*?)<\/video>/is', $content, $blocks)) {
+			foreach ($blocks[1] as $block) {
+				if (!preg_match_all('/<source[^>]*?\ssrc\s*=\s*["\']([^"\']+)["\']/i', (string)$block, $ss)) continue;
+				foreach ($ss[1] as $u) {
+					$v = self::card_video_url($u);
+					if ($v) { $url = $v; break 2; }
+				}
+			}
+		}
+
+		/* ③ 子比主题视频 meta */
+		if ($url === '') {
+			foreach (array('video', '_video', 'zib_video') as $mk) {
+				$v = self::card_video_url(get_post_meta($id, $mk, true));
+				if ($v) { $url = $v; break; }
+			}
+		}
+
+		if ($url === '') return null;
+
+		$poster = get_the_post_thumbnail_url($id, 'medium');
+		return array(
+			'url'    => $url,
+			'poster' => is_string($poster) ? $poster : '',
+		);
+	}
+
+	/**
+	 * 视频地址规范化：必须是 http:// 或 https:// 开头，否则视为无效（返回 ''）。
+	 * meta 值可能是数组（部分子比版本把视频信息存成结构化数组）：
+	 * 先取 url/src 类键，跳过 poster/cover/thumb 这类封面键，再退回逐值扫描。
+	 */
+	private static function card_video_url($raw) {
+		if (is_array($raw)) {
+			$skip = array('poster', 'cover', 'thumb', 'thumbnail', 'img', 'image', 'pic');
+			foreach ($raw as $k => $v) {
+				if (is_string($k) && in_array(strtolower($k), $skip, true)) continue;
+				$u = self::card_video_url($v);
+				if ($u) return $u;
+			}
+			return '';
+		}
+		if (!is_string($raw)) return '';
+		$u = trim($raw);
+		return preg_match('/^https?:\/\//i', $u) ? $u : '';
 	}
 
 	/* ================================================================ 3. 圈子板块配置 */
@@ -489,6 +791,44 @@ class MCP_Ajax {
 			}
 		}
 
+		/* ①-B 从 forum_post 的 plate_id 反查版块（更可靠）。
+		   【为什么需要】原来只查 post_type=plate 的帖子，
+		   一旦该类型未注册 / permalink 为空 / get_posts 拿不到，
+		   论坛版块就一个都不生成 —— App 论坛页的「版块」栏目就是空的。
+		   这里直接从现有论坛帖的 plate_id 聚合，只要帖子里用过这个版块就能列出来。 */
+		global $wpdb;
+		$plateAgg = $wpdb->get_results(
+			"SELECT pm.meta_value AS plate_id, COUNT(*) AS cnt
+			   FROM {$wpdb->postmeta} pm
+			   INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+			  WHERE pm.meta_key = 'plate_id' AND p.post_type = 'forum_post' AND p.post_status = 'publish'
+			  GROUP BY pm.meta_value
+			  ORDER BY cnt DESC
+			  LIMIT 60"
+		);
+		if ($plateAgg) {
+			foreach ($plateAgg as $row) {
+				$pid = intval($row->plate_id);
+				if (!$pid) continue;
+				$key = 'forum_' . $pid;
+				$ov  = isset($overrides[$key]) ? $overrides[$key] : null;
+				$title = get_the_title($pid);
+				if (!$title) $title = '版块 ' . $pid;
+				$boards[] = array(
+					'id'    => $key,
+					'name'  => $ov && !empty($ov['name']) ? $ov['name'] : $title,
+					'icon'  => $ov && !empty($ov['icon']) ? $ov['icon'] : 'chat',
+					'url'   => get_permalink($pid) ?: '',
+					'src'   => 'forum',
+					'tax'   => $pid,
+					'cat_id'=> 0,
+					'sort'  => $ov ? intval($ov['sort'] ?? 0) : 0,
+					'count' => intval($row->cnt),
+				);
+				unset($overrides[$key]);
+			}
+		}
+
 		// ② 子比论坛版块 → 板块（post_type=plate，tax = plate_id meta）
 		if (post_type_exists('plate')) {
 			$plates = get_posts(array('post_type' => 'plate', 'posts_per_page' => 20, 'post_status' => 'publish', 'orderby' => 'menu_order'));
@@ -506,7 +846,9 @@ class MCP_Ajax {
 					'tax'   => intval($pl->ID),
 					'cat_id'=> 0,
 					'sort'  => $ov ? intval($ov['sort'] ?? 0) : 0,
-					'count' => 0,
+					/* 原来写死 0 → 排序永远垫底 → 被总数上限截断，App 里看不到任何论坛版块。
+					   现在取该版块下 forum_post 的真实数量。 */
+					'count' => (int)($pl->count ?? 0),
 				);
 				unset($overrides[$key]);
 			}
@@ -566,12 +908,39 @@ class MCP_Ajax {
 			if ($a['sort'] !== $b['sort']) return $a['sort'] - $b['sort'];
 			return $b['count'] - $a['count'];
 		});
-		/* 有内容的分类排前面并限制数量：站点分类可能上百个，全部平铺会把页面撑爆 */
-		$withCount = array(); $noCount = array();
+		/* 【重要】按类型分别限额，不能一刀切总数。
+		   旧实现：合并后取前 24 个 —— 文章分类通常几十个且都有内容，
+		   直接把名额占满，论坛版块（count 常为 0）永远挤不进来，
+		   App 里就表现为「后台设了一堆版块，App 一个都没有」。 */
+		$bySrc = array('forum' => array(), 'cat' => array(), 'shop' => array());
 		foreach ($boards as $b) {
-			if (intval($b['count'] ?? 0) > 0) $withCount[] = $b; else $noCount[] = $b;
+			$src = isset($b['src']) ? $b['src'] : 'cat';
+			if (!isset($bySrc[$src])) $bySrc[$src] = array();
+			/* 同类内部：有内容的排前面 */
+			if (intval($b['count'] ?? 0) > 0) {
+				array_unshift($bySrc[$src], $b);
+			} else {
+				$bySrc[$src][] = $b;
+			}
 		}
-		$boards = array_slice(array_merge($withCount, $noCount), 0, 24);
+		/* 去重：同一个版块可能同时被「plate_id 聚合」和「post_type=plate」两次加入 */
+		$seenId = array();
+		$dedup = array();
+		foreach ($boards as $b) {
+			$bid = isset($b['id']) ? (string)$b['id'] : '';
+			if ($bid !== '' && isset($seenId[$bid])) continue;
+			if ($bid !== '') $seenId[$bid] = 1;
+			$dedup[] = $b;
+		}
+		$boards = $dedup;
+
+		$boards2 = array();
+		foreach (array('forum', 'cat', 'shop') as $src) {
+			if (empty($bySrc[$src])) continue;
+			/* 每类最多 30 个，够用又不会把页面撑爆 */
+			$boards2 = array_merge($boards2, array_slice($bySrc[$src], 0, 30));
+		}
+		$boards = $boards2;
 
 		// 公告（后台开关 + 内容）
 		$notice = null;
@@ -630,13 +999,36 @@ class MCP_Ajax {
 				'tax'    => intval($b['tax'] ?? $b['cat_id'] ?? 0),
 				'cat_id' => isset($b['cat_id']) ? intval($b['cat_id']) : 0,
 				'kind'   => $kind,
+				/* 版块统计：热度 / 话题数 / 参与头像 / 子分类。
+				   每项都是一次 WP_Query，板块多了（现在最多 90 个）会明显拖慢接口，
+				   所以只给前 15 个板块算，其余给空值（前端本来就会优雅降级）。 */
+				'heat'    => $bi < 15 ? self::board_stat($kind, intval($b['tax'] ?? $b['cat_id'] ?? 0), $b['src'] ?? 'cat', 'heat') : 0,
+				'topics'  => $bi < 15 ? self::board_stat($kind, intval($b['tax'] ?? $b['cat_id'] ?? 0), $b['src'] ?? 'cat', 'topics') : 0,
+				'avatars' => $bi < 15 ? self::board_stat($kind, intval($b['tax'] ?? $b['cat_id'] ?? 0), $b['src'] ?? 'cat', 'avatars') : array(),
+				'subs'    => $bi < 15 ? self::board_stat($kind, intval($b['tax'] ?? $b['cat_id'] ?? 0), $b['src'] ?? 'cat', 'subs') : array(),
 			);
 			$circles[] = $one;
 			$groups[$kind][] = $one;
 			$bi++;
 		}
+		/* 首页轮播：只在后台配了图才下发。
+		   【旧实现的问题】无论有没有配图都塞一条 img='' 的公告进去，
+		   前端遇到空 img 就渲染一个渐变色块 —— 用户看到的是「轮播图加载不出来」。
+		   现在：没配图 → banner 为空 → 前端不渲染轮播区。 */
 		$banner = array();
-		if ($notice) $banner[] = array('img' => '', 'text' => $notice['text'], 'url' => $notice['url']);
+		if (!empty($o['home_banner_on']) && !empty($o['home_slides']) && is_array($o['home_slides'])) {
+			foreach ($o['home_slides'] as $sl) {
+				if (!is_array($sl)) continue;
+				$img = isset($sl['img']) ? $sl['img'] : '';
+				if (is_array($img)) $img = isset($img['url']) ? $img['url'] : '';
+				if (!$img) continue;   /* 没图的行不下发 */
+				$banner[] = array(
+					'img'  => self::bust_img((string)$img, $sl),
+					'text' => (string)($sl['text'] ?? ''),
+					'url'  => (string)($sl['url'] ?? ''),
+				);
+			}
+		}
 
 		$payload = array(
 			'tabs'        => $tabs,
@@ -669,9 +1061,24 @@ class MCP_Ajax {
 		self::ok($payload);
 	}
 
-	/** 保存面板设置时清掉配置缓存（后台改动即时生效） */
+	/**
+	 * 保存面板设置时清掉配置缓存（后台改动即时生效）。
+	 *
+	 * 【重要】旧实现只在旧设置页（class-mcp-admin.php）里手动调用，
+	 * CSF 面板的保存路径没有挂任何钩子 → 后台改完频道/轮播后，
+	 * App 最多 10 分钟仍在用旧缓存，表现为「删不掉 / 改不了」。
+	 * 现在额外挂到 option 更新钩子上，任何方式保存都会清缓存。
+	 */
 	public static function flush_circles_cache() {
 		delete_transient('mcp_circles_cfg');
+	}
+
+	/** option 变更时自动清缓存（CSF 面板保存也走这里） */
+	public static function on_option_saved($old = null, $new = null, $opt = '') {
+		self::flush_circles_cache();
+		/* 列表缓存同样要清，否则首页内容也是旧的 */
+		global $wpdb;
+		$wpdb->query("DELETE FROM {$wpdb->options} WHERE option_name LIKE '\_transient\_mcp\_list\_%' OR option_name LIKE '\_transient\_timeout\_mcp\_list\_%'");
 	}
 
 	/** 子比原生投稿权限判断：函数存在用原生，否则按 WP edit_posts 兜底 */
@@ -719,7 +1126,7 @@ class MCP_Ajax {
 
 		self::ok(array(
 			'name'     => $u->display_name,
-			'avatar'   => get_avatar_url($uid, array('size' => 96)),
+			'avatar'   => mcp_avatar_url($uid, 96),
 			'vipName'  => $vipName,
 			'stats'    => $stats,
 			'switches' => $switches,
@@ -812,7 +1219,7 @@ class MCP_Ajax {
 			$chats[] = array(
 				'id'      => $other,
 				'name'    => $u->display_name,
-				'avatar'  => get_avatar_url($other, array('size' => 96)),
+				'avatar'  => mcp_avatar_url($other, 96),
 				'lv'      => $lv,
 				'online'  => false, // 子比无可靠在线状态，预留字段
 				'preview' => wp_strip_all_tags(wp_trim_words($r->content, 30, '…')),
@@ -825,16 +1232,85 @@ class MCP_Ajax {
 	}
 
 	/** 消息分类行（App 原生列表数据源） */
+	/**
+	 * 单条消息完整内容。
+	 *
+	 * 【为什么需要】列表里 content 被 wp_trim_words 截成 50 词预览，
+	 * 点开没有详情可看，只能跳网页版 —— 而网页版在 WebView 里
+	 * 又被底栏挡住、滚不到底，等于看不了完整消息。
+	 * 这里返回全文（保留换行），前端自己排版。
+	 */
+	public static function get_msg_detail() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		$uid = get_current_user_id();
+		$id  = isset($_REQUEST['id']) ? intval($_REQUEST['id']) : 0;
+		if (!$id) self::err('参数错误', 400);
+
+		global $wpdb;
+		$table = $wpdb->prefix . 'zib_message';
+		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+			self::err('消息表不存在', 404);
+		}
+
+		$r = $wpdb->get_row($wpdb->prepare(
+			"SELECT id, type, title, content, create_time, send_user, receive_user FROM {$table} WHERE id = %d",
+			$id
+		));
+		if (!$r) self::err('消息不存在', 404);
+
+		/* 归属校验：只允许看自己收到/发出的 */
+		$recv = (string)$r->receive_user;
+		$mine = ((int)$r->send_user === $uid) || (strpos($recv, '"' . $uid . '"') !== false);
+		if (!$mine) self::err('无权查看该消息', 403);
+
+		/* 内容转纯文本但保留换行；原文可能是 HTML */
+		$raw = (string)$r->content;
+		$txt = preg_replace('/<\s*br\s*\/?>/i', "
+", $raw);
+		$txt = preg_replace('/<\/(p|div|li|h[1-6])>/i', "
+", $txt);
+		$txt = wp_strip_all_tags($txt);
+		$txt = html_entity_decode($txt, ENT_QUOTES, 'UTF-8');
+		$txt = preg_replace("/
+{3,}/", "
+
+", trim($txt));
+
+		$link = self::msg_link($r);
+		self::ok(array(
+			'id'      => intval($r->id),
+			'type'    => (string)$r->type,
+			'title'   => wp_strip_all_tags((string)$r->title),
+			'content' => $txt,
+			'time'    => $r->create_time ? mysql2date('Y-m-d H:i', $r->create_time) : '',
+			'link'    => $link,
+			'post_id' => $link ? (int)url_to_postid($link) : 0,
+		));
+	}
+
 	private static function msg_rows($uid, $cat) {
 		global $wpdb;
 		$table = $wpdb->prefix . 'zib_message';
 		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) return array();
-		$rows = $wpdb->get_results($wpdb->prepare(
-			"SELECT id, title, content, create_time FROM {$table}
-			  WHERE type = %s AND (send_user = %d OR receive_user LIKE %s)
-			  ORDER BY create_time DESC, id DESC LIMIT 30",
-			$cat, $uid, '%"' . $uid . '"%'
-		));
+		/* 「未读消息」不是独立 type，而是所有类型的未读汇总
+		   （主题 zibmsg_get_user_msg_count($uid, '') 就是这么算的） */
+		if ($cat === 'news' || $cat === 'all') {
+			$rows = $wpdb->get_results($wpdb->prepare(
+				"SELECT id, type, title, content, create_time FROM {$table}
+				  WHERE (send_user = %d OR receive_user LIKE %s)
+				    AND status = 0
+				    AND (no_readed_user IS NULL OR no_readed_user NOT LIKE %s)
+				  ORDER BY create_time DESC, id DESC LIMIT 30",
+				$uid, '%"' . $uid . '"%', '%"' . $uid . '"%'
+			));
+		} else {
+			$rows = $wpdb->get_results($wpdb->prepare(
+				"SELECT id, type, title, content, create_time FROM {$table}
+				  WHERE type = %s AND (send_user = %d OR receive_user LIKE %s)
+				  ORDER BY create_time DESC, id DESC LIMIT 30",
+				$cat, $uid, '%"' . $uid . '"%'
+			));
+		}
 		$items = array();
 		foreach ((array)$rows as $r) {
 			$title = wp_strip_all_tags($r->title);
@@ -889,13 +1365,24 @@ class MCP_Ajax {
 		if ($to === get_current_user_id()) self::err('不能给自己发私信', 400);
 		if (!get_userdata($to)) self::err('接收用户不存在', 404);
 
-		// 子比原生消息类（写入 wp_zib_message，type=private）
-		if (class_exists('ZibMsg')) {
+		/* 用主题的 Zib_Private::add 而不是底层 ZibMsg::add：
+		   · 它会生成主题要求的标题「收到来自用户[X]的私信」，否则网站端私信列表
+		     显示成无标题，和 App 发出的消息长得不一样
+		   · 它会读 message_s / private_s 两个开关，管理员关闭私信时两条通道一致
+		   · 它走 ZibMsg::add，落库位置相同（wp_zib_message, type=private） */
+		if (class_exists('Zib_Private')) {
+			$ok = Zib_Private::add(array(
+				'send_user'    => get_current_user_id(),
+				'receive_user' => $to,
+				'content'      => $text,
+			));
+			if (!$ok) self::err('消息发送失败，可能管理员已关闭私信', 400);
+		} elseif (class_exists('ZibMsg')) {
 			$ok = ZibMsg::add(array(
 				'send_user'    => get_current_user_id(),
 				'receive_user' => $to,
 				'type'         => 'private',
-				'title'        => '',
+				'title'        => '收到来自用户[' . get_userdata(get_current_user_id())->display_name . ']的私信',
 				'content'      => $text,
 			));
 			if (is_wp_error($ok)) self::err($ok->get_error_message(), 400);
@@ -1022,10 +1509,36 @@ class MCP_Ajax {
 			$isPoints = (($pcfg['pay_modo'] ?? '') === 'points');
 			$sales = intval(get_post_meta($pid, 'sales_volume', true));
 			$stock = isset($pcfg['stock_all']) ? intval($pcfg['stock_all']) : -1;
+			/* 商品规格：子比存 product_options，结构是
+			     [ ['name'=>'颜色', 'opts'=>[ ['name'=>'红'], ['name'=>'蓝'] ]], ... ]
+			   下单时必须传「规格串」，格式 |规格索引_选项索引，多个用 | 连起来，
+			   比如 |0_1|1_2；无规格商品传 '0'。
+			   只读 stock_opts 是不够的 —— 那是「选项组合 → 库存」的映射，
+			   不是规格定义，前端拿它渲染不出可选项，下单必然报参数错误。 */
 			$specs = array();
+			$pOpts = !empty($pcfg['product_options']) && is_array($pcfg['product_options'])
+				? $pcfg['product_options'] : array();
+			foreach ($pOpts as $oi => $opt) {
+				if (!isset($opt['opts'][0])) continue;
+				$vals = array();
+				foreach ($opt['opts'] as $vi => $v) {
+					$vals[] = array(
+						'index' => (int)$vi,
+						'name'  => (string)($v['name'] ?? ''),
+						'img'   => (string)($v['img'] ?? ''),
+					);
+				}
+				$specs[] = array(
+					'index' => (int)$oi,
+					'name'  => (string)($opt['name'] ?? ('规格' . ($oi + 1))),
+					'opts'  => $vals,
+				);
+			}
+			/* 每个选项组合的库存：键是 |0_1|1_2 形式，前端据此禁用售罄组合 */
+			$stockMap = array();
 			if (!empty($pcfg['stock_opts']) && is_array($pcfg['stock_opts'])) {
 				foreach ($pcfg['stock_opts'] as $sk => $sv) {
-					$specs[] = array('name' => (string)$sk, 'stock' => intval($sv));
+					$stockMap[(string)$sk] = (int)$sv;
 				}
 			}
 			/* 商品图集（小红书式大图轮播）：封面 + 相册 meta + 正文内图 */
@@ -1040,7 +1553,8 @@ class MCP_Ajax {
 				}
 			}
 			if (preg_match_all('/<img[^>]+src=["\']([^"\']+)["\']/i', (string)$post->post_content, $mm2)) {
-				foreach (array_slice($mm2[1], 0, 6) as $u) $gallery[] = $u;
+				/* 与九宫格同一个坑：裸读 post_content，URL 修复要自己补上 */
+				foreach (array_slice($mm2[1], 0, 6) as $u) $gallery[] = MCP_Content::app_img_url(trim((string)$u));
 			}
 			$gallery = array_values(array_unique(array_filter($gallery)));
 
@@ -1052,6 +1566,25 @@ class MCP_Ajax {
 				'sales'        => $sales,
 				'stock'        => $stock,                        // -1 表示不限/未设置
 				'specs'        => $specs,
+				'stockMap'     => $stockMap,          // 规格串 → 库存
+				/* 商品必填项（如「游戏ID」「服务器」）：下单时没填会被主题拒绝，
+				   报「请填写XXX」。结构：[{name:'游戏ID', desc:''}] */
+				'userRequired' => (function () use ($pcfg) {
+					$out = array();
+					if (!empty($pcfg['user_required']) && is_array($pcfg['user_required'])) {
+						foreach ($pcfg['user_required'] as $ur) {
+							if (!empty($ur['name'])) {
+								$out[] = array(
+									'name' => (string)$ur['name'],
+									'desc' => (string)($ur['desc'] ?? ''),
+								);
+							}
+						}
+					}
+					return $out;
+				})(),
+				'stockType'    => (string)($pcfg['stock_type'] ?? 'all'),
+				'stockAll'     => isset($pcfg['stock_all']) ? (int)$pcfg['stock_all'] : -1,
 			);
 		}
 
@@ -1060,29 +1593,79 @@ class MCP_Ajax {
 		$fPlate  = $isForum ? intval(get_post_meta($pid, 'plate_id', true)) : 0;
 		$fType   = $isForum ? (string)get_post_meta($pid, 'bbs_type', true) : '';
 		$fEssence= $isForum ? (int)get_post_meta($pid, 'essence', true) : 0;
-		$fVote   = $isForum ? get_post_meta($pid, 'vote', true) : null;
+
+		/* 投票：选项在 vote_option，已投在 vote_data。
+		   两者都存在才算真投票（主题用 count(options) >= 2 判断）。 */
+		$votePayload = null;
+		$voteOpt = function_exists('zib_get_post_meta')
+			? zib_get_post_meta($pid, 'vote_option', true)
+			: get_post_meta($pid, 'vote_option', true);
+		if (is_array($voteOpt) && !empty($voteOpt['options']) && count((array)$voteOpt['options']) >= 2) {
+			$res = self::vote_result($pid);
+			$votePayload = array(
+				'title'   => (string)($voteOpt['title'] ?? ''),
+				'type'    => (string)($voteOpt['type'] ?? 'single'),
+				'options' => array_values((array)$voteOpt['options']),
+				'counts'  => $res['counts'],
+				'all'     => $res['all'],
+				'users'   => $res['users'],
+				'mine'    => $res['mine'],
+			);
+		}
 		$fPlateName = '';
 		if ($fPlate) {
 			$pl = get_post($fPlate);
 			if ($pl) $fPlateName = $pl->post_title;
 		}
 
+		/* 附件：编辑器里用 <a data-download-file="附件ID"> 插入，
+		   这里提取出来并附上主题要求的 nonce，App 端可直接下载 */
+		$attachments = array();
+		if (preg_match_all('/data-download-file=["\'](\d+)["\']/i', (string)$post->post_content, $am)) {
+			foreach (array_unique($am[1]) as $aid) {
+				$aid = (int)$aid;
+				$ap  = get_post($aid);
+				if (!$ap || $ap->post_type !== 'attachment') continue;
+				$size = 0;
+				$path = get_attached_file($aid);
+				if ($path && file_exists($path)) $size = filesize($path);
+				$attachments[] = array(
+					'id'    => $aid,
+					'name'  => $ap->post_title ? $ap->post_title : basename((string)$path),
+					'size'  => self::human_size($size),
+					'url'   => add_query_arg(
+						array('action' => 'download_file', 'file' => $aid,
+						      'nonce' => wp_create_nonce('download_file_' . $aid)),
+						admin_url('admin-ajax.php')
+					),
+				);
+			}
+		}
+
 		self::ok(array(
 			'id'       => $pid,
 			'type'     => $isShop ? 'shop_product' : ($isForum ? 'forum_post' : 'post'),
+			'attachments' => $attachments,
+			/* 内容评分（子比 score meta，可为负） */
+			'score'    => (int)get_post_meta($pid, 'score', true),
+			'score_mine' => (function () use ($pid) {
+				$d = get_post_meta($pid, 'score_detail', true);
+				$uid = get_current_user_id();
+				return (is_array($d) && $uid && isset($d[$uid])) ? (int)$d[$uid] : 0;
+			})(),
 			'shop'     => $shopInfo,
 			'forum'    => $isForum ? array(
 				'plate_id'   => $fPlate,
 				'plate_name' => $fPlateName,
 				'bbs_type'   => $fType,      // question=问答 / vote=投票 / 空=普通
 				'essence'    => $fEssence,
-				'vote'       => is_array($fVote) ? $fVote : null,
+				'vote'       => $votePayload,
 			) : null,
 			'title'    => get_the_title($post),
 			'url'      => get_permalink($post),
 			'author_id'=> $author_id,
 			'user'     => $author ? $author->display_name : '',
-			'avatar'   => $author ? get_avatar_url($author_id, array('size' => 96)) : '',
+			'avatar'   => $author ? mcp_avatar_url($author_id, 96) : '',
 			'lv'       => $lv,
 			'time'     => get_the_time('Y-m-d H:i', $post),
 			'views'    => intval(get_post_meta($pid, 'views', true)),
@@ -1191,7 +1774,8 @@ class MCP_Ajax {
 		if (!empty($oo['pub_post']))  $allowed[] = 'post';
 		if (!empty($oo['pub_forum'])) $allowed[] = 'forum';
 		if (!empty($oo['pub_shop']))  $allowed[] = 'shop';
-		if (!$allowed) $allowed = array('post');
+		/* 不再兜底放行「文章」：三个开关全关时 $allowed 为空，发布页不返回任何类型。
+		   零配置保护由 mcp_defaults() 的 pub_post => 1 保证。 */
 		$types = array_values(array_filter($types, function ($t) use ($allowed) {
 			return in_array($t['key'], $allowed, true);
 		}));
@@ -1219,6 +1803,28 @@ class MCP_Ajax {
 				array('key' => 'logged',  'label' => '登录可见'),
 				array('key' => 'payshow', 'label' => '付费可见'),
 			),
+			/* 话题与标签：论坛用 forum_topic / forum_tag 分类法 */
+			'topics' => (function () {
+				if (!taxonomy_exists('forum_topic')) return array();
+				$ts = get_terms(array('taxonomy' => 'forum_topic', 'hide_empty' => false, 'number' => 80));
+				if (is_wp_error($ts)) return array();
+				$o = array();
+				foreach ($ts as $t) $o[] = array('id' => intval($t->term_id), 'name' => $t->name);
+				return $o;
+			})(),
+			'tags' => (function () {
+				if (!taxonomy_exists('forum_tag')) return array();
+				$ts = get_terms(array('taxonomy' => 'forum_tag', 'hide_empty' => false, 'number' => 80));
+				if (is_wp_error($ts)) return array();
+				$o = array();
+				foreach ($ts as $t) $o[] = array('id' => intval($t->term_id), 'name' => $t->name);
+				return $o;
+			})(),
+			/* 付费能力：跟随主题开关，前端据此决定是否显示积分/金额选项 */
+			'pay' => array(
+				'money'  => (bool)(function_exists('_pz') ? _pz('post_rewards_s', true) : true),
+				'points' => (bool)(function_exists('_pz') ? _pz('pay_points_s', false) : false),
+			),
 			'user'  => array('id' => get_current_user_id(), 'name' => wp_get_current_user()->display_name),
 			'limits' => array('title_max' => 80, 'rate' => '每小时 3 篇'),
 		)));
@@ -1230,16 +1836,28 @@ class MCP_Ajax {
 		$pid = absint($_REQUEST['id'] ?? 0);
 		if (!$pid) self::err('缺少帖子 ID', 400);
 		$num = min(50, max(5, absint($_REQUEST['number'] ?? 30)));
+		/* 问答帖才需要采纳相关字段 */
+		$isQuestion = (get_post_meta($pid, 'bbs_type', true) === 'question');
 		$rows = get_comments(array('post_id' => $pid, 'status' => 'approve', 'number' => $num));
 		$items = array();
 		foreach ((array)$rows as $c) {
 			$items[] = array(
 				'id' => intval($c->comment_ID),
 				'parent' => intval($c->comment_parent),
+				/* mine：是否为当前用户所发，前端据此决定是否显示删除 */
+				'mine' => is_user_logged_in() && ((int)$c->user_id === get_current_user_id()) ? 1 : 0,
 				'user' => $c->comment_author,
-				'avatar' => get_avatar_url($c->comment_author_email, array('size' => 64)),
+				/* 评论人可能没登录（游客评论），能对上用户就用用户头像，否则按邮箱算 */
+				'avatar' => ($cuid = (int)get_user_by('email', $c->comment_author_email)->ID)
+					? mcp_avatar_url($cuid, 64)
+					: get_avatar_url($c->comment_author_email, array('size' => 64)),
 				'content' => wp_strip_all_tags($c->comment_content),
 				'time' => mysql2date('Y-m-d H:i', $c->comment_date),
+				/* 问答帖：已采纳标记 + 当前用户能否采纳这个回答 */
+				'adopted' => (int)get_comment_meta($c->comment_ID, 'adopted', true),
+				'canAdopt' => ($isQuestion && (int)$c->comment_parent === 0
+					&& function_exists('zib_bbs_current_user_can')
+					&& zib_bbs_current_user_can('question_answer_adopt', $pid)) ? 1 : 0,
 			);
 		}
 		self::ok(array('items' => $items, 'total' => intval(get_comments_number($pid))));
@@ -1314,6 +1932,2615 @@ class MCP_Ajax {
 	 * 论坛首页栏目：直接读子比主题的 bbs_home_tab 配置，
 	 * 与网站 /论坛 页面的 Tab 完全一致（含跟随/综合/版块/热门/精华/问答/投票/最新回复）。
 	 */
+	/**
+	 * 论坛页「版块」栏目：完整列出版块（照子比主题 zib_bbs_get_home_tab_content_plate 的做法）。
+	 *
+	 * 主题的原始逻辑：
+	 *   1. get_terms(taxonomy=plate_cat) 取「版块分类」，按版块数量倒序
+	 *   2. 每个分类下 get_posts(post_type=plate, tax_query=plate_cat, showposts=-1)
+	 *   3. 版块本身是一个 post，归属某个版块分类
+	 *
+	 * 【为什么单独做接口】之前想让版块走 get_circles 的 boards，但那边
+	 * 有总数上限，文章分类一多就把论坛版块全截掉了，App 论坛页的「版块」
+	 * 栏目因此一直是空的。这里直连 plate / plate_cat，没有上限。
+	 */
+	public static function get_forum_plates() {
+		if (!post_type_exists('plate')) {
+			/* 主题论坛板块未启用：明确返回而不是 500 */
+			self::ok(array('groups' => array(), 'total' => 0, 'enabled' => 0));
+		}
+
+		$groups = array();
+		$total  = 0;
+
+		/* 【约定】版块相关一律优先调子比主题现成的函数，不自己拼 query。
+		   - zib_bbs_get_plate_cats_orderby() : 取版块分类（主题按版块数/浏览量排序）
+		   - zib_bbs_get_plate_query()        : 取版块（主题已处理 tax_query / 筛选 / 权限）
+		   自己写 get_terms/get_posts 容易漏掉主题的筛选条件和排序口径，
+		   导致「后台设了一堆版块，App 显示不全/顺序不对」。 */
+
+		/* 版块分类 */
+		$cats = array();
+		if (function_exists('zib_bbs_get_plate_cats_orderby')) {
+			$cats = zib_bbs_get_plate_cats_orderby('count', false);
+			if (is_wp_error($cats)) $cats = array();
+		}
+
+		/* 取版块：优先用主题的 query 构造函数 */
+		$fetch = function ($cat_id) {
+			$args = $cat_id ? array('cat' => $cat_id) : array();
+			if (function_exists('zib_bbs_get_plate_query')) {
+				$q = zib_bbs_get_plate_query($args);
+				if ($q && !is_wp_error($q)) return $q->posts;
+				return array();
+			}
+			/* 主题函数不可用时的兜底（照主题的 query 参数写） */
+			$fallback = array(
+				'post_type'      => 'plate',
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+				'no_found_rows'  => true,
+			);
+			if ($cat_id && taxonomy_exists('plate_cat')) {
+				$fallback['tax_query'] = array(array(
+					'taxonomy'         => 'plate_cat',
+					'field'            => 'term_id',
+					'terms'            => (array)$cat_id,
+					'include_children' => true,
+				));
+			}
+			return get_posts($fallback);
+		};
+
+		$pack = function ($pl) {
+			$pid = (int)$pl->ID;
+			/* 版块内帖子数：优先用主题算好的（zib_bbs_get_plate_posts_count），
+			   没有才自己数 plate_id meta */
+			$cnt = 0;
+			if (function_exists('zib_bbs_get_plate_posts_count')) {
+				$cnt = (int)zib_bbs_get_plate_posts_count($pid);
+			} else {
+				global $wpdb;
+				$cnt = (int)$wpdb->get_var($wpdb->prepare(
+					"SELECT COUNT(*) FROM {$wpdb->postmeta} pm
+					 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+					 WHERE pm.meta_key = 'plate_id' AND pm.meta_value = %d
+					   AND p.post_type = 'forum_post' AND p.post_status = 'publish'",
+					$pid
+				));
+			}
+			$icon = get_post_meta($pid, 'icon', true);
+			$cover = get_the_post_thumbnail_url($pid, 'medium');
+			return array(
+				'id'    => $pid,
+				'name'  => $pl->post_title,
+				'desc'  => wp_strip_all_tags((string)$pl->post_excerpt),
+				'icon'  => $icon ? esc_url_raw($icon) : '',
+				'cover' => $cover ?: '',
+				'url'   => get_permalink($pid) ?: '',
+				'count' => $cnt,
+			);
+		};
+
+		/* 有分类：按分类分组 */
+		foreach ((array)$cats as $c) {
+			$plates = $fetch($c->term_id);
+			if (!$plates) continue;
+			$items = array();
+			foreach ($plates as $pl) { $items[] = $pack($pl); }
+			$total += count($items);
+			$groups[] = array(
+				'id'     => (int)$c->term_id,
+				'name'   => $c->name,
+				'plates' => $items,
+			);
+		}
+
+		/* 未归类版块（没有 plate_cat，或分类已删） */
+		$all = $fetch(0);
+		if ($all) {
+			$grouped = array();
+			foreach ($groups as $g) { foreach ($g['plates'] as $pp) { $grouped[(int)$pp['id']] = 1; } }
+			$loose = array();
+			foreach ($all as $pl) {
+				if (isset($grouped[(int)$pl->ID])) continue;
+				$loose[] = $pack($pl);
+			}
+			if ($loose) {
+				$total += count($loose);
+				/* 有分类时把它作为一个分组放最后；没分类时直接作为唯一分组 */
+				$groups[] = array(
+					'id'     => 0,
+					'name'   => count($groups) ? '未分类版块' : '全部版块',
+					'plates' => $loose,
+				);
+			}
+		}
+
+		self::ok(array('groups' => $groups, 'total' => $total, 'enabled' => 1));
+	}
+
+	/**
+	 * 我的等级（照子比主题的实现取数）。
+	 *
+	 * 主题用的字段：
+	 *   level                   当前等级（1..user_level_max）
+	 *   level_integral          当前经验
+	 *   level_integral_detail   经验明细数组
+	 * 门槛与名称来自主题选项：
+	 *   user_level_opt[name_N]               等级名称
+	 *   user_level_opt[upgrade_integral_N]   升到 N 级所需经验
+	 */
+	public static function get_level() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0));
+		$uid = get_current_user_id();
+
+		$max     = (int)self::theme_pz('user_level_max', 10);
+		$level   = (int)get_user_meta($uid, 'level', true);
+		if ($level < 1) $level = 1;
+		if ($level > $max) $level = $max;
+
+		$integral = (int)get_user_meta($uid, 'level_integral', true);
+		$isMax    = ($level >= $max);
+
+		/* 下一级所需经验；已满级给 0 */
+		$nextIntegral = $isMax ? 0 : (int)self::theme_pz('user_level_opt', 0, 'upgrade_integral_' . ($level + 1));
+		/* 当前级起点（用于算进度条） */
+		$curStart = $level <= 1 ? 0 : (int)self::theme_pz('user_level_opt', 0, 'upgrade_integral_' . $level);
+		$span  = max(1, $nextIntegral - $curStart);
+		$inner = max(0, $integral - $curStart);
+		$percent = $isMax ? 100 : min(100, (int)round($inner * 100 / $span));
+
+		$levelName = (string)self::theme_pz('user_level_opt', 'LV' . $level, 'name_' . $level);
+		if ($levelName === '') $levelName = 'LV' . $level;
+
+		/* 经验明细分页 */
+		$detail = (array)get_user_meta($uid, 'level_integral_detail', true);
+		$ways   = function_exists('zib_get_user_integral_add_options')
+			? (array)zib_get_user_integral_add_options() : array();
+		$out = array();
+		$i = 0;
+		foreach ($detail as $row) {
+			if (!is_array($row) || !isset($row['value'])) continue;
+			$k = isset($row['key']) ? $row['key'] : '';
+			$nm = isset($ways[$k][0]) ? $ways[$k][0] : $k;
+			if ($k === 'checkin') $nm = '签到奖励';
+			if ($k === 'invit_code') $nm = '邀请码注册奖励';
+			$out[] = array(
+				'name'     => $nm,
+				'value'    => intval($row['value']),
+				'integral' => intval($row['integral'] ?? 0),
+				'time'     => (string)($row['time'] ?? ''),
+			);
+			if (++$i >= 30) break;
+		}
+
+		/* 「今日成长」建议项：取主题里最常用的几个行为 */
+		$tips = array();
+		foreach (array('sign_in', 'bbs_posts_new', 'comment_new', 'followed') as $k) {
+			if (!isset($ways[$k])) continue;
+			$tips[] = array('key' => $k, 'name' => $ways[$k][0], 'value' => intval($ways[$k][1]));
+		}
+
+		self::ok(array(
+			'logged'        => 1,
+			'level'         => $level,
+			'levelName'     => $levelName,
+			'maxLevel'      => $max,
+			'integral'      => $integral,
+			'curStart'      => $curStart,
+			'nextIntegral'  => $nextIntegral,
+			'percent'       => $percent,
+			'isMax'         => $isMax ? 1 : 0,
+			'todayIntegral' => function_exists('zib_get_user_today_integral') ? (int)zib_get_user_today_integral($uid) : 0,
+			'dayMax'        => (int)self::theme_pz('user_integral_opt', 100, 'day_max'),
+			'tips'          => $tips,
+			'detail'        => $out,
+		));
+	}
+
+	/** 读子比主题选项（_pz 的插件内安全替代，主题不在时返回默认值） */
+	private static function theme_pz($name, $default = false, $sub = '') {
+		if (function_exists('_pz')) return _pz($name, $default, $sub);
+		$o = get_option('zibll_options');
+		if (!is_array($o) || !isset($o[$name])) return $default;
+		if ($sub) return isset($o[$name][$sub]) ? $o[$name][$sub] : $default;
+		return $o[$name];
+	}
+
+	/** 账户与安全：手机/邮箱/微信/QQ 绑定状态（全部读主题与 WP 原生字段） */
+	public static function get_bindings() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0));
+		$uid  = get_current_user_id();
+		$user = get_userdata($uid);
+
+		$mask = function ($s, $keepHead = 3, $keepTail = 4) {
+			$s = (string)$s;
+			$n = mb_strlen($s);
+			if ($n <= $keepHead + $keepTail) return $s;
+			return mb_substr($s, 0, $keepHead) . str_repeat('*', $n - $keepHead - $keepTail) . mb_substr($s, -$keepTail);
+		};
+		$maskMail = function ($m) {
+			$m = (string)$m;
+			if (strpos($m, '@') === false) return $m;
+			list($a, $d) = explode('@', $m, 2);
+			$a2 = mb_strlen($a) <= 2 ? mb_substr($a, 0, 1) . '***' : mb_substr($a, 0, 2) . '***';
+			return $a2 . '@' . $d;
+		};
+
+		$phone = (string)get_user_meta($uid, 'phone_number', true);
+		$out = array(
+			'logged' => 1,
+			'phone'  => array(
+				'bound'  => $phone !== '' ? 1 : 0,
+				'masked' => $phone !== '' ? $mask($phone) : '',
+			),
+			'email'  => array(
+				'bound'  => ($user && $user->user_email) ? 1 : 0,
+				'masked' => ($user && $user->user_email) ? $maskMail($user->user_email) : '',
+			),
+		);
+
+		/* 第三方：oauth_{type}_openid */
+		foreach (array('wechat' => '微信', 'weixin' => '微信', 'weixingzh' => '微信公众号', 'qq' => 'QQ', 'weibo' => '微博') as $t => $nm) {
+			$openid = (string)get_user_meta($uid, 'oauth_' . $t . '_openid', true);
+			if ($openid === '') continue;
+			$key = ($t === 'weixin' || $t === 'weixingzh') ? 'wechat' : $t;
+			if (!isset($out[$key])) {
+				$out[$key] = array('bound' => 1, 'name' => $nm, 'title' => $nm);
+			}
+		}
+		/* 未绑定的也给占位，前端好显示「去绑定」 */
+		foreach (array('wechat' => '微信', 'qq' => 'QQ') as $k => $nm) {
+			if (!isset($out[$k])) $out[$k] = array('bound' => 0, 'name' => '', 'title' => $nm);
+		}
+
+		self::ok($out);
+	}
+
+	/**
+	 * 我的勋章（照主题 user_medal.php 的结构）。
+	 *
+	 * 全部勋章定义：zib_get_medal_args('cat') → {分类: {勋章名: {...}}}
+	 * 已获得：user meta medal_details → {勋章名: {...}}
+	 */
+	public static function get_medals() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0));
+		$uid = get_current_user_id();
+
+		/* 主题没开勋章功能就直接返回空，前端显示说明文案 */
+		$enabled = (bool)self::theme_pz('user_medal_s', false);
+		if (!$enabled || !function_exists('zib_get_medal_args')) {
+			self::ok(array('logged' => 1, 'enabled' => 0, 'total' => 0, 'owned' => 0, 'groups' => array()));
+		}
+
+		$defs = (array)zib_get_medal_args('cat');
+		$mine = (array)get_user_meta($uid, 'medal_details', true);
+		/* 当前佩戴的勋章名（主题存 user meta wear_medal）。只在昵称旁展示一个。 */
+		$wearing = (string)get_user_meta($uid, 'wear_medal', true);
+
+		$groups = array();
+		$total = 0;
+		$owned = 0;
+		foreach ($defs as $catName => $items) {
+			$arr = array();
+			foreach ((array)$items as $name => $it) {
+				$icon = $it['icon'] ?? '';
+				/* 主题存的是图片 ID 或 URL，统一转成 URL */
+				if ($icon !== '' && is_numeric($icon)) {
+					$icon = wp_get_attachment_image_url((int)$icon, 'medium') ?: '';
+				}
+				$has = isset($mine[$name]);
+				$total++;
+				if ($has) $owned++;
+				$arr[] = array(
+					'name'  => (string)$name,
+					'desc'  => (string)($it['desc'] ?? ''),
+					'icon'  => $icon,
+					'owned' => $has ? 1 : 0,
+					'wearing' => ($has && $wearing === (string)$name) ? 1 : 0,
+					'time'  => $has ? (string)($mine[$name]['time'] ?? ($mine[$name]['date'] ?? '')) : '',
+				);
+			}
+			if ($arr) $groups[] = array('cat' => (string)$catName, 'items' => $arr);
+		}
+
+		self::ok(array(
+			'logged'  => 1,
+			'enabled' => 1,
+			'total'   => $total,
+			'owned'   => $owned,
+			'wearing' => $wearing,
+			'groups'  => $groups,
+		));
+	}
+
+	/**
+	 * 佩戴 / 取下勋章
+	 *
+	 * 主题 zib_ajax_user_medal_wear() 只做一件事：update_user_meta(wear_medal, $name)。
+	 * 传空名 = 取下（主题没做取下入口，但 wear_medal 存空串就是没戴，语义自然）。
+	 * 必须校验「用户确实拥有这枚勋章」，否则可以戴任意勋章。
+	 */
+	public static function wear_medal() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+
+		$uid = get_current_user_id();
+		$name = isset($_REQUEST['name']) ? trim(wp_strip_all_tags((string)$_REQUEST['name'])) : '';
+
+		/* 空名 = 取下 */
+		if ($name === '') {
+			update_user_meta($uid, 'wear_medal', '');
+			self::ok(array('wearing' => '', 'msg' => '已取下勋章'));
+		}
+
+		$mine = (array)get_user_meta($uid, 'medal_details', true);
+		if (!isset($mine[$name])) self::err('暂未获得这枚勋章', 403);
+
+		update_user_meta($uid, 'wear_medal', $name);
+		do_action('user_wear_medal', $uid, $name);   /* 主题可能有挂钩，跟着触发 */
+		self::ok(array('wearing' => $name, 'msg' => '已佩戴徽章【' . $name . '】'));
+	}
+
+	/**
+	 * 消息通知偏好。
+	 * 主题字段 message_shield 存的是【屏蔽】列表，不在列表里 = 接收。
+	 * 这里对前端统一成「接收开关」，避免语义反了。
+	 */
+	public static function get_notify_prefs() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0));
+		$uid = get_current_user_id();
+		$shield = (array)get_user_meta($uid, 'message_shield', true);
+
+		$defs = array(
+			'posts'  => array('文章评论', '接收文章、评论、收藏等相关消息'),
+			'like'   => array('点赞喜欢', '接收点赞、关注等相关消息'),
+			'system' => array('系统消息', '接收订单、活动等系统消息'),
+		);
+		$items = array();
+		foreach ($defs as $k => $v) {
+			$items[] = array(
+				'key'     => $k,
+				'name'    => $v[0],
+				'desc'    => $v[1],
+				/* receive=1 表示接收；shield 里没有它 */
+				'receive' => in_array($k, $shield, true) ? 0 : 1,
+			);
+		}
+		self::ok(array('logged' => 1, 'items' => $items));
+	}
+
+	/** 保存消息通知偏好：接收=1 → 从屏蔽列表移除；接收=0 → 加入屏蔽列表 */
+	public static function set_notify_prefs() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$uid = get_current_user_id();
+
+		$valid = array('posts', 'like', 'system');
+		$shield = array();
+		foreach ($valid as $k) {
+			$receive = isset($_POST['receive_' . $k]) ? intval($_POST['receive_' . $k]) : 1;
+			if (!$receive) $shield[] = $k;   /* 不要接收 → 加进屏蔽列表 */
+		}
+		update_user_meta($uid, 'message_shield', $shield);
+		self::ok(array('shield' => $shield));
+	}
+
+	/**
+	 * 钱包（余额 / 积分）。
+	 *
+	 * 余额来自子比的支付模块（zibpay），主题本体不含实现，
+	 * 所以这里先探测能力，再决定返回什么 —— 没装支付插件就明确告知，
+	 * 不假装有数据。
+	 */
+	public static function get_wallet() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0));
+		$uid = get_current_user_id();
+
+		/* 支付模块是否可用：主题选项开关 + 关键函数 */
+		$payOn   = (bool)self::theme_pz('pay_balance_s', false);
+		$hasFn   = function_exists('zibpay_update_user_balance') || function_exists('zibpay_get_user_balance');
+		/* 主题用户中心是否存在 balance 标签（部分版本在支付插件里注册） */
+		$hasTab  = has_filter('main_user_tab_content_balance');
+		/* 兜底层就绪时也算可用：否则没装支付插件的站点永远只看到
+		   「站点未开通余额功能」，明明余额和明细都能用却是灰的。
+		   注意以 MCP_ZIBPAY_LITE 常量为准：class_exists 在兼容层被提前绑定时
+		   会给出假阳性（见 class-zibpay-lite.php 顶部说明） */
+		$hasLite = defined('MCP_ZIBPAY_LITE') || (class_exists('zibpay') && method_exists('zibpay', 'get_user_balance'));
+
+		/* 余额与积分字段：zibpay 用 user meta 存 */
+		$balance = get_user_meta($uid, 'balance', true);
+		$points  = get_user_meta($uid, 'points', true);
+		$balance = ($balance === '' ? 0 : (float)$balance);
+		$points  = ($points === '' ? 0 : (int)$points);
+
+		/* 余额变动记录：主题存 balance_record，兜底层存 balance_detail，两个都读 */
+		$records = get_user_meta($uid, 'balance_record', true);
+		if (!is_array($records) || !$records) {
+			$records = get_user_meta($uid, 'balance_detail', true);
+		}
+		$recs = array();
+		if (is_array($records)) {
+			$i = 0;
+			foreach ($records as $r) {
+				if (!is_array($r)) continue;
+				$recs[] = array(
+					'type'  => (string)($r['type'] ?? ''),
+					'desc'  => (string)($r['desc'] ?? ''),
+					'value' => (float)($r['value'] ?? 0),
+					'time'  => (string)($r['time'] ?? ($r['date'] ?? '')),
+				);
+				if (++$i >= 30) break;
+			}
+		}
+
+		/* 只有真的存在余额字段/记录才认为钱包可用，避免给用户看一个空壳 */
+		$enabled = ($payOn || $hasFn || $hasTab || $hasLite || $balance != 0 || $points != 0 || $recs) ? 1 : 0;
+
+		/* 充值方式：有卡密就支持卡密充值；兜底层还支持「线下转账申请」 */
+		$charge = array();
+		if (function_exists('mcp_charge_options')) {
+			$charge = mcp_charge_options();
+		}
+
+		self::ok(array(
+			'logged'  => 1,
+			'enabled' => $enabled,
+			'payOn'   => $payOn ? 1 : 0,
+			'balance' => $balance,
+			'points'  => $points,
+			'records' => $recs,
+			'chargeUrl' => (string)self::theme_pz('balance_charge_link', ''),
+			'charge'    => $charge,
+			'hasLite'   => $hasLite ? 1 : 0,
+		));
+	}
+
+	/* ================================================================
+	   售后（对齐主题 after-sale：5 种类型 + 5 种状态，可申请类型由主题判定）
+	   ================================================================ */
+	private static function after_sale_order($oid) {
+		if (!class_exists('zibpay') || !method_exists('zibpay', 'get_order')) return null;
+		$order = zibpay::get_order($oid);
+		if (!$order) return null;
+		$uid = get_current_user_id();
+		$owner = (int)($order['user_id'] ?? 0);
+		if ($owner !== $uid && !current_user_can('administrator')) return false;
+		return $order;
+	}
+
+	public static function get_after_sale() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		$oid = absint($_REQUEST['id'] ?? 0);
+		if (!$oid) self::err('缺少订单号', 400);
+		$order = self::after_sale_order($oid);
+		if ($order === null) self::err('订单不存在或本站未启用商城', 404);
+		if ($order === false) self::err('没有权限查看这个订单', 403);
+
+		/* 当前售后状态 */
+		$status = function_exists('zib_shop_get_order_after_sale_status')
+			? (int)zib_shop_get_order_after_sale_status($oid) : 0;
+		$statusName = function_exists('zib_shop_get_order_after_sale_status_name')
+			? (string)zib_shop_get_order_after_sale_status_name($status) : '';
+
+		/* 可申请的类型 + 每种类型可选原因 */
+		$types = array();
+		if (function_exists('zib_shop_get_order_after_sale_opt')) {
+			$canTypes = (array)zib_shop_get_order_after_sale_opt($order);
+			$typeNames = function_exists('zib_shop_get_after_sale_type_name')
+				? (array)zib_shop_get_after_sale_type_name() : array();
+			foreach ($canTypes as $t) {
+				$reasons = array();
+				if (function_exists('zib_shop_get_after_sale_type_reason')) {
+					foreach ((array)zib_shop_get_after_sale_type_reason($t) as $rs) {
+						if (is_array($rs) && isset($rs['t'])) $reasons[] = (string)$rs['t'];
+						elseif (is_string($rs)) $reasons[] = $rs;
+					}
+				}
+				$types[] = array(
+					'key'     => (string)$t,
+					'name'    => (string)($typeNames[$t] ?? $t),
+					'reasons' => $reasons,
+				);
+			}
+		}
+
+		/* 可退上限 */
+		$max = 0;
+		if (function_exists('zibpay') || (class_exists('zibpay') && method_exists('zibpay', 'get_meta'))) {
+			$od = (array)zibpay::get_meta($oid, 'order_data');
+			$max = (float)($od['prices']['pay_price'] ?? 0);
+		}
+
+		self::ok(array(
+			'status'      => $status,
+			'status_text' => $statusName,
+			'can_apply'   => in_array($status, array(1, 2), true) ? 0 : 1,
+			'types'       => $types,
+			'max_price'   => round($max, 2),
+		));
+	}
+
+	public static function apply_after_sale() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$oid = absint($_REQUEST['order_id'] ?? 0);
+		if (!$oid) self::err('缺少订单号', 400);
+
+		$order = self::after_sale_order($oid);
+		if ($order === null) self::err('订单不存在或本站未启用商城', 404);
+		if ($order === false) self::err('没有权限操作这个订单', 403);
+
+		/* 订单类型必须匹配 */
+		if (function_exists('zib_shop_get_order_type') && isset($order['order_type'])
+			&& $order['order_type'] !== zib_shop_get_order_type()) {
+			self::err('当前订单类型不支持申请售后', 400);
+		}
+
+		/* 状态判定交给主题：1/2 已在处理中，不允许重复申请 */
+		$status = function_exists('zib_shop_get_order_after_sale_status')
+			? (int)zib_shop_get_order_after_sale_status($oid) : 0;
+		if (in_array($status, array(1, 2), true)) self::err('当前订单已申请售后，请勿重复申请', 400);
+
+		$type   = sanitize_text_field(wp_unslash($_REQUEST['type'] ?? ''));
+		$price  = (float)($_REQUEST['price'] ?? 0);
+		$remark = sanitize_textarea_field(wp_unslash($_REQUEST['remark'] ?? ''));
+		$reason = sanitize_text_field(wp_unslash($_REQUEST['reason'] ?? ''));
+		if ($type === '') self::err('请选择售后类型', 400);
+
+		/* 类型必须在主题给的可申请列表里 */
+		$allowed = function_exists('zib_shop_get_order_after_sale_opt')
+			? (array)zib_shop_get_order_after_sale_opt($order) : array();
+		if ($allowed && !in_array($type, $allowed, true)) {
+			self::err('该售后类型当前不可申请', 400);
+		}
+
+		/* 退款金额上限（主题按实付金额限制） */
+		$max = 0;
+		if (class_exists('zibpay') && method_exists('zibpay', 'get_meta')) {
+			$od  = (array)zibpay::get_meta($oid, 'order_data');
+			$max = (float)($od['prices']['pay_price'] ?? 0);
+		}
+		if (in_array($type, array('refund', 'refund_return', 'insured_price'), true)) {
+			if ($price <= 0) self::err('请输入退款金额', 400);
+			if ($max > 0 && $price > $max) self::err('退款金额不能大于实付金额 ' . $max, 400);
+		}
+
+		if (!function_exists('zib_shop_user_apply_after_sale')) {
+			self::err('本站未启用售后模块', 400);
+		}
+
+		/* 直接调内部落库函数，不走会 exit 的 ajax handler */
+		zib_shop_user_apply_after_sale($order, array(
+			'type'   => $type,
+			'price'  => $price,
+			'reason' => $reason,
+			'remark' => $remark,
+		));
+		self::ok(array('ok' => 1, 'type' => $type));
+	}
+
+	/**
+	 * 从本站订单里找客户的卡密：客户买了子比的卡密商品后，
+	 * 自动发货内容就在订单里，不用让他翻邮件复制。
+	 *
+	 * 只在「授权码为空」时兜底使用，不覆盖用户已填的值。
+	 */
+	public static function license_from_order() {
+		global $wpdb;
+		$uid = get_current_user_id();
+		if (!$uid) return '';
+		$table = $wpdb->prefix . 'zib_order';
+		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) return '';
+
+		/* 找出最近一笔已付款订单，从 order_data 里捞自动发货内容 */
+		$rows = $wpdb->get_results($wpdb->prepare(
+			"SELECT id FROM `{$table}` WHERE user_id = %d AND status IN ('payed','finished') ORDER BY id DESC LIMIT 5",
+			$uid
+		), ARRAY_A);
+		if (!$rows) return '';
+
+		foreach ($rows as $r) {
+			if (!class_exists('zibpay') || !method_exists('zibpay', 'get_meta')) continue;
+			$od = (array)zibpay::get_meta((int)$r['id'], 'order_data');
+			/* 卡密可能落在这几个位置，按常见形态依次尝试 */
+			$candidates = array();
+			foreach (array('fixed_content', 'auto_content', 'delivery_content') as $k) {
+				if (!empty($od[$k]) && is_string($od[$k])) $candidates[] = $od[$k];
+			}
+			if (!empty($od['shipping_data']['content']) && is_string($od['shipping_data']['content'])) {
+				$candidates[] = $od['shipping_data']['content'];
+			}
+			foreach ($candidates as $txt) {
+				foreach (preg_split('/[\s\r\n,，;；]+/u', $txt) as $tok) {
+					$tok = trim($tok);
+					/* 授权码形态：base64url，够长且能通过格式检查 */
+					if (strlen($tok) >= 24 && class_exists('MCP_License') && MCP_License::format_ok($tok)) {
+						return $tok;
+					}
+				}
+			}
+		}
+		return '';
+	}
+
+	/* ================================================================
+	   自助打包：插件后台 → 打包服务 → 返回 APK
+	   插件只做代理，不存构建产物；产物由打包服务返回下载地址。
+	   ================================================================ */
+	private static function packer_url() {
+		$o = mcp_get_opt();
+		return rtrim((string)($o['packer_url'] ?? ''), '/');
+	}
+
+	public static function build_app() {
+		if (!current_user_can('manage_options')) self::err('没有权限', 403);
+		$o = mcp_get_opt();
+		$packer = self::packer_url();
+		if ($packer === '') self::err('还没有配置「自助打包服务地址」', 400);
+
+		$lic = (string)($o['license_code'] ?? '');
+		if ($lic === '') {
+			/* 兜底：从本站已付款订单里自动找卡密，省得客户手动复制 */
+			$lic = self::license_from_order();
+			if ($lic !== '') {
+				$o['license_code'] = $lic;
+				$all = get_option('mcp_options', array());
+				if (is_array($all)) { $all['license_code'] = $lic; update_option('mcp_options', $all); }
+			}
+		}
+		if ($lic === '') self::err('还没有填写授权码或卡密', 400);
+
+		$name = sanitize_text_field(wp_unslash($_REQUEST['name'] ?? ''));
+		if ($name === '') $name = get_bloginfo('name');
+
+		$site = home_url();
+		$ts   = time();
+		/* 请求体签名：服务端用同一条授权码复算，抓包拿到旧请求也过不了时间窗。
+		   这里能算出来，靠的是把授权码本身当密钥 —— 不需要在插件里放任何秘密。 */
+		$bodyStr = $site . '|' . $name;
+		$sig = substr(hash_hmac('sha256', $lic . '|' . $ts . '|' . $bodyStr, $lic), 0, 32);
+
+		$resp = wp_remote_post($packer . '/pack', array(
+			'timeout' => 20,
+			'headers' => array('Content-Type' => 'application/json'),
+			'body'    => wp_json_encode(array(
+				'site'    => $site,
+				'name'    => $name,
+				'license' => $lic,
+				'icon'    => (string)($_REQUEST['icon'] ?? ''),
+				/* 基础信息：客户自己的主体/联系方式/版权/版本 */
+				'slogan'    => sanitize_text_field(wp_unslash($_REQUEST['slogan'] ?? '')),
+				'company'   => sanitize_text_field(wp_unslash($_REQUEST['company'] ?? '')),
+				'contact'   => sanitize_text_field(wp_unslash($_REQUEST['contact'] ?? '')),
+				'copyright' => sanitize_text_field(wp_unslash($_REQUEST['copyright'] ?? '')),
+				'privacy'   => esc_url_raw(wp_unslash($_REQUEST['privacy'] ?? '')),
+				'version'   => sanitize_text_field(wp_unslash($_REQUEST['version'] ?? '')),
+				'build'     => absint($_REQUEST['build'] ?? 0),
+				'ts'      => $ts,
+				'sig'     => $sig,
+			)),
+		));
+		if (is_wp_error($resp)) self::err('连不上打包服务：' . $resp->get_error_message(), 502);
+		$code = (int)wp_remote_retrieve_response_code($resp);
+		$body = json_decode((string)wp_remote_retrieve_body($resp), true);
+		if ($code !== 200 || !is_array($body) || empty($body['task'])) {
+			$msg = is_array($body) && !empty($body['error']) ? $body['error'] : ('打包服务返回 ' . $code);
+			self::err($msg, 400);
+		}
+		self::ok(array('task' => $body['task'], 'packer' => $packer));
+	}
+
+	public static function build_status() {
+		if (!current_user_can('manage_options')) self::err('没有权限', 403);
+		$packer = self::packer_url();
+		if ($packer === '') self::err('还没有配置打包服务', 400);
+		$task = sanitize_text_field(wp_unslash($_REQUEST['task'] ?? ''));
+		if ($task === '') self::err('缺少任务号', 400);
+
+		$resp = wp_remote_get($packer . '/status?task=' . rawurlencode($task), array('timeout' => 10));
+		if (is_wp_error($resp)) self::err('连不上打包服务', 502);
+		$body = json_decode((string)wp_remote_retrieve_body($resp), true);
+		if (!is_array($body)) self::err('打包服务返回异常', 502);
+
+		$out = array(
+			'state'    => (string)($body['state'] ?? 'unknown'),
+			'progress' => (int)($body['progress'] ?? 0),
+			'msg'      => (string)($body['msg'] ?? ''),
+			'size'     => (int)($body['size'] ?? 0),
+		);
+		if ($out['state'] === 'done') {
+			$out['download'] = $packer . '/download?task=' . rawurlencode($task);
+		}
+		self::ok($out);
+	}
+
+	/**
+	 * 当前站点的 App 定制信息：给「自助打包」页与 App 自检用。
+	 * 返回适合本机安装的包信息，不暴露任何构建细节。
+	 */
+	public static function app_info() {
+		$o = mcp_get_opt();
+		$lic = class_exists('MCP_License') ? MCP_License::info() : array('valid' => 0, 'label' => '未填写');
+		self::ok(array(
+			'site'      => home_url(),
+			'siteName'  => get_bloginfo('name'),
+			'brandName' => (string)($o['brand_name'] ?? '') ?: get_bloginfo('name'),
+			'license'   => $lic,
+			/* 打包服务地址由站长在「App」设置里填写；为空表示未接入自助打包 */
+			'packer'    => (string)($o['packer_url'] ?? ''),
+			'canPack'   => !empty($o['packer_url']) && !empty($lic['valid']) ? 1 : 0,
+		));
+	}
+
+	/**
+	 * 分享海报数据：标题 / 封面 / 二维码（复用主题 zib_get_qrcode_base64，自带 phpqrcode）
+	 * Canvas 绘制交前端做，后端只提供素材。
+	 */
+	public static function get_poster() {
+		$pid = absint($_REQUEST['id'] ?? 0);
+		if (!$pid) self::err('缺少内容', 400);
+		$post = get_post($pid);
+		if (!$post || $post->post_status !== 'publish') self::err('内容不存在', 404);
+
+		$url = get_permalink($post);
+		$qr = '';
+		if (function_exists('zib_get_qrcode_base64')) {
+			$qr = zib_get_qrcode_base64($url);
+		}
+
+		$cover = get_the_post_thumbnail_url($pid, 'large') ?: '';
+		if (!$cover) {
+			/* 没封面就取正文第一张图，海报不至于空着 */
+			if (preg_match('/<img[^>]+src=["\']([^"\']+)["\']/i', (string)$post->post_content, $m)) {
+				$cover = $m[1];
+			}
+		}
+
+		$siteName = get_bloginfo('name');
+		self::ok(array(
+			'title'   => get_the_title($post),
+			'cover'   => $cover,
+			'url'     => $url,
+			'qrcode'  => $qr,
+			'site'    => $siteName,
+			'desc'    => wp_trim_words(wp_strip_all_tags($post->post_excerpt ?: $post->post_content), 40, '…'),
+			'author'  => get_the_author_meta('display_name', $post->post_author),
+		));
+	}
+
+	/**
+	 * 热门搜索词：直接用主题维护的 search_keywords（站点每次搜索会自动累加），
+	 * 不自己统计一套。
+	 */
+	public static function hot_search() {
+		$words = array();
+		if (function_exists('zib_get_search_keywords')) {
+			foreach ((array)zib_get_search_keywords() as $k => $v) {
+				$text = is_array($v) ? (string)($v['text'] ?? ($v['s'] ?? '')) : (string)$v;
+				if ($text !== '') $words[] = $text;
+				if (count($words) >= 12) break;
+			}
+		}
+		self::ok(array('words' => $words));
+	}
+
+	/* ================================================================
+	   内容评分（对齐主题 score_extra / score_deduct）
+	   score_detail = {user_id: 分数}，score = 总和；每人最多 ±5
+	   ================================================================ */
+	/**
+	 * 版块管理：列表 / 详情 / 保存
+	 *
+	 * 复刻 zib_bbs_ajax_save_plate 的校验与落库：
+	 *   · 标题 2–10 字、简介 6–60 字
+	 *   · 必须选分类，且要有在该分类建版块的权限
+	 *   · 新建必须传图标
+	 *   · 落库用 wp_insert_post + wp_set_post_terms(plate_cat)
+	 *
+	 * 图标走 App 已有的 upload_image 先传成 attachment，这里用 ID 关联，
+	 * 不再重复实现一遍文件上传（主题的 zib_php_upload 依赖 $_FILES 键名和表单结构）。
+	 */
+	public static function save_plate() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+
+		$plate_id = absint($_REQUEST['plate_id'] ?? 0);
+
+		if ($plate_id) {
+			if (function_exists('zib_bbs_current_user_can') && !zib_bbs_current_user_can('plate_edit', $plate_id)) {
+				self::err('您没有编辑此版块的权限', 403);
+			}
+		} else {
+			if (function_exists('zib_bbs_current_user_can') && !zib_bbs_current_user_can('plate_add')) {
+				self::err('您没有创建版块的权限', 403);
+			}
+		}
+
+		$cat = absint($_REQUEST['cat'] ?? 0);
+		if (!$cat) self::err('请选择版块分类', 400);
+		if (function_exists('zib_bbs_current_user_can')
+			&& !zib_bbs_current_user_can('select_plate_cat', $cat, $plate_id)) {
+			self::err('您没有在此分类创建版块的权限', 403);
+		}
+
+		$title = isset($_REQUEST['title']) ? trim(wp_strip_all_tags((string)$_REQUEST['title'])) : '';
+		$desc  = isset($_REQUEST['desc']) ? trim(wp_strip_all_tags((string)$_REQUEST['desc'])) : '';
+		$type  = sanitize_key($_REQUEST['type'] ?? '');
+		$iconId = absint($_REQUEST['icon_id'] ?? 0);
+
+		$len = function ($x) {
+			return function_exists('zib_new_strlen') ? zib_new_strlen($x)
+				: (function_exists('mb_strlen') ? mb_strlen($x) : strlen($x));
+		};
+
+		if ($title === '') self::err('请输入版块标题', 400);
+		if ($len($title) > 10) self::err('标题太长，不能超过 10 个字', 400);
+		if ($len($title) < 2)  self::err('标题太短，至少 2 个字', 400);
+		if ($desc === '') self::err('请输入版块简介', 400);
+		if ($len($desc) > 60) self::err('简介太长，不能超过 60 个字', 400);
+		if ($len($desc) < 6)  self::err('简介太短，至少 6 个字', 400);
+
+		if ($type && function_exists('zib_bbs_get_user_can_plate_type')) {
+			$allowed = (array)zib_bbs_get_user_can_plate_type($plate_id);
+			if (!isset($allowed[$type])) self::err('您暂无选择该版块类型的权限', 403);
+		}
+
+		if (!$plate_id && !$iconId) self::err('请上传版块图标', 400);
+
+		$args = array(
+			'ID'           => $plate_id,
+			'post_type'    => 'plate',
+			'post_title'   => $title,
+			'post_status'  => 'publish',
+			'post_content' => '',
+			'post_excerpt' => $desc,
+			'meta_input'   => array('plate_type' => $type),
+		);
+		if (!$plate_id) $args['post_author'] = get_current_user_id();
+
+		do_action('zib_pre_insert_post', $args);
+		$inId = wp_insert_post($args, true);
+		if (is_wp_error($inId)) self::err($inId->get_error_message(), 500);
+
+		wp_set_post_terms($inId, array($cat), 'plate_cat');
+
+		/* 图标：设成特色图 */
+		if ($iconId) {
+			if (function_exists('zib_update_post_meta')) {
+				zib_update_post_meta($inId, 'cover_image_id', $iconId);
+			} else {
+				update_post_meta($inId, 'cover_image_id', $iconId);
+			}
+			set_post_thumbnail($inId, $iconId);
+		}
+
+		self::ok(array(
+			'id'    => (int)$inId,
+			'msg'   => $plate_id ? '版块已更新' : '版块已创建',
+			'url'   => get_permalink($inId),
+		));
+	}
+
+	/** 版块分类 + 我管理的版块 */
+	public static function plate_admin_data() {
+		$uid = get_current_user_id();
+		$cats = array();
+		foreach ((array)get_terms(array('taxonomy' => 'plate_cat', 'hide_empty' => false)) as $t) {
+			if (!is_object($t)) continue;
+			$can = function_exists('zib_bbs_current_user_can')
+				? zib_bbs_current_user_can('select_plate_cat', $t->term_id) : true;
+			if (!$can) continue;   /* 没权限的分类不列出来 */
+			$cats[] = array('id' => (int)$t->term_id, 'name' => $t->name, 'count' => (int)$t->count);
+		}
+
+		/* 我创建或我管理的版块 */
+		$mine = array();
+		$posts = get_posts(array(
+			'post_type'      => 'plate',
+			'posts_per_page' => 50,
+			'post_status'    => 'publish',
+			'author'         => $uid ? $uid : -1,
+		));
+		foreach ($posts as $p) {
+			$iconId = (int)get_post_meta($p->ID, 'cover_image_id', true);
+			$mine[] = array(
+				'id'    => (int)$p->ID,
+				'title' => get_the_title($p),
+				'desc'  => (string)$p->post_excerpt,
+				'icon'  => $iconId ? (wp_get_attachment_image_url($iconId, 'medium') ?: '') : '',
+			);
+		}
+
+		self::ok(array(
+			'logged' => $uid ? 1 : 0,
+			'cats'   => $cats,
+			'mine'   => $mine,
+			'canAdd' => function_exists('zib_bbs_current_user_can')
+				? (zib_bbs_current_user_can('plate_add') ? 1 : 0) : 1,
+		));
+	}
+
+	/**
+	 * 下单所需的 nonce
+	 *
+	 * 子比 9.2 起下单接口强制校验 nonce：
+	 *   zibpay/functions/zibpay-order.php — zibpay_ajax_submit_order() 第一行
+	 *   zib_ajax_verify_nonce('submit_order')
+	 *   → wp_verify_nonce($_REQUEST['_wpnonce'], 'submit_order') 失败时直接
+	 *     zib_send_json_error('环境异常，请刷新页面后稍候再试')
+	 *
+	 * 所以这里下发的必须是 action = submit_order 的 nonce，前端下单时作为
+	 * _wpnonce 原样附上。9.1 及更早版本的 zib_shop_ajax_submit_order() 不校验，
+	 * 多带这个字段无害 —— 不会因为版本差异导致下单失败。
+	 */
+	public static function shop_nonce() {
+		self::ok(array(
+			/* action 必须是 submit_order：zib_ajax_verify_nonce('submit_order') 显式传参 */
+			'submit' => wp_create_nonce('submit_order'),
+			/* 点赞/收藏走的另一个 action（action/action.php 校验 post_action） */
+			'action' => wp_create_nonce('post_action'),
+		));
+	}
+
+	/**
+	 * 卡密充值
+	 */
+	public static function charge_card() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+		if (!MCP_Security::rate_limit('charge_card', 10, 300)) self::err('操作太频繁，请稍后再试', 429);
+
+		if (!function_exists('mcp_redeem_card')) self::err('站点未启用卡密充值', 500);
+		$code = isset($_REQUEST['code']) ? (string)$_REQUEST['code'] : '';
+		$res = mcp_redeem_card($code);
+		if (is_wp_error($res)) self::err($res->get_error_message(), 400);
+
+		$uid = get_current_user_id();
+		self::ok(array(
+			'type'    => $res['type'],
+			'amount'  => $res['amount'],
+			'balance' => function_exists('zibpay_get_user_balance') ? zibpay_get_user_balance($uid) : 0,
+			'points'  => function_exists('zibpay_get_user_points') ? zibpay_get_user_points($uid) : 0,
+		));
+	}
+
+	/**
+	 * 线下转账充值申请
+	 */
+	public static function charge_offline() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+		if (!MCP_Security::rate_limit('charge_offline', 5, 600)) self::err('提交太频繁，请稍后再试', 429);
+
+		if (!function_exists('mcp_offline_charge_apply')) self::err('站点未启用该功能', 500);
+		$amount = isset($_REQUEST['amount']) ? (float)$_REQUEST['amount'] : 0;
+		$note   = isset($_REQUEST['note']) ? (string)$_REQUEST['note'] : '';
+		$res = mcp_offline_charge_apply($amount, $note);
+		if (is_wp_error($res)) self::err($res->get_error_message(), 400);
+		self::ok(array('id' => $res['id'], 'msg' => '已提交，等待商家确认'));
+	}
+
+	/**
+	 * 充值页面数据：收款方式、卡密入口、申请记录
+	 */
+	public static function charge_info() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		$uid = get_current_user_id();
+		global $wpdb;
+		$rows = array();
+		if (function_exists('zibpay')) {
+			zibpay::maybe_create_tables();
+			$tbl = $wpdb->prefix . 'mcp_charge_apply';
+			$r = $wpdb->get_results($wpdb->prepare(
+				"SELECT id,amount,status,create_time,note FROM {$tbl} WHERE user_id = %d ORDER BY id DESC LIMIT 20", $uid
+			), ARRAY_A);
+			$rows = is_array($r) ? $r : array();
+		}
+		self::ok(array(
+			'options' => function_exists('mcp_charge_options') ? mcp_charge_options() : array(),
+			'payee'   => (string)get_option('mcp_charge_payee', ''),
+			'balance' => function_exists('zibpay_get_user_balance') ? zibpay_get_user_balance($uid) : 0,
+			'points'  => function_exists('zibpay_get_user_points') ? zibpay_get_user_points($uid) : 0,
+			'applies' => $rows,
+		));
+	}
+
+	/**
+	 * 下单 / 支付能力检测
+	 *
+	 * 【背景】子比商城的支付链路完全由独立插件 zibpay 提供：
+	 *   zib_shop_ajax_submit_order() → zibpay::add_payment()
+	 *   zib_shop_get_payment_methods() → zibpay_get_payment_methods()
+	 * 主题本体只带 zibpay 的 assets（js/css），没有 PHP 类。
+	 *
+	 * 没装 zibpay 时直接调下单接口会 Fatal error（类不存在），
+	 * 前端表现为「提交失败」或白屏 —— 用户只会觉得「支付坏了」，看不出原因。
+	 *
+	 * 这个接口让 App 提前知道能不能下单，好给出明确提示而不是报错。
+	 */
+	public static function shop_ready() {
+		/* 真实类名是 ZibPay（PHP 类名不区分大小写，class_exists 两种写法都认）。
+		   以「能不能建支付单」为准，而不是只看类在不在。 */
+		$hasZibpay = (class_exists('ZibPay') || class_exists('zibpay'))
+			&& function_exists('zibpay_get_payment_methods');
+		$methods    = array();
+		if ($hasZibpay && function_exists('zib_shop_get_payment_methods')) {
+			try {
+				foreach ((array)zib_shop_get_payment_methods() as $k => $v) {
+					$methods[] = array(
+						'key'  => (string)$k,
+						'name' => is_array($v) ? (string)($v['name'] ?? $k) : (string)$v,
+					);
+				}
+			} catch (Throwable $e) { $methods = array(); }
+		}
+		self::ok(array(
+			'canPay'  => $hasZibpay ? 1 : 0,
+			'methods' => $methods,
+			'msg'     => $hasZibpay ? '' : '站点未启用在线支付（缺少 zibpay 插件），下单后请联系商家',
+		));
+	}
+
+	/**
+	 * 订单预览：拿到真实金额与可选支付方式
+	 *
+	 * 主题下单要求提交 price 与 payment_method，且会校验
+	 *   round($_POST['price'],2) === round($payment_price,2)
+	 * 不传就是 0，必然报「订单金额发生变化，请重新提交」——
+	 * 这正是 App 里「点了结算但下不了单」的直接原因。
+	 */
+	public static function order_preview() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+
+		$pid = absint($_REQUEST['id'] ?? 0);
+		$qty = max(1, absint($_REQUEST['qty'] ?? 1) ?: 1);
+		if (!$pid) self::err('缺少商品', 400);
+
+		if (!function_exists('zib_shop_get_confirm_data')) {
+			self::err('站点未启用商城', 500);
+		}
+
+		/* 主题要的格式是 [商品ID => [规格串 => 数量]]，
+		   规格串无规格时是 '0'，有规格时形如 |0_1|1_2 */
+		$optStr = isset($_REQUEST['options']) ? trim((string)$_REQUEST['options']) : '';
+		if ($optStr === '') $optStr = '0';
+		$products = array($pid => array($optStr => $qty));
+		/* 真 zibpay 内部可能因为余额不足、优惠券失效、库存锁等抛异常，
+		   不能让它把整个接口打成 500 —— 前端那样只会看到「网络异常」 */
+		try {
+			$data = zib_shop_get_confirm_data($products);
+		} catch (Throwable $e) {
+			self::err('读取订单信息失败：' . $e->getMessage(), 500);
+		}
+		if (!$data) self::err('商品不存在或已下架', 404);
+
+		$total = $data['total_data'] ?? array();
+		$isPoints = (($data['pay_modo'] ?? '') === 'points');
+
+		$methods = array();
+		if (function_exists('zib_shop_get_payment_methods')) {
+			try {
+				$raw = zib_shop_get_payment_methods();
+				if (is_array($raw)) {
+					foreach ($raw as $k => $v) {
+						/* 真 zibpay 的每项结构不统一：可能是数组（含 name/icon/desc），
+						   也可能是纯字符串，两种都兼容 */
+						$name = is_array($v)
+							? (string)($v['name'] ?? $v['title'] ?? $k)
+							: (string)$v;
+						$methods[] = array(
+							'key'  => (string)$k,
+							'name' => $name,
+						);
+					}
+				}
+			} catch (Throwable $e) { $methods = array(); }
+		}
+
+		/* 当前用户邮箱：主题的 email_fill 为 required 时下单必须带邮箱，
+		   前端据此预填，用户可改 */
+		$uid = get_current_user_id();
+		$uEmail = $uid ? (string)(get_userdata($uid)->user_email ?? '') : '';
+
+		/* 商品必填项：从商品配置读，前端据此渲染输入框 */
+		$needReq = array();
+		$pcfgReq = maybe_unserialize(get_post_meta($pid, 'product_config', true));
+		if (is_array($pcfgReq) && !empty($pcfgReq['user_required']) && is_array($pcfgReq['user_required'])) {
+			foreach ($pcfgReq['user_required'] as $ur) {
+				if (!empty($ur['name'])) {
+					$needReq[] = array('name' => (string)$ur['name'], 'desc' => (string)($ur['desc'] ?? ''));
+				}
+			}
+		}
+
+		self::ok(array(
+			'userRequired' => $needReq,
+			'userEmail' => $uEmail,
+			'payPrice'  => $isPoints ? 0 : (float)($total['pay_price'] ?? 0),
+			'payPoints' => $isPoints ? (int)($total['pay_points'] ?? 0) : 0,
+			'payModo'   => $isPoints ? 'points' : 'money',
+			'totalPrice'=> (float)($total['total_price'] ?? 0),
+			'discount'  => (float)($total['total_discount'] ?? 0),
+			'needAddress' => !empty($data['shipping_has_express']) ? 1 : 0,
+			'needEmail'   => (($data['email_fill'] ?? 'off') !== 'off') ? 1 : 0,
+			'emailFill'   => (string)($data['email_fill'] ?? 'off'),
+			'methods'   => $methods,
+			'canPay'    => ((class_exists('ZibPay') || class_exists('zibpay')) && $methods) ? 1 : 0,
+		));
+	}
+
+	/**
+	 * 内容审核（版主 / 管理员）
+	 *
+	 * 主题 zib_bbs_ajax_plate_or_posts_audit() 的四条路径：
+	 *   pending + reject → 保持 pending，必须填驳回原因，通知作者
+	 *   pending + 其他   → publish（通过）
+	 *   非 pending       → 打回 pending（撤销审核）
+	 * 权限用主题的 posts_audit / plate_audit 能力位判定，App 不自己判。
+	 */
+	public static function audit_post() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+
+		$id = absint($_REQUEST['id'] ?? 0);
+		$post = get_post($id);
+		if (!$post) self::err('内容不存在', 404);
+
+		$method = sanitize_key($_REQUEST['method'] ?? '');
+		$reason = isset($_REQUEST['msg']) ? trim(wp_strip_all_tags((string)$_REQUEST['msg'])) : '';
+
+		/* 权限：按 post_type 走主题对应能力位 */
+		$cap = ($post->post_type === 'plate') ? 'plate_audit' : 'posts_audit';
+		if (function_exists('zib_bbs_current_user_can') && !zib_bbs_current_user_can($cap, $post)) {
+			self::err('您没有审核该内容的权限', 403);
+		}
+
+		if ($post->post_status === 'pending') {
+			if ($method === 'reject') {
+				if ($reason === '') self::err('请填写驳回原因或修改建议', 400);
+				/* 主题这里调 zib_newmsg_publish_to_pending() 通知作者 */
+				if (function_exists('zib_newmsg_publish_to_pending')) {
+					zib_newmsg_publish_to_pending($post, $reason);
+				}
+				self::ok(array('status' => 'pending', 'msg' => '已驳回此内容，并已通知作者'));
+			}
+			$updated = wp_update_post(array('ID' => $post->ID, 'post_status' => 'publish'));
+			if (!$updated) self::err('操作失败，请刷新页面重试', 500);
+			self::ok(array('status' => 'publish', 'msg' => '内容已审核发布'));
+		}
+
+		/* 非 pending → 打回待审 */
+		$updated = wp_update_post(array('ID' => $post->ID, 'post_status' => 'pending'));
+		if (!$updated) self::err('操作失败，请刷新页面重试', 500);
+		self::ok(array('status' => 'pending', 'msg' => '内容已驳回审核'));
+	}
+
+	/** 待审核列表（版主后台用） */
+	public static function audit_list() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		$uid = get_current_user_id();
+
+		$canAudit = function_exists('zib_bbs_user_can') ? zib_bbs_user_can($uid, 'posts_audit') : false;
+		if (!$canAudit && !current_user_can('manage_options')) self::err('您没有审核权限', 403);
+
+		$page = max(1, absint($_REQUEST['page'] ?? 1));
+		$per = 20;
+		$q = new WP_Query(array(
+			'post_type'      => array('forum_post', 'plate'),
+			'post_status'    => 'pending',
+			'posts_per_page' => $per,
+			'paged'          => $page,
+			'orderby'        => 'date',
+			'order'          => 'ASC',
+		));
+
+		$items = array();
+		foreach ($q->posts as $p) {
+			$author = get_userdata($p->post_author);
+			$items[] = array(
+				'id'     => (int)$p->ID,
+				'type'   => $p->post_type,
+				'title'  => get_the_title($p),
+				'excerpt'=> mb_substr(wp_strip_all_tags((string)$p->post_content), 0, 80),
+				'user'   => $author ? $author->display_name : '匿名',
+				'time'   => mysql2date('Y-m-d H:i', $p->post_date),
+				'plate'  => (string)get_post_meta($p->ID, 'plate_id', true)
+					? get_the_title((int)get_post_meta($p->ID, 'plate_id', true)) : '',
+			);
+		}
+		self::ok(array(
+			'items'    => $items,
+			'total'    => (int)$q->found_posts,
+			'has_more' => $page < (int)$q->max_num_pages,
+		));
+	}
+
+	/**
+	 * 申请成为版主
+	 *
+	 * 直接调主题的 zib_bbs_apply_moderator_create($plate_id, $desc)：
+	 * 它内部会
+	 *   · 给 admin 发一条 type=moderator_apply 的消息
+	 *   · 给版块作者也发一份（如果作者有审核权限）
+	 *   · 按需发邮件
+	 *   · 消息里带「立即处理」按钮
+	 * 自己拼消息会漏掉作者那份和邮件，而且标题格式也会跟网站端不一致。
+	 */
+	public static function apply_moderator() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+		if (!MCP_Security::rate_limit('apply_mod', 3, 3600)) self::err('提交过于频繁，请稍后再试', 429);
+
+		$plate_id = absint($_REQUEST['plate_id'] ?? 0);
+		$desc = isset($_REQUEST['desc']) ? trim(wp_strip_all_tags((string)$_REQUEST['desc'])) : '';
+		if (!$plate_id) self::err('请选择要申请的版块', 400);
+
+		$plate = get_post($plate_id);
+		if (!$plate) self::err('版块不存在', 404);
+
+		/* 已经是版主就不必申请 */
+		if (function_exists('zib_bbs_is_the_moderator') && zib_bbs_is_the_moderator($plate_id)) {
+			self::err('您已是该版块的版主', 400);
+		}
+
+		/* 已有申请在流程中 */
+		if (function_exists('zib_bbs_get_apply_moderator_processing') && zib_bbs_get_apply_moderator_processing()) {
+			self::err('您的版主申请正在审核中，请耐心等待', 400);
+		}
+
+		/* 权限矩阵交给主题判定 */
+		if (function_exists('zib_bbs_current_user_can')
+			&& !zib_bbs_current_user_can('apply_moderator', $plate_id)) {
+			self::err('您没有申请版主的权限', 403);
+		}
+
+		if (!function_exists('zib_bbs_apply_moderator_create')) {
+			self::err('主题未启用版主申请', 500);
+		}
+
+		$ok = zib_bbs_apply_moderator_create($plate_id, $desc);
+		if (!$ok) self::err('提交失败，请稍后再试', 500);
+
+		self::ok(array('submitted' => 1, 'msg' => '申请已提交，请等待审核'));
+	}
+
+	/** 可申请版主列表 + 当前申请状态 */
+	public static function moderator_status() {
+		$uid = get_current_user_id();
+		if (!$uid) self::ok(array('logged' => 0, 'plates' => array(), 'pending' => 0));
+
+		$plates = array();
+		$posts = get_posts(array(
+			'post_type'      => 'plate',
+			'posts_per_page' => 100,
+			'post_status'    => 'publish',
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+		));
+		foreach ($posts as $p) {
+			$can = function_exists('zib_bbs_current_user_can')
+				? zib_bbs_current_user_can('apply_moderator', $p->ID) : true;
+			$isMod = function_exists('zib_bbs_is_the_moderator') ? zib_bbs_is_the_moderator($p->ID) : false;
+			if (!$can || $isMod) continue;   /* 不能申请或已是版主的就不列出来 */
+			$plates[] = array(
+				'id'    => (int)$p->ID,
+				'name'  => $p->post_title,
+				'count' => function_exists('zib_bbs_get_plate_moderator_count')
+					? (int)zib_bbs_get_plate_moderator_count($p->ID) : 0,
+			);
+		}
+
+		$pending = 0;
+		$pendingPlate = '';
+		if (function_exists('zib_bbs_get_apply_moderator_processing')) {
+			$proc = zib_bbs_get_apply_moderator_processing();
+			if ($proc) {
+				$pending = 1;
+				$meta = is_object($proc) && isset($proc->meta) ? (array)$proc->meta : array();
+				$pid = (int)($meta['plate_id'] ?? 0);
+				if ($pid) $pendingPlate = get_the_title($pid);
+			}
+		}
+
+		self::ok(array(
+			'logged'       => 1,
+			'plates'       => $plates,
+			'pending'      => $pending,
+			'pendingPlate' => $pendingPlate,
+		));
+	}
+
+	/**
+	 * 账号禁封申诉
+	 *
+	 * 与身份认证同一套套路：把申诉写成一条 type=ban_appeal 的消息发给 admin，
+	 * meta.data 存用户填的申诉内容。管理员在后台点「立即处理」审核。
+	 *
+	 * 关键点：
+	 *   · 申诉理由的字段名由表单决定（主题里是 data[name]/data[contact]/data[msg]），
+	 *     这里原样透传，不写死字段 —— 否则站长自定义表单后 App 提交会缺字段
+	 *   · 用主题的 zib_get_user_ban_appeal_ing() 防重复提交
+	 *   · 允许未登录提交：禁封(禁止登录)状态下用户根本登不上，正是最需要申诉的时候
+	 */
+	public static function ban_appeal() {
+		if (!MCP_Security::rate_limit('ban_appeal', 3, 3600)) self::err('提交过于频繁，请稍后再试', 429);
+
+		$user_id = absint($_REQUEST['user_id'] ?? 0);
+		if (!$user_id) $user_id = get_current_user_id();
+		if (!$user_id) self::err('缺少用户信息', 400);
+
+		$user = get_userdata($user_id);
+		if (!$user || empty($user->display_name)) self::err('用户不存在', 404);
+
+		if (function_exists('zib_get_user_ban_appeal_ing') && zib_get_user_ban_appeal_ing($user_id)) {
+			self::err('您的申诉正在处理中，请耐心等待', 400);
+		}
+
+		/* 申诉内容：接受任意字段，全部原样进 meta */
+		$data = array();
+		$dataHtml = '';
+		$raw = $_REQUEST['data'] ?? array();
+		if (!is_array($raw) || !$raw) self::err('请填写申诉内容', 400);
+		foreach ($raw as $k => $v) {
+			$k = sanitize_text_field((string)$k);
+			$v = trim(wp_strip_all_tags((string)$v));
+			if ($v === '') self::err('请填写' . $k, 400);
+			$data[$k] = $v;
+			$dataHtml .= esc_html($k) . '：' . esc_html($v) . '<br>';
+		}
+
+		if (!class_exists('ZibMsg')) self::err('站点未启用子比消息模块', 500);
+
+		$ban = function_exists('zib_get_user_ban_info') ? zib_get_user_ban_info($user_id) : array();
+		$inType = (int)($ban['type'] ?? 0);
+		$processUrl = function_exists('zib_get_user_ban_appeal_process_url')
+			? zib_get_user_ban_appeal_process_url($user_id) : admin_url('admin.php');
+
+		$con  = '用户：' . $user->display_name . '，正在进行账号禁封申诉<br>';
+		$con .= '<div style="border-radius:8px;margin:10px 0;color:#959595;font-size:13px">';
+		$con .= '禁封状态：' . ($inType === 2 ? '禁封中(禁止登录)' : '小黑屋禁封中') . '<br>';
+		if (!empty($ban['time'])) $con .= '开始时间：' . $ban['time'] . '<br>';
+		$con .= '结束时间：' . (!empty($ban['banned_time']) ? $ban['banned_time'] : '永久') . '<br>';
+		if (!empty($ban['reason'])) $con .= '禁封原因：' . $ban['reason'] . '<br>';
+		if (!empty($ban['desc']))   $con .= '说明：' . $ban['desc'] . '<br>';
+		$con .= '</div>' . $dataHtml;
+		$con .= '提交时间：' . current_time('Y-m-d H:i:s') . '<br><br>';
+		$con .= '您可以点击下方按钮快速处理此申请<br>';
+		$con .= '<a target="_blank" class="but jb-blue padding-lg" href="' . esc_url($processUrl) . '">立即处理</a>';
+
+		$title = '有新的账号禁封申诉待处理-用户：' . $user->display_name;
+		$ok = ZibMsg::add(array(
+			'send_user'    => $user_id,
+			'receive_user' => 'admin',
+			'type'         => 'ban_appeal',
+			'title'        => $title,
+			'content'      => $con,
+			'meta'         => array('data' => $data, 'time' => current_time('Y-m-d H:i:s')),
+		));
+		if (!$ok) self::err('提交失败，请稍后再试', 500);
+
+		if (function_exists('_pz') && _pz('email_ban_appeal_to_admin', true) && function_exists('zib_mail_to_admin')) {
+			zib_mail_to_admin($title, $con);
+		}
+
+		self::ok(array('submitted' => 1, 'msg' => '申诉已提交，请耐心等待'));
+	}
+
+	/** 当前用户的禁封状态（用于决定是否显示申诉入口） */
+	public static function ban_status() {
+		$uid = absint($_REQUEST['user_id'] ?? 0) ?: get_current_user_id();
+		if (!$uid) self::ok(array('banned' => 0, 'type' => 0, 'pending' => 0));
+		$ban = function_exists('zib_get_user_ban_info') ? zib_get_user_ban_info($uid) : array();
+		$type = (int)($ban['type'] ?? 0);
+		self::ok(array(
+			'banned'  => $type ? 1 : 0,
+			'type'    => $type,
+			'reason'  => (string)($ban['reason'] ?? ''),
+			'desc'    => (string)($ban['desc'] ?? ''),
+			'time'    => (string)($ban['time'] ?? ''),
+			'expire'  => (string)($ban['banned_time'] ?? ''),
+			'pending' => (function_exists('zib_get_user_ban_appeal_ing') && zib_get_user_ban_appeal_ing($uid)) ? 1 : 0,
+		));
+	}
+
+	/**
+	 * 实名 / 身份认证
+	 *
+	 * 主题的流程：把申请写成一条 type=auth_apply 的站内消息发给 admin，
+	 * meta 里带 name/desc/msg/img，后台点消息里的「立即处理」去审核。
+	 * 所以「提交认证」本质就是发这条消息 —— 不需要另建表。
+	 *
+	 * 状态查询用主题的 zib_is_user_auth() / zib_get_user_auth_apply_ing()：
+	 * 前者表示已认证通过，后者表示有待审申请。
+	 */
+	public static function auth_apply() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+		if (!MCP_Security::rate_limit('auth_apply', 5, 3600)) self::err('提交过于频繁，请稍后再试', 429);
+
+		$uid = get_current_user_id();
+
+		if (function_exists('zib_is_user_auth') && zib_is_user_auth($uid)) {
+			self::err('您已是认证用户', 400);
+		}
+		if (function_exists('zib_get_user_auth_apply_ing') && zib_get_user_auth_apply_ing($uid)) {
+			self::err('您的申请已提交，请耐心等待审核', 400);
+		}
+
+		$name = isset($_REQUEST['name']) ? trim(wp_strip_all_tags((string)$_REQUEST['name'])) : '';
+		$desc = isset($_REQUEST['desc']) ? trim(wp_strip_all_tags((string)$_REQUEST['desc'])) : '';
+		$msg  = isset($_REQUEST['msg']) ? trim(wp_strip_all_tags((string)$_REQUEST['msg'])) : '';
+
+		if ($name === '') self::err('请输入认证的身份名称', 400);
+		$len = function_exists('zib_new_strlen') ? zib_new_strlen($name) : (function_exists('mb_strlen') ? mb_strlen($name) : strlen($name));
+		if ($len < 4) self::err('身份名称过短，不能低于 4 个字符', 400);
+		if ($len > 16) self::err('身份名称过长，不能超过 16 个字符', 400);
+
+		/* 证明材料：App 端先上传拿到图片 URL，再随申请一起提交 */
+		$img = array();
+		$raw = $_REQUEST['img'] ?? array();
+		if (is_array($raw)) {
+			foreach ($raw as $u) {
+				$u = esc_url_raw((string)$u);
+				if ($u) $img[] = $u;
+			}
+		}
+
+		if (!class_exists('ZibMsg')) self::err('站点未启用子比消息模块', 500);
+
+		$display = get_userdata($uid)->display_name;
+		$processUrl = function_exists('zib_get_user_auth_apply_process_url')
+			? zib_get_user_auth_apply_process_url($uid) : admin_url('admin.php');
+
+		$con  = '用户：' . $display . '，正在申请身份认证<br>';
+		$con .= '身份名称：' . $name . '<br>';
+		if ($desc) $con .= '身份简介：' . $desc . '<br>';
+		if ($msg)  $con .= '申请说明：' . $msg . '<br>';
+		$con .= '申请时间：' . current_time('Y-m-d H:i:s') . '<br><br>';
+		$con .= '您可以点击下方按钮快速处理此申请<br>';
+		$con .= '<a target="_blank" class="but jb-blue padding-lg" href="' . esc_url($processUrl) . '">立即处理</a><br>';
+
+		$ok = ZibMsg::add(array(
+			'send_user'    => $uid,
+			'receive_user' => 'admin',
+			'type'         => 'auth_apply',
+			'title'        => '有新的身份认证申请待处理-用户：' . $display,
+			'content'      => $con,
+			'meta'         => array(
+				'name' => $name,
+				'desc' => $desc,
+				'msg'  => $msg,
+				'img'  => $img,
+				'time' => current_time('Y-m-d H:i:s'),
+			),
+		));
+		if (!$ok) self::err('提交失败，请稍后再试', 500);
+
+		self::ok(array('submitted' => 1, 'msg' => '申请已提交，请等待审核'));
+	}
+
+	/** 认证状态 */
+	public static function auth_status() {
+		$uid = get_current_user_id();
+		if (!$uid) self::ok(array('logged' => 0, 'authed' => 0, 'pending' => 0));
+		$authed  = function_exists('zib_is_user_auth') ? (zib_is_user_auth($uid) ? 1 : 0) : 0;
+		$pending = function_exists('zib_get_user_auth_apply_ing') ? (zib_get_user_auth_apply_ing($uid) ? 1 : 0) : 0;
+		$info = get_user_meta($uid, 'auth_info', true);
+		self::ok(array(
+			'logged'   => 1,
+			'authed'   => $authed,
+			'pending'  => $pending,
+			'name'     => is_array($info) ? (string)($info['name'] ?? '') : (string)$info,
+			'desc'     => is_array($info) ? (string)($info['desc'] ?? '') : '',
+		));
+	}
+
+	/**
+	 * 采纳回答（问答帖专用）
+	 *
+	 * 复刻主题 zib_bbs_answer_adopt()：写两个 meta + 触发 answer_adopted 挂钩
+	 * （通知回答者、加积分、改问答状态都挂在这个钩子上）。
+	 *
+	 * 权限用主题自己的 zib_bbs_current_user_can('question_answer_adopt', $post_id)：
+	 * 谁有权采纳由主题的权限矩阵决定（提问者本人 / 版主 / 管理员），App 不自己判。
+	 */
+	public static function adopt_answer() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+
+		$comment_id = absint($_REQUEST['comment_id'] ?? 0);
+		$desc = isset($_REQUEST['desc']) ? trim(wp_strip_all_tags((string)$_REQUEST['desc'])) : '';
+		if (!$comment_id) self::err('缺少回答', 400);
+
+		$comment = get_comment($comment_id);
+		if (!$comment) self::err('当前回答不存在', 404);
+
+		$post_id = (int)$comment->comment_post_ID;
+
+		/* 只有问答帖能采纳 */
+		$bbs_type = get_post_meta($post_id, 'bbs_type', true);
+		if ($bbs_type !== 'question') self::err('该内容不是问答', 400);
+
+		/* 权限交给主题判定 */
+		if (function_exists('zib_bbs_current_user_can')
+			&& !zib_bbs_current_user_can('question_answer_adopt', $post_id)) {
+			self::err('您没有采纳回答的权限', 403);
+		}
+
+		if (wp_get_comment_status($comment) !== 'approved') {
+			self::err('当前回答暂未通过审核', 400);
+		}
+
+		/* 已采纳过就直接返回，避免重复触发挂钩 */
+		if (function_exists('zib_bbs_get_comment_adopted_badeg')) {
+			$badge = zib_bbs_get_comment_adopted_badeg($comment_id);
+			if ($badge) {
+				self::ok(array('adopted' => 1, 'already' => 1, 'msg' => '该回答已采纳'));
+			}
+		}
+
+		if (function_exists('zib_bbs_answer_adopt')) {
+			/* 主题函数内部会 do_action('answer_adopted')，通知/积分/等级都在那里生效 */
+			zib_bbs_answer_adopt($comment, $desc);
+		} else {
+			update_post_meta($post_id, 'question_status', 1);
+			update_comment_meta($comment_id, 'adopted', 1);
+			do_action('answer_adopted', $comment, $desc);
+		}
+
+		self::ok(array('adopted' => 1, 'already' => 0, 'comment_id' => $comment_id, 'msg' => '已采纳'));
+	}
+
+	/**
+	 * 投票（单选 / 多选 / 双选 PK）
+	 *
+	 * 复刻主题 zib_bbs_ajax_submit_vote()：vote_data 结构是 {选项索引: [用户ID,...]}。
+	 * 主题没有防重复投票：同一用户点两次就会在两个选项里都留下 ID。
+	 * App 里补上「已投过就不再投」，与主题 zib_bbs_get_user_voted() 的语义一致
+	 * （主题前端也是靠 is_allow = !$user_voted 挡住的）。
+	 */
+	public static function submit_vote() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+
+		$post_id = absint($_REQUEST['id'] ?? 0);
+		if (!$post_id) self::err('缺少内容', 400);
+
+		$voted = $_REQUEST['voted'] ?? array();
+		$voted = is_array($voted) ? array_map('intval', $voted) : array();
+		if (!$voted) self::err('请选择投票选项', 400);
+
+		$opt = function_exists('zib_get_post_meta')
+			? zib_get_post_meta($post_id, 'vote_option', true)
+			: get_post_meta($post_id, 'vote_option', true);
+		if (!is_array($opt) || empty($opt['options']) || count($opt['options']) < 2) {
+			self::err('该内容没有投票', 404);
+		}
+		$opt_count = count($opt['options']);
+		$type = $opt['type'] ?? 'single';
+
+		/* 选项索引必须落在合法范围；单选/双选只取第一个 */
+		$voted = array_values(array_filter($voted, function ($i) use ($opt_count) {
+			return $i >= 0 && $i < $opt_count;
+		}));
+		if (!$voted) self::err('投票选项无效', 400);
+		if ($type !== 'multiple') $voted = array($voted[0]);
+
+		$uid = get_current_user_id();
+
+		$vote_ing = function_exists('zib_get_post_meta')
+			? zib_get_post_meta($post_id, 'vote_data', true)
+			: get_post_meta($post_id, 'vote_data', true);
+		$vote_ing = is_array($vote_ing) ? $vote_ing : array();
+
+		/* 已经投过：返回当前结果，不重复写入 */
+		foreach ($vote_ing as $ids) {
+			if (in_array($uid, array_map('intval', (array)$ids), true)) {
+				self::ok(array('voted' => 0, 'msg' => '你已经投过票了', 'data' => self::vote_result($post_id)));
+			}
+		}
+
+		foreach ($voted as $idx) {
+			$cur = isset($vote_ing[$idx]) ? (array)$vote_ing[$idx] : array();
+			$cur[] = $uid;
+			$vote_ing[$idx] = $cur;
+		}
+
+		if (function_exists('zib_update_post_meta')) {
+			zib_update_post_meta($post_id, 'vote_data', $vote_ing);
+		} else {
+			update_post_meta($post_id, 'vote_data', $vote_ing);
+		}
+
+		self::ok(array('voted' => 1, 'mine' => $voted, 'data' => self::vote_result($post_id)));
+	}
+
+	/** 投票统计（对应主题 zib_bbs_get_vote_data） */
+	public static function vote_result($post_id) {
+		$vote_ing = function_exists('zib_get_post_meta')
+			? zib_get_post_meta($post_id, 'vote_data', true)
+			: get_post_meta($post_id, 'vote_data', true);
+		$vote_ing = is_array($vote_ing) ? $vote_ing : array();
+
+		$counts = array();
+		$users  = array();
+		$all    = 0;
+		foreach ($vote_ing as $k => $v) {
+			$n = count((array)$v);
+			$counts[$k] = $n;
+			$all += $n;
+			$users = array_merge($users, (array)$v);
+		}
+		$uid = get_current_user_id();
+		return array(
+			'counts'  => $counts,
+			'all'     => $all,
+			'users'   => count(array_unique($users)),
+			'mine'    => $uid && in_array($uid, array_map('intval', $users), true) ? 1 : 0,
+		);
+	}
+
+	/**
+	 * 帖子评分（顶/踩）
+	 *
+	 * 必须与主题 inc/functions/bbs/action/ajax-posts.php 的 zib_bbs_ajax_posts_score() 完全一致：
+	 * 除了写 score_detail / score，还要
+	 *   · 更新作者的用户总分 user meta 'score'
+	 *   · 触发 bbs_user_score_extra / bbs_score_deduct（子比的积分、等级、成就都挂在这）
+	 *   · 触发 bbs_score_extra / bbs_score_deduct（通知、动态等）
+	 *   · 维护 user_posts_score_sum 缓存
+	 * 少做任何一步，用户的积分和等级都不会动 —— 表面「点成功了」，实际账没记上。
+	 *
+	 * 不能直接调主题那个函数：它内部 wp_send_json_* 会 exit，把整个 App 请求切断。
+	 */
+	public static function score_post() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) self::err('页面已过期，请刷新后重试', 403);
+
+		$id     = absint($_REQUEST['id'] ?? 0);
+		$action = sanitize_key($_REQUEST['dir'] ?? '') === 'down' ? 'score_deduct' : 'score_extra';
+		if (!$id) self::err('缺少内容', 400);
+
+		$post = get_post($id);
+		if (!$post || $post->post_status !== 'publish') self::err('内容不存在', 404);
+
+		$user_id = get_current_user_id();
+
+		/* 读明细：主题用 zib_get_post_meta，保持同一读取路径 */
+		$score_detail = function_exists('zib_get_post_meta')
+			? zib_get_post_meta($id, 'score_detail', true)
+			: get_post_meta($id, 'score_detail', true);
+		$score_detail = is_array($score_detail) ? $score_detail : array();
+
+		$user_score = isset($score_detail[$user_id]) ? (int)$score_detail[$user_id] : 0;
+
+		if ($action === 'score_extra') {
+			$max = (int)apply_filters('bbs_user_score_extra_max', 5, $user_id);
+			if (!$max) self::err('您暂无加分权限', 403);
+			$new_user_score = $user_score + 1;
+			if ($new_user_score > $max) {
+				self::ok(array('limited' => 1, 'msg' => '已为该内容加满' . $max . '分', 'mine' => $user_score));
+			}
+		} else {
+			$max = (int)apply_filters('bbs_user_score_deduct_max', 5, $user_id);
+			if (!$max) self::err('您暂无减分权限', 403);
+			$new_user_score = $user_score - 1;
+			if ($new_user_score < -$max) {
+				self::ok(array('limited' => 1, 'msg' => '已为该内容扣满' . $max . '分', 'mine' => $user_score));
+			}
+		}
+
+		$score_detail[$user_id] = $new_user_score;
+		$score_detail = array_filter($score_detail);
+
+		if (function_exists('zib_update_post_meta')) {
+			zib_update_post_meta($id, 'score_detail', $score_detail);
+		} else {
+			update_post_meta($id, 'score_detail', $score_detail);
+		}
+
+		$new_score = array_sum($score_detail);
+		update_post_meta($id, 'score', $new_score);
+
+		/* 作者总分 + 挂钩：积分/等级/通知都在这两步里生效 */
+		$author_id = isset($post->post_author) ? (int)$post->post_author : 0;
+		$author_score = 0;
+		if ($author_id && function_exists('zib_bbs_get_user_posts_meta_sum')) {
+			wp_cache_delete($author_id, 'user_posts_score_sum');
+			$author_score = zib_bbs_get_user_posts_meta_sum($author_id, 'score');
+			update_user_meta($author_id, 'score', $author_score);
+			do_action('bbs_user_' . $action, $author_id, $id, $author_score);
+			wp_cache_set($author_id, 'user_posts_score_sum', $author_score);
+		}
+		do_action('bbs_' . $action, $id, $user_id, $new_user_score);
+
+		self::ok(array(
+			'limited' => 0,
+			'mine'    => $new_user_score,
+			'total'   => $new_score,
+			'active'  => ($action === 'score_extra' && $new_user_score > 0)
+				|| ($action === 'score_deduct' && $new_user_score < 0),
+		));
+	}
+
+	/* ================================================================
+	   黑名单（主题 user meta private_blacklist：被屏蔽的用户 ID 数组）
+	   ================================================================ */
+	public static function get_blacklist() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0, 'items' => array()));
+		$uid = get_current_user_id();
+		$ids = (array)get_user_meta($uid, 'private_blacklist', true);
+		$ids = array_filter(array_map('absint', $ids));
+		$items = array();
+		foreach ($ids as $id) {
+			$u = get_userdata($id);
+			if (!$u) continue;
+			$items[] = array(
+				'id'     => $id,
+				'name'   => $u->display_name,
+				'avatar' => mcp_avatar_url($id, 96),
+			);
+		}
+		self::ok(array('logged' => 1, 'items' => $items));
+	}
+
+	public static function toggle_blacklist() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$target = absint($_REQUEST['user_id'] ?? 0);
+		if (!$target) self::err('缺少用户', 400);
+		$uid = get_current_user_id();
+		if ($target === $uid) self::err('不能屏蔽自己', 400);
+		if (!get_userdata($target)) self::err('用户不存在', 404);
+
+		$list = (array)get_user_meta($uid, 'private_blacklist', true);
+		$list = array_filter(array_map('absint', $list));
+		$exists = in_array($target, $list, true);
+		if ($exists) {
+			$list = array_values(array_diff($list, array($target)));
+		} else {
+			$list[] = $target;
+		}
+		update_user_meta($uid, 'private_blacklist', array_values($list));
+		self::ok(array('blocked' => $exists ? 0 : 1, 'total' => count($list)));
+	}
+
+	/* ================================================================
+	   版块关注（主题 user meta follow_plate，落库走 zib_bbs_follow_plate_toggle）
+	   ================================================================ */
+	public static function follow_plate() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$pid = absint($_REQUEST['id'] ?? 0);
+		if (!$pid) self::err('缺少版块', 400);
+		$post = get_post($pid);
+		if (!$post || $post->post_type !== 'plate') self::err('版块不存在', 404);
+
+		/* 付费关注：主题要求先付钱才能关注，这里如实拦住，不在 App 内绕过 */
+		if (function_exists('zib_bbs_get_plate_follow_pay_options')) {
+			$opt = zib_bbs_get_plate_follow_pay_options($pid);
+			$uid = get_current_user_id();
+			$cur = (array)get_user_meta($uid, 'follow_plate', true);
+			if (!empty($opt['s']) && !in_array($pid, $cur)) {
+				self::err('该版块需要付费关注，请前往网页端完成', 402);
+			}
+		}
+
+		if (!function_exists('zib_bbs_follow_plate_toggle')) self::err('本站未启用论坛模块', 400);
+		$res = zib_bbs_follow_plate_toggle($pid, get_current_user_id());
+		if (!is_array($res)) self::err('操作失败', 500);
+		self::ok(array(
+			'followed' => !empty($res['active']) ? 1 : 0,
+			'count'    => (int)($res['count'] ?? get_post_meta($pid, 'follow_count', true)),
+		));
+	}
+
+	public static function get_follow_plates() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0, 'items' => array()));
+		$uid = get_current_user_id();
+		$ids = (array)get_user_meta($uid, 'follow_plate', true);
+		$ids = array_filter(array_map('absint', $ids));
+		$items = array();
+		foreach ($ids as $id) {
+			$p = get_post($id);
+			if (!$p || $p->post_status !== 'publish') continue;
+			$items[] = array(
+				'id'    => $id,
+				'name'  => $p->post_title,
+				'desc'  => wp_trim_words(wp_strip_all_tags($p->post_excerpt ?: $p->post_content), 24, '…'),
+				'icon'  => get_the_post_thumbnail_url($id, 'thumbnail') ?: '',
+				'count' => (int)get_post_meta($id, 'follow_count', true),
+			);
+		}
+		self::ok(array('logged' => 1, 'items' => $items));
+	}
+
+	/* ================================================================
+	   举报（对齐主题 report_user：原因取自 ban_preset_reason，落库为给 admin 的站内消息）
+	   ================================================================ */
+	public static function report_reasons() {
+		$list = array();
+		$args = function_exists('_pz') ? _pz('ban_preset_reason') : array();
+		foreach ((array)$args as $v) {
+			if (is_array($v) && !empty($v['t'])) $list[] = (string)$v['t'];
+			elseif (is_string($v) && $v !== '') $list[] = $v;
+		}
+		self::ok(array(
+			'reasons' => $list,
+			'enabled' => (function_exists('_pz') && !_pz('user_report_s', true)) ? 0 : 1,
+			'logged'  => is_user_logged_in() ? 1 : 0,
+		));
+	}
+
+	public static function submit_report() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		if (function_exists('_pz') && !_pz('user_report_s', true)) self::err('本站未开启举报功能', 400);
+
+		$uid = absint($_REQUEST['user_id'] ?? 0);
+		$pid = absint($_REQUEST['post_id'] ?? 0);
+		if (!$uid && $pid) {
+			$uid = (int)get_post_field('post_author', $pid);
+		}
+		if (!$uid) self::err('缺少被举报对象', 400);
+		$user = get_userdata($uid);
+		if (!$user) self::err('用户不存在', 404);
+		if ($uid === get_current_user_id()) self::err('不能举报自己', 400);
+		if (function_exists('zib_current_user_can') && !zib_current_user_can('user_report')) {
+			self::err('暂无举报权限', 403);
+		}
+
+		$reason = sanitize_text_field(wp_unslash($_REQUEST['reason'] ?? ''));
+		if ($reason === '' || $reason === 'other') {
+			$reason = sanitize_text_field(wp_unslash($_REQUEST['reason_other'] ?? ''));
+		}
+		if ($reason === '') self::err('请选择或填写举报原因', 400);
+		$desc = sanitize_textarea_field(wp_unslash($_REQUEST['desc'] ?? ''));
+		$url  = esc_url_raw(wp_unslash($_REQUEST['url'] ?? ''));
+
+		if (!class_exists('ZibMsg') || !method_exists('ZibMsg', 'add')) {
+			self::err('本站未启用消息模块', 400);
+		}
+
+		$cur = wp_get_current_user();
+		$now = current_time('Y-m-d H:i:s');
+		$title = '收到新的不良信息举报-被举报用户：' . $user->display_name;
+		$body  = '收到新的不良信息举报<br>';
+		$body .= '被举报用户：' . $user->display_name . '<br>';
+		$body .= '举报原因：' . $reason . '<br>';
+		$body .= ($url ? '违规链接：' . esc_url($url) . '<br>' : '');
+		$body .= ($desc ? '举报详情：' . $desc . '<br>' : '');
+		$body .= '提交时间：' . $now . '<br>';
+
+		$res = ZibMsg::add(array(
+			'send_user'    => get_current_user_id(),
+			'receive_user' => 'admin',
+			'type'         => 'user_report',
+			'title'        => $title,
+			'content'      => $body,
+			'meta'         => array(
+				'report_user_id' => $uid,
+				'report_post_id' => $pid,
+				'desc'           => $desc,
+				'reason'         => $reason,
+				'url'            => $url,
+				'time'           => $now,
+			),
+		));
+		if (!$res) self::err('提交失败，请稍候再试', 500);
+		self::ok(array('ok' => 1));
+	}
+
+	/* ================================================================
+	   打赏收款（主题 user meta：rewards_title / rewards_wechat_image_id / rewards_alipay_image_id）
+	   ================================================================ */
+	public static function get_rewards() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0));
+		$uid = get_current_user_id();
+		self::ok(array(
+			'logged'  => 1,
+			'title'   => (string)get_user_meta($uid, 'rewards_title', true),
+			'wechat'  => (int)get_user_meta($uid, 'rewards_wechat_image_id', true),
+			'alipay'  => (int)get_user_meta($uid, 'rewards_alipay_image_id', true),
+			'wechat_url' => ($w = (int)get_user_meta($uid, 'rewards_wechat_image_id', true)) ? (wp_get_attachment_image_url($w, 'medium') ?: '') : '',
+			'alipay_url' => ($a = (int)get_user_meta($uid, 'rewards_alipay_image_id', true)) ? (wp_get_attachment_image_url($a, 'medium') ?: '') : '',
+		));
+	}
+
+	public static function save_rewards() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$uid = get_current_user_id();
+
+		$title = sanitize_text_field(wp_unslash($_REQUEST['title'] ?? ''));
+		update_user_meta($uid, 'rewards_title', $title);
+
+		foreach (array('wechat' => 'rewards_wechat_image_id', 'alipay' => 'rewards_alipay_image_id') as $k => $meta) {
+			if (!isset($_REQUEST[$k])) continue;
+			$aid = absint($_REQUEST[$k]);
+			if ($aid) {
+				/* 只能绑定自己上传的图片 */
+				$att = get_post($aid);
+				if (!$att || $att->post_type !== 'attachment') continue;
+				update_user_meta($uid, $meta, $aid);
+			} else {
+				delete_user_meta($uid, $meta);
+			}
+		}
+		self::ok(array('ok' => 1));
+	}
+
+	/** 别人查看某用户的打赏收款码（对齐主题 user_rewards_modal） */
+	public static function user_rewards() {
+		$uid = absint($_REQUEST['id'] ?? 0);
+		if (!$uid) self::err('缺少用户', 400);
+		$title = (string)get_user_meta($uid, 'rewards_title', true);
+		$w = (int)get_user_meta($uid, 'rewards_wechat_image_id', true);
+		$a = (int)get_user_meta($uid, 'rewards_alipay_image_id', true);
+		self::ok(array(
+			'title'  => $title !== '' ? $title : '文章很赞！支持一下吧',
+			'wechat' => $w ? (wp_get_attachment_image_url($w, 'large') ?: '') : '',
+			'alipay' => $a ? (wp_get_attachment_image_url($a, 'large') ?: '') : '',
+		));
+	}
+
+	/**
+	 * 售后记录：读 order_data['after_sale_record']（主题落库的位置）。
+	 * photo 类型与状态名都复用主题的映射，保持一致。
+	 */
+	public static function after_sale_records() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		$oid = absint($_REQUEST['id'] ?? 0);
+		if (!$oid) self::err('缺少订单号', 400);
+		$order = self::after_sale_order($oid);
+		if ($order === null) self::err('订单不存在或本站未启用商城', 404);
+		if ($order === false) self::err('没有权限查看这个订单', 403);
+
+		$od = (class_exists('zibpay') && method_exists('zibpay', 'get_meta'))
+			? (array)zibpay::get_meta($oid, 'order_data') : array();
+		$records = isset($od['after_sale_record']) && is_array($od['after_sale_record'])
+			? $od['after_sale_record'] : array();
+
+		$statusNames = function_exists('zib_shop_get_order_after_sale_status_name')
+			? (array)zib_shop_get_order_after_sale_status_name() : array();
+		$typeNames = function_exists('zib_shop_get_after_sale_type_name')
+			? (array)zib_shop_get_after_sale_type_name() : array();
+
+		$items = array();
+		foreach ($records as $r) {
+			if (!is_array($r)) continue;
+			$st = (int)($r['status'] ?? 0);
+			$ty = (string)($r['type'] ?? '');
+			$items[] = array(
+				'status'       => $st,
+				'status_text'  => (string)($statusNames[$st] ?? ''),
+				'type'         => $ty,
+				'type_text'    => (string)($typeNames[$ty] ?? $ty),
+				'price'        => (float)($r['price'] ?? 0),
+				'reason'       => (string)($r['reason'] ?? ''),
+				'remark'       => (string)($r['remark'] ?? ''),
+				'author_remark'=> (string)($r['author_remark'] ?? ''),
+				'apply_time'   => (string)($r['user_apply_time'] ?? ''),
+				'handle_time'  => (string)($r['author_handle_time'] ?? ''),
+				'end_time'     => (string)($r['end_time'] ?? ''),
+			);
+		}
+		/* 新申请排前面 */
+		usort($items, function ($a, $b) { return strcmp($b['apply_time'], $a['apply_time']); });
+
+		self::ok(array('items' => $items, 'total' => count($items)));
+	}
+
+	/**
+	 * 订单详情：含商品、收货信息、支付、物流轨迹。
+	 * 物流走主题 zib_shop_get_express_data（自带 30 分钟查询缓存），不重复请求快递接口。
+	 */
+	public static function get_order_detail() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		global $wpdb;
+		$oid = absint($_REQUEST['id'] ?? 0);
+		if (!$oid) self::err('缺少订单号', 400);
+		$uid = get_current_user_id();
+		$table = $wpdb->prefix . 'zib_order';
+		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+			self::err('本站未启用商城', 400);
+		}
+		$r = $wpdb->get_row($wpdb->prepare("SELECT * FROM `{$table}` WHERE id = %d", $oid), ARRAY_A);
+		if (!$r) self::err('订单不存在', 404);
+		if ((int)($r['user_id'] ?? 0) !== $uid) self::err('没有权限查看这个订单', 403);
+
+		$statusMap = array(
+			'wait_pay' => '待付款', 'payed' => '已付款', 'wait_send' => '待发货',
+			'sended' => '已发货', 'finished' => '已完成', 'closed' => '已关闭', 'refund' => '已退款',
+		);
+		$pid = intval($r['post_id'] ?? 0);
+		$st  = (string)($r['status'] ?? '');
+
+		/* order_data 里有 consignee / shipping_data / express_data */
+		$meta = array();
+		if (class_exists('zibpay') && method_exists('zibpay', 'get_meta')) {
+			$meta = (array)zibpay::get_meta($oid, 'order_data');
+		}
+		$consignee = isset($meta['consignee']) && is_array($meta['consignee']) ? $meta['consignee'] : array();
+
+		/* 物流轨迹 */
+		$express = null;
+		if (function_exists('zib_shop_get_express_data')) {
+			$orderArr = is_array($r) ? $r : (array)$r;
+			$ex = zib_shop_get_express_data($orderArr);
+			if (is_array($ex)) {
+				$express = array(
+					'company' => (string)($ex['express_company'] ?? ($ex['company'] ?? '')),
+					'number'  => (string)($ex['express_number'] ?? ($ex['number'] ?? '')),
+					'state'   => (string)($ex['state'] ?? ''),
+					'traces'  => array(),
+				);
+				$traces = $ex['data'] ?? ($ex['traces'] ?? array());
+				foreach ((array)$traces as $t) {
+					if (!is_array($t)) continue;
+					$express['traces'][] = array(
+						'time' => (string)($t['time'] ?? ($t['ftime'] ?? '')),
+						'text' => (string)($t['context'] ?? ($t['desc'] ?? '')),
+					);
+				}
+			}
+		}
+
+		$commentStatus = 0;
+		if (function_exists('zib_shop_get_order_comment_status')) {
+			$commentStatus = (int)zib_shop_get_order_comment_status($oid);
+		}
+
+		self::ok(array(
+			'id'           => $oid,
+			'order_num'    => (string)($r['order_num'] ?? $oid),
+			'status'       => $st,
+			'status_text'  => $statusMap[$st] ?? $st,
+			'time'         => (string)($r['create_time'] ?? ($r['time'] ?? '')),
+			'pay_time'     => (string)($r['pay_time'] ?? ''),
+			'price'        => (string)($r['price'] ?? ($r['order_price'] ?? '')),
+			'pay_type'     => (string)($r['pay_type'] ?? ''),
+			'product'      => array(
+				'id'    => $pid,
+				'title' => $pid ? get_the_title($pid) : '',
+				'thumb' => $pid ? (get_the_post_thumbnail_url($pid, 'medium') ?: '') : '',
+				'count' => (int)($r['count'] ?? 1),
+			),
+			'consignee'    => array(
+				'name'    => (string)($consignee['name'] ?? ''),
+				'phone'   => (string)($consignee['phone'] ?? ''),
+				'address' => trim(((string)($consignee['province'] ?? '')) . ((string)($consignee['city'] ?? '')) . ((string)($consignee['address'] ?? ''))),
+			),
+			'express'      => $express,
+			'can_comment'  => $commentStatus === 0 ? 1 : 0,
+			'comment_status' => $commentStatus,
+		));
+	}
+
+	/**
+	 * 订单评价：复用主题 zib_shop_order_comment_handle，
+	 * 评价有效性（已评过 / 有售后 / 功能关闭）全部由主题判定。
+	 */
+	public static function submit_order_comment() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$oid = absint($_REQUEST['order_id'] ?? 0);
+		if (!$oid) self::err('缺少订单号', 400);
+
+		if (!function_exists('zib_shop_get_order') || !function_exists('zib_shop_order_comment_handle')) {
+			self::err('本站未启用商城评价模块', 400);
+		}
+		$order = zib_shop_get_order($oid);
+		if (!$order) self::err('订单不存在', 404);
+
+		$owner = 0;
+		if (is_array($order)) $owner = (int)($order['user_id'] ?? ($order['order_user'] ?? 0));
+		elseif (is_object($order)) $owner = (int)($order->user_id ?? 0);
+		if ($owner && $owner !== get_current_user_id()) self::err('没有权限评价这个订单', 403);
+
+		$status = function_exists('zib_shop_get_order_comment_status') ? (int)zib_shop_get_order_comment_status($oid) : 0;
+		if ($status === -1) self::err('商品评价功能已关闭', 400);
+		if ($status === 1)  self::err('订单已评价，请勿重复评价', 400);
+		if ($status === 2)  self::err('当前订单存在售后，无法评价', 400);
+
+		$content = isset($_REQUEST['comment']) ? wp_filter_kses(wp_unslash($_REQUEST['comment'])) : '';
+		$score = array(
+			'product'  => absint($_REQUEST['score_product'] ?? 0),
+			'service'  => absint($_REQUEST['score_service'] ?? 0),
+			'shipping' => absint($_REQUEST['score_shipping'] ?? 0),
+		);
+		if ($score['product'] < 1 || $score['service'] < 1) self::err('请对商品和服务评分', 400);
+
+		$res = zib_shop_order_comment_handle($order, array('comment' => $content, 'score_data' => $score));
+		if (is_wp_error($res)) self::err($res->get_error_message(), 400);
+		self::ok(array('ok' => 1));
+	}
+
+	/**
+	 * 商品的优惠活动（对齐主题 shop_discount 分类法）。
+	 * 只做「展示可用优惠」，抵扣金额一律由主题的 submit_order 自己算 ——
+	 * 优惠的门槛/用户限制/时间限制组合很多，前端重算必错。
+	 */
+	public static function get_discounts() {
+		$pid = absint($_REQUEST['id'] ?? 0);
+		if (!$pid) self::err('缺少商品', 400);
+		$list = array();
+		if (function_exists('zib_shop_get_product_discount')) {
+			foreach ((array)zib_shop_get_product_discount($pid, false) as $d) {
+				$list[] = array(
+					'id'     => (int)($d['id'] ?? 0),
+					'name'   => (string)($d['name'] ?? ''),
+					'badge'  => (string)($d['small_badge'] ?? ''),
+					'desc'   => wp_strip_all_tags((string)($d['desc'] ?? '')),
+					'type'   => (string)($d['discount_type'] ?? ''),
+					'limit'  => (float)($d['price_limit'] ?? 0),
+					'valid'  => !empty($d['is_valid']) ? 1 : 0,
+					'reason' => (string)($d['discount_error'] ?? ''),
+				);
+			}
+		}
+		self::ok(array('items' => $list));
+	}
+
+	/* ================================================================
+	   购物车（复用主题 shop_cart user meta：[商品ID => [规格键 => 数量]]）
+	   ================================================================ */
+	private static function cart_raw($uid) {
+		if (function_exists('zib_shop_get_cart_items')) return (array)zib_shop_get_cart_items($uid);
+		$c = get_user_meta($uid, 'shop_cart', true);
+		return is_array($c) ? $c : array();
+	}
+
+	public static function get_cart() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0, 'items' => array(), 'count' => 0, 'total' => 0));
+		$uid = get_current_user_id();
+		$raw = self::cart_raw($uid);
+		$items = array();
+		$total = 0;
+		$count = 0;
+		foreach ($raw as $pid => $opts) {
+			$p = get_post($pid);
+			if (!$p || $p->post_type !== 'shop_product' || $p->post_status !== 'publish') continue;
+			$price = 0;
+			if (function_exists('zib_shop_get_product_config')) {
+				$price = (float)zib_shop_get_product_config($pid, 'start_price', 0);
+			}
+			$thumb = get_the_post_thumbnail_url($pid, 'medium') ?: '';
+			foreach ((array)$opts as $okey => $n) {
+				$n = (int)$n;
+				if ($n <= 0) continue;
+				$items[] = array(
+					'id'     => (int)$pid,
+					'okey'   => (string)$okey,
+					'title'  => get_the_title($p),
+					'thumb'  => $thumb,
+					'price'  => $price,
+					'count'  => $n,
+					'subtotal' => round($price * $n, 2),
+				);
+				$total += $price * $n;
+				$count += $n;
+			}
+		}
+		self::ok(array('logged' => 1, 'items' => $items, 'count' => $count, 'total' => round($total, 2)));
+	}
+
+	public static function cart_add() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$pid   = absint($_REQUEST['product_id'] ?? 0);
+		$count = max(1, absint($_REQUEST['count'] ?? 1));
+		$okey  = sanitize_text_field(wp_unslash($_REQUEST['options'] ?? ''));
+		if (!$pid) self::err('缺少商品', 400);
+		$p = get_post($pid);
+		if (!$p || $p->post_type !== 'shop_product') self::err('商品不存在', 404);
+
+		$uid = get_current_user_id();
+		$cart = self::cart_raw($uid);
+		if (!isset($cart[$pid]) || !is_array($cart[$pid])) $cart[$pid] = array();
+		$cart[$pid][$okey] = (isset($cart[$pid][$okey]) ? (int)$cart[$pid][$okey] : 0) + $count;
+		update_user_meta($uid, 'shop_cart', $cart);
+
+		$n = 0;
+		foreach ($cart as $o) { foreach ((array)$o as $v) { $n += (int)$v; } }
+		self::ok(array('count' => $n));
+	}
+
+	public static function cart_update() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$pid   = absint($_REQUEST['product_id'] ?? 0);
+		$okey  = sanitize_text_field(wp_unslash($_REQUEST['options'] ?? ''));
+		$count = absint($_REQUEST['count'] ?? 0);
+		if (!$pid) self::err('缺少商品', 400);
+
+		$uid = get_current_user_id();
+		$cart = self::cart_raw($uid);
+		if (!isset($cart[$pid])) self::err('购物车里没有这个商品', 404);
+		if ($count <= 0) {
+			unset($cart[$pid][$okey]);
+			if (empty($cart[$pid])) unset($cart[$pid]);
+		} else {
+			$cart[$pid][$okey] = $count;
+		}
+		update_user_meta($uid, 'shop_cart', $cart);
+
+		$n = 0;
+		foreach ($cart as $o) { foreach ((array)$o as $v) { $n += (int)$v; } }
+		self::ok(array('count' => $n));
+	}
+
+	public static function cart_del() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$pid  = absint($_REQUEST['product_id'] ?? 0);
+		$okey = sanitize_text_field(wp_unslash($_REQUEST['options'] ?? ''));
+		if (!$pid) self::err('缺少商品', 400);
+
+		$uid = get_current_user_id();
+		$cart = self::cart_raw($uid);
+		if (isset($cart[$pid])) {
+			if ($okey === '') unset($cart[$pid]);
+			else unset($cart[$pid][$okey]);
+			if (!empty($cart[$pid]) === false) unset($cart[$pid]);
+		}
+		update_user_meta($uid, 'shop_cart', $cart);
+		self::ok(array('ok' => 1));
+	}
+
+	/* ================================================================
+	   服务端草稿箱：与主题一致，草稿就是 post_status='draft' 的自己的帖子
+	   ================================================================ */
+	public static function get_drafts() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0, 'items' => array()));
+		$uid = get_current_user_id();
+		$rows = get_posts(array(
+			'post_type'      => array('post', 'forum_post', 'shop_product'),
+			'post_status'    => 'draft',
+			'author'         => $uid,
+			'posts_per_page' => 50,
+			'orderby'        => 'modified',
+			'order'          => 'DESC',
+		));
+		$items = array();
+		foreach ($rows as $r) {
+			$items[] = array(
+				'id'      => (int)$r->ID,
+				'title'   => $r->post_title !== '' ? $r->post_title : '（无标题草稿）',
+				'excerpt' => wp_trim_words(wp_strip_all_tags($r->post_content), 30, '…'),
+				'type'    => $r->post_type === 'forum_post' ? 'forum' : ($r->post_type === 'shop_product' ? 'shop' : 'post'),
+				'time'    => mysql2date('Y-m-d H:i', $r->post_modified),
+			);
+		}
+		self::ok(array('logged' => 1, 'items' => $items));
+	}
+
+	public static function save_draft() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$uid   = get_current_user_id();
+		$pid   = absint($_REQUEST['id'] ?? 0);
+		$title = sanitize_text_field(wp_unslash($_REQUEST['title'] ?? ''));
+		$body  = wp_kses_post(wp_unslash($_REQUEST['content'] ?? ''));
+		$type  = sanitize_key($_REQUEST['type'] ?? 'post');
+		$ptype = $type === 'forum' ? 'forum_post' : ($type === 'shop' ? 'shop_product' : 'post');
+
+		/* 有 id 时只允许改自己的草稿 */
+		if ($pid) {
+			$p = get_post($pid);
+			if (!$p || (int)$p->post_author !== $uid) self::err('没有权限修改这篇草稿', 403);
+			if ($p->post_status !== 'draft') self::err('这篇内容已经不是草稿了', 400);
+			wp_update_post(array('ID' => $pid, 'post_title' => $title, 'post_content' => $body));
+		} else {
+			$pid = wp_insert_post(array(
+				'post_title'   => $title,
+				'post_content' => $body,
+				'post_status'  => 'draft',
+				'post_author'  => $uid,
+				'post_type'    => $ptype,
+			), true);
+			if (is_wp_error($pid)) self::err($pid->get_error_message(), 400);
+		}
+		self::ok(array('id' => (int)$pid, 'time' => current_time('mysql')));
+	}
+
+	public static function del_draft() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$uid = get_current_user_id();
+		$pid = absint($_REQUEST['id'] ?? 0);
+		if (!$pid) self::err('参数错误', 400);
+		$p = get_post($pid);
+		if (!$p || (int)$p->post_author !== $uid) self::err('没有权限删除这篇草稿', 403);
+		if ($p->post_status !== 'draft') self::err('只能删除草稿', 400);
+		wp_delete_post($pid, true);
+		self::ok(array('id' => $pid));
+	}
+
+	/**
+	 * 用户资料卡：对齐主题 user_details_data_modal 的字段集，
+	 * 但受用户自己的隐私设置（privacy meta）约束，隐私项不返回。
+	 */
+	public static function get_user_profile() {
+		$uid = absint($_REQUEST['id'] ?? 0);
+		if (!$uid) {
+			/* 没传 id 时按登录名解析，方便从昵称点进来 */
+			$n = sanitize_text_field(wp_unslash($_REQUEST['name'] ?? ''));
+			if ($n !== '') {
+				$u = get_user_by('login', $n) ?: get_user_by('slug', $n);
+				if ($u) $uid = (int)$u->ID;
+			}
+		}
+		if (!$uid) self::err('用户不存在', 404);
+		$user = get_userdata($uid);
+		if (!$user) self::err('用户不存在', 404);
+
+		$isSelf = ($uid === get_current_user_id());
+		/* 隐私设置：没登录视为游客，只能看公开项 */
+		$privacy = get_user_meta($uid, 'privacy', true);
+		$privacy = is_array($privacy) ? $privacy : array();
+		$isPublic = function ($key) use ($privacy) {
+			return empty($privacy[$key]) || $privacy[$key] === 'public';
+		};
+
+		$rows = array();
+		$desc = function_exists('get_user_desc') ? get_user_desc($uid, false) : (string)get_user_meta($uid, 'desc', true);
+		if ($desc !== '') $rows[] = array('label' => '签名', 'value' => $desc);
+
+		$reg = $user->user_registered;
+		if ($reg) {
+			$rows[] = array('label' => '注册时间', 'value' => mysql2date('Y-m-d', $reg));
+		}
+		$last = get_user_meta($uid, 'last_login', true);
+		if ($last) $rows[] = array('label' => '最后登录', 'value' => is_numeric($last) ? date_i18n('Y-m-d H:i', $last) : (string)$last);
+
+		$gender = get_user_meta($uid, 'gender', true);
+		if ($gender) $rows[] = array('label' => '性别', 'value' => (string)$gender);
+
+		$addr = get_user_meta($uid, 'address', true);
+		if ($addr && ($isSelf || $isPublic('address'))) $rows[] = array('label' => '地址', 'value' => (string)$addr);
+
+		/* 社交账号 */
+		$social = array(
+			'qq'     => 'QQ',
+			'weixin' => '微信',
+			'weibo'  => '微博',
+			'github' => 'Github',
+		);
+		foreach ($social as $k => $label) {
+			$v = get_user_meta($uid, $k, true);
+			if ($v && ($isSelf || $isPublic($k))) $rows[] = array('label' => $label, 'value' => (string)$v);
+		}
+
+		/* 统计与身份 */
+		$lv = 0;
+		if (function_exists('zib_get_user_level')) {
+			$l = zib_get_user_level($uid);
+			if (is_array($l)) $lv = (int)($l['level'] ?? 0);
+			elseif (is_numeric($l)) $lv = (int)$l;
+		}
+
+		self::ok(array(
+			'id'     => $uid,
+			'name'   => $user->display_name,
+			'avatar' => mcp_avatar_url($uid, 120),
+			'avatarBadge' => mcp_avatar_badge($uid),
+			'lv'     => $lv,
+			'isSelf' => $isSelf ? 1 : 0,
+			'rows'   => $rows,
+		));
+	}
+
+	/**
+	 * 注册开闸状态：是否允许注册、是否强制人机验证。
+	 * 站点开了验证码时不在 App 内硬闯 —— 注册请求必须过验证，
+	 * 这里如实把状态告诉前端，由前端决定走「App 内注册」还是「去网页注册」。
+	 */
+	public static function reg_status() {
+		$open = (bool)get_option('users_can_register');
+		$verify = function_exists('_pz') ? (string)_pz('user_verification_type', 'slider') : '';
+		$needVerify = false;
+		/* 只在站点把验证绑到注册流程时才算需要 */
+		if ($verify && $verify !== 'none') {
+			$needVerify = (bool)_pz('user_signup_verification_s', false);
+		}
+		self::ok(array(
+			'open'       => $open ? 1 : 0,
+			'needVerify' => $needVerify ? 1 : 0,
+			'verifyType' => $verify,
+			'minPass'    => 6,
+			'logged'     => is_user_logged_in() ? 1 : 0,
+		));
+	}
+
+	/**
+	 * App 内注册。字段与主题 user_signup 一致：name / password2 / repassword / email
+	 * 站点开启注册验证码时返回 need_verify，让前端引导去网页完成。
+	 */
+	public static function app_register() {
+		if (is_user_logged_in()) self::err('你已经登录了', 400);
+		if (!get_option('users_can_register')) self::err('本站暂未开放注册', 403);
+
+		$verify = function_exists('_pz') ? (string)_pz('user_verification_type', 'slider') : '';
+		if ($verify && $verify !== 'none' && _pz('user_signup_verification_s', false)) {
+			self::ok(array('need_verify' => 1, 'msg' => '本站注册需要人机验证，请前往网页完成注册'));
+			return;
+		}
+
+		$name  = sanitize_user(wp_unslash($_REQUEST['name'] ?? ''), true);
+		$pass  = (string)wp_unslash($_REQUEST['password2'] ?? '');
+		$pass2 = (string)wp_unslash($_REQUEST['repassword'] ?? '');
+		$email = sanitize_email(wp_unslash($_REQUEST['email'] ?? ''));
+
+		if ($name === '') self::err('请填写用户名', 400);
+		/* mb_strlen 依赖 mbstring 扩展，没装的环境直接用 strlen 兜底 */
+		$passLen = function_exists('mb_strlen') ? mb_strlen($pass) : strlen($pass);
+		if ($passLen < 6) self::err('密码至少 6 位', 400);
+		if ($pass !== $pass2) self::err('两次输入的密码不一致', 400);
+		if ($email === '' || !is_email($email)) self::err('请填写有效的邮箱', 400);
+		if (username_exists($name)) self::err('这个用户名已被占用', 400);
+		if (email_exists($email)) self::err('这个邮箱已被注册', 400);
+
+		$uid = wp_create_user($name, $pass, $email);
+		if (is_wp_error($uid)) self::err($uid->get_error_message(), 400);
+
+		/* 与主题一致：注册后按站点设置分配角色 */
+		$role = get_option('default_role') ?: 'subscriber';
+		$u = new WP_User($uid);
+		$u->set_role($role);
+
+		/* 直接登录，省一次输入 */
+		wp_set_current_user($uid);
+		wp_set_auth_cookie($uid, true, is_ssl());
+		self::ok(array('id' => (int)$uid, 'name' => $name, 'logged' => 1));
+	}
+
+	/**
+	 * 删除自己的评论（对齐主题 trash_comment：
+	 * 权限判定用 zib_current_user_can('comment_delete')，进回收站而不是物理删除）
+	 */
+	public static function del_comment() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$cid = absint($_REQUEST['comment_id'] ?? 0);
+		if (!$cid) self::err('参数错误', 400);
+		$comment = get_comment($cid);
+		if (!$comment) self::err('评论不存在', 404);
+
+		$uid = get_current_user_id();
+		$can = false;
+		if (function_exists('zib_current_user_can')) {
+			$can = zib_current_user_can('comment_delete', $comment);
+		} else {
+			/* 回退判定：作者本人或管理员 */
+			$can = ((int)$comment->user_id === $uid) || current_user_can('moderate_comments');
+		}
+		if (!$can) self::err('没有权限删除这条评论', 403);
+		if ($comment->comment_approved === 'trash') self::err('评论已删除', 400);
+
+		if (!wp_trash_comment($cid)) self::err('删除失败', 500);
+		self::ok(array('id' => $cid));
+	}
+
+	/* ================================================================
+	   收货地址簿（直接复用主题的 shop_addresses user meta）
+	   ================================================================ */
+	private static function human_size($bytes) {
+		$b = (float)$bytes;
+		if ($b >= 1073741824) return round($b / 1073741824, 1) . ' GB';
+		if ($b >= 1048576)    return round($b / 1048576, 1) . ' MB';
+		if ($b >= 1024)       return round($b / 1024, 1) . ' KB';
+		return $b > 0 ? (int)$b . ' B' : '';
+	}
+
+	private static function addresses_raw($uid) {
+		if (function_exists('zib_shop_get_user_addresses')) {
+			return (array)zib_shop_get_user_addresses($uid);
+		}
+		$a = get_user_meta($uid, 'shop_addresses', true);
+		return is_array($a) ? array_filter($a) : array();
+	}
+
+	public static function get_addresses() {
+		if (!is_user_logged_in()) self::ok(array('logged' => 0, 'items' => array()));
+		$uid = get_current_user_id();
+		$list = array();
+		foreach (self::addresses_raw($uid) as $a) {
+			$list[] = array(
+				'id'       => (string)($a['id'] ?? ''),
+				'name'     => (string)($a['name'] ?? ''),
+				'phone'    => (string)($a['phone'] ?? ''),
+				'province' => (string)($a['province'] ?? ''),
+				'city'     => (string)($a['city'] ?? ''),
+				'address'  => (string)($a['address'] ?? ''),
+				'default'  => !empty($a['is_default']) ? 1 : 0,
+			);
+		}
+		self::ok(array('logged' => 1, 'items' => $list));
+	}
+
+	public static function save_address() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$uid = get_current_user_id();
+
+		$name    = sanitize_text_field(wp_unslash($_REQUEST['name'] ?? ''));
+		$phone   = sanitize_text_field(wp_unslash($_REQUEST['phone'] ?? ''));
+		$prov    = sanitize_text_field(wp_unslash($_REQUEST['province'] ?? ''));
+		$city    = sanitize_text_field(wp_unslash($_REQUEST['city'] ?? ''));
+		$addr    = sanitize_textarea_field(wp_unslash($_REQUEST['address'] ?? ''));
+		$isDef   = !empty($_REQUEST['is_default']) ? 1 : 0;
+		$id      = sanitize_text_field(wp_unslash($_REQUEST['id'] ?? ''));
+
+		if ($name === '' || $phone === '' || $addr === '') {
+			self::err('姓名、电话、详细地址不能为空', 400);
+		}
+		if (!preg_match('/^1[3-9]\d{9}$/', $phone)) {
+			self::err('手机号格式不正确', 400);
+		}
+
+		$list = self::addresses_raw($uid);
+		/* 设为默认时先清掉其他默认标记 */
+		if ($isDef) {
+			foreach ($list as $k => $v) $list[$k]['is_default'] = false;
+		}
+
+		$row = array(
+			'id'         => $id !== '' ? $id : (string)(time() . wp_rand(1000, 9999)),
+			'name'       => $name,
+			'phone'      => $phone,
+			'province'   => $prov,
+			'city'       => $city,
+			'address'    => $addr,
+			'is_default' => (bool)$isDef,
+		);
+
+		$found = false;
+		foreach ($list as $k => $v) {
+			if ((string)($v['id'] ?? '') === $row['id']) {
+				$list[$k] = $row;
+				$found = true;
+				break;
+			}
+		}
+		if (!$found) array_unshift($list, $row);
+		if (count($list) === 1) $list[0]['is_default'] = true;
+
+		/* 默认地址排最前，与主题一致 */
+		usort($list, function ($a, $b) {
+			return (!empty($b['is_default']) ? 1 : 0) - (!empty($a['is_default']) ? 1 : 0);
+		});
+		update_user_meta($uid, 'shop_addresses', array_values($list));
+		self::ok(array('id' => $row['id'], 'items' => count($list)));
+	}
+
+	public static function del_address() {
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		if (!MCP_Security::verify_write_nonce()) return;
+		$uid = get_current_user_id();
+		$id  = sanitize_text_field(wp_unslash($_REQUEST['id'] ?? ''));
+		if ($id === '') self::err('参数错误', 400);
+
+		$list = self::addresses_raw($uid);
+		$out  = array();
+		foreach ($list as $a) {
+			if ((string)($a['id'] ?? '') === $id) continue;
+			$out[] = $a;
+		}
+		/* 删掉的是默认地址时，把第一条设为默认 */
+		if ($out) {
+			$hasDef = false;
+			foreach ($out as $a) { if (!empty($a['is_default'])) { $hasDef = true; break; } }
+			if (!$hasDef) $out[0]['is_default'] = true;
+		}
+		update_user_meta($uid, 'shop_addresses', array_values($out));
+		self::ok(array('items' => count($out)));
+	}
+
 	public static function get_forum_tabs() {
 		self::$t0 = microtime(true);
 		$tabs = array();
@@ -1360,6 +4587,24 @@ class MCP_Ajax {
 	/**
 	 * 商城轮播：插件后台配了就用插件的；没配则读子比主题「幻灯片」小工具（跟随主题）。
 	 */
+	/**
+	 * 给图片地址加版本参数，绕过浏览器/WebView 的长缓存。
+	 *
+	 * 【背景】WordPress uploads 目录的图片带 `Cache-Control: max-age=14400`（4 小时），
+	 * 后台换掉轮播图后 App 仍显示旧图直到缓存过期 —— 表现为「后台换了不生效」。
+	 * 这里按「图片地址 + 配置内容」算短哈希拼到 URL：
+	 *   配置或图片变了 → 哈希变 → URL 变 → 缓存失效，立即拉新图
+	 *   没变 → URL 不变 → 继续吃缓存，不浪费流量
+	 */
+	public static function bust_img($url, $ctx = null) {
+		$url = (string)$url;
+		if ($url === '' || strpos($url, 'data:') === 0) return $url;
+		/* 只给本站 uploads 的图片加，避免破坏外链图床的签名 URL */
+		if (strpos($url, 'uploads') === false) return $url;
+		$seed = $url . '|' . (is_array($ctx) ? wp_json_encode($ctx) : (string)$ctx);
+		return add_query_arg('mcpv', substr(md5($seed), 0, 8), $url);
+	}
+
 	public static function shop_slides_payload($o) {
 		$out = array();
 		// ① 插件独立配置优先
@@ -1368,7 +4613,7 @@ class MCP_Ajax {
 				$img = isset($r['img']) ? $r['img'] : '';
 				if (is_array($img)) $img = isset($img['url']) ? $img['url'] : '';
 				if (!$img) continue;
-				$out[] = array('img' => $img, 'text' => $r['title'] ?? '', 'url' => $r['url'] ?? '');
+				$out[] = array('img' => self::bust_img($img, $r), 'text' => $r['title'] ?? '', 'url' => $r['url'] ?? '');
 			}
 		}
 		// ② 兜底：读子比幻灯片小工具（主题已有内容时自动跟随）
@@ -1379,7 +4624,7 @@ class MCP_Ajax {
 				foreach ($inst['img_ids'] as $sl) {
 					if (!is_array($sl) || empty($sl['link'])) continue;
 					$out[] = array(
-						'img'  => $sl['link'],
+						'img'  => self::bust_img($sl['link'], $sl),
 						'text' => isset($sl['title']) ? $sl['title'] : '',
 						'url'  => isset($sl['url']) ? $sl['url'] : '',
 					);
@@ -1388,6 +4633,27 @@ class MCP_Ajax {
 			}
 		}
 		return $out;
+	}
+
+	/** App 开屏广告：游客可访问（启动页在登录前就要展示） */
+	public static function splash_ad() {
+		$o = mcp_get_opt();
+		$on = !empty($o['splash_ad_on']);
+		$img = isset($o['splash_ad_img']) ? $o['splash_ad_img'] : '';
+		if (is_array($img)) $img = isset($img['url']) ? $img['url'] : '';
+		$secs = isset($o['splash_ad_secs']) ? intval($o['splash_ad_secs']) : 3;
+		if ($secs < 0) $secs = 0;
+		if ($secs > 15) $secs = 15;   /* 上限 15 秒，避免广告太霸道 */
+		$data = array(
+			'on'   => $on ? 1 : 0,
+			'img'  => $on ? (string)$img : '',
+			'url'  => $on ? (string)($o['splash_ad_url'] ?? '') : '',
+			'text' => $on ? (string)($o['splash_ad_text'] ?? '') : '',
+			'secs' => $on ? $secs : 0,     /* 展示秒数：0 = 不自动跳，只能手动跳过 */
+		);
+		/* 游客接口：走统一缓存头，避免每次冷启动都打一次 */
+		if (class_exists('MCP_Security')) MCP_Security::browser_cache_headers();
+		wp_send_json(array('code' => 200, 'msg' => 'success', 'data' => $data, 'has_more' => false, 'total' => 0));
 	}
 
 	/** 我的订单：读子比 zib_order 表（App 内展示，不跳网页） */
@@ -1420,6 +4686,11 @@ class MCP_Ajax {
 					'price'       => (string)($r['price'] ?? ''),
 					'status'      => $st,
 					'status_text' => isset($statusMap[$st]) ? $statusMap[$st] : $st,
+					/* 是否可评价：对齐主题 comment_status（0=可评） */
+					'can_comment' => (function () use ($oid) {
+						if (!function_exists('zib_shop_get_order_comment_status')) return 0;
+						return (int)zib_shop_get_order_comment_status($oid) === 0 ? 1 : 0;
+					})(),
 					'time'        => !empty($r['create_time']) ? date('Y-m-d H:i', strtotime($r['create_time'])) : '',
 				);
 			}
@@ -1486,8 +4757,10 @@ class MCP_Ajax {
 			);
 		}
 
-		/* 有效频道太少（未配置 / 全被剔除）→ 用默认五频道，保证 App 永远可用 */
-		if (count($clean) < 2) $clean = $defaults;
+		/* 只有「一个有效频道都没有」才回退默认。
+		   原先写的是 count($clean) < 2 —— 用户删到只剩 1 个频道时会被强制回退成 4 个，
+		   在后台看起来就是「删不掉」。现在允许 1 个频道生效。 */
+		if (count($clean) === 0) $clean = $defaults;
 
 		/* key 一律按类型重新生成（忽略库里可能存坏的 ch1/ch2），
 		   这样底部导航的 data-page 始终是 home/forum/shop/msg/me 这类语义值，
@@ -1510,11 +4783,10 @@ class MCP_Ajax {
 		}
 		usort($out, function ($a, $b) { return $a['sort'] - $b['sort']; });
 
-		/* 兜底：必须有「我的」入口，否则用户进不去个人中心 */
-		$hasMe = false;
-		foreach ($out as $c) if ($c['type'] === 'me') $hasMe = true;
-		if (!$hasMe) $out[] = array('key' => 'me', 'name' => '我的', 'icon' => 'user', 'type' => 'me', 'tax' => 0, 'sort' => 99);
-
+		/* 不再强制补「我的」入口。
+		   【重要】旧实现在这里自动把「我的」加回来（sort=99），用户明明在后台删掉了，
+		   App 里却还在 —— 这就是「删除不掉」的直接原因。
+		   个人中心改由顶栏固定头像入口进入（见前端 mcmMeBtn），所以删掉底栏「我的」也不影响可用性。 */
 		return $out;
 	}
 
@@ -1639,7 +4911,7 @@ class MCP_Ajax {
 			$items[] = array(
 				'id'     => (int)$u->ID,
 				'name'   => $u->display_name,
-				'avatar' => get_avatar_url($u->ID, 96),
+				'avatar' => mcp_avatar_url($u->ID, 96),
 				'lv'     => (int)get_user_meta($u->ID, 'level', true),
 				'desc'   => (string)get_user_meta($u->ID, 'description', true),
 			);
@@ -1778,7 +5050,9 @@ class MCP_Ajax {
 				elseif (is_string($v)) { $allowKeys[] = $v; }
 			}
 		}
-		if (!$allowKeys) $allowKeys = array('post');
+		/* 不再兜底放行「文章」：三个开关全关（或旧版 publish_types 为空）时直接拒绝。
+		   零配置保护由 mcp_defaults() 的 pub_post => 1 保证。 */
+		if (!$allowKeys) self::err('站点未开放任何发布类型', 403);
 		if (!in_array($reqType, $allowKeys, true)) {
 			self::err('站点未开放该发布类型', 403);
 		}
@@ -1815,13 +5089,88 @@ class MCP_Ajax {
 			'post_author'  => get_current_user_id(),
 			'post_type'    => $postType,
 		);
-		// 商品：子比价格存 product_config；最少给一个起始价，避免商品页空白
+		/* 商品：对齐子比 product_config 的全部可用字段
+		   （后台有 17 个键，这里覆盖 App 端能合理编辑的那部分） */
 		if ($ptype === 'shop') {
 			$price = isset($_REQUEST['price']) ? (float)$_REQUEST['price'] : 0;
 			if ($price < 0) $price = 0;
-			$ins['meta_input'] = array(
-				'product_config' => array('start_price' => $price, 'stock_all' => 999),
+
+			$cfg = array(
+				'start_price' => $price,
+				'pay_modo'    => (isset($_REQUEST['shop_pay_modo']) && sanitize_key($_REQUEST['shop_pay_modo']) === 'points') ? 'points' : 'money',
+				'stock_type'  => (isset($_REQUEST['stock_type']) && sanitize_key($_REQUEST['stock_type']) === 'opts') ? 'opts' : 'all',
+				'stock_all'   => isset($_REQUEST['stock_all']) ? max(0, intval($_REQUEST['stock_all'])) : 999,
+				'shipping_type' => sanitize_key($_REQUEST['shipping_type'] ?? 'virtual'),
 			);
+			if (!in_array($cfg['shipping_type'], array('express', 'virtual', 'self'), true)) {
+				$cfg['shipping_type'] = 'virtual';
+			}
+			/* 配送说明 */
+			if (!empty($_REQUEST['shipping_desc'])) {
+				$cfg['shipping_delivery_desc'] = sanitize_textarea_field(wp_unslash($_REQUEST['shipping_desc']));
+			}
+			/* 主图与描述 */
+			if (!empty($_REQUEST['shop_desc'])) {
+				$cfg['desc'] = sanitize_textarea_field(wp_unslash($_REQUEST['shop_desc']));
+			}
+			/* 自动发货 + 固定内容（卡密/网盘链接等） */
+			if (!empty($_REQUEST['auto_delivery'])) {
+				$cfg['auto_delivery'] = 1;
+				if (!empty($_REQUEST['fixed_content'])) {
+					$cfg['fixed_content'] = wp_kses_post(wp_unslash($_REQUEST['fixed_content']));
+				}
+			}
+			/* 商品规格：与子比后台完全一致的存储结构
+			   product_options = [ {name:'颜色', opts:[{name:'红', price_change:0, image:''}]}, ... ]
+			   stock_opts      = [ '|0_0|1_0' => 库存 ]   ← 组合键由 规格索引_选项索引 拼成
+			   这里既支持「每个选项各自的库存」，也支持 App 传来的整卡 SKU 表（更精确）。 */
+			if (isset($_REQUEST['product_options']) && is_array($_REQUEST['product_options'])) {
+				$opts = array();
+				foreach ($_REQUEST['product_options'] as $gi => $grp) {
+					if (!is_array($grp)) continue;
+					$gname = sanitize_text_field(wp_unslash($grp['name'] ?? ''));
+					if ($gname === '') continue;
+					$items = array();
+					$ii = 0;
+					foreach ((array)($grp['opts'] ?? array()) as $it) {
+						$iname = is_array($it)
+							? sanitize_text_field(wp_unslash($it['name'] ?? ''))
+							: sanitize_text_field(wp_unslash($it));
+						if ($iname === '') continue;
+						$items[] = array(
+							'name'         => $iname,
+							'price_change' => is_array($it) ? floatval($it['price_change'] ?? 0) : 0,
+							'image'        => is_array($it) ? esc_url_raw($it['image'] ?? '') : '',
+						);
+						$ii++;
+					}
+					if ($items) $opts[] = array('name' => $gname, 'opts' => $items);
+				}
+				if ($opts) {
+					$cfg['product_options'] = $opts;
+					$cfg['stock_type'] = 'opts';
+
+					/* App 传来的 SKU 行：[{ key:'|0_0|1_0', stock:N }, ...] */
+					$stockOpts = array();
+					$totalStock = 0;
+					if (isset($_REQUEST['skus']) && is_array($_REQUEST['skus'])) {
+						foreach ($_REQUEST['skus'] as $row) {
+							if (!is_array($row)) continue;
+							$k = (string)($row['key'] ?? '');
+							/* 组合键只允许 |数字_数字 的形式，防脏数据 */
+							if (!preg_match('/^(\|\d+_\d+)+$/', $k)) continue;
+							$st = max(0, intval($row['stock'] ?? 0));
+							$stockOpts[$k] = $st;
+							$totalStock += $st;
+						}
+					}
+					if ($stockOpts) {
+						$cfg['stock_opts'] = $stockOpts;
+						$cfg['stock_all'] = $totalStock;
+					}
+				}
+			}
+			$ins['meta_input'] = array('product_config' => $cfg);
 		}
 		$pid = wp_insert_post($ins, true);
 		if (is_wp_error($pid)) self::err($pid->get_error_message(), 400);
@@ -1862,15 +5211,59 @@ class MCP_Ajax {
 			wp_update_post(array('ID' => $pid, 'post_content' => $content . $sc));
 		}
 
-		// 付费阅读（子比 posts_zibpay）
-		$payAmount = isset($_REQUEST['pay_amount']) ? (float)$_REQUEST['pay_amount'] : 0;
-		if ($payAmount > 0 && $ptype !== 'shop') {
+		/* ---- 话题 / 标签（论坛分类法）与文章标签 ---- */
+		if ($ptype === 'forum') {
+			$topicIds = isset($_REQUEST['topics']) ? (array)$_REQUEST['topics'] : array();
+			$topicIds = array_filter(array_map('absint', $topicIds));
+			if ($topicIds && taxonomy_exists('forum_topic')) {
+				wp_set_object_terms($pid, $topicIds, 'forum_topic');
+			}
+			$tagIds = isset($_REQUEST['tags']) ? (array)$_REQUEST['tags'] : array();
+			$tagIds = array_filter(array_map('absint', $tagIds));
+			if ($tagIds && taxonomy_exists('forum_tag')) {
+				wp_set_object_terms($pid, $tagIds, 'forum_tag');
+			}
+		} else {
+			/* 文章标签：支持已有 tag id 或新标签文本 */
+			$tagIds = isset($_REQUEST['tags']) ? (array)$_REQUEST['tags'] : array();
+			$tagIds = array_filter(array_map('absint', $tagIds));
+			if ($tagIds) wp_set_post_tags($pid, $tagIds, false);
+		}
+
+		/* ---- 付费：金额 / 积分 / 免费部分 ---- */
+		$payAmount  = isset($_REQUEST['pay_amount']) ? (float)$_REQUEST['pay_amount'] : 0;
+		$pointsPrice = isset($_REQUEST['points_price']) ? (int)$_REQUEST['points_price'] : 0;
+		$payFree    = isset($_REQUEST['pay_free']) ? trim((string)wp_unslash($_REQUEST['pay_free'])) : '';
+		if (($payAmount > 0 || $pointsPrice > 0) && $ptype !== 'shop') {
 			$payMode = isset($_REQUEST['pay_mode']) ? sanitize_key($_REQUEST['pay_mode']) : 'money';
 			$zb = array('pay_type' => '1', 'pay_modo' => ($payMode === 'points' ? 'points' : 'money'));
-			if ($payMode === 'points') $zb['points_price'] = intval($payAmount);
-			else $zb['pay_price'] = round($payAmount, 2);
+			if ($payMode === 'points') {
+				$zb['points_price'] = max(0, $pointsPrice);
+			} else {
+				$zb['pay_price'] = round($payAmount, 2);
+			}
+			/* 免费可见部分：子比用 pay_free 存前段内容 */
+			if ($payFree !== '') $zb['pay_free'] = wp_kses_post($payFree);
 			update_post_meta($pid, 'posts_zibpay', $zb);
 		}
+
+		/* ---- 投票（bbs_type=vote）：选项存 bbs_vote meta ---- */
+		if ($ptype === 'forum' && isset($_REQUEST['bbs_type']) && sanitize_key($_REQUEST['bbs_type']) === 'vote') {
+			$opts = isset($_REQUEST['vote_options']) ? (array)$_REQUEST['vote_options'] : array();
+			$clean = array();
+			foreach ($opts as $op) {
+				$op = sanitize_text_field(wp_unslash($op));
+				if ($op !== '') $clean[] = $op;
+			}
+			$clean = array_slice($clean, 0, 20);
+			if (count($clean) >= 2) {
+				update_post_meta($pid, 'bbs_vote', array(
+					'options' => $clean,
+					'multiple' => !empty($_REQUEST['vote_multiple']) ? 1 : 0,
+				));
+			}
+		}
+
 		$attach = absint($_REQUEST['attach_id'] ?? 0);
 		if ($attach && get_post($attach) && get_post_meta($attach, '_wp_attachment_metadata', true)) {
 			set_post_thumbnail($pid, $attach); // App 上传的封面图
@@ -1924,7 +5317,7 @@ class MCP_Ajax {
 			'isSelf' => $isSelf,
 			'id'     => intval($target),
 			'name'   => $tu->display_name,
-			'avatar' => get_avatar_url($target, array('size' => 120)),
+			'avatar' => mcp_avatar_url($target, 120),
 			'lv'     => $lv,
 			'uid'    => $tu->user_login,
 			'likes'  => max(0, $likes),
@@ -1932,6 +5325,13 @@ class MCP_Ajax {
 			'fans'   => $fans,
 			'bg'     => $bg ? $bg : '',
 			'works'  => $works,
+			/* 资料隐私只对本人返回（子比 privacy user meta）。
+			   【问题】原来完全没返回这个字段，导致 App 里每次打开「资料隐私」弹窗
+			   读到的都是空对象 —— 已保存的勾选状态丢失，看起来「每次都要重新设置」。 */
+			'privacy' => $isSelf ? (function ($u) {
+				$p = get_user_meta($u, 'privacy', true);
+				return is_array($p) ? $p : array();
+			})($target) : new stdClass(),
 		), $target));
 	}
 
@@ -1973,7 +5373,7 @@ class MCP_Ajax {
 			'logged' => true,
 			'id'     => intval($uid),
 			'name'   => $u ? $u->display_name : '',
-			'avatar' => get_avatar_url($uid, array('size' => 120)),
+			'avatar' => mcp_avatar_url($uid, 120),
 			'lv'     => $lv,
 			'uid'    => $u ? $u->user_login : '',
 			'likes'  => max(0, $likes),
@@ -1981,6 +5381,11 @@ class MCP_Ajax {
 			'fans'   => $fans,
 			'bg'     => $bg ? $bg : '',
 			'works'  => $works,
+			/* 资料隐私：登录/刷新用户资料时一并带回，弹窗才能显示已保存的勾选状态 */
+			'privacy' => (function ($u) {
+				$p = get_user_meta($u, 'privacy', true);
+				return is_array($p) ? $p : array();
+			})($uid),
 		), $uid);
 	}
 
@@ -2037,5 +5442,192 @@ class MCP_Ajax {
 		if (!is_user_logged_in()) self::err('尚未登录', 400);
 		wp_logout();
 		self::ok(array('logged' => false));
+	}
+
+	/* ================================================================ App 图片代理 */
+
+	/** 取图体积上限：8MB（中转垃圾/大文件一律不发） */
+	const IMG_MAX_BYTES = 8388608;
+	/** 缓存有效天数：超过就重新取（防盗链策略变了也能自愈） */
+	const IMG_TTL = 604800;
+
+	/** 允许中转的图片类型（不含 svg：同源 svg 能带脚本执行） */
+	private static $img_types = array('image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/bmp');
+	/** 类型 → 扩展名（缓存文件名用） */
+	private static $img_exts = array('image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif',
+		'image/webp' => 'webp', 'image/bmp' => 'bmp');
+	/** 最近一次 upsteam 请求参数（自测断言「没有发 Referer」用） */
+	public static $img_last_args = array();
+
+	/**
+	 * mobile_community_img（登录 + 游客）：同源图片代理
+	 *
+	 * 【为什么必须有这个接口】
+	 *  1. 站点自带的 hlx_img_proxy 只注册了 wp_ajax_（没有 nopriv），匿名请求 WP 直接 400；
+	 *  2. 葫芦侠 CDN 按 Referer 防盗链：带 Referer 一律 403（实测 no-referer=200 / referer=403）。
+	 *     WebView 里的 <img> 必然带 Referer，所以「还原成 CDN 直连」也一定裂图。
+	 *  服务端取图时【不发 Referer】，取到后同源输出 —— 两个问题一起解决。
+	 *
+	 * 入参 u：目标图片地址（rawurlencode 后传入）
+	 * 失败一律返回 1×1 透明 PNG（前端不能出现红叉），失败结果不落缓存。
+	 */
+	public static function img() {
+		$u = isset($_GET['u']) ? wp_unslash($_GET['u']) : '';
+		$u = is_string($u) ? trim($u) : '';
+		/* 兼容二次编码（前端若自己又 encode 了一次） */
+		if (stripos($u, 'http') !== 0 && stripos($u, 'http%3A') === 0) $u = rawurldecode($u);
+
+		/* SSRF 防线：不合法直接返回占位图，绝不发起请求 */
+		$bad = MCP_Content::img_url_reject($u);
+		if ($bad !== '') self::img_placeholder($bad, $u);
+
+		$cache = self::img_cache_find($u);
+		if ($cache !== '' && (time() - (int)filemtime($cache)) < self::IMG_TTL) {
+			self::img_send_file($cache, 'HIT');
+		}
+
+		$r = self::img_fetch($u);
+		if (!empty($r['ok'])) {
+			$save = self::img_cache_path($u, $r['mime']);
+			if ($save !== '') {
+				$dir = dirname($save);
+				if (!is_dir($dir) && function_exists('wp_mkdir_p')) @wp_mkdir_p($dir);
+				@file_put_contents($save, $r['body']);
+			}
+			self::img_send_body($r['body'], $r['mime'], 'MISS');
+		}
+
+		/* 取新失败：旧缓存还在就先用（上游策略变化时不至于整片裂图） */
+		if ($cache !== '' && is_file($cache)) self::img_send_file($cache, 'STALE');
+		self::img_placeholder($r['why'], $u);
+	}
+
+	/**
+	 * 服务端取图。【关键：请求头里不放 Referer】
+	 * @return array ok/body/mime/why
+	 */
+	public static function img_fetch($u) {
+		$args = array(
+			'timeout'     => 20,
+			'redirection' => 3,
+			'sslverify'   => false,
+			/* 故意不设 Referer：葫芦侠 CDN 看到 Referer 就 403，这是本接口存在的全部理由 */
+			'headers'     => array('Accept' => 'image/*,*/*;q=0.8'),
+			'user-agent'  => 'Mozilla/5.0 (compatible; MCPanel/' . (defined('MCP_VER') ? MCP_VER : '0') . ')',
+		);
+		self::$img_last_args = $args;
+
+		if (!function_exists('wp_remote_get')) {
+			return array('ok' => false, 'body' => '', 'mime' => '', 'why' => 'no-http-api');
+		}
+		$resp = wp_remote_get($u, $args);
+		if (function_exists('is_wp_error') && is_wp_error($resp)) {
+			$msg = method_exists($resp, 'get_error_message') ? $resp->get_error_message() : 'wp-error';
+			return array('ok' => false, 'body' => '', 'mime' => '', 'why' => 'wp-error: ' . $msg);
+		}
+
+		$code = (int)wp_remote_retrieve_response_code($resp);
+		/* 先看声明体积，超限连 body 都不用处理 */
+		$len = (int)wp_remote_retrieve_header($resp, 'content-length');
+		$mime = self::img_mime_normalize((string)wp_remote_retrieve_header($resp, 'content-type'));
+		$body = (string)wp_remote_retrieve_body($resp);
+
+		if ($code !== 200) {
+			/* 400/403 这类失败响应绝不落缓存（防盗链策略变化后还能自动重试） */
+			return array('ok' => false, 'body' => '', 'mime' => '', 'why' => 'http-' . $code);
+		}
+		if ($len > self::IMG_MAX_BYTES || strlen($body) > self::IMG_MAX_BYTES) {
+			return array('ok' => false, 'body' => '', 'mime' => '', 'why' => 'too-large');
+		}
+		if (!in_array($mime, self::$img_types, true)) {
+			return array('ok' => false, 'body' => '', 'mime' => '', 'why' => 'content-type: ' . $mime);
+		}
+		if ($body === '') return array('ok' => false, 'body' => '', 'mime' => '', 'why' => 'empty-body');
+		return array('ok' => true, 'body' => $body, 'mime' => $mime, 'why' => '');
+	}
+
+	/** content-type 归一：'image/jpeg; charset=x' → 'image/jpeg' */
+	public static function img_mime_normalize($type) {
+		$type = strtolower(trim((string)$type));
+		if ($type === '') return '';
+		$type = trim(explode(';', $type)[0]);
+		return $type === 'image/jpg' ? 'image/jpeg' : $type;
+	}
+
+	/** 缓存根目录：wp-content/uploads/mcp-img/ */
+	private static function img_cache_dir() {
+		$up = function_exists('wp_upload_dir') ? wp_upload_dir() : array();
+		$base = !empty($up['basedir']) ? (string)$up['basedir'] : '';
+		if ($base === '') return '';
+		return rtrim($base, '/') . '/mcp-img';
+	}
+
+	/** 找已存在的缓存文件（扩展名未知，逐个试） */
+	private static function img_cache_find($u) {
+		$dir = self::img_cache_dir();
+		if ($dir === '') return '';
+		$key = $dir . '/' . md5((string)$u);
+		foreach (self::$img_exts as $ext) {
+			if (is_file($key . '.' . $ext)) return $key . '.' . $ext;
+		}
+		return '';
+	}
+
+	/** 本次要写入的缓存路径 */
+	private static function img_cache_path($u, $mime) {
+		$dir = self::img_cache_dir();
+		if ($dir === '') return '';
+		$ext = isset(self::$img_exts[$mime]) ? self::$img_exts[$mime] : 'jpg';
+		return $dir . '/' . md5((string)$u) . '.' . $ext;
+	}
+
+	/** 1×1 透明 PNG（取图失败时返回，前端不会出现红叉） */
+	public static function img_placeholder_png() {
+		return base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+	}
+
+	/** 失败兜底：记日志 + 输出占位 PNG（不缓存） */
+	private static function img_placeholder($why, $u) {
+		@error_log('[mcp-img] ' . $why . ' ' . (string)$u);
+		$png = self::img_placeholder_png();
+		if (!headers_sent()) {
+			header('Content-Type: image/png');
+			header('Content-Length: ' . strlen($png));
+			/* 失败结果不缓存：别把「暂时取不到」钉成长期状态 */
+			header('Cache-Control: no-store, max-age=0');
+			header('X-MCP-Img: FAIL');
+			header('X-Content-Type-Options: nosniff');
+		}
+		echo $png;
+		exit;
+	}
+
+	/** 输出 body */
+	private static function img_send_body($body, $mime, $hint) {
+		if (!headers_sent()) {
+			header('Content-Type: ' . $mime);
+			header('Content-Length: ' . strlen($body));
+			header('Cache-Control: public, max-age=2592000');
+			header('X-MCP-Img: ' . $hint);
+			header('X-Content-Type-Options: nosniff');
+		}
+		echo $body;
+		exit;
+	}
+
+	/** 输出缓存文件 */
+	private static function img_send_file($file, $hint) {
+		if (!headers_sent()) {
+			$ext  = strtolower((string)pathinfo($file, PATHINFO_EXTENSION));
+			$map  = array_flip(self::$img_exts);
+			$mime = isset($map[$ext]) ? $map[$ext] : 'image/jpeg';
+			header('Content-Type: ' . $mime);
+			header('Content-Length: ' . (string)filesize($file));
+			header('Cache-Control: public, max-age=2592000');
+			header('X-MCP-Img: ' . $hint);
+			header('X-Content-Type-Options: nosniff');
+		}
+		readfile($file);
+		exit;
 	}
 }

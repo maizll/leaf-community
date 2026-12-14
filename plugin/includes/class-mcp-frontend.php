@@ -107,6 +107,12 @@ class MCP_Frontend {
 		return $css === '' ? '' : '.mcm-app{' . $css . '}';
 	}
 
+	/** 模块开关：options 里没有这个键 = 用户没配过 = 默认开启 */
+	private static function mod_state(array $o, $key) {
+		if (!array_key_exists($key, $o)) return 1;
+		return empty($o[$key]) ? 0 : 1;
+	}
+
 	public static function app_shell() {
 		/* 只认 mcp_app=1：避免 URL 上误带该参数（?mcp_app=0）时覆盖正常页面 */
 		if (!isset($_GET['mcp_app']) || (string)$_GET['mcp_app'] !== '1') return;
@@ -140,6 +146,13 @@ class MCP_Frontend {
 		/* 首屏配置直接内联进 HTML：省掉一次 get_circles 请求（线上要 3-5 秒）。
 		   前端启动时若发现 window.MCM_BOOT_CFG 有值，就不再等接口即可渲染底栏与首屏。 */
 		$bootCfg = '';
+		/* 从子比主题取配色与圆角，与上面生成 CSS 变量的口径一致 */
+		$themeBrand = '#f04494';
+		if (function_exists('_pz')) {
+			$c = ltrim((string)_pz('theme_skin_custom'), '#');
+			if (preg_match('/^[0-9a-fA-F]{6}$/', $c)) $themeBrand = '#' . $c;
+		}
+		$themeRadius = function_exists('_pz') ? (int)_pz('theme_main_radius', 8) : 8;
 		if (class_exists('MCP_Ajax')) {
 			try {
 				$o = mcp_get_opt();
@@ -152,6 +165,43 @@ class MCP_Frontend {
 					'pullRefresh' => (bool)($o['pull_refresh'] ?? 1),
 					'shopNav'  => MCP_Ajax::shop_nav_payload($o),
 					'shopSlides' => ($o['shop_banner_on'] ?? 1) ? MCP_Ajax::shop_slides_payload($o) : array(),
+					'profileTpl' => mcp_get_opt('profile_tpl') ?: 'immersive',
+					/* 外观 / DIY：
+					   配色、圆角、明暗全部取自子比主题（网站与 App 必须同一套视觉），
+					   插件只补充子比没有的品牌名与信息密度。 */
+					'theme' => array(
+						'brandName' => (string)($o['brand_name'] ?? '') ?: get_bloginfo('name'),
+						'brand'     => $themeBrand,
+						'radius'    => $themeRadius,
+						'density'   => (string)($o['density'] ?? '') ?: 'normal',
+						/* 列表布局 / 封面比例在未授权时回落到默认值 —— 只是用不上高级布局，
+						   不影响内容展示本身。 */
+						'layout'    => ((string)($o['list_layout'] ?? '') ?: 'waterfall'),
+						'coverRatio' => ((string)($o['cover_ratio'] ?? '') ?: 'auto'),
+					),
+					/* 功能模块开关：前端据此决定是否渲染入口。
+					   注意「未配置 = 开启」：老用户升级上来 options 里没有这些键，
+					   用 !empty() 会统统判成 0，一升级所有功能入口集体消失。
+					   用 array_key_exists 判断「是否显式关闭」才对。 */
+					'mods' => array(
+						'attachment' => self::mod_state($o, 'mod_attachment'),
+						'score'      => self::mod_state($o, 'mod_score'),
+						'report'     => self::mod_state($o, 'mod_report'),
+						'toc'        => self::mod_state($o, 'mod_toc'),
+						'drafts'     => self::mod_state($o, 'mod_drafts'),
+						'blacklist'  => self::mod_state($o, 'mod_blacklist'),
+						/* 分享长图是付费能力：开关开着也还要有授权 */
+						'poster'     => self::mod_state($o, 'mod_poster'),
+					),
+					/* 客户基础信息：关于页、版权、联系方式等，全部来自后台配置 */
+					'org' => array(
+						'name'       => (string)($o['org_name'] ?? '') ?: get_bloginfo('name'),
+						'company'    => (string)($o['org_company'] ?? ''),
+						'contact'    => (string)($o['org_contact'] ?? ''),
+						'privacyUrl' => (string)($o['org_privacy_url'] ?? ''),
+						'copyright'  => (string)($o['org_copyright'] ?? '') ?: ('© ' . date('Y') . ' ' . get_bloginfo('name')),
+						'icp'        => (string)($o['org_icp'] ?? ''),
+					),
 					'isLogin'  => is_user_logged_in(),
 				);
 			} catch (Exception $e) { $bootCfg = ''; }

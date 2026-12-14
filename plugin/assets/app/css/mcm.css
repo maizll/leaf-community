@@ -3253,6 +3253,21 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-thread-img img {
   width: 100%; height: 100%; object-fit: cover; display: block;
 }
+/* 九宫格图裂：不露破图，画成灰底 + 居中的泛化图片图标。
+   直接复用 .mcm-card-cover.mcm-cover-fail 那支 SVG，视觉语言一致。
+   九宫格（n3/n9）只上背景、不碰尺寸：格子仍由 .mcm-thread-img 的 aspect-ratio 决定，
+   失败前后占位大小完全相同，列表不跳动。 */
+.mcm-app .mcm-thread-img img.mcm-cover-fail {
+  background: var(--mcm-bg-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23b6bac2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='8' y='11' width='32' height='26' rx='4'/%3E%3Cpath d='M8 31l9-9 8 8 6-6 9 7'/%3E%3Ccircle cx='17' cy='19' r='3'/%3E%3C/g%3E%3C/svg%3E") center / 40px 40px no-repeat;
+}
+/* 单图（n1）的 img 是 height:auto：失败后占位用的 1px 透明图会按 1:1 比例
+   撑到半屏高，所以这里把高度钉死成与容器 min-height 相同的 140px，
+   加载中 / 加载失败 / 有图三种状态的占位块高度一致，不跳版。 */
+.mcm-app .mcm-thread-imgs.n1 .mcm-thread-img img.mcm-cover-fail {
+  height: 140px;
+  min-height: 140px;
+  background-size: 64px 64px;
+}
 /* 图片数量角标：右下角小标签（微信/微博的做法），不遮挡整张图 */
 .mcm-app .mcm-thread-img-more {
   position: absolute;

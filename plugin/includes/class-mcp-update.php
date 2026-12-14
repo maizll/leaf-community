@@ -22,6 +22,17 @@ class MCP_Update {
 	const CACHE_KEY = 'mcp_update_remote';     // 远程 update.json 缓存
 	const CACHE_TTL = 300;                     // 5 分钟
 
+	/**
+	 * 插件内置 APK 的版本号（与 assets/app/update.json 的 apk.versionCode 必须一致）。
+	 *
+	 * 【换 APK 时必须同时做三件事，否则版本会错位】
+	 *   1) 用新构建的 APK 覆盖 mobile-community-panel/assets/app/maizll-leaf-community.apk
+	 *   2) 把本常量改成新 APK 的 versionCode
+	 *   3) 同步 assets/app/update.json（以及站点/APK 内/仓库里的副本）的 apk.versionCode、versionName
+	 * 只改其中一处会出现「update.json 说有新版、下载下来还是旧版」或反过来的死循环。
+	 */
+	const BUNDLED_APK_CODE = 125;              // 当前内置：4.14.0 / versionCode 125
+
 	public static function init() {
 		add_action('admin_menu', array(__CLASS__, 'menu'), 20);
 		add_action('admin_post_mcp_update_check', array(__CLASS__, 'do_check'));
@@ -191,6 +202,42 @@ class MCP_Update {
 	}
 
 	/* ------------------------------------------------------------ 后台页 */
+
+	/**
+	 * 离线包目录巡检（给后台面板显示「本地已有哪些包」）。
+	 * 只读文件系统，不联网：服务器出口有问题时也能看出到底缺什么。
+	 */
+	private static function offline_report() {
+		$up   = function_exists('wp_upload_dir') ? wp_upload_dir() : array();
+		$base = isset($up['basedir']) ? rtrim((string)$up['basedir'], '/') : '';
+		$url  = isset($up['baseurl']) ? rtrim((string)$up['baseurl'], '/') : '';
+		$out  = array('basedir' => $base, 'baseurl' => $url, 'package' => array(), 'apk' => array());
+		foreach (array('package' => 'mcp-package', 'apk' => 'mcp-apk') as $key => $rel) {
+			$dir     = $base !== '' ? $base . '/' . $rel : '';
+			$pattern = ($key === 'apk') ? '/*.apk' : '/*.zip';
+			$list    = array();
+			if ($dir !== '' && is_dir($dir)) {
+				foreach ((array)glob($dir . $pattern) as $f) { $list[] = $f; }
+				sort($list);
+			}
+			$rows = array();
+			foreach ($list as $f) {
+				$name = basename($f);
+				$ver  = '';
+				if (preg_match('#-v?([0-9]+\.[0-9]+\.[0-9]+)\.zip$#i', $name, $m)) $ver = 'v' . $m[1];
+				elseif (preg_match('#^leaf-community-([0-9]+)\.apk$#i', $name, $m)) $ver = 'versionCode ' . $m[1];
+				$rows[] = array(
+					'name'  => $name,
+					'ver'   => $ver,
+					'size'  => size_format((int)@filesize($f)),
+					'mtime' => date('Y-m-d H:i', (int)@filemtime($f)),
+				);
+			}
+			$out[$key] = array('dir' => $dir, 'exists' => ($dir !== '' && is_dir($dir)), 'rows' => $rows);
+		}
+		return $out;
+	}
+
 	/** CSF 内嵌面板（不注册独立页面；不使用 form，避免嵌在 CSF form 内） */
 	public static function render_panel() {
 		if (!current_user_can('manage_options')) return '';
@@ -202,6 +249,9 @@ class MCP_Update {
 		$remote = !empty($plugin['version']) ? (string)$plugin['version'] : '';
 		$hasNew = $remote && version_compare($remote, $local, '>');
 		$reach  = !empty($remote);
+		$off       = self::offline_report();
+		$bundleRel = 'assets/app/maizll-leaf-community.apk';
+		$hasBundle = is_readable(MCP_DIR . $bundleRel);
 
 		ob_start(); ?>
 		<div class="mcp-upd">
@@ -241,6 +291,45 @@ class MCP_Update {
 				<p class="mcp-upd-hint">客户端在 App 内「我的 → 检查更新」中下载安装。</p>
 			</div>
 
+			<!-- 离线包：服务器出口有问题时的兜底，全部走本站文件，不访问外网 -->
+			<div class="mcp-upd-card">
+				<div class="mcp-upd-card-h">离线包（不依赖外网）</div>
+				<div class="mcp-upd-ver-row">
+					<span class="mcp-upd-ver">内置 APK</span>
+					<?php if ($hasBundle): ?>
+						<span class="mcp-tag mcp-tag-ok">已内置 · build <?php echo intval(self::BUNDLED_APK_CODE); ?></span>
+					<?php else: ?>
+						<span class="mcp-tag mcp-tag-warn">缺少 <?php echo esc_html($bundleRel); ?></span>
+					<?php endif; ?>
+				</div>
+				<p class="mcp-upd-hint">
+					手机下载地址：<code><?php echo esc_html(admin_url('admin-ajax.php?action=mobile_community_download_apk')); ?></code><br>
+					命中内置 APK 时，服务器<b>不会</b>访问 GitHub 或任何外部主机，直接从插件目录读出文件。
+				</p>
+				<?php foreach (array('package' => '插件包目录 uploads/mcp-package/', 'apk' => 'APK 缓存目录 uploads/mcp-apk/') as $offKey => $offLabel): $d = $off[$offKey]; ?>
+					<div class="mcp-upd-off-row">
+						<div class="mcp-upd-off-path">
+							<b><?php echo esc_html($offLabel); ?></b>
+							<code><?php echo esc_html($d['dir'] !== '' ? $d['dir'] : '（找不到 uploads 目录）'); ?></code>
+						</div>
+						<?php if (!empty($d['rows'])): ?>
+							<?php foreach ($d['rows'] as $r): ?>
+								<span class="mcp-tag mcp-tag-ok"><?php echo esc_html($r['name'] . ' · ' . ($r['ver'] !== '' ? $r['ver'] : '版本未知') . ' · ' . $r['size'] . ' · ' . $r['mtime']); ?></span>
+							<?php endforeach; ?>
+						<?php elseif (!empty($d['exists'])): ?>
+							<span class="mcp-tag mcp-tag-warn">目录为空</span>
+						<?php else: ?>
+							<span class="mcp-tag mcp-tag-warn">目录不存在</span>
+						<?php endif; ?>
+					</div>
+				<?php endforeach; ?>
+				<p class="mcp-upd-hint">
+					离线放包（FTP/宝塔上传即可，无需联网）：<br>
+					· 插件包 <code>mobile-community-panel-v版本号.zip</code> 放进 <b>插件包目录</b> → 后台升级直接改用本站地址，不再连 GitHub；<br>
+					· APK 命名为 <code>leaf-community-&lt;versionCode&gt;.apk</code> 放进 <b>APK 缓存目录</b> → 手机下载命中该文件。
+				</p>
+			</div>
+
 			<!-- 检查 -->
 			<div class="mcp-upd-actions">
 				<button type="button" class="button" id="mcpUpdCheck">重新检查</button>
@@ -255,6 +344,13 @@ class MCP_Update {
 					<button type="button" class="button" id="mcpUpdUpload">上传并升级</button>
 				</div>
 				<span class="mcp-upd-msg" id="mcpUpdUpMsg"></span>
+				<p class="mcp-upd-hint">
+					这里上传的是<b>插件包 zip</b>（文件名如 <code>mobile-community-panel-v<?php echo esc_html($local); ?>.zip</code>），
+					上传后立即解包覆盖当前插件目录，全程不访问外网。<br>
+					也可以不走这里：用 SFTP/宝塔把同一个 zip 放进
+					<code><?php echo esc_html(!empty($off['package']['dir']) ? $off['package']['dir'] : 'wp-content/uploads/mcp-package/'); ?></code>，
+					效果相同且打包体不占用上传大小限制。
+				</p>
 			</details>
 
 		</div>
@@ -275,6 +371,10 @@ class MCP_Update {
 		.mcp-upd-fallback{margin-top:6px;font-size:13px;color:#646970}
 		.mcp-upd-fallback summary{cursor:pointer;padding:8px 0;color:#2271b1}
 		.mcp-upd-fallback summary:hover{text-decoration:underline}
+		.mcp-upd-off-row{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px dashed #e3e5e8}
+		.mcp-upd-off-path{flex:0 0 100%;font-size:12px;color:#50575e;line-height:1.6}
+		.mcp-upd-off-path code{font-size:12px;word-break:break-all}
+		.mcp-upd-hint code{font-size:12px;word-break:break-all}
 		</style>
 		<?php return ob_get_clean();
 	}
@@ -714,13 +814,61 @@ class MCP_Update {
 	}
 
 	/* ------------------------------------------------------------ APK 下载代理（手机从本站下载） */
+
+	/**
+	 * 当前要下载的 APK 版本号（versionCode）。
+	 *
+	 * 【为什么不用 merged_info()】merged_info() 会走 remote_info()，即可能
+	 * wp_remote_get 联网。而「服务器出口出不去」正是 APK 下载失败的根本原因，
+	 * 所以取版本号这一步必须零网络：只读插件自带的 update.json，
+	 * 再叠加「已经成功拉过并缓存过」的远程清单（瞬态命中，不联网）。
+	 */
+	private static function apk_target_code() {
+		$code = 0;
+		$local = self::local_info();               // 只读 assets/app/update.json
+		if (is_array($local) && !empty($local['apk']['versionCode'])) {
+			$code = intval($local['apk']['versionCode']);
+		}
+		$cached = get_transient(self::CACHE_KEY);  // 瞬态读取，不联网
+		if (is_array($cached) && !empty($cached['apk']['versionCode'])) {
+			$code = max($code, intval($cached['apk']['versionCode']));
+		}
+		return $code;
+	}
+
+	/**
+	 * APK 下载代理（手机只访问本站域名）。
+	 *
+	 * 命中顺序（越靠前越「零外网」）：
+	 *   1) wp-content/uploads/mcp-apk/leaf-community-<versionCode>.apk（按版本号缓存）
+	 *   2) 插件自带 assets/app/maizll-leaf-community.apk  ← 关键：完全不联网
+	 *   3) 远程抓取链（update.json 的 url + jsDelivr/ghproxy 镜像 + GitHub 兜底）
+	 *   4) 自带 APK 兜底（3 全挂时：宁可吐一个能装的旧包，也不要 502）
+	 */
 	public static function proxy_apk() {
 		$cacheDir = WP_CONTENT_DIR . '/uploads/mcp-apk';
-		$cacheFile = $cacheDir . '/leaf-community.apk';
-		// 命中缓存直接吐出
-		if (is_readable($cacheFile) && filesize($cacheFile) > 1024 * 100) {
+		$bundle   = MCP_DIR . 'assets/app/maizll-leaf-community.apk';
+		$ver      = self::apk_target_code();
+
+		/* 缓存按版本号命名（leaf-community-125.apk）。
+		   【重要】旧实现用固定文件名 leaf-community.apk 且命中即返回，
+		   导致只要服务器下载过一次，之后永远吐旧版 —— 这就是「下载的都是旧版」的原因。
+		   现在缓存名带版本号：版本不变走缓存（秒下），版本变了自动重新拉取。 */
+		$cacheFile = $cacheDir . '/leaf-community-' . $ver . '.apk';
+		if ($ver > 0 && is_readable($cacheFile) && filesize($cacheFile) > 1024 * 100) {
 			self::stream_file($cacheFile);
 		}
+
+		/* ② 插件自带 APK：零网络。只要自带包的 versionCode 够新就直接吐。
+		   目标版本比自带新（说明远程已有更新 APK 但还没打进插件）时跳过，
+		   交给下面的远程链，避免永远下载旧包。 */
+		$hasBundle = is_readable($bundle) && filesize($bundle) > 1024 * 100;
+		$bundleOk  = $hasBundle && ($ver <= 0 || $ver <= self::BUNDLED_APK_CODE);
+		if ($bundleOk) {
+			self::stream_file($bundle, null, 'maizll-leaf-community.apk');
+		}
+
+		/* ③ 远程抓取链（未来发布新 APK、还没打进插件时的兜底；保留镜像不删） */
 		$info = self::merged_info(false);
 		$urls = array();
 		if (!empty($info['apk']['url'])) $urls[] = (string)$info['apk']['url'];
@@ -738,19 +886,31 @@ class MCP_Update {
 			// 落盘缓存，后续秒开
 			if (!is_dir($cacheDir)) @wp_mkdir_p($cacheDir);
 			@file_put_contents($cacheFile, $body);
+			/* 清掉旧版本缓存，避免 uploads 目录堆积多个 APK */
+			foreach ((array)glob($cacheDir . '/leaf-community-*.apk') as $old) {
+				if ($old !== $cacheFile) @unlink($old);
+			}
+			/* 兼容清理：历史上那个不带版本号的缓存文件 */
+			@unlink($cacheDir . '/leaf-community.apk');
 			self::stream_file($cacheFile, $body);
 		}
+
+		/* ④ 自带 APK 兜底：远程全挂时仍能装（客户端会按 versionCode 自己判断要不要更新） */
+		if ($hasBundle) {
+			self::stream_file($bundle, null, 'maizll-leaf-community.apk');
+		}
+
 		status_header(502);
 		header('Content-Type: text/plain; charset=utf-8');
 		echo 'APK 暂时无法获取，请稍后重试或到站点下载。';
 		exit;
 	}
 
-	private static function stream_file($path, $body = null) {
+	private static function stream_file($path, $body = null, $filename = 'leaf-community.apk') {
 		$size = $body !== null ? strlen($body) : filesize($path);
 		nocache_headers();
 		header('Content-Type: application/vnd.android.package-archive');
-		header('Content-Disposition: attachment; filename="leaf-community.apk"');
+		header('Content-Disposition: attachment; filename="' . $filename . '"');
 		header('Content-Length: ' . $size);
 		header('X-Content-Type-Options: nosniff');
 		if ($body !== null) { echo $body; }

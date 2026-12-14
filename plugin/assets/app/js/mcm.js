@@ -491,9 +491,29 @@
   var heartSvg = '<svg class="mcm-heart" viewBox="0 0 24 24"><path d="M12 20.5C7 17 3.5 14 3.5 10.5A4.2 4.2 0 0 1 7.7 6.2 4.6 4.6 0 0 1 12 8.8a4.6 4.6 0 0 1 4.3-2.6 4.2 4.2 0 0 1 4.2 4.3c0 3.5-3.5 6.5-8.5 10z"/></svg>';
 
   /* 字母头像：头像图加载失败时兜底（Gravatar 国内常不可达） */
+  /* 1×1 透明 GIF：图片失败后用它占住 src。
+     实测（Chromium/WebView）：失败过的 <img> 即使 removeAttribute('src')，
+     左上角仍会残留一个破图小图标；换成能解析成功的透明像素才会彻底消失。
+     留白由 CSS 的 .mcm-cover-fail 负责，所以这里必须是透明的。 */
+  var TRANSPARENT_PX = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  /* 取不到首字母时的中性人形占位（空名字 / 纯空白名）。
+     底图透明，灰底由 img 自身的 background（--mcm-bg-2 / --mcm-bg-3）提供；
+     描边灰色与 .mcm-cover-fail 那支破图 SVG 同色，保证全站失败态是同一套视觉。 */
+  function neutralAvatar() {
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='96' height='96'>" +
+      "<g fill='none' stroke='#b6bac2' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'>" +
+      "<circle cx='48' cy='37' r='15'/><path d='M23 76c2.5-13.5 12.5-20.5 25-20.5S70.5 62.5 73 76'/></g></svg>";
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
   function letterAvatar(name) {
-    name = (name || '?').trim();
-    var ch = name.charAt(0).toUpperCase();
+    name = String(name == null ? '' : name).replace(/^\s+|\s+$/g, '');
+    var ch = name.charAt(0);
+    var cc = name.charCodeAt(0);
+    /* 增补平面字符（emoji 等）占两个码元，只取 charAt(0) 会切出半个乱码 */
+    if (cc >= 0xD800 && cc <= 0xDBFF && name.length > 1) ch = name.substr(0, 2);
+    ch = ch.toUpperCase();
+    /* 名字为空/纯空白：不显示「?」这种像出错的符号，改中性人形 */
+    if (!ch) return neutralAvatar();
     var colors = ['#4aa3f0', '#9b6ef3', '#ff8a3d', '#3ecf6f', '#ff5722', '#fb2c53', '#f0b24a'];
     var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
     var c = colors[h % colors.length];
@@ -502,7 +522,8 @@
   }
   window.__mcmAvatarFallback = function (el) {
     el.onerror = null;
-    el.src = letterAvatar(el.getAttribute('data-name') || '?');
+    /* 不传 '?' 兜底：名字缺失时交给 letterAvatar 出中性人形，而不是渲染一个问号 */
+    el.src = letterAvatar(el.getAttribute('data-name') || '');
     el.classList.add('mcm-loaded');
   };
 
@@ -648,15 +669,9 @@
         entries.forEach(function (en) {
           if (!en.isIntersecting) return;
           var img = en.target; lazyObs.unobserve(img);
-          var src = img.getAttribute('data-src') || '';
-          if (!src) { img.classList.add('mcm-cover-fail'); img.classList.add('mcm-loaded'); img.removeAttribute('src'); return; }
-          img.onload = function () { img.classList.add('mcm-loaded'); };
-          img.onerror = function () {
-            if (img.getAttribute('data-name')) { img.src = letterAvatar(img.getAttribute('data-name')); img.classList.add('mcm-loaded'); }
-            else { img.classList.add('mcm-cover-fail'); img.classList.add('mcm-loaded'); img.removeAttribute('src'); }
-          };
-          img.src = src;
-          if (img.complete && img.naturalWidth > 0) { img.classList.add('mcm-loaded'); } /* data URI 同步完成场景 */
+          /* 失败判定只在 lazyLoad 里实现一份，这里不再重复写 onerror，
+             否则两处逻辑迟早漂移（之前就是这样：改一处漏一处）。 */
+          lazyLoad(img);
         });
       /* 不指定 root（= 视口）。#mcmContent 高度≈视口，用视口作基准更稳；
          之前用 root: #mcmContent 时若该元素在识别阶段还没进文档，
@@ -664,15 +679,28 @@
       }, { rootMargin: '600px' });
     return lazyObs;
   }
-  /* 真正把 data-src 换成 src（observer 和同步兜底共用） */
+  /* 真正把 data-src 换成 src（observer 与同步兜底共用）
+     —— 全站图片的失败判定只在这一处，九宫格 / 封面卡 / 头像都走它。 */
   function lazyLoad(img) {
     var src = img.getAttribute('data-src') || '';
     img.removeAttribute('data-src');
     if (!src) { img.classList.add('mcm-cover-fail', 'mcm-loaded'); return; }
     img.onload = function () { img.classList.add('mcm-loaded'); };
     img.onerror = function () {
-      if (img.getAttribute('data-name')) { img.src = letterAvatar(img.getAttribute('data-name')); img.classList.add('mcm-loaded'); }
-      else { img.classList.add('mcm-cover-fail', 'mcm-loaded'); img.removeAttribute('src'); }
+      img.onerror = null;   /* 兜底只走一次，避免兜底图自身再失败时递归 */
+      /* 带头像名字的 img（哪怕是空串）一律走头像兜底，绝不退成破图：
+         有首字母 → 字母色块；取不到 → 中性人形。
+         判 hasAttribute 而不是取值真值 —— data-name="" 也是头像，
+         旧写法在这里会掉进封面兜底，头像位置露出灰破图。 */
+      if (img.hasAttribute('data-name')) {
+        img.src = letterAvatar(img.getAttribute('data-name'));
+        img.classList.add('mcm-loaded');
+        return;
+      }
+      /* 内容图（九宫格、封面卡）：占位块由 CSS 的 .mcm-cover-fail 画。
+         src 换成透明像素而不是删除 —— 删除后破图图标会留在角上（实测）。 */
+      img.classList.add('mcm-cover-fail', 'mcm-loaded');
+      img.src = TRANSPARENT_PX;
     };
     img.src = src;
     if (img.complete && img.naturalWidth > 0) img.classList.add('mcm-loaded');

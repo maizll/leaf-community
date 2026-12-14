@@ -51,7 +51,26 @@ TARGETS="
 /root/app/leaf-community-repo/plugin/assets/app
 /root/app/mobile-community-app/assets/www
 "
+#    下面的 rm -rf "$DEST" 会整目录重建 —— 但 assets/app/*.apk 是「交付物」不是「构建产物」：
+#    插件内置 APK（maizll-leaf-community.apk）被 class-mcp-update.php 的 BUNDLED_APK_CODE
+#    （当前 125）直接引用，命中它即零网络直出。一旦被静默删除，版本常量与实际文件错位，
+#    APK 下载掉回远程镜像链 → 国内服务器 502 复发。
+#    因此：删前把每个 DEST 的 *.apk 暂存到 APK_STASH，复制完放回，并逐文件 md5 复核；
+#    「构建前有、构建后没了或变了」一律 BUILD FAIL（宁可构建失败，也不要静默埋雷）。
+APK_STASH=$(mktemp -d "${TMPDIR:-/tmp}/mcm-apk-stash.XXXXXX")
+APK_IDX=0
+APK_RESTORED=0
+APK_LOST=0
+
 for DEST in $TARGETS; do
+  APK_IDX=$((APK_IDX + 1))
+  KEEP="$APK_STASH/t$APK_IDX"
+  mkdir -p "$KEEP"
+  for f in "$DEST"/*.apk; do
+    [ -e "$f" ] || continue
+    cp -p "$f" "$KEEP/"
+  done
+
   rm -rf "$DEST"
   mkdir -p "$DEST"
   cp -r "$SRC/." "$DEST/"
@@ -59,7 +78,29 @@ for DEST in $TARGETS; do
   cp -f "$SRC/js/mcm.min.js" "$DEST/js/" 2>/dev/null || true
   cp -f "$SRC/css/mcm.min.css" "$DEST/css/" 2>/dev/null || true
   cp -f "$SRC/css/mcm-tokens.min.css" "$DEST/css/" 2>/dev/null || true
+
+  # 回填暂存的 APK：md5 必须与暂存前完全一致，否则中止构建
+  for f in "$KEEP"/*.apk; do
+    [ -e "$f" ] || continue
+    cp -p "$f" "$DEST/"
+    S_MD5=$(md5sum "$f" | awk '{print $1}')
+    D_MD5=$(md5sum "$DEST/$(basename "$f")" 2>/dev/null | awk '{print $1}')
+    if [ "$S_MD5" != "$D_MD5" ]; then
+      echo "BUILD FAIL: 内置 APK 回填后 md5 不一致 → $DEST/$(basename "$f")"
+      APK_LOST=1
+    else
+      APK_RESTORED=$((APK_RESTORED + 1))
+      echo "内置 APK 已保留: $(basename "$f") · $S_MD5 · → $DEST"
+    fi
+  done
 done
+
+if [ "$APK_LOST" -ne 0 ]; then
+  echo "BUILD FAIL: 内置 APK 丢失/被改（构建前存在，构建后不一致）——APK 下载会掉回远程链"
+  exit 1
+fi
+rm -rf "$APK_STASH"
+echo "内置 APK 保留校验通过（回填 $APK_RESTORED 份）"
 
 # 3b) 交付副本一致性自校验：不一致立即中止（防止"改了没生效"复发）
 REF_MD5=$(md5sum "$SRC/css/mcm.min.css" | cut -d' ' -f1)

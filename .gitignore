@@ -4,3 +4,7 @@ php.log
 mobile-community-panel.zip
 maizll-leaf-community.apk
 app-upload.zip
+# 例外：插件内置的 APK 是「在线更新脱离 GitHub」的关键资产。
+# 它必须入库，否则从 plugin/ 镜像重建出来的包不含内置 APK，
+# APK 下载会掉回远程链，重新变成 502。
+!plugin/assets/app/maizll-leaf-community.apk

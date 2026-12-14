@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.13.0
+ * Version: 3.89.1
  * Author: YG
  * Text Domain: mcp-panel
  * Requires PHP: 7.0
@@ -23,7 +23,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.13.0');
+define('MCP_VER', '3.89.1');
 define('MCP_FILE', __FILE__);                    // WordPress 更新机制需要插件主文件路径
 define('MCP_BASENAME', plugin_basename(__FILE__)); // 形如 mobile-community-panel/mobile-community-panel.php
 define('MCP_DIR', plugin_dir_path(__FILE__));
@@ -61,7 +61,17 @@ if (!mcp_is_zibll_theme()) {
 add_action('after_setup_theme', 'mcp_bootstrap', 1);
 
 function mcp_bootstrap() {
+	/* zibpay 兜底层：只有真插件（主题的 zibpay/functions.php）不在时才加载。
+	   必须放在 after_setup_theme —— 主题的 functions.php 在那之前已经 include
+	   完 zibpay/functions.php，此时真插件定义的函数/类才在；
+	   放文件顶部会因为插件先于主题加载而误判为「不存在」。
+
+	   注意：判断真插件不能靠 class_exists('zibpay')，因为兼容层自己就声明了这个类，
+	   PHP 会在编译期提前绑定它，class_exists 必然为真。兼容层内部改用
+	   zibpay_get_payment_methods() / ZibCardPass 探测，详见该文件顶部注释。 */
+	require_once MCP_DIR . 'includes/class-zibpay-lite.php';
 	require_once MCP_DIR . 'includes/class-mcp-icons.php';
+	require_once MCP_DIR . 'includes/class-mcp-license.php';
 	require_once MCP_DIR . 'includes/class-mcp-security.php';
 	require_once MCP_DIR . 'includes/class-mcp-content.php';
 	require_once MCP_DIR . 'includes/class-mcp-admin.php';
@@ -80,12 +90,33 @@ require_once MCP_DIR . 'includes/class-mcp-options.php';
 add_action('after_setup_theme', array('MCP_Options', 'register'), 10);
 add_action('admin_init', array('MCP_Options', 'migrate'));
 add_action('admin_init', array('MCP_Options', 'legacy_redirect'));
+/* 一键恢复默认四频道（不依赖 CSF，后台预览区的按钮会用到） */
+add_action('admin_post_mcp_restore_channels', array('MCP_Options', 'restore_channels'));
 add_action('admin_notices', array('MCP_Options', 'diagnose_notice'));
 add_action('admin_enqueue_scripts', array('MCP_Options', 'admin_scripts'));
 /* 兜底：CSF 不可用时回退旧设置页，保证后台永远有入口 */
 add_action('admin_menu', function () {
 	if (!MCP_Options::$csf_ready) { MCP_Admin::init(); }
 }, 5);
+
+/**
+ * 「生成 APP」子菜单必须独立注册。
+ *
+ * 【原来的 bug】它写在 MCP_Admin::menu() 里，而 menu() 只在
+ * `!MCP_Options::$csf_ready` 时才会被调用 —— 也就是只在 CSF 坏了、
+ * 回退旧设置页的时候。CSF 正常时这个子菜单根本不存在，
+ * 用户找遍后台也找不到「生成 APP」。
+ *
+ * 另外 CSF 的菜单 slug 是 mcp_options，不是 mcp-panel，
+ * 挂错父级同样不会显示。
+ *
+ * 现在：无论 CSF 是否可用，都挂到当前真正生效的父菜单下。
+ */
+add_action('admin_menu', function () {
+	$parent = MCP_Options::$csf_ready ? 'mcp_options' : 'mcp-panel';
+	$cap    = 'manage_options';
+	add_submenu_page($parent, '生成 APP', '生成 APP', $cap, 'mcp-build-app', array('MCP_Admin', 'build_page'));
+}, 20);
 
 
 /* ---------------------------------------------------------------------------
@@ -134,12 +165,24 @@ function mcp_defaults() {
 			array('on' => 1, 'key' => 'me',    'name' => '我的', 'icon' => 'user',  'type' => 'me',    'tax' => 0, 'sort' => 4),
 		),
 		'boards'             => array(),  // {on,name,icon,src(cat/shop/forum/page/url),tid,url,sort}
+
+		/* 商城金刚区（商城页顶部快捷入口）：后台「前端 → 商城金刚区」可配置（repeater）。
+		   action: filter_hot=热卖 | filter_new=新品 | filter_all=全部商品
+		           go_orders=我的订单 | go_fav=我的收藏 | link=打开自定义链接 url */
+		'shop_nav'           => array(
+			array('icon' => 'fire',  'name' => '热卖榜',   'action' => 'filter_hot', 'url' => '', 'sort' => 1),
+			array('icon' => 'star',  'name' => '新品',     'action' => 'filter_new', 'url' => '', 'sort' => 2),
+			array('icon' => 'shop',  'name' => '全部商品', 'action' => 'filter_all', 'url' => '', 'sort' => 3),
+			array('icon' => 'inbox', 'name' => '我的订单', 'action' => 'go_orders',  'url' => '', 'sort' => 4),
+			array('icon' => 'heart', 'name' => '我的收藏', 'action' => 'go_fav',     'url' => '', 'sort' => 5),
+		),
 		'home_page_tabs'     => array('all'=>1,'post'=>1,'pay'=>1,'shop'=>1,'forum'=>1),
 		// ---- v3.0 CSF 新增字段默认值（缺失会导致 mcp_get_opt 返回 null → 功能被误判关闭）----
 		'empty_text_home'     => '还没有内容',
 		'empty_text_msg'      => '暂无私聊消息',
 		'feat_publish'        => 1,
 		'pub_post'            => 1,   // 开放文章
+		'profile_tpl'         => 'immersive',   // 「我的」页默认布局
 		'pub_forum'           => 0,   // 开放论坛帖
 		'pub_shop'            => 0,   // 开放商品
 		'rate_post'           => 3,

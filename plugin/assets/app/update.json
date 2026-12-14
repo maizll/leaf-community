@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.89.0",
+    "version": "3.89.1",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "对齐子比 9.2：下单 nonce 改用 submit_order；支付方式严格与主题一致（商城=余额，充值=卡密，移除不存在的线下支付方式）"
+    "changelog": "在线更新不再依赖 GitHub：APK 随插件内置（命中内置包即零网络直出，不再走服务器外网抓取）；插件包支持站点本地 uploads/mcp-package/ 与自定义源 mcp_package_base，GitHub 仅作兜底"
   },
   "apk": {
     "versionCode": 125,
