@@ -1726,6 +1726,7 @@ class MCP_Ajax {
 			'title'    => get_the_title($post),
 			'url'      => get_permalink($post),
 			'author_id'=> $author_id,
+			'following'=> self::is_following($author_id),
 			'user'     => $author ? $author->display_name : '',
 			'avatar'   => $author ? mcp_avatar_url($author_id, 96) : '',
 			'lv'       => $lv,
@@ -4636,6 +4637,7 @@ class MCP_Ajax {
 			'avatarBadge' => mcp_avatar_badge($uid),
 			'lv'     => $lv,
 			'isSelf' => $isSelf ? 1 : 0,
+			'following' => self::is_following($uid),
 			'rows'   => $rows,
 		));
 	}
@@ -5265,6 +5267,20 @@ class MCP_Ajax {
 	}
 
 	/* ================================================================ 关注用户（子比 follow-user / followed-user） */
+	/**
+	 * 当前登录用户是否已关注目标用户。
+	 * 与 follow_user() 共用同一份存储：关注者 meta `follow-user`（元素为目标用户 ID）。
+	 * 未登录、目标无效或查看自己时恒为 false；结果按请求实时计算，不进入缓存。
+	 */
+	private static function is_following($target) {
+		$target = (int)$target;
+		$me     = (int)get_current_user_id();
+		if (!$me || !$target || $me === $target) return false;
+		$mine = (array)get_user_meta($me, 'follow-user', true);
+		$mine = array_values(array_filter(array_map('intval', $mine)));
+		return in_array($target, $mine, true);
+	}
+
 	public static function follow_user() {
 		self::require_feat('feat_follow', '关注');
 		self::$t0 = microtime(true);
@@ -5589,7 +5605,8 @@ class MCP_Ajax {
 
 		if (!$target && !$self) {
 			self::ok(array('logged' => false, 'name' => '', 'avatar' => '', 'lv' => 0, 'uid' => '',
-				'likes' => 0, 'follow' => 0, 'fans' => 0, 'bg' => '', 'works' => 0, 'isSelf' => false));
+				'likes' => 0, 'follow' => 0, 'fans' => 0, 'bg' => '', 'works' => 0, 'isSelf' => false,
+				'following' => false));
 		}
 		if (!$target) $target = $self;
 		$tu = get_userdata($target);
@@ -5622,6 +5639,7 @@ class MCP_Ajax {
 		self::ok(apply_filters('mcp_user_data', array(
 			'logged' => true,
 			'isSelf' => $isSelf,
+			'following' => self::is_following($target),
 			'id'     => intval($target),
 			'name'   => $tu->display_name,
 			'avatar' => mcp_avatar_url($target, 120),
