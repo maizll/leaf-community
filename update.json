@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.89.5",
+    "version": "3.89.6",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "原生版高仿小红书：真实图片比例、双击点赞、骨架屏、品牌红 #FF2442、实心导航图标、新 App 图标与启动页；发布页/我的二级页/消息/搜索/作者页统一风格；底栏 4 tab 对称、论坛改首页子页；插件设置接入原生（品牌色/mods/每页条数等）"
+    "changelog": "插件后台设置收口（56→26 项，删掉对原生无效的 H5 旧选项）；原生全面接入插件配置：每页条数/首页频道开关/下拉刷新/频道配置/首页轮播/商城轮播与导航/公告/站点名/关于页"
   },
   "apk": {
-    "versionCode": 128,
-    "versionName": "5.0.2-native",
+    "versionCode": 129,
+    "versionName": "5.0.3-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "高仿小红书打磨：小红书红 #FF2442、真实图片比例、双击点赞、骨架屏、新图标与启动页、底栏 4 tab 对称、插件配置生效"
+    "changelog": "插件设置全面生效：每页条数、首页频道与轮播、商城轮播导航、公告、关于页、品牌名；后台不再有无效开关"
   }
 }

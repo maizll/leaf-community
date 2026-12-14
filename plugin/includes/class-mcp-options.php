@@ -173,7 +173,7 @@ document.addEventListener('click',function(e){
 		   这里做一次跳转，让旧书签/文档链接仍然落到正确的位置，而不是空页。 */
 		$tabMap = array(
 			'mcp_front'   => 'mcp_home',     // 前端 → 首页（当年大部分字段都在这）
-			'mcp_publish' => 'mcp_app',      // 发布 → App
+			'mcp_publish' => 'mcp_home',     // 发布（H5 旧 tab 已移除） → 首页
 			'mcp_control' => 'mcp_system',   // 控制 → 系统
 			'mcp_tools'   => 'mcp_system',   // 维护 → 系统
 		);
@@ -258,8 +258,6 @@ document.addEventListener('click',function(e){
 		CSF::createSection(self::KEY, array('id' => 'mcp_home',    'title' => '首页',   'icon' => 'fas fa-fw fa-home'));
 		CSF::createSection(self::KEY, array('id' => 'mcp_forum',   'title' => '论坛',   'icon' => 'fas fa-fw fa-comments'));
 		CSF::createSection(self::KEY, array('id' => 'mcp_shop',    'title' => '商城',   'icon' => 'fas fa-fw fa-shopping-bag'));
-		CSF::createSection(self::KEY, array('id' => 'mcp_mine',    'title' => '我的',   'icon' => 'fas fa-fw fa-user-circle'));
-		CSF::createSection(self::KEY, array('id' => 'mcp_app',     'title' => 'App',    'icon' => 'fas fa-fw fa-mobile-alt'));
 		CSF::createSection(self::KEY, array('id' => 'mcp_theme',   'title' => '外观',   'icon' => 'fas fa-fw fa-palette'));
 		CSF::createSection(self::KEY, array('id' => 'mcp_system',  'title' => '系统',   'icon' => 'fas fa-fw fa-cog'));
 		/* 旧的 mcp_front / mcp_publish / mcp_control / mcp_tools 已全部并入上面的页面 tab。
@@ -271,10 +269,7 @@ document.addEventListener('click',function(e){
 		self::section_basic();
 		self::section_theme();
 		self::section_forum();
-		self::section_mine();
 		self::section_front();
-		self::section_publish();
-		self::section_control();
 		self::section_tools();
 		self::section_update();
 	}
@@ -283,7 +278,7 @@ document.addEventListener('click',function(e){
 	 * 外观 / DIY。
 	 * 配色、圆角、明暗一律从子比主题读取（theme_skin_custom / theme_main_radius），
 	 * 插件不再重复造一套 —— 同一个站点的网站和 App 必须同一套视觉。
-	 * 这里只放子比没有的：品牌名、信息密度、模块开关。
+	 * 这里只放子比没有的：品牌名、主体信息、授权与原生会读取的模块开关。
 	 */
 	private static function section_theme() {
 		/* 授权状态实时显示在页头，站长一眼能看到是否已激活、还剩多久 */
@@ -321,37 +316,6 @@ document.addEventListener('click',function(e){
 					'id' => 'brand_name', 'type' => 'text', 'title' => 'App 品牌名',
 					'desc' => '留空则使用 WordPress 站点名（登录页、分享文案等处使用）',
 					'default' => '', 'sanitize' => 'sanitize_text_field',
-				),
-				array(
-					'id' => 'list_layout', 'type' => 'select', 'title' => '列表布局',
-					'desc' => '瀑布流适合图片内容，列表式适合文字多的站，网格适合纯图浏览',
-					'default' => 'waterfall',
-					'options' => array(
-						'waterfall' => '双列瀑布流（默认）',
-						'list'      => '单列列表式（图左文右）',
-						'grid'      => '三列网格（纯图）',
-					),
-				),
-				array(
-					'id' => 'cover_ratio', 'type' => 'select', 'title' => '封面比例',
-					'desc' => '瀑布流下控制封面高宽比',
-					'default' => 'auto',
-					'options' => array(
-						'auto'  => '自适应（按原图）',
-						'1x1'   => '正方形 1:1',
-						'4x3'   => '横版 4:3',
-						'16x9'  => '宽屏 16:9',
-					),
-				),
-				array(
-					'id' => 'density', 'type' => 'select', 'title' => '信息密度',
-					'desc' => '紧凑适合内容多的站，宽松适合图多的站',
-					'default' => 'normal',
-					'options' => array(
-						'compact' => '紧凑（边距小）',
-						'normal'  => '标准',
-						'loose'   => '宽松（边距大）',
-					),
 				),
 			),
 		));
@@ -428,31 +392,8 @@ document.addEventListener('click',function(e){
 			'title'  => '功能模块开关',
 			'fields' => array(
 				array(
-					'id' => 'mod_attachment', 'type' => 'switcher', 'title' => '文章附件下载',
-					'default' => 1, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'mod_score', 'type' => 'switcher', 'title' => '内容评分（顶/踩）',
-					'default' => 1, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'mod_report', 'type' => 'switcher', 'title' => '举报',
-					'default' => 1, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'mod_poster', 'type' => 'switcher', 'title' => '分享长图',
-					'default' => 1, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'mod_toc', 'type' => 'switcher', 'title' => '长文目录',
-					'default' => 1, 'sanitize' => 'absint',
-				),
-				array(
 					'id' => 'mod_drafts', 'type' => 'switcher', 'title' => '云端草稿箱',
-					'default' => 1, 'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'mod_blacklist', 'type' => 'switcher', 'title' => '黑名单',
+					'desc' => '关闭后原生 App「我的」页隐藏草稿入口',
 					'default' => 1, 'sanitize' => 'absint',
 				),
 			),
@@ -476,25 +417,6 @@ document.addEventListener('click',function(e){
 					'type'    => 'content',
 					'content' => '<a class="button button-secondary" href="' . esc_url(admin_url('admin.php?page=zibll_options#tab=bbs')) . '">前往主题论坛设置</a>',
 				),
-			),
-		));
-	}
-
-	/* ---------------------------------------------------------- 我的 */
-	private static function section_mine() {
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_mine',
-			'title'  => '页面布局',
-			'fields' => array(
-				array('id' => 'profile_tpl', 'type' => 'select', 'title' => '「我的」页默认布局',
-					'desc' => '用户在 App 内「我的 → 布局」里也能自行切换，这里只是首次的默认值。',
-					'default' => 'immersive',
-					'options' => array(
-						'immersive' => '沉浸式（背景图 + 浮层卡片）',
-						'centered'  => '居中式（头像居中 + 数据三栏）',
-						'compact'   => '极简式（紧凑列表，一屏看更多）',
-					),
-					'sanitize' => 'sanitize_text_field'),
 			),
 		));
 	}
@@ -600,10 +522,8 @@ document.addEventListener('click',function(e){
 			'title'  => '列表与加载',
 			'fields' => array(
 				array('id' => 'per_page', 'type' => 'number', 'title' => '每页条数', 'default' => 10, 'min' => 5, 'max' => 30, 'sanitize' => 'absint'),
-				array('id' => 'lazy', 'type' => 'switcher', 'title' => '图片懒加载', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'pull_refresh', 'type' => 'switcher', 'title' => '下拉刷新', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'home_tabs', 'type' => 'switcher', 'title' => '首页显示分类 Tab', 'desc' => '关闭后首页只显示「推荐」', 'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'gap', 'type' => 'number', 'title' => '卡片间距(px)', 'default' => 10, 'min' => 4, 'max' => 30, 'sanitize' => 'absint'),
 			),
 		));
 
@@ -650,25 +570,6 @@ document.addEventListener('click',function(e){
 						return $out;
 					},
 				),
-			),
-		));
-
-		/* App 开屏广告 */
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_app',
-			'title'  => '开屏广告',
-			'fields' => array(
-				array(
-					'type'    => 'subheading',
-					'content' => 'App 启动页底部的广告位。关闭时启动页只显示图标与名称。',
-				),
-				array('id' => 'splash_ad_on', 'type' => 'switcher', 'title' => '启用开屏广告', 'default' => 0, 'sanitize' => 'absint'),
-				array('id' => 'splash_ad_img', 'type' => 'upload', 'title' => '广告图片', 'library' => 'image', 'sanitize' => 'esc_url_raw'),
-				array('id' => 'splash_ad_url', 'type' => 'text', 'title' => '跳转链接', 'desc' => '点击广告后打开的地址，留空则仅展示', 'default' => '', 'sanitize' => 'esc_url_raw'),
-				array('id' => 'splash_ad_text', 'type' => 'text', 'title' => '广告文案', 'desc' => '图片加载失败时显示的文字', 'default' => '', 'sanitize' => 'sanitize_text_field'),
-				array('id' => 'splash_ad_secs', 'type' => 'number', 'title' => '展示时长（秒）',
-					'desc' => '广告展示几秒后自动进入 App，右上角同时显示「跳过」按钮。填 0 表示不自动跳（需手动点跳过）。默认 3 秒。',
-					'default' => 3, 'min' => 0, 'max' => 15, 'sanitize' => 'absint'),
 			),
 		));
 
@@ -801,55 +702,6 @@ document.addEventListener('click',function(e){
 			),
 		));
 
-		/* 接口地址 */
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_system',
-			'title'  => '接口地址',
-			'fields' => array(
-				array('id' => 'api_mode', 'type' => 'select', 'title' => '地址模式', 'default' => 'local',
-					'options' => array('local' => '本站 admin-ajax（推荐）', 'proxy' => 'Nginx 代理路径', 'custom' => '自定义完整地址'),
-					'sanitize' => function ($v) { return in_array($v, array('local', 'proxy', 'custom'), true) ? $v : 'local'; }),
-				array('id' => 'api_base', 'type' => 'text', 'title' => '自定义接口地址', 'default' => '',
-					'dependency' => array('api_mode', '==', 'custom'), 'sanitize' => 'esc_url_raw'),
-			),
-		));
-	}
-
-	/* ---------------------------------------------------------- 发布 */
-	private static function section_publish() {
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_app',
-			'title'  => '发布权限与类型',
-			'fields' => array(
-				array('id' => 'feat_publish', 'type' => 'switcher', 'title' => '允许 App 内发布', 'desc' => '关闭后发布按钮隐藏且接口拒绝', 'default' => 1, 'sanitize' => 'absint'),
-				/* 用三个独立开关代替 checkbox：switcher 存 0/1，不存在数组格式兼容问题
-				   （checkbox 曾出现「勾上保存后刷新又变回未勾选」） */
-				array('id' => 'pub_post',  'type' => 'switcher', 'title' => '开放「文章」',   'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'pub_forum', 'type' => 'switcher', 'title' => '开放「论坛帖」', 'desc' => '站点需启用子比论坛模块', 'default' => 0, 'sanitize' => 'absint'),
-				array('id' => 'pub_shop',  'type' => 'switcher', 'title' => '开放「商品」',   'desc' => '站点需启用子比商城模块', 'default' => 0, 'sanitize' => 'absint'),
-			),
-		));
-	}
-
-	/* ---------------------------------------------------------- 控制 */
-	private static function section_control() {
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_system',
-			'title'  => '功能开关',
-			'fields' => array(
-				array(
-					'type'    => 'subheading',
-					'content' => '关闭后：前端隐藏入口 <b>且</b> 对应接口直接拒绝，不是只藏起来。'
-						. '<br>审核 / 等级 / 敏感词等规则请用子比主题自带的用户权限设置，这里不重复。',
-				),
-				array('id' => 'feat_comment', 'type' => 'switcher', 'title' => '允许评论', 'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'feat_like',    'type' => 'switcher', 'title' => '允许点赞', 'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'feat_fav',     'type' => 'switcher', 'title' => '允许收藏', 'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'feat_follow',  'type' => 'switcher', 'title' => '允许关注', 'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'feat_dm',      'type' => 'switcher', 'title' => '允许私信', 'default' => 1, 'sanitize' => 'absint'),
-				array('id' => 'feat_search',  'type' => 'switcher', 'title' => '允许搜索', 'default' => 1, 'sanitize' => 'absint'),
-			),
-		));
 	}
 
 	/* ---------------------------------------------------------- 维护 */

@@ -757,40 +757,19 @@ class MCP_Ajax {
 		$themeRadius = function_exists('_pz') ? (int)_pz('theme_main_radius', 8) : 8;
 		return array(
 			'channels' => self::channels_payload($o),
-			'gap'      => intval($o['gap'] ?? 10),
-			'lazy'     => (bool)($o['lazy'] ?? 1),
 			'per_page' => intval($o['per_page'] ?? 10),
 			'homeTabsOn'  => (bool)($o['home_tabs'] ?? 1),
 			'pullRefresh' => (bool)($o['pull_refresh'] ?? 1),
 			'shopNav'  => self::shop_nav_payload($o),
 			'shopSlides' => ($o['shop_banner_on'] ?? 1) ? self::shop_slides_payload($o) : array(),
-			'profileTpl' => mcp_get_opt('profile_tpl') ?: 'immersive',
 			/* 外观 / DIY：
 			   配色、圆角、明暗全部取自子比主题（网站与 App 必须同一套视觉），
-			   插件只补充子比没有的品牌名与信息密度。 */
+			   插件只补充子比没有的品牌名。density/layout/coverRatio 是 H5 CSS 维度，
+			   已随 H5 旧后台字段一起收口，不再下发。 */
 			'theme' => array(
 				'brandName' => (string)($o['brand_name'] ?? '') ?: get_bloginfo('name'),
 				'brand'     => $themeBrand,
 				'radius'    => $themeRadius,
-				'density'   => (string)($o['density'] ?? '') ?: 'normal',
-				/* 列表布局 / 封面比例在未授权时回落到默认值 —— 只是用不上高级布局，
-				   不影响内容展示本身。 */
-				'layout'    => ((string)($o['list_layout'] ?? '') ?: 'waterfall'),
-				'coverRatio' => ((string)($o['cover_ratio'] ?? '') ?: 'auto'),
-			),
-			/* 功能模块开关：前端据此决定是否渲染入口。
-			   注意「未配置 = 开启」：老用户升级上来 options 里没有这些键，
-			   用 !empty() 会统统判成 0，一升级所有功能入口集体消失。
-			   用 array_key_exists 判断「是否显式关闭」才对。 */
-			'mods' => array(
-				'attachment' => self::mod_state($o, 'mod_attachment'),
-				'score'      => self::mod_state($o, 'mod_score'),
-				'report'     => self::mod_state($o, 'mod_report'),
-				'toc'        => self::mod_state($o, 'mod_toc'),
-				'drafts'     => self::mod_state($o, 'mod_drafts'),
-				'blacklist'  => self::mod_state($o, 'mod_blacklist'),
-				/* 分享长图是付费能力：开关开着也还要有授权 */
-				'poster'     => self::mod_state($o, 'mod_poster'),
 			),
 			/* 客户基础信息：关于页、版权、联系方式等，全部来自后台配置 */
 			'org' => array(
@@ -813,12 +792,12 @@ class MCP_Ajax {
 		   原先只缓存游客，导致登录用户每次都要重查全部分类+版块+商城分类，
 		   实测线上要 5 秒 —— 移动端等不到就报「网络异常」。
 		   个性化字段（isLogin / cartNonce / postUrl）在命中缓存后单独补上。 */
-		$ck = 'mcp_circles_cfg';
+		$ck = 'mcp_circles_cfg_v2';
 		if (!empty($o['cache_on'])) {
 			$hit = get_transient($ck);
-			/* 旧缓存没有下发给原生 App 的设置字段（theme/mods/profileTpl/org/per_page）：
-			   视为未命中并重新生成，避免升级后 10 分钟内仍下发旧结构。缓存键不变。 */
-			if (is_array($hit) && isset($hit['theme'], $hit['mods'], $hit['profileTpl'], $hit['org'], $hit['per_page'])) {
+			/* 旧缓存可能仍是收口前的结构（带 gap/lazy/profileTpl、mods 含 7 个键）：
+			   缓存键升到 v2，升级后不再命中旧结构。结构校验只检查当前确实下发的字段。 */
+			if (is_array($hit) && isset($hit['theme'], $hit['mods'], $hit['org'], $hit['per_page'], $hit['channels'], $hit['homeTabsOn'])) {
 				self::$cache_hit = true;
 				// 覆盖实时字段，保证登录态与 nonce 正确
 				$hit['isLogin']   = is_user_logged_in();
@@ -1122,16 +1101,13 @@ class MCP_Ajax {
 			'circleGroups'=> $groups,           // 分组：post / forum / shop 互不混淆
 			'homeTabs'    => $homeTabs,
 			'homeTabsOn'  => $cfg['homeTabsOn'],
-			'gap'         => $cfg['gap'],
-			'lazy'        => $cfg['lazy'],
 			'pullRefresh' => $cfg['pullRefresh'],
 			/* ---- 以下为下发给原生 App 的插件设置（公开配置，无 nonce / 管理员数据）---- */
 			'per_page'    => $cfg['per_page'],
-			'profileTpl'  => $cfg['profileTpl'],
 			'theme'       => $cfg['theme'],
-			'mods'        => $cfg['mods'],
+			/* 原生只读 mods.drafts（「我的」页草稿入口）；其余 mod 已随 H5 旧功能收口 */
+			'mods'        => array('drafts' => self::mod_state($o, 'mod_drafts')),
 			'org'         => $cfg['org'],
-			'placeholder' => $o['placeholder'] ?: '',
 			'postUrl'     => $postUrl,
 			'cartNonce'   => is_user_logged_in() ? wp_create_nonce('cart_add') : '', // 子比原生 cart_add nonce
 			'msgUrl'      => function_exists('zibmsg_get_conter_url') ? zibmsg_get_conter_url('') : ($o['msg_page_id'] ? (get_permalink($o['msg_page_id']) ?: '') : ''),
@@ -1140,7 +1116,7 @@ class MCP_Ajax {
 			'regUrl'      => wp_registration_url(),
 		);
 		if (!empty($GLOBALS['__mcp_circles_need_cache'])) {
-			set_transient('mcp_circles_cfg', $payload, 10 * MINUTE_IN_SECONDS);
+			set_transient($ck, $payload, 10 * MINUTE_IN_SECONDS);
 			unset($GLOBALS['__mcp_circles_need_cache']);
 		}
 		self::ok($payload);
@@ -1156,6 +1132,7 @@ class MCP_Ajax {
 	 */
 	public static function flush_circles_cache() {
 		delete_transient('mcp_circles_cfg');
+		delete_transient('mcp_circles_cfg_v2');
 	}
 
 	/** option 变更时自动清缓存（CSF 面板保存也走这里） */
