@@ -74,11 +74,11 @@ class MCP_Update {
 		$list[] = 'https://gh-proxy.com/' . $gh;
 		$list[] = 'https://ghproxy.net/' . $gh;
 		$list[] = 'https://ghfast.top/' . $gh;
-		// ③ jsDelivr：国内节点稳定，但 @main 会被 CDN 缓存（更新略有延迟）
-		$list[] = 'https://cdn.jsdelivr.net/gh/maizll/leaf-community@main/update.json';
-		// ④ 直连 GitHub（境外服务器可用，国内常不通，放最后）
+		// ③ 直连 GitHub（境外服务器可用，国内常不通）
 		$list[] = $gh;
 		$list[] = $raw;
+		// ④ jsDelivr 最后兜底：@main 被 CDN 缓存得很厉害（实测会返回旧版本），只在前面全失败时用
+		$list[] = 'https://cdn.jsdelivr.net/gh/maizll/leaf-community@main/update.json';
 		return array_values(array_unique($list));
 	}
 
