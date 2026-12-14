@@ -84,6 +84,9 @@
     orderPreview: 'mobile_community_order_preview',
     shopReady: 'mobile_community_shop_ready',
     shopNonce: 'mobile_community_shop_nonce',
+    chargeCard: 'mobile_community_charge_card',
+    chargeOffline: 'mobile_community_charge_offline',
+    chargeInfo: 'mobile_community_charge_info',
     orderDetail: 'mobile_community_get_order_detail',
     getAfterSale: 'mobile_community_get_after_sale',
     applyAfterSale: 'mobile_community_apply_after_sale',
@@ -6287,6 +6290,120 @@
   /* ==============================================================
      我的钱包（余额 / 积分，来自子比支付模块；未开通时明确说明）
      ============================================================== */
+  /**
+   * 充值页
+   *
+   * 没有支付网关时能落地的只有两种充值方式：
+   *   卡密（用户输入 → 立即到账）
+   *   线下转账（提交申请 → 商家确认后到账）
+   * 这两个都不需要商户资质。
+   */
+  function openChargePage() {
+    var el = qs('#mcmPageCharge');
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'mcm-page';
+      el.id = 'mcmPageCharge';
+      qs('#mcmContent').appendChild(el);
+    }
+    pageMap.charge = 'mcmPageCharge';
+    el.innerHTML = dynPageHead('充值') + skeletonHtml();
+    showPage('charge');
+
+    api(ACTIONS.chargeInfo, {}).then(function (res) {
+      if (!res || res.code !== 200) { el.innerHTML = dynPageHead('充值') + skeletonHtml(); return; }
+      var d = res.data || {};
+      var opts = d.options || [];
+      var hasCard = opts.some(function (o) { return o.key === 'card'; });
+      var hasOff  = opts.some(function (o) { return o.key === 'offline'; });
+
+      el.innerHTML = dynPageHead('充值') +
+        '<div class="mcm-charge-bal">' +
+          '<span>当前余额</span>' +
+          '<b>¥' + esc(d.balance || 0) + '</b>' +
+          '<i>积分 ' + esc(d.points || 0) + '</i>' +
+        '</div>' +
+
+        (hasCard ?
+        '<div class="mcm-charge-sec">' +
+          '<div class="mcm-charge-t">卡密充值</div>' +
+          '<div class="mcm-charge-tip">输入卡密，确认后立即到账</div>' +
+          '<input class="mcm-buy-in" id="mcmCardCode" placeholder="请输入卡密" autocomplete="off">' +
+          '<button type="button" class="mcm-charge-btn" id="mcmCardGo">立即充值</button>' +
+          '<div class="mcm-charge-err" id="mcmCardErr"></div>' +
+        '</div>' : '') +
+
+        (hasOff ?
+        '<div class="mcm-charge-sec">' +
+          '<div class="mcm-charge-t">线下转账</div>' +
+          '<div class="mcm-charge-tip">转账后提交申请，商家确认后到账' +
+            (d.payee ? '　收款信息：' + esc(d.payee) : '') + '</div>' +
+          '<input class="mcm-buy-in" id="mcmOffAmount" placeholder="转账金额（元）" type="number" inputmode="decimal">' +
+          '<textarea class="mcm-buy-in mcm-buy-textarea" id="mcmOffNote" placeholder="备注：转账时间 / 流水号 / 昵称" rows="2"></textarea>' +
+          '<button type="button" class="mcm-charge-btn mcm-charge-btn-line" id="mcmOffGo">提交申请</button>' +
+          '<div class="mcm-charge-err" id="mcmOffErr"></div>' +
+        '</div>' : '') +
+
+        ((d.applies && d.applies.length) ?
+        '<div class="mcm-charge-sec">' +
+          '<div class="mcm-charge-t">申请记录</div>' +
+          d.applies.map(function (a) {
+            var st = Number(a.status) === 1 ? '已到账' : '待确认';
+            return '<div class="mcm-charge-log">' +
+              '<span>¥' + esc(a.amount) + '<i>' + esc(a.create_time || '') + '</i></span>' +
+              '<b class="' + (Number(a.status) === 1 ? 'ok' : '') + '">' + st + '</b>' +
+            '</div>';
+          }).join('') +
+        '</div>' : '') +
+
+        (!hasCard && !hasOff ?
+          '<div class="mcm-login-hint">站点暂未开放充值，请联系管理员</div>' : '');
+
+      /* 卡密充值 */
+      var cg = qs('#mcmCardGo', el);
+      if (cg) cg.addEventListener('click', function () {
+        var code = (qs('#mcmCardCode', el).value || '').trim();
+        var e2 = qs('#mcmCardErr', el);
+        if (!code) { e2.textContent = '请输入卡密'; return; }
+        cg.disabled = true; cg.textContent = '提交中…';
+        apiWrite(ACTIONS.chargeCard, { code: code }).then(function (r) {
+          if (r && r.code === 200) {
+            toast('充值成功 +' + (r.data.type === 'points' ? r.data.amount + ' 积分' : '¥' + r.data.amount));
+            openChargePage();
+          } else {
+            e2.textContent = (r && r.msg) || '充值失败';
+            cg.disabled = false; cg.textContent = '立即充值';
+          }
+        }).catch(function () {
+          e2.textContent = '网络异常，请重试';
+          cg.disabled = false; cg.textContent = '立即充值';
+        });
+      });
+
+      /* 线下申请 */
+      var og = qs('#mcmOffGo', el);
+      if (og) og.addEventListener('click', function () {
+        var amt = (qs('#mcmOffAmount', el).value || '').trim();
+        var note = (qs('#mcmOffNote', el).value || '').trim();
+        var e3 = qs('#mcmOffErr', el);
+        if (!amt || Number(amt) <= 0) { e3.textContent = '请填写转账金额'; return; }
+        og.disabled = true; og.textContent = '提交中…';
+        apiWrite(ACTIONS.chargeOffline, { amount: amt, note: note }).then(function (r) {
+          if (r && r.code === 200) {
+            toast('已提交，等待商家确认');
+            openChargePage();
+          } else {
+            e3.textContent = (r && r.msg) || '提交失败';
+            og.disabled = false; og.textContent = '提交申请';
+          }
+        }).catch(function () {
+          e3.textContent = '网络异常，请重试';
+          og.disabled = false; og.textContent = '提交申请';
+        });
+      });
+    }).catch(function () { el.innerHTML = dynPageHead('充值') + skeletonHtml(); });
+  }
+
   function openWalletPage() {
     var el = qs('#mcmPageWallet');
     if (!el) {
@@ -6338,11 +6455,16 @@
           '<div class="mcm-wallet-num">' + esc(money(d.balance)) + '</div>' +
           '<div class="mcm-wallet-sub">积分 ' + esc(d.points) + '</div>' +
         '</div>' +
-        (d.chargeUrl ? '<a class="mcm-wallet-charge" href="' + esc(d.chargeUrl) + '">充值</a>'
-                     : '<div class="mcm-wallet-charge mcm-wallet-charge-off">充值请前往网页版</div>') +
+        /* 有站内充值能力就用站内页，没有才回落到主题的发卡链接 */
+        '<div class="mcm-wallet-charge-row">' +
+          '<button type="button" class="mcm-wallet-charge" id="mcmWalletCharge">充值</button>' +
+        '</div>' +
         '<div class="mcm-wallet-sec-t">收支明细</div>' +
         (recs ? '<div class="mcm-wallet-logs">' + recs + '</div>'
               : '<div class="mcm-lv-empty">还没有收支记录</div>');
+
+      var cb = qs('#mcmWalletCharge', el);
+      if (cb) cb.addEventListener('click', function () { openChargePage(); });
     }).catch(function () { el.innerHTML = skeletonHtml(); });
   }
 

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.86.0",
+    "version": "3.87.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "★修下单三处硬伤：(1) 商品规格格式全错——主题要 products[ID][|0_1|1_2]=数量，原来传的是 [count]，必然报参数错误；现在返回真实 product_options 并渲染规格选择器。(2) 商品必填项（游戏ID/服务器等）改为对象形式提交。(3) 邮箱原来写死空串，现在真实输入+预填当前账号邮箱。另加：13 个主题报错码翻译成人话；zibpay 兜底层（真插件存在则自动让位）"
+    "changelog": "★充值体系自建完成（不依赖 zibpay）：卡密充值（后台生成卡密→App 输入→立即到账）+ 线下转账申请（用户提交→商家确认→到账）。钱包页不再是空壳：余额/积分/收支明细/申请记录全部可用。新增后台「充值卡密」管理页。meta key 与主题统一（balance/points/balance_detail），将来装真 zibpay 数据可互通"
   },
   "apk": {
-    "versionCode": 124,
-    "versionName": "4.13.0",
+    "versionCode": 125,
+    "versionName": "4.14.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "修下单：规格选择、必填项、邮箱；报错改成看得懂的提示"
+    "changelog": "钱包可充值了（卡密 / 线下转账），明细完整"
   }
 }
