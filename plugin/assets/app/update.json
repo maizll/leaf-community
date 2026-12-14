@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.89.11",
+    "version": "3.89.12",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "后台「在线更新」页面重做（概览条 + 状态卡 + 本站仓库文件表 + 折叠诊断区）"
+    "changelog": "新增签到详情接口 checkin_info（累计/连续/周期奖励/记录/积分等级）；修复签到连续天数口径"
   },
   "apk": {
-    "versionCode": 132,
-    "versionName": "5.0.6-native",
+    "versionCode": 133,
+    "versionName": "5.0.7-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "编辑资料页+分享主页、消息未读角标、底栏图标 iconfont、论坛分页跟随后台、阅读页付费/评论可见隐藏卡片、商城金刚区恢复"
+    "changelog": "新增签到页（连续签到 Hero、7 天奖励格、签到按钮、记录、规则）；等级页徽章升级"
   }
 }

@@ -115,6 +115,9 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_set_avatar', array(__CLASS__, 'set_avatar'));
 		add_action('wp_ajax_mobile_community_update_profile', array(__CLASS__, 'update_profile'));
 		add_action('wp_ajax_mobile_community_checkin', array(__CLASS__, 'user_checkin'));
+		// 签到页数据（登录 + 游客）：状态 / 连续 / 奖励表 / 记录 / 积分经验等级
+		add_action('wp_ajax_mobile_community_checkin_info', array(__CLASS__, 'checkin_info'));
+		add_action('wp_ajax_nopriv_mobile_community_checkin_info', array(__CLASS__, 'checkin_info'));
 		add_action('wp_ajax_mobile_community_get_user_list', array(__CLASS__, 'get_user_list'));
 		add_action('wp_ajax_mobile_community_get_forum_tabs', array(__CLASS__, 'get_forum_tabs'));
 		add_action('wp_ajax_nopriv_mobile_community_get_forum_tabs', array(__CLASS__, 'get_forum_tabs'));
@@ -5087,14 +5090,209 @@ class MCP_Ajax {
 	}
 
 	private static function checkin_detail($uid) {
-		$d = (array)get_user_meta($uid, 'checkin_detail', true);
-		if (!$d) return array('all' => 0, 'continuous' => 0);
-		$max = function_exists('zib_get_user_checkin_reward_continuous_max_day') ? zib_get_user_checkin_reward_continuous_max_day() : 7;
+		$max = function_exists('zib_get_user_checkin_reward_continuous_max_day') ? (int)zib_get_user_checkin_reward_continuous_max_day() : 7;
+		/* 【修正】旧实现 continuous = count(checkin_reward_days)，那是「本周期内已奖励的天数」
+		   （满 7 天会被主题重置），不是连续签到天数。连续天数主题单独存在 checkin_continuous_day，
+		   用 zib_get_user_checkin_continuous_day() 读取，与网站端「已连续签到 N 天」口径一致。 */
+		$continuous = function_exists('zib_get_user_checkin_continuous_day')
+			? (int)zib_get_user_checkin_continuous_day($uid)
+			: (int)self::checkin_meta($uid, 'checkin_continuous_day');
+		$today = self::checkin_today_reward($uid);
 		return array(
-			'all'       => (int)get_user_meta($uid, 'checkin_all_day', true),
-			'continuous' => count((array)get_user_meta($uid, 'checkin_reward_days', true)),
-			'max'       => (int)$max,
+			'all'        => function_exists('zib_get_user_checkin_all_day') ? (int)zib_get_user_checkin_all_day($uid) : (int)self::checkin_meta($uid, 'checkin_all_day'),
+			'continuous' => $continuous,
+			'max'        => $max,
+			'today'      => $today,   // 本次签到所得奖励 {points, integral, day}；未签到时为今天可得
 		);
+	}
+
+	/* ================================================================ 签到页数据（mobile_community_checkin_info，登录 + 游客） */
+
+	/** 读签到相关 user meta：优先走主题 zib_get_user_meta（与主题读写路径一致），主题不在时退回 WP 原生 */
+	private static function checkin_meta($uid, $key) {
+		$v = function_exists('zib_get_user_meta') ? zib_get_user_meta($uid, $key, true) : get_user_meta($uid, $key, true);
+		return $v;
+	}
+
+	/** 连续奖励周期天数（主题固定 7） */
+	private static function checkin_cycle_max() {
+		return function_exists('zib_get_user_checkin_reward_continuous_max_day') ? (int)zib_get_user_checkin_reward_continuous_max_day() : 7;
+	}
+
+	/**
+	 * 奖励表：第 1 天取 checkin_reward_points / checkin_reward_integral，
+	 * 第 2..max 天取 continuous_checkin_reward 的 points_N / integral_N（与主题 zib_get_user_checkin_should_reward 同源）。
+	 * 游客也按配置下发，供登录页预览。
+	 */
+	private static function checkin_reward_table() {
+		$max  = self::checkin_cycle_max();
+		$list = array();
+		for ($day = 1; $day <= $max; $day++) {
+			if ($day === 1) {
+				$points   = (int)self::theme_pz('checkin_reward_points', 0);
+				$integral = (int)self::theme_pz('checkin_reward_integral', 0);
+			} else {
+				$points   = (int)self::theme_pz('continuous_checkin_reward', 0, 'points_' . $day);
+				$integral = (int)self::theme_pz('continuous_checkin_reward', 0, 'integral_' . $day);
+			}
+			$list[] = array('day' => $day, 'points' => $points, 'integral' => $integral);
+		}
+		return $list;
+	}
+
+	/**
+	 * 下一次签到的奖励与「周期第几天」。
+	 * 主题逻辑：day = zib_get_user_checkin_reward_continuous_day($uid) + 1，大于 max 则回到 1。
+	 * 已签到时该值即「明天」在周期中的位置；未签到时即今天的位置。
+	 */
+	private static function checkin_next_reward($uid, $fallback_day = 1) {
+		$day = (int)$fallback_day;
+		if ($uid && function_exists('zib_get_user_checkin_reward_continuous_day')) {
+			$day = (int)zib_get_user_checkin_reward_continuous_day($uid) + 1;
+		}
+		$max = self::checkin_cycle_max();
+		if ($day > $max || $day < 1) $day = 1;
+
+		$reward = array('points' => 0, 'integral' => 0);
+		if ($uid && function_exists('zib_get_user_checkin_should_reward')) {
+			$sr    = zib_get_user_checkin_should_reward($uid);
+			$reward = array(
+				'points'   => (int)($sr['points'] ?? 0),
+				'integral' => (int)($sr['integral'] ?? 0),
+			);
+			$day = isset($sr['continuous_day']) ? (int)$sr['continuous_day'] : $day;
+			if ($day > $max || $day < 1) $day = 1;
+		} else {
+			/* 主题函数缺失：按配置表自己算 */
+			$table = self::checkin_reward_table();
+			if (isset($table[$day - 1])) {
+				$reward = array('points' => $table[$day - 1]['points'], 'integral' => $table[$day - 1]['integral']);
+			}
+		}
+		return array('points' => $reward['points'], 'integral' => $reward['integral'], 'day' => $day);
+	}
+
+	/**
+	 * 今日奖励：已签到 → checkin_detail[今天] 实得；未签到 → 今天签到可得（should_reward）。
+	 * 返回 {points, integral, day}，day 为今天在周期中的位置。
+	 */
+	private static function checkin_today_reward($uid) {
+		$today = date('Y-m-d', strtotime((string)current_time('mysql')));
+		$detail = (array)self::checkin_meta($uid, 'checkin_detail');
+		$row = (is_array($detail) && isset($detail[$today]) && is_array($detail[$today])) ? $detail[$today] : null;
+		if ($row) {
+			/* 今天已签：周期位置 = 本周期已奖励天数（含今天） */
+			$day = function_exists('zib_get_user_checkin_reward_continuous_day') ? (int)zib_get_user_checkin_reward_continuous_day($uid) : 0;
+			if ($day < 1) $day = 1;
+			return array('points' => (int)($row['points'] ?? 0), 'integral' => (int)($row['integral'] ?? 0), 'day' => $day);
+		}
+		return self::checkin_next_reward($uid, 1);
+	}
+
+	/** 最近签到记录：checkin_detail = ['Y-m-d' => {integral, points, time}]，按日期倒序，最多 30 条 */
+	private static function checkin_records($uid) {
+		$detail = self::checkin_meta($uid, 'checkin_detail');
+		if (!is_array($detail) || !$detail) return array();
+		krsort($detail, SORT_STRING);   // 键是 Y-m-d，字符串倒序即日期倒序
+		$out = array();
+		foreach ($detail as $date => $row) {
+			if (!is_array($row)) continue;
+			$out[] = array(
+				'date'     => (string)$date,
+				'points'   => (int)($row['points'] ?? 0),
+				'integral' => (int)($row['integral'] ?? 0),
+				'time'     => (string)($row['time'] ?? ''),
+			);
+			if (count($out) >= 30) break;
+		}
+		return $out;
+	}
+
+	/**
+	 * mobile_community_checkin_info（登录 + 游客）
+	 *
+	 * data 字段（原生签到页按此渲染）：
+	 *   isLogin    是否登录
+	 *   enabled    主题是否开启签到（checkin_s）
+	 *   checked    今日是否已签到
+	 *   all        累计签到天数            zib_get_user_checkin_all_day
+	 *   continuous 当前连续签到天数        zib_get_user_checkin_continuous_day
+	 *   max        连续奖励周期（7）        zib_get_user_checkin_reward_continuous_max_day
+	 *   today      {points, integral, day} 今日已得奖励；未签到时为今天可得
+	 *   next       {points, integral, day} 下一次签到（已签到=明天）的奖励与周期位置
+	 *   rewards    [{day, points, integral}] × max  周期内每天奖励
+	 *   records    [{date, points, integral, time}] 最近 30 条，日期倒序
+	 *   points     积分余额 zibpay_get_user_points
+	 *   integral   经验值   zib_get_user_integral
+	 *   level      等级     zib_get_user_level
+	 * 游客：isLogin=false，checked=false，数值字段为 0，records 为空，rewards / max / enabled 仍按配置下发。
+	 */
+	public static function checkin_info() {
+		self::$t0 = microtime(true);
+		$uid      = get_current_user_id();
+		$is_login = ($uid && is_user_logged_in());
+
+		$enabled = (bool)self::theme_pz('checkin_s', false);
+		$max     = self::checkin_cycle_max();
+		$rewards = self::checkin_reward_table();
+
+		if (!$is_login) {
+			$first = isset($rewards[0]) ? $rewards[0] : array('points' => 0, 'integral' => 0);
+			self::ok(apply_filters('mcp_checkin_info', array(
+				'isLogin'    => false,
+				'enabled'    => $enabled,
+				'checked'    => false,
+				'all'        => 0,
+				'continuous' => 0,
+				'max'        => $max,
+				'today'      => array('points' => 0, 'integral' => 0, 'day' => 1),
+				'next'       => array('points' => $first['points'], 'integral' => $first['integral'], 'day' => 1),
+				'rewards'    => $rewards,
+				'records'    => array(),
+				'points'     => 0,
+				'integral'   => 0,
+				'level'      => 0,
+			), 0));
+		}
+
+		if (function_exists('zib_get_user_the_checkin_details')) {
+			$checked = (bool)zib_get_user_the_checkin_details($uid);
+		} else {
+			/* 主题函数缺失：直接看 checkin_detail 里有没有今天 */
+			$today  = date('Y-m-d', strtotime((string)current_time('mysql')));
+			$detail = (array)self::checkin_meta($uid, 'checkin_detail');
+			$checked = isset($detail[$today]);
+		}
+
+		$all = function_exists('zib_get_user_checkin_all_day') ? (int)zib_get_user_checkin_all_day($uid) : (int)self::checkin_meta($uid, 'checkin_all_day');
+		$continuous = function_exists('zib_get_user_checkin_continuous_day')
+			? (int)zib_get_user_checkin_continuous_day($uid)
+			: (int)self::checkin_meta($uid, 'checkin_continuous_day');
+
+		$points   = function_exists('zibpay_get_user_points') ? (int)zibpay_get_user_points($uid) : (int)get_user_meta($uid, 'points', true);
+		$integral = function_exists('zib_get_user_integral') ? (int)zib_get_user_integral($uid) : (int)get_user_meta($uid, 'level_integral', true);
+		if (function_exists('zib_get_user_level')) {
+			$level = (int)zib_get_user_level($uid);
+		} else {
+			$level = (int)get_user_meta($uid, 'level', true);
+		}
+		if ($level < 1) $level = 1;
+
+		self::ok(apply_filters('mcp_checkin_info', array(
+			'isLogin'    => true,
+			'enabled'    => $enabled,
+			'checked'    => $checked,
+			'all'        => $all,
+			'continuous' => $continuous,
+			'max'        => $max,
+			'today'      => self::checkin_today_reward($uid),
+			'next'       => self::checkin_next_reward($uid, 1),
+			'rewards'    => $rewards,
+			'records'    => self::checkin_records($uid),
+			'points'     => $points,
+			'integral'   => $integral,
+			'level'      => $level,
+		), $uid));
 	}
 
 	/* ================================================================ 子比原生：获赞 / 关注 / 粉丝 列表 */
