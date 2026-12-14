@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.85.0",
+    "version": "3.86.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "应用图标换成新版（粉发女孩）；去掉原图白边与右下角水印，自适应图标改为背景层铺满、前景层留空，任何遮罩形状下都不会出现边框瑕疵"
+    "changelog": "★修下单三处硬伤：(1) 商品规格格式全错——主题要 products[ID][|0_1|1_2]=数量，原来传的是 [count]，必然报参数错误；现在返回真实 product_options 并渲染规格选择器。(2) 商品必填项（游戏ID/服务器等）改为对象形式提交。(3) 邮箱原来写死空串，现在真实输入+预填当前账号邮箱。另加：13 个主题报错码翻译成人话；zibpay 兜底层（真插件存在则自动让位）"
   },
   "apk": {
-    "versionCode": 123,
-    "versionName": "4.12.2",
+    "versionCode": 124,
+    "versionName": "4.13.0",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "换新应用图标"
+    "changelog": "修下单：规格选择、必填项、邮箱；报错改成看得懂的提示"
   }
 }

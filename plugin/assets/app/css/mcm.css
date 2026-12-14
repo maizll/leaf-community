@@ -5208,3 +5208,22 @@ button.mcm-icon-btn, button.mcm-tab-item {
 
 /* 原有分组样式沿用，只补分组间距 */
 .mcm-app .mcm-settings .mcm-set-group:first-child .mcm-set-title { padding-top: 10px; }
+
+/* 商品规格选择 */
+.mcm-app .mcm-spec-row {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  margin-top: 8px;
+}
+.mcm-app .mcm-spec-opt {
+  height: 32px; padding: 0 14px;
+  border: 1px solid var(--mcm-line-2, #dfe3e8);
+  border-radius: 999px; background: var(--mcm-bg-2, #f5f6f8);
+  font-family: inherit; font-size: 13px;
+  color: var(--mcm-text-2, #4b5563); cursor: pointer;
+}
+.mcm-app .mcm-spec-opt.is-on {
+  border-color: var(--mcm-brand, #e35d6a);
+  background: var(--mcm-brand-soft, #fdeef1);
+  color: var(--mcm-brand, #e35d6a);
+  font-weight: 600;
+}

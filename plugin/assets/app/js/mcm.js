@@ -4333,6 +4333,69 @@
   /* ============ App 内购买面板 ============
      用户明确要求不要跳网页，所以下单流程放在 App 内：
      选数量 → 填/确认收货地址 → 提交（直接调子比 shop_submit_order） */
+  /**
+   * 商品规格选择器
+   * 数据来自接口 shop.specs：[{index, name, opts:[{index,name,img}]}]
+   * 无规格商品返回空串，下单时规格串用 '0'。
+   */
+  function specsHtml(sh) {
+    if (!sh || !sh.specs || !sh.specs.length) return '';
+    return sh.specs.map(function (sp) {
+      var opts = (sp.opts || []).map(function (o) {
+        return '<button type="button" class="mcm-spec-opt" data-spec="' + sp.index + '"' +
+          ' data-opt="' + o.index + '">' + esc(o.name) + '</button>';
+      }).join('');
+      return '<div class="mcm-buy-sec">' +
+        '<div class="mcm-buy-lbl">' + esc(sp.name) + '</div>' +
+        '<div class="mcm-spec-row" data-spec-group="' + sp.index + '">' + opts + '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  /**
+   * 把选中的规格拼成子比要的字符串
+   * 规则（主题 zib_shop_product_options_key_splicing）：|规格索引_选项索引
+   * 多组规格直接相连：|0_1|1_2
+   * 无规格商品返回 '0'
+   */
+  function buildOptionsStr(sh, picked) {
+    if (!sh || !sh.specs || !sh.specs.length) return '0';
+    var parts = [];
+    for (var i = 0; i < sh.specs.length; i++) {
+      var idx = sh.specs[i].index;
+      if (picked[idx] === undefined || picked[idx] === null) return null;  /* 有规格没选 */
+      parts.push('|' + idx + '_' + picked[idx]);
+    }
+    return parts.join('');
+  }
+
+  /**
+   * 把主题下单接口的错误翻成人话
+   * 优先按 code 判断（比 msg 稳定），再按关键词兜底。
+   */
+  function orderErrText(res) {
+    var d = (res && res.data) || {};
+    var code = String((res && res.code) || d.code || '');
+    var msg = String((res && res.msg) || d.msg || '');
+    var map = {
+      products_error:       '商品不存在或已下架，请刷新后重试',
+      login_error:          '请先登录再下单',
+      mix_error:            '积分商品和现金商品不能一起结算，请分开购买',
+      address_error:        '请先填写收货地址',
+      email_error:          '请填写正确的邮箱',
+      price_error:          '商品价格已变动，请关闭面板后重新打开',
+      payment_method_error: '请选择支付方式',
+      product_error:        '商品参数有变化（规格或库存），请重新选择',
+      user_required_error:  '还有必填信息没填完',
+      add_payment_error:    '站点未启用在线支付，请联系商家'
+    };
+    if (map[code]) return map[code];
+    if (/支付数据创建失败|add_payment/i.test(msg)) return '站点未启用在线支付，请联系商家';
+    if (/订单创建失败/.test(msg)) return '下单失败，请稍后重试或联系商家';
+    if (/参数错误/.test(msg)) return '商品参数缺失（可能是规格没选全），请重新选择';
+    return msg || '提交失败，请稍后重试';
+  }
+
   function openBuyPanel(mode, item, presetQty) {
     if (!isLogged()) { openLoginModal(); return; }
     /* item：从购物车结算时直接传商品；否则取当前阅读页的商品数据 */
@@ -4356,6 +4419,9 @@
           '</div>' +
           '<button type="button" class="mcm-buy-x" id="mcmBuyX">' + MCM_ICON.clear(18) + '</button>' +
         '</div>' +
+        /* 规格选择：子比下单必须传规格串（|规格索引_选项索引），
+           不传或数量对不上会直接报「参数错误」—— 这是之前下不了单的主因之一 */
+        specsHtml(sh) +
         '<div class="mcm-buy-sec">' +
           '<div class="mcm-buy-lbl">数量</div>' +
           '<div class="mcm-buy-qty">' +
@@ -4363,6 +4429,11 @@
             '<span id="mcmBuyQty">1</span>' +
             '<button type="button" class="mcm-buy-q" data-d="1">＋</button>' +
           '</div>' +
+        '</div>' +
+        '<div id="mcmBuyReqWrap"></div>' +
+        '<div class="mcm-buy-sec" id="mcmBuyEmailSec" hidden>' +
+          '<div class="mcm-buy-lbl">邮箱</div>' +
+          '<input class="mcm-buy-in" id="mcmBuyEmail" placeholder="用于接收发货信息" type="email" maxlength="60">' +
         '</div>' +
         '<div class="mcm-buy-sec">' +
           '<div class="mcm-buy-lbl">收货信息</div>' +
@@ -4378,6 +4449,26 @@
         '<div class="mcm-login-err" id="mcmBuyErr"></div>' +
       '</div>';
     mountOverlay(m, 'mcmBuyMask');
+
+    /* 已选规格：{规格索引: 选项索引} */
+    var picked = {};
+    /* 规格按钮：同一组内单选，切换时更新高亮与总价 */
+    qsa('[data-spec]', m).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var gi = b.getAttribute('data-spec');
+        picked[gi] = Number(b.getAttribute('data-opt'));
+        qsa('[data-spec="' + gi + '"]', m).forEach(function (x) {
+          x.classList.toggle('is-on', x === b);
+        });
+      });
+    });
+    /* 每组规格都默认选第一个：用户不用点也能直接下单，
+       想换再点。原来只在「只有一组规格」时才默认选，
+       两组规格的场景下全空，容易让人以为面板坏了。 */
+    (sh.specs || []).forEach(function (sp) {
+      var first = qs('[data-spec="' + sp.index + '"]', m);
+      if (first) first.click();
+    });
 
     /* 图片加载失败：隐藏裂图占位，避免面板顶部出现一个破损图标 */
     var buyImg = qs('.mcm-buy-img', m);
@@ -4444,11 +4535,19 @@
       goBtn.disabled = true;
       goBtn.textContent = '提交中…';
 
+      /* 规格必须先选全：主题会校验「选项数量 === product_options 数量」，
+         缺一个就报参数错误 */
+      var pid = (item && item.id) || (readerData && readerData.id);
+      var optStr = buildOptionsStr(sh, picked);
+      if (optStr === null) {
+        errEl.textContent = '请选择' + (sh.specs || []).map(function (x) { return x.name; }).join(' / ');
+        return;
+      }
+
       /* 先预览拿真实金额与支付方式，再提交。
          主题下单会校验 round($_POST['price'],2) === 实际应付金额，
-         不传 price 就是 0，必然报「订单金额发生变化，请重新提交」——
-         这是 App 里「点了结算下不了单」的直接原因。 */
-      api(ACTIONS.orderPreview, { id: readerData.id, qty: qty }).then(function (pv) {
+         不传 price 就是 0，必然报「订单金额发生变化，请重新提交」。 */
+      api(ACTIONS.orderPreview, { id: pid, qty: qty, options: optStr }).then(function (pv) {
         if (!pv || pv.code !== 200 || !pv.data) {
           throw new Error((pv && pv.msg) || '无法获取订单金额');
         }
@@ -4464,7 +4563,26 @@
 
         var body = new URLSearchParams();
         body.append('action', 'shop_submit_order');
-        body.append('products[' + readerData.id + '][count]', String(qty));
+        /* 主题的格式是 products[商品ID][规格串] = 数量，
+           不是 products[商品ID][count]。写错就报「商品参数错误」。 */
+        /* 对象形式：products[id][规格串][count] / [user_required][i][name|value]
+           商品有必填项时必须用这种写法，否则主题读不到值 → 报「请填写XXX」 */
+        var reqs = qsa('[data-req]', m).map(function (n) {
+          return { name: n.getAttribute('data-req'), value: (n.value || '').trim() };
+        });
+        var missing = reqs.filter(function (r) { return !r.value; });
+        if (missing.length) {
+          errEl.textContent = '请填写' + missing.map(function (r) { return r.name; }).join('、');
+          goBtn.disabled = false;
+          goBtn.textContent = mode === 'cart' ? '加入购物车' : '提交订单';
+          return;
+        }
+
+        body.append('products[' + pid + '][' + optStr + '][count]', String(qty));
+        reqs.forEach(function (r, i) {
+          body.append('products[' + pid + '][' + optStr + '][user_required][' + i + '][name]', r.name);
+          body.append('products[' + pid + '][' + optStr + '][user_required][' + i + '][value]', r.value);
+        });
         if (prev.needAddress) {
           body.append('address_data[name]', name);
           body.append('address_data[phone]', phone);
@@ -4478,7 +4596,47 @@
           var m0 = (prev.methods && prev.methods[0]) ? prev.methods[0].key : 'balance';
           body.append('payment_method', m0);
         }
-        if (prev.needEmail) body.append('user_email', '');
+        /* 商品必填项（如游戏ID、服务器）：不填会被主题拒，报「请填写XXX」 */
+        var reqWrap = qs('#mcmBuyReqWrap', m);
+        if (reqWrap && prev.userRequired && prev.userRequired.length) {
+          reqWrap.innerHTML = '<div class="mcm-buy-sec">' +
+            '<div class="mcm-buy-lbl">' +
+              prev.userRequired.map(function (x) { return esc(x.name); }).join(' / ') +
+            '</div>' +
+            prev.userRequired.map(function (x, i) {
+              return '<input class="mcm-buy-in" data-req="' + esc(x.name) + '"' +
+                ' placeholder="' + esc(x.name) + (x.desc ? '（' + esc(x.desc) + '）' : '') + '"' +
+                ' maxlength="80">';
+            }).join('') +
+          '</div>';
+        }
+
+        /* 邮箱：主题 email_fill=required 时不填直接报「请输入邮箱」。
+           原来这里写死空串，所以必然失败。现在用真实输入，预填当前账号邮箱。 */
+        var email = '';
+        var emailSec = qs('#mcmBuyEmailSec', m);
+        if (prev.needEmail) {
+          if (emailSec) emailSec.hidden = false;
+          var ei = qs('#mcmBuyEmail', m);
+          if (ei) {
+            if (!ei.value) ei.value = prev.userEmail || '';
+            email = (ei.value || '').trim();
+          }
+          if (prev.emailFill === 'required' && !email) {
+            errEl.textContent = '请填写邮箱，用于接收发货信息';
+            if (ei) ei.focus();
+            goBtn.disabled = false;
+            goBtn.textContent = mode === 'cart' ? '加入购物车' : '提交订单';
+            return;
+          }
+          if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            errEl.textContent = '邮箱格式不正确';
+            goBtn.disabled = false;
+            goBtn.textContent = mode === 'cart' ? '加入购物车' : '提交订单';
+            return;
+          }
+          if (email) body.append('user_email', email);
+        }
         var nonce = window.MCM_NONCE || '';
         if (nonce) body.append('_mcp_nonce', nonce);
 
@@ -4507,7 +4665,7 @@
             toast('订单已创建，请在「我的 → 订单」查看');
           }
         } else {
-          errEl.textContent = (res && (res.msg || (res.data && res.data.msg))) || '提交失败';
+          errEl.textContent = orderErrText(res);
           goBtn.disabled = false;
           goBtn.textContent = mode === 'cart' ? '加入购物车' : '提交订单';
         }
