@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.89.13",
+    "version": "3.89.14",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "新增 msg_read 已读接口；打开消息详情/私聊/分类自动标已读"
+    "changelog": "勋章图标兼容数组/相对路径；首页论坛入口去重；商城排序与金刚区去重"
   },
   "apk": {
-    "versionCode": 134,
-    "versionName": "5.0.8-native",
+    "versionCode": 135,
+    "versionName": "5.0.9-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "消息页：分类加图标、打开即已读并刷新未读角标；消息详情/私聊自动标已读"
+    "changelog": "勋章图标修复（相对地址补全）；首页论坛标签去重；商城排序与金刚区重复项去重"
   }
 }

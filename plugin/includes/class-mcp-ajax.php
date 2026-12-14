@@ -2378,7 +2378,15 @@ class MCP_Ajax {
 			$arr = array();
 			foreach ((array)$items as $name => $it) {
 				$icon = $it['icon'] ?? '';
-				/* 主题存的是图片 ID 或 URL，统一转成 URL */
+				/* 主题存的是图片 ID、URL，或 CSF 上传字段的数组（{url,id}）；统一转成 URL 字符串 */
+				if (is_array($icon)) {
+					$icon = $icon['url'] ?? ($icon['src'] ?? '');
+				}
+				if (is_object($icon)) {
+					$icon = json_decode(wp_json_encode($icon), true);
+					$icon = is_array($icon) ? ($icon['url'] ?? '') : '';
+				}
+				$icon = is_scalar($icon) ? (string)$icon : '';
 				if ($icon !== '' && is_numeric($icon)) {
 					$icon = wp_get_attachment_image_url((int)$icon, 'medium') ?: '';
 				}
