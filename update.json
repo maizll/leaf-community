@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.89.3",
+    "version": "3.89.4",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "内置 APK 换成原生 Android 版（5.0.0-native / 126）；APP 在线更新将升级到原生界面"
+    "changelog": "原生版改小红书风格：首页双列瀑布流、阅读页图片轮播与底部操作栏、我的页 xhs 模板；新增发布/搜索/作者页/商城售后评价等"
   },
   "apk": {
-    "versionCode": 126,
-    "versionName": "5.0.0-native",
+    "versionCode": 127,
+    "versionName": "5.0.1-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "原生 Android 版：Kotlin + Compose 重写，首页/论坛/商城/消息/我的/阅读/登录/钱包/设置/购物车/订单"
+    "changelog": "小红书风格原生界面 + 发布页 + 搜索/作者页 + 我的页 xhs 模板 + 商城评价/售后"
   }
 }
