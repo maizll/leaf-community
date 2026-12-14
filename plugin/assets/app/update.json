@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.87.0",
+    "version": "3.88.0",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "★充值体系自建完成（不依赖 zibpay）：卡密充值（后台生成卡密→App 输入→立即到账）+ 线下转账申请（用户提交→商家确认→到账）。钱包页不再是空壳：余额/积分/收支明细/申请记录全部可用。新增后台「充值卡密」管理页。meta key 与主题统一（balance/points/balance_detail），将来装真 zibpay 数据可互通"
+    "changelog": "★修复支付方式永远为空：兼容层用 class_exists('zibpay') 做加载守卫，而 PHP 会编译期提前绑定本文件的类声明，导致守卫必然命中、整段 zibpay_* 函数接口被 return 掉，商城一个支付方式都选不出来（下单必然卡在「请选择支付方式」）。改用 zibpay_get_payment_methods()/ZibCardPass 探测真插件，并新增 4 项自动检查防回归。支付方式矩阵按 zibll 9.1 真源码对齐：商城＝余额+线下，卡密仅用于充值"
   },
   "apk": {
     "versionCode": 125,
