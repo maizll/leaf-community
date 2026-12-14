@@ -4671,17 +4671,44 @@
         var nonce = window.MCM_NONCE || '';
         if (nonce) body.append('_mcp_nonce', nonce);
 
-        /* 主题部分版本会校验 _wpnonce（失败报「环境异常」），先取一次带上 */
-        return api(ACTIONS.shopNonce, {}).then(function (nr) {
-          if (nr && nr.code === 200 && nr.data && nr.data.submit) {
-            body.append('_wpnonce', nr.data.submit);
-          }
+        /* 子比 zib_shop_ajax_submit_order() 是「先校验 nonce，再判是否登录」。
+           所以一旦 nonce 缺失或失效，用户看到的是「环境异常」而不是「请先登录」，
+           很容易误判成站点故障。这里分三步处理：
+             1) 取 nonce 时顺带拿登录态：未登录直接提示登录，不提交；
+             2) 拿到 nonce 再提交；
+             3) 若仍报「环境异常」，重取一次 nonce 重试（应对 nonce 过期 / 缓存脏读）。 */
+        function postOrder(nc) {
+          var b = new URLSearchParams(body.toString());
+          if (nc) b.set('_wpnonce', nc);
           return fetchWithTimeout(ajaxUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-            body: body.toString(),
+            body: b.toString(),
             credentials: 'include'
           }, 40000).then(function (r) { return r.json(); });
+        }
+        function isEnvErr(res) {
+          var msg = (res && (res.msg || (res.data && res.data.msg))) || '';
+          return /环境异常/.test(String(msg));
+        }
+        return api(ACTIONS.shopNonce, {}).then(function (nr) {
+          var d = (nr && nr.code === 200 && nr.data) ? nr.data : null;
+          /* 明确未登录：给出可操作的提示，而不是让主题回「环境异常」 */
+          if (d && d.logged === 0) {
+            errEl.textContent = '请先登录后再下单';
+            goBtn.disabled = false;
+            goBtn.textContent = mode === 'cart' ? '加入购物车' : '提交订单';
+            return null;
+          }
+          return postOrder(d && d.submit ? d.submit : '').then(function (res) {
+            if (!isEnvErr(res)) return res;
+            /* 兜底：nonce 可能已失效，重取一次再试 */
+            return api(ACTIONS.shopNonce, {}).then(function (nr2) {
+              var d2 = (nr2 && nr2.code === 200 && nr2.data) ? nr2.data : null;
+              if (!d2 || !d2.submit) return res;   /* 拿不到新 nonce，原样返回错误 */
+              return postOrder(d2.submit);
+            });
+          });
         });
       }).then(function (res) {
         if (!res) return;   /* 上面已处理（无支付插件等） */
