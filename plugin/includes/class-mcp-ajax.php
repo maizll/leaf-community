@@ -139,6 +139,7 @@ class MCP_Ajax {
 		add_action('wp_ajax_mobile_community_set_cover', array(__CLASS__, 'set_cover'));
 		// 消息体系：真实发送私信 + 私信历史 + 未读数
 		add_action('wp_ajax_mobile_community_send_msg', array(__CLASS__, 'send_msg'));
+		add_action('wp_ajax_mobile_community_msg_read', array(__CLASS__, 'msg_read'));
 		add_action('wp_ajax_mobile_community_get_msg_history', array(__CLASS__, 'msg_history'));
 		// App 内登录/登出：SPA 弹窗表单直连 wp_signon，不跳转 wp-login.php，不离开 App
 		add_action('wp_ajax_nopriv_mobile_community_app_login', array(__CLASS__, 'app_login'));
@@ -1323,8 +1324,13 @@ class MCP_Ajax {
 
 		/* 归属校验：只允许看自己收到/发出的 */
 		$recv = (string)$r->receive_user;
-		$mine = ((int)$r->send_user === $uid) || (strpos($recv, '"' . $uid . '"') !== false);
+		$mine = ((int)$r->send_user === $uid) || (strpos($recv, '"' . $uid . '"') !== false) || $recv === (string)$uid;
 		if (!$mine) self::err('无权查看该消息', 403);
+
+		/* 打开即已读（与主题 user_msg_content 一致）：把当前用户写进 readed_user */
+		if (class_exists('ZibMsg') && method_exists('ZibMsg', 'add_readed_user')) {
+			try { ZibMsg::add_readed_user(intval($r->id), $uid); } catch (\Throwable $e) { /* 已读失败不影响查看 */ }
+		}
 
 		/* 内容转纯文本但保留换行；原文可能是 HTML */
 		$raw = (string)$r->content;
@@ -1490,7 +1496,87 @@ class MCP_Ajax {
 				'read'    => $is_me ? (strpos($readed, '"' . $peer . '"') !== false) : true,
 			);
 		}
+		/* 打开会话即已读：只标「对方发给我的」私信（与主题 get_msg_lists 一致） */
+		if (class_exists('ZibMsg') && method_exists('ZibMsg', 'user_all_readed')) {
+			try {
+				ZibMsg::user_all_readed(array(
+					'send_user'      => $peer,
+					'receive_user'   => $uid,
+					'status'         => 0,
+					'no_readed_user' => $uid,
+					'type'           => 'private',
+				), $uid);
+			} catch (\Throwable $e) { /* 已读失败不影响查看 */ }
+		}
 		self::ok(array('items' => $items, 'peer' => $peer));
+	}
+
+	/**
+	 * 标记消息已读（App 调用）：单条 id / 整个分类 cat / 某个私聊对象 peer。
+	 * 返回最新未读数（绕开主题 zibmsg_get_user_msg_count 的请求内静态缓存，直接查 ZibMsg::get_count）。
+	 */
+	public static function msg_read() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('msg_read', 90, 60)) self::err('操作太快，稍后再试', 429);
+		$uid  = get_current_user_id();
+		$id   = isset($_REQUEST['id']) ? absint($_REQUEST['id']) : 0;
+		$cat  = isset($_REQUEST['cat']) ? sanitize_key($_REQUEST['cat']) : '';
+		$peer = isset($_REQUEST['peer']) ? absint($_REQUEST['peer']) : 0;
+
+		if (!class_exists('ZibMsg')) self::err('站点未启用消息模块', 400);
+		$done = false;
+
+		if ($id > 0) {
+			global $wpdb;
+			$table = $wpdb->prefix . 'zib_message';
+			$row = $wpdb->get_row($wpdb->prepare("SELECT id, send_user, receive_user FROM {$table} WHERE id = %d", $id));
+			if (!$row) self::err('消息不存在', 404);
+			$recv = (string)$row->receive_user;
+			$mine = ((int)$row->send_user === $uid) || (strpos($recv, '"' . $uid . '"') !== false) || $recv === (string)$uid;
+			if (!$mine) self::err('无权操作该消息', 403);
+			if (method_exists('ZibMsg', 'add_readed_user')) ZibMsg::add_readed_user(intval($row->id), $uid);
+			$done = true;
+		} elseif ($peer > 0) {
+			ZibMsg::user_all_readed(array(
+				'send_user'      => $peer,
+				'receive_user'   => $uid,
+				'status'         => 0,
+				'no_readed_user' => $uid,
+				'type'           => 'private',
+			), $uid);
+			$done = true;
+		} elseif ($cat !== '' && in_array($cat, array('posts', 'like', 'system', 'private'), true)) {
+			$map = function_exists('zib_get_msg_cat') ? (array)zib_get_msg_cat() : array();
+			$types = isset($map[$cat]) ? $map[$cat] : $cat;
+			$recvArgs = function_exists('zibmsg_get_receive_user_args') ? zibmsg_get_receive_user_args($uid) : $uid;
+			$where = array(
+				'receive_user'   => $recvArgs,
+				'status'         => 0,
+				'no_readed_user' => $uid,
+				'type'           => $types,
+			);
+			ZibMsg::user_all_readed($where, $uid);
+			$done = true;
+		}
+		if (!$done) self::err('参数错误', 400);
+
+		/* 最新未读数（直接查表，别用主题带静态缓存的 zibmsg_get_user_msg_count） */
+		$cats = array();
+		$total = 0;
+		$map = function_exists('zib_get_msg_cat') ? (array)zib_get_msg_cat() : array();
+		foreach ($map as $k => $types) {
+			$n = intval(ZibMsg::get_count(array(
+				'receive_user'   => function_exists('zibmsg_get_receive_user_args') ? zibmsg_get_receive_user_args($uid) : $uid,
+				'status'         => 0,
+				'no_readed_user' => $uid,
+				'type'           => $types,
+			)));
+			$cats[$k] = $n;
+			$total += $n;
+		}
+		self::ok(array('read' => true, 'unread' => $total, 'cats' => $cats));
 	}
 
 	/** receive_user 为序列化数组/纯 ID，提取第一个非本人用户 ID */
