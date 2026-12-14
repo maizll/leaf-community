@@ -40,127 +40,10 @@ document.addEventListener('click',function(e){
 		wp_add_inline_script('jquery', $js);
 	}
 
-	/** 一键把默认四频道写入配置（解决「列表里只有新频道，改不了当前布局」） */
-	public static function restore_channels() {
-		if (!current_user_can('manage_options')) wp_die('无权限');
-		check_admin_referer('mcp_restore_channels');
-
-		$o = mcp_get_opt();
-		$o['channels'] = array(
-			array('on' => 1, 'name' => '首页', 'icon' => 'home', 'type' => 'feed',  'tax' => 0, 'sort' => 1),
-			array('on' => 1, 'name' => '论坛', 'icon' => 'chat', 'type' => 'forum', 'tax' => 0, 'sort' => 2),
-			array('on' => 1, 'name' => '商城', 'icon' => 'shop', 'type' => 'shop',  'tax' => 0, 'sort' => 3),
-			array('on' => 1, 'name' => '我的', 'icon' => 'user', 'type' => 'me',    'tax' => 0, 'sort' => 4),
-		);
-		update_option(self::KEY, $o);
-		if (class_exists('MCP_Ajax')) MCP_Ajax::flush_circles_cache();
-
-		wp_safe_redirect(admin_url('admin.php?page=mcp_options&tab=mcp_home&mcp_restored=1'));
-		exit;
-	}
-
-	/**
-	 * 底栏实时预览：把当前保存的频道按真实布局画出来
-	 * （左组 / 中间发布按钮 / 右组），让用户一眼看出「排序几」对应底栏哪个位置。
-	 */
-	public static function tabbar_preview() {
-		$o = mcp_get_opt();
-		$rows = isset($o['channels']) && is_array($o['channels']) ? $o['channels'] : array();
-		$list = array();
-		$ignored = array();   /* 被忽略的行：明确告诉管理员，而不是静默丢弃 */
-		foreach ($rows as $idx => $r) {
-			if (empty($r['on'])) { $ignored[] = '第 ' . ($idx + 1) . ' 条：已关闭显示'; continue; }
-			$name = isset($r['name']) ? trim((string)$r['name']) : '';
-			if ($name === '' || $name === '新频道' || $name === '频道') {
-				$ignored[] = '第 ' . ($idx + 1) . ' 条：名称还是「新频道」/为空，App 里不会显示';
-				continue;
-			}
-			$list[] = array('name' => $name, 'icon' => $r['icon'] ?? 'grid', 'type' => $r['type'] ?? 'feed', 'sort' => intval($r['sort'] ?? 0));
-		}
-		$ignoredCount = count($ignored);
-		usort($list, function ($a, $b) { return $a['sort'] - $b['sort']; });
-		/* 只在「一个有效频道都没有」时才画默认四频道。
-		   旧实现是 count($list) < 2 —— 只剩 1 个频道时预览画 4 个，
-		   而 App 实际显示 1 个，管理员会以为「还是删不掉」。 */
-		if (count($list) === 0) {
-			$list = array(
-				array('name' => '首页', 'icon' => 'home', 'type' => 'feed', 'sort' => 1),
-				array('name' => '论坛', 'icon' => 'chat', 'type' => 'forum', 'sort' => 2),
-				array('name' => '商城', 'icon' => 'shop', 'type' => 'shop', 'sort' => 3),
-				array('name' => '我的', 'icon' => 'user', 'type' => 'me', 'sort' => 4),
-			);
-		}
-		$half  = (int)floor(count($list) / 2);
-		$left  = array_slice($list, 0, $half);
-		$right = array_slice($list, $half);
-		$odd   = (count($list) % 2) !== 0;
-
-		$emap = array('home'=>'🏠','chat'=>'💬','grid'=>'▦','shop'=>'🛍','bell'=>'🔔','user'=>'👤','star'=>'⭐','heart'=>'❤','eye'=>'👁','compass'=>'🧭','fire'=>'🔥','book'=>'📖');
-		$tmap = array('feed'=>'内容流','forum'=>'论坛','shop'=>'商品','cat'=>'分类','msg'=>'消息','me'=>'我的');
-
-		$cell = function ($c, $pos) use ($emap, $tmap) {
-			$ico = isset($emap[$c['icon']]) ? $emap[$c['icon']] : '▦';
-			return '<div class="mcm-pv-cell">'
-				. '<div class="mcm-pv-ico">' . $ico . '</div>'
-				. '<div class="mcm-pv-name">' . esc_html($c['name']) . '</div>'
-				. '<div class="mcm-pv-pos">' . $pos . '</div>'
-				. '<div class="mcm-pv-type">' . esc_html(isset($tmap[$c['type']]) ? $tmap[$c['type']] : $c['type']) . '</div>'
-				. '</div>';
-		};
-
-		$h  = '<div class="mcm-pv-wrap">';
-		$h .= '<div class="mcm-pv-title">底栏当前效果（按「排序」从小到大，从左到右）</div>';
-		$h .= '<div class="mcm-pv-bar"><div class="mcm-pv-side">';
-		foreach ($left as $i => $c) $h .= $cell($c, '第 ' . ($i + 1) . ' 位');
-		$h .= '</div><div class="mcm-pv-plus">＋<span>发布</span></div><div class="mcm-pv-side">';
-		foreach ($right as $i => $c) $h .= $cell($c, '第 ' . ($half + $i + 1) . ' 位');
-		$h .= '</div></div>';
-		$h .= '<div class="mcm-pv-hint">上方就是 App 底栏的真实排布：<b>左边 ' . count($left) . ' 个</b> · 中间发布按钮 · <b>右边 ' . count($right) . ' 个</b>。';
-		$h .= $odd
-			? '当前 <b style="color:#b32d2e">奇数（' . count($list) . ' 个）</b>，右侧会多一个，建议改成 2/4/6 个。'
-			: '当前 <b style="color:#007017">偶数（' . count($list) . ' 个）</b>，左右完全对称。';
-		$h .= '</div>';
-		/* 被忽略的行必须明说 —— 否则管理员看到「列表 2 条、预览 4 个」会一头雾水 */
-		if ($ignoredCount > 0) {
-			$h .= '<div class="mcm-pv-warn"><b>有 ' . $ignoredCount . ' 条频道没有生效：</b><br>';
-			foreach (array_slice($ignored, 0, 6) as $ig) {
-				$h .= '· ' . esc_html($ig) . '<br>';
-			}
-			$h .= '<span style="color:#646970">把名称改成实际名字（如「首页」「论坛」）即可生效。</span></div>';
-		}
-		/* 一键恢复：把默认四频道真正写进列表，之后就能在下方直接改名/换图标/排序 */
-		$restoreUrl = wp_nonce_url(admin_url('admin-post.php?action=mcp_restore_channels'), 'mcp_restore_channels');
-		$h .= '<div class="mcm-pv-hint">'
-			. '<a class="button" href="' . esc_url(home_url('/?mcp_app=1')) . '" target="_blank" rel="noopener">在新窗口预览 App</a> &nbsp;'
-			/* 打包入口在子菜单里不好找，这里再给一个直达按钮 */
-			. '<a class="button button-primary" href="' . esc_url(admin_url('admin.php?page=mcp-build-app')) . '">生成 APP</a> &nbsp;'
-			. '<a class="button" href="' . esc_url($restoreUrl) . '" onclick="return confirm(\'会把底栏重置为「首页/论坛/商城/我的」四个频道，你现有的频道配置会被覆盖。确定吗？\')">重置为默认四频道</a>'
-			. '<br><span style="color:#646970">保存后才会同步到这里和 App。「重置为默认四频道」会把四个频道真正写进下方列表，之后就能直接改名、换图标、调顺序。</span>'
-			. '</div>';
-		$h .= '<style>
-		.mcm-pv-wrap{margin:6px 0 16px;padding:14px 16px;background:#fff;border:1px solid #e3e5e8;border-radius:8px;max-width:900px}
-		.mcm-pv-title{font-size:13px;font-weight:600;color:#50575e;margin-bottom:12px}
-		.mcm-pv-bar{display:flex;align-items:flex-end;gap:6px;background:#f7f8fa;border-radius:10px;padding:12px 10px 8px}
-		.mcm-pv-side{flex:1;display:flex;gap:4px;min-width:0}
-		.mcm-pv-side:first-child{justify-content:flex-end}
-		.mcm-pv-side:last-child{justify-content:flex-start}
-		.mcm-pv-cell{flex:1;min-width:0;text-align:center;padding:4px 2px}
-		.mcm-pv-ico{font-size:19px;line-height:1.1}
-		.mcm-pv-name{font-size:11px;color:#1d2327;font-weight:600;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-		.mcm-pv-pos{font-size:10px;color:#8c8f94;margin-top:1px}
-		.mcm-pv-type{font-size:10px;color:#2271b1;margin-top:1px}
-		.mcm-pv-plus{flex:none;width:44px;height:44px;border-radius:50%;background:#1d2327;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;line-height:1;margin-bottom:6px}
-		.mcm-pv-plus span{font-size:9px;margin-top:1px;opacity:.85}
-		.mcm-pv-hint{font-size:12px;color:#646970;margin-top:10px;line-height:1.7}
-		.mcm-pv-warn{margin-top:10px;padding:10px 12px;background:#fff8e5;border-left:3px solid #dba617;font-size:12px;line-height:1.8;color:#50575e}
-		.mcm-pv-warn b{color:#b32d2e}
-		</style></div>';
-		return $h;
-	}
-
 	/**
 	 * 旧/已删菜单 slug 自动跳到当前真实页面。
 	 * 覆盖：mcp-panel（旧设置页）、mcp-update（已并入 CSF 的更新页）。
+	 * 「生成 APP」「授权」已从后台移除，不再注册对应页面与菜单。
 	 * 这样即使旧版本代码里还有指向它们的 wp_safe_redirect、旧书签、
 	 * 或第三方插件残留链接，也不会出现「抱歉，您无权访问此页面」。
 	 */
@@ -176,6 +59,7 @@ document.addEventListener('click',function(e){
 			'mcp_publish' => 'mcp_home',     // 发布（H5 旧 tab 已移除） → 首页
 			'mcp_control' => 'mcp_system',   // 控制 → 系统
 			'mcp_tools'   => 'mcp_system',   // 维护 → 系统
+			'mcp_basic'   => 'mcp_home',     // 基础 tab 已移除 → 首页
 		);
 		if (($_GET['page'] ?? '') === self::KEY && !empty($_GET['tab']) && isset($tabMap[$_GET['tab']])) {
 			if (!current_user_can('manage_options')) return;
@@ -254,7 +138,6 @@ document.addEventListener('click',function(e){
 		   管理员改东西时的思路是「我要改首页 / 商城 / 我的」，
 		   不是「我要改前端 / 控制 / 维护」。
 		   父级 tab 只放 id/title/icon，不能放 fields（否则子 section 会覆盖它）。 */
-		CSF::createSection(self::KEY, array('id' => 'mcp_basic',   'title' => '基础',   'icon' => 'fas fa-fw fa-sliders-h'));
 		CSF::createSection(self::KEY, array('id' => 'mcp_home',    'title' => '首页',   'icon' => 'fas fa-fw fa-home'));
 		CSF::createSection(self::KEY, array('id' => 'mcp_forum',   'title' => '论坛',   'icon' => 'fas fa-fw fa-comments'));
 		CSF::createSection(self::KEY, array('id' => 'mcp_shop',    'title' => '商城',   'icon' => 'fas fa-fw fa-shopping-bag'));
@@ -266,11 +149,9 @@ document.addEventListener('click',function(e){
 
 		if (!self::need_fields()) return;
 
-		self::section_basic();
 		self::section_theme();
 		self::section_forum();
 		self::section_front();
-		self::section_tools();
 		self::section_update();
 	}
 
@@ -278,36 +159,9 @@ document.addEventListener('click',function(e){
 	 * 外观 / DIY。
 	 * 配色、圆角、明暗一律从子比主题读取（theme_skin_custom / theme_main_radius），
 	 * 插件不再重复造一套 —— 同一个站点的网站和 App 必须同一套视觉。
-	 * 这里只放子比没有的：品牌名、主体信息、授权与原生会读取的模块开关。
+	 * 这里只放子比没有的：品牌名、主体信息与原生会读取的模块开关。
 	 */
 	private static function section_theme() {
-		/* 授权状态实时显示在页头，站长一眼能看到是否已激活、还剩多久 */
-		/* 注意：插件端只有 info()（格式检查），没有 verify()（验签）。
-		   验签需要密钥，只能在打包服务端做 —— 这里调 verify 会直接致命错误。 */
-		$lic = class_exists('MCP_License') ? MCP_License::info() : null;
-		$licText = '';
-		if ($lic) {
-			if ($lic['valid']) {
-				$exp = $lic['expire'] === 'lifetime' ? '永久' : $lic['expire'];
-				$licText = '<span style="color:#0a7a3f;font-weight:600">● 已授权（到期：' . esc_html($exp)
-					. '）</span>　<span style="color:#6e747c">可自助打包 APP</span>';
-			} else {
-				$licText = '<span style="color:#d01b42;font-weight:600">● 未授权</span>　'
-					. '<span style="color:#6e747c">' . esc_html($lic['reason'])
-					. '　（只影响「生成 APP」，App 功能不受影响）</span>';
-			}
-		}
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_theme',
-			'title'  => '品牌与配色',
-			'fields' => array(
-				array(
-					'type'    => 'submessage',
-					'style'   => $lic && $lic['valid'] ? 'success' : 'warning',
-					'content' => $licText,
-				),
-			),
-		));
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_theme',
 			'title'  => '品牌设置',
@@ -333,11 +187,6 @@ document.addEventListener('click',function(e){
 					'default' => '', 'sanitize' => 'sanitize_text_field',
 				),
 				array(
-					'id' => 'org_slogan', 'type' => 'text', 'title' => '启动标语',
-					'desc' => '启动页名称下面那行小字，如「汇聚好资源」',
-					'default' => '', 'sanitize' => 'sanitize_text_field',
-				),
-				array(
 					'id' => 'org_company', 'type' => 'text', 'title' => '公司 / 主体名称',
 					'desc' => '如「深圳市某某科技有限公司」，展示在关于页',
 					'default' => '', 'sanitize' => 'sanitize_text_field',
@@ -360,29 +209,6 @@ document.addEventListener('click',function(e){
 				array(
 					'id' => 'org_copyright', 'type' => 'text', 'title' => '版权声明',
 					'desc' => '留空自动生成「© 年份 站点名」',
-					'default' => '', 'sanitize' => 'sanitize_text_field',
-				),
-			),
-		));
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_theme',
-			'title'  => '授权',
-			'fields' => array(
-				array(
-					'type'    => 'submessage',
-					'style'   => 'info',
-					'content' => '授权码只用于「生成 APP」（自助打包）功能，<b>不影响 App 内任何现有功能</b>。<br>'
-						. '如果你用子比的卡密商品售卖：<b>把客户买到的卡密直接填在这里</b>即可，'
-						. '首次使用会自动绑定当前域名，之后只能在这个站使用。',
-				),
-				array(
-					'id' => 'packer_url', 'type' => 'text', 'title' => '自助打包服务地址',
-					'desc' => '留空则关闭「自助打包」。填写你的打包服务根地址，例如 https://pack.yoursite.com（需已授权）',
-					'default' => '', 'sanitize' => 'esc_url_raw',
-				),
-				array(
-					'id' => 'license_code', 'type' => 'text', 'title' => '授权码 / 卡密',
-					'desc' => '购买后收到的卡密，或商家发放的授权码（一长串字母数字）',
 					'default' => '', 'sanitize' => 'sanitize_text_field',
 				),
 			),
@@ -421,101 +247,8 @@ document.addEventListener('click',function(e){
 		));
 	}
 
-	/* ---------------------------------------------------------- 基础 */
-	private static function section_basic() {
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_basic',
-			'title'  => '开关',
-			'fields' => array(
-				array(
-					'id' => 'enabled', 'type' => 'switcher', 'title' => '启用移动端面板',
-					'desc' => '关闭后 ?mcp_app=1 入口停用（App 内 H5 打不开）', 'default' => 1,
-					'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'maintain_on', 'type' => 'switcher', 'title' => '维护模式',
-					'desc' => '开启后 App 内所有页面显示维护提示（后台与网站不受影响）', 'default' => 0,
-					'sanitize' => 'absint',
-				),
-				array(
-					'id' => 'maintain_text', 'type' => 'textarea', 'title' => '维护提示文案',
-					'default' => '系统维护中，请稍后再来', 'dependency' => array('maintain_on', '==', '1'),
-					'sanitize' => 'sanitize_textarea_field',
-				),
-			),
-		));
-	}
-
 	/* ---------------------------------------------------------- 前端 */
 	private static function section_front() {
-		/* DIY 频道 */
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_home',
-			'title'  => '底部频道与导航',
-			'fields' => array(
-				array(
-					'type'    => 'subheading',
-					'content' => '<b>建议配置偶数个频道（2 / 4 / 6 个）</b>：中间发布按钮绝对居中，偶数时左右完全等分对称。'
-						. '<br><span style="color:#b32d2e"><b>注意</b>：新添加的频道如果没改名字，仍叫「新频道」，'
-						. '它在 App 里<b>不会显示</b>（防止误保存产生一排占位频道）。添加后请改成实际名称。</span>'
-						. '<br>改名、换图标、调顺序、增删频道都不用改代码。<br>'
-						. '<b>类型</b>：<code>feed</code>=内容流(瀑布流) · <code>forum</code>=论坛栏目 · <code>shop</code>=商品网格 · <code>cat</code>=指定分类 · <code>msg</code>=消息 · <code>me</code>=我的',
-				),
-				array(
-					'type'    => 'content',
-					'content' => self::tabbar_preview(),
-				),
-				array(
-					'id'     => 'channels',
-					'type'   => 'repeater',
-					'title'  => '频道列表',
-					'button_title' => '添加频道',
-					'max'    => 10,   /* 原先 6 个上限，偏紧；放宽到 10 */
-					'min'    => 0,    /* 明确允许删到 0（删空会自动回退默认四频道） */
-					'fields' => array(
-						array('id' => 'on',   'type' => 'switcher', 'title' => '显示', 'default' => 1, 'sanitize' => 'absint'),
-						array('id' => 'name', 'type' => 'text',     'title' => '名称', 'default' => '新频道', 'sanitize' => 'sanitize_text_field'),
-						array('id' => 'icon', 'type' => 'select',   'title' => '图标', 'default' => 'grid',
-							'options' => array(
-								'home' => '首页', 'chat' => '对话', 'grid' => '网格', 'shop' => '购物袋',
-								'bell' => '铃铛', 'user' => '用户', 'star' => '星标', 'heart' => '爱心',
-								'eye' => '眼睛', 'compass' => '罗盘', 'fire' => '火焰', 'book' => '书本',
-							),
-							'sanitize' => 'sanitize_key'),
-						array('id' => 'type', 'type' => 'select', 'title' => '类型', 'default' => 'feed',
-							'options' => array(
-								'feed'  => '内容流（瀑布流）',
-								'forum' => '论坛栏目（读子比论坛设置）',
-								'shop'  => '商品网格',
-								'cat'   => '指定分类内容流',
-								'msg'   => '消息（系统）',
-								'me'    => '我的（系统）',
-							),
-							'sanitize' => 'sanitize_key'),
-						array('id' => 'tax', 'type' => 'text', 'title' => '分类ID', 'desc' => '仅「指定分类内容流」需要', 'default' => '', 'sanitize' => 'absint'),
-						array('id' => 'sort', 'type' => 'number', 'title' => '排序', 'default' => 1, 'min' => 1, 'max' => 99, 'sanitize' => 'absint'),
-					),
-					'sanitize' => function ($v) {
-						$allowType = array('feed', 'forum', 'shop', 'cat', 'msg', 'me');
-						$out = array();
-						foreach ((array)$v as $row) {
-							if (!is_array($row)) continue;
-							$type = isset($row['type']) && in_array($row['type'], $allowType, true) ? $row['type'] : 'feed';
-							$out[] = array(
-								'on'   => empty($row['on']) ? 0 : 1,
-								'name' => sanitize_text_field($row['name'] ?? ''),
-								'icon' => sanitize_key($row['icon'] ?? 'grid'),
-								'type' => $type,
-								'tax'  => absint($row['tax'] ?? 0),
-								'sort' => absint($row['sort'] ?? 0),
-							);
-						}
-						return $out;
-					},
-				),
-			),
-		));
-
 		/* 列表体验（这几项前端确实读取） */
 		CSF::createSection(self::KEY, array(
 			'parent' => 'mcp_home',
@@ -524,6 +257,32 @@ document.addEventListener('click',function(e){
 				array('id' => 'per_page', 'type' => 'number', 'title' => '每页条数', 'default' => 10, 'min' => 5, 'max' => 30, 'sanitize' => 'absint'),
 				array('id' => 'pull_refresh', 'type' => 'switcher', 'title' => '下拉刷新', 'default' => 1, 'sanitize' => 'absint'),
 				array('id' => 'home_tabs', 'type' => 'switcher', 'title' => '首页显示分类 Tab', 'desc' => '关闭后首页只显示「推荐」', 'default' => 1, 'sanitize' => 'absint'),
+				array(
+					/* 首页顶部频道条：5 个 switcher 嵌套在 fieldset 里，
+					   表单提交为 mcp_options[home_page_tabs][all|post|pay|shop|forum]，
+					   保存后仍是 $o['home_page_tabs'][$k] 的关联数组，
+					   与 mcp_defaults()、get_circles() 及旧回退页读取方式保持一致。 */
+					'id'       => 'home_page_tabs',
+					'type'     => 'fieldset',
+					'title'    => '首页频道 Tab',
+					'desc'     => '控制首页顶部频道条显示哪些 tab；至少留一个',
+					'default'  => array('all' => 1, 'post' => 1, 'pay' => 1, 'shop' => 1, 'forum' => 1),
+					'fields'   => array(
+						array('id' => 'all',   'type' => 'switcher', 'title' => '全部(all)',   'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
+						array('id' => 'post',  'type' => 'switcher', 'title' => '文章(post)',  'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
+						array('id' => 'pay',   'type' => 'switcher', 'title' => '付费(pay)',   'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
+						array('id' => 'shop',  'type' => 'switcher', 'title' => '商城(shop)',  'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
+						array('id' => 'forum', 'type' => 'switcher', 'title' => '论坛(forum)', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
+					),
+					'sanitize' => function ($v) {
+						$in  = is_array($v) ? $v : array();
+						$out = array();
+						foreach (array('all', 'post', 'pay', 'shop', 'forum') as $k) {
+							$out[$k] = !empty($in[$k]) ? 1 : 0;
+						}
+						return $out;
+					},
+				),
 			),
 		));
 
@@ -702,26 +461,6 @@ document.addEventListener('click',function(e){
 			),
 		));
 
-	}
-
-	/* ---------------------------------------------------------- 维护 */
-	private static function section_tools() {
-		$cacheSize = '—';
-		CSF::createSection(self::KEY, array(
-			'parent' => 'mcp_system',
-			'title'  => '缓存与诊断',
-			'fields' => array(
-				array(
-					'type' => 'content',
-					'content' => '<div class="mcp-tools-box">'
-						. '<p><b>当前版本</b>：v' . esc_html(MCP_VER) . '</p>'
-						. '<p><b>接口均值</b>：见下方诊断</p>'
-						. '<p><button type="button" class="button" id="mcp-clear-cache">清空列表缓存</button>'
-						. '</p>'
-						. '</div>',
-				),
-			),
-		));
 	}
 
 	/* ---------------------------------------------------------- 在线更新（并入 CSF，无独立页面） */

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.89.9",
+    "version": "3.89.10",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "更新源改为：站点代理优先 + gh-proxy/ghproxy 备用 + jsDelivr 读清单（不再依赖直连 GitHub）"
+    "changelog": "后台清理（删生成APP/授权/无效设置）；新增编辑资料与分享主页；论坛分页/消息未读角标；底栏图标 iconfont；阅读页付费隐藏与评论可见；商城金刚区恢复"
   },
   "apk": {
-    "versionCode": 131,
-    "versionName": "5.0.5-native",
+    "versionCode": 132,
+    "versionName": "5.0.6-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "新增应用内在线更新；商城页顶部精简，购物车/订单移到右上角图标"
+    "changelog": "编辑资料页+分享主页、消息未读角标、底栏图标 iconfont、论坛分页跟随后台、阅读页付费/评论可见隐藏卡片、商城金刚区恢复"
   }
 }

@@ -98,9 +98,6 @@ class MCP_Ajax {
 		add_action('wp_ajax_nopriv_mobile_community_ban_status', array(__CLASS__, 'ban_status'));
 		add_action('wp_ajax_nopriv_mobile_community_hot_search', array(__CLASS__, 'hot_search'));
 		add_action('wp_ajax_nopriv_mobile_community_get_poster', array(__CLASS__, 'get_poster'));
-		add_action('wp_ajax_mobile_community_app_info', array(__CLASS__, 'app_info'));
-		add_action('wp_ajax_mobile_community_build_app', array(__CLASS__, 'build_app'));
-		add_action('wp_ajax_mobile_community_build_status', array(__CLASS__, 'build_status'));
 		add_action('wp_ajax_mobile_community_get_orders', array(__CLASS__, 'get_orders'));
 		add_action('wp_ajax_nopriv_mobile_community_splash_ad', array(__CLASS__, 'splash_ad'));
 
@@ -116,6 +113,7 @@ class MCP_Ajax {
 		// 子比原生能力补全：隐私 / 头像 / 签到 / 用户关系列表
 		add_action('wp_ajax_mobile_community_set_privacy', array(__CLASS__, 'set_privacy'));
 		add_action('wp_ajax_mobile_community_set_avatar', array(__CLASS__, 'set_avatar'));
+		add_action('wp_ajax_mobile_community_update_profile', array(__CLASS__, 'update_profile'));
 		add_action('wp_ajax_mobile_community_checkin', array(__CLASS__, 'user_checkin'));
 		add_action('wp_ajax_mobile_community_get_user_list', array(__CLASS__, 'get_user_list'));
 		add_action('wp_ajax_mobile_community_get_forum_tabs', array(__CLASS__, 'get_forum_tabs'));
@@ -2775,156 +2773,6 @@ class MCP_Ajax {
 	}
 
 	/**
-	 * 从本站订单里找客户的卡密：客户买了子比的卡密商品后，
-	 * 自动发货内容就在订单里，不用让他翻邮件复制。
-	 *
-	 * 只在「授权码为空」时兜底使用，不覆盖用户已填的值。
-	 */
-	public static function license_from_order() {
-		$uid = get_current_user_id();
-		if (!$uid) return '';
-
-		/* 找出最近一笔已付款订单，从 order_data 里捞自动发货内容。
-		   表名：9.2 是 {prefix}zibpay_order（zibpay/class/order-class.php:15），不是 zib_order。
-		   状态值：status 列存 '0'/'1'/'-1'/'-2'（zibpay/class/order-class.php:67 +
-		   zibpay/functions/zibpay-func.php:291-305），旧代码的 'payed'/'finished' 永远匹配不上。 */
-		$rows = self::query_user_orders($uid, 5, '1');
-		if (!$rows) return '';
-
-		foreach ($rows as $r) {
-			if (!class_exists('zibpay') || !method_exists('zibpay', 'get_meta')) continue;
-			$od = self::order_data_meta((int)$r['id']);
-			/* 卡密可能落在这几个位置，按常见形态依次尝试 */
-			$candidates = array();
-			foreach (array('fixed_content', 'auto_content', 'delivery_content') as $k) {
-				if (!empty($od[$k]) && is_string($od[$k])) $candidates[] = $od[$k];
-			}
-			if (!empty($od['shipping_data']['content']) && is_string($od['shipping_data']['content'])) {
-				$candidates[] = $od['shipping_data']['content'];
-			}
-			foreach ($candidates as $txt) {
-				foreach (preg_split('/[\s\r\n,，;；]+/u', $txt) as $tok) {
-					$tok = trim($tok);
-					/* 授权码形态：base64url，够长且能通过格式检查 */
-					if (strlen($tok) >= 24 && class_exists('MCP_License') && MCP_License::format_ok($tok)) {
-						return $tok;
-					}
-				}
-			}
-		}
-		return '';
-	}
-
-	/* ================================================================
-	   自助打包：插件后台 → 打包服务 → 返回 APK
-	   插件只做代理，不存构建产物；产物由打包服务返回下载地址。
-	   ================================================================ */
-	private static function packer_url() {
-		$o = mcp_get_opt();
-		return rtrim((string)($o['packer_url'] ?? ''), '/');
-	}
-
-	public static function build_app() {
-		if (!current_user_can('manage_options')) self::err('没有权限', 403);
-		$o = mcp_get_opt();
-		$packer = self::packer_url();
-		if ($packer === '') self::err('还没有配置「自助打包服务地址」', 400);
-
-		$lic = (string)($o['license_code'] ?? '');
-		if ($lic === '') {
-			/* 兜底：从本站已付款订单里自动找卡密，省得客户手动复制 */
-			$lic = self::license_from_order();
-			if ($lic !== '') {
-				$o['license_code'] = $lic;
-				$all = get_option('mcp_options', array());
-				if (is_array($all)) { $all['license_code'] = $lic; update_option('mcp_options', $all); }
-			}
-		}
-		if ($lic === '') self::err('还没有填写授权码或卡密', 400);
-
-		$name = sanitize_text_field(wp_unslash($_REQUEST['name'] ?? ''));
-		if ($name === '') $name = get_bloginfo('name');
-
-		$site = home_url();
-		$ts   = time();
-		/* 请求体签名：服务端用同一条授权码复算，抓包拿到旧请求也过不了时间窗。
-		   这里能算出来，靠的是把授权码本身当密钥 —— 不需要在插件里放任何秘密。 */
-		$bodyStr = $site . '|' . $name;
-		$sig = substr(hash_hmac('sha256', $lic . '|' . $ts . '|' . $bodyStr, $lic), 0, 32);
-
-		$resp = wp_remote_post($packer . '/pack', array(
-			'timeout' => 20,
-			'headers' => array('Content-Type' => 'application/json'),
-			'body'    => wp_json_encode(array(
-				'site'    => $site,
-				'name'    => $name,
-				'license' => $lic,
-				'icon'    => (string)($_REQUEST['icon'] ?? ''),
-				/* 基础信息：客户自己的主体/联系方式/版权/版本 */
-				'slogan'    => sanitize_text_field(wp_unslash($_REQUEST['slogan'] ?? '')),
-				'company'   => sanitize_text_field(wp_unslash($_REQUEST['company'] ?? '')),
-				'contact'   => sanitize_text_field(wp_unslash($_REQUEST['contact'] ?? '')),
-				'copyright' => sanitize_text_field(wp_unslash($_REQUEST['copyright'] ?? '')),
-				'privacy'   => esc_url_raw(wp_unslash($_REQUEST['privacy'] ?? '')),
-				'version'   => sanitize_text_field(wp_unslash($_REQUEST['version'] ?? '')),
-				'build'     => absint($_REQUEST['build'] ?? 0),
-				'ts'      => $ts,
-				'sig'     => $sig,
-			)),
-		));
-		if (is_wp_error($resp)) self::err('连不上打包服务：' . $resp->get_error_message(), 502);
-		$code = (int)wp_remote_retrieve_response_code($resp);
-		$body = json_decode((string)wp_remote_retrieve_body($resp), true);
-		if ($code !== 200 || !is_array($body) || empty($body['task'])) {
-			$msg = is_array($body) && !empty($body['error']) ? $body['error'] : ('打包服务返回 ' . $code);
-			self::err($msg, 400);
-		}
-		self::ok(array('task' => $body['task'], 'packer' => $packer));
-	}
-
-	public static function build_status() {
-		if (!current_user_can('manage_options')) self::err('没有权限', 403);
-		$packer = self::packer_url();
-		if ($packer === '') self::err('还没有配置打包服务', 400);
-		$task = sanitize_text_field(wp_unslash($_REQUEST['task'] ?? ''));
-		if ($task === '') self::err('缺少任务号', 400);
-
-		$resp = wp_remote_get($packer . '/status?task=' . rawurlencode($task), array('timeout' => 10));
-		if (is_wp_error($resp)) self::err('连不上打包服务', 502);
-		$body = json_decode((string)wp_remote_retrieve_body($resp), true);
-		if (!is_array($body)) self::err('打包服务返回异常', 502);
-
-		$out = array(
-			'state'    => (string)($body['state'] ?? 'unknown'),
-			'progress' => (int)($body['progress'] ?? 0),
-			'msg'      => (string)($body['msg'] ?? ''),
-			'size'     => (int)($body['size'] ?? 0),
-		);
-		if ($out['state'] === 'done') {
-			$out['download'] = $packer . '/download?task=' . rawurlencode($task);
-		}
-		self::ok($out);
-	}
-
-	/**
-	 * 当前站点的 App 定制信息：给「自助打包」页与 App 自检用。
-	 * 返回适合本机安装的包信息，不暴露任何构建细节。
-	 */
-	public static function app_info() {
-		$o = mcp_get_opt();
-		$lic = class_exists('MCP_License') ? MCP_License::info() : array('valid' => 0, 'label' => '未填写');
-		self::ok(array(
-			'site'      => home_url(),
-			'siteName'  => get_bloginfo('name'),
-			'brandName' => (string)($o['brand_name'] ?? '') ?: get_bloginfo('name'),
-			'license'   => $lic,
-			/* 打包服务地址由站长在「App」设置里填写；为空表示未接入自助打包 */
-			'packer'    => (string)($o['packer_url'] ?? ''),
-			'canPack'   => !empty($o['packer_url']) && !empty($lic['valid']) ? 1 : 0,
-		));
-	}
-
-	/**
 	 * 分享海报数据：标题 / 封面 / 二维码（复用主题 zib_get_qrcode_base64，自带 phpqrcode）
 	 * Canvas 绘制交前端做，后端只提供素材。
 	 */
@@ -5150,6 +4998,79 @@ class MCP_Ajax {
 		self::ok(array('avatar' => $url));
 	}
 
+	/* ================================================================ 编辑资料（昵称 / 签名 / 头像） */
+	public static function update_profile() {
+		self::$t0 = microtime(true);
+		if (!is_user_logged_in()) self::err('请先登录', 401);
+		MCP_Security::verify_write_nonce();
+		if (!MCP_Security::rate_limit('update_profile', 10, 60)) self::err('操作太快，稍后再试', 429);
+		$uid = get_current_user_id();
+		$user = get_userdata($uid);
+		if (!$user) self::err('用户不存在', 404);
+
+		$update = array('ID' => $uid);
+		$changed = false;
+
+		/* 昵称 → display_name：去空白，长度 2–30（插件无重名限制，直接沿用 WP 显示名） */
+		if (array_key_exists('name', $_REQUEST)) {
+			$name = trim(sanitize_text_field(wp_unslash((string)$_REQUEST['name'])));
+			$len = mb_strlen($name, 'UTF-8');
+			if ($len < 2 || $len > 30) self::err('昵称需为 2-30 个字符', 400);
+			$update['display_name'] = $name;
+			$changed = true;
+		}
+
+		/* 签名：子比主题使用 WP 自带 user description（user meta 'description'，
+		   见 zibll/inc/functions/user/page.php 与 get_user_desc()），写入同一处 */
+		$bioRaw = null;
+		if (array_key_exists('desc', $_REQUEST)) {
+			$bioRaw = $_REQUEST['desc'];
+		} elseif (array_key_exists('bio', $_REQUEST)) {
+			$bioRaw = $_REQUEST['bio'];
+		}
+		if ($bioRaw !== null) {
+			$bio = trim(sanitize_textarea_field(wp_unslash((string)$bioRaw)));
+			if (mb_strlen($bio, 'UTF-8') > 200) $bio = mb_substr($bio, 0, 200, 'UTF-8');
+			$update['description'] = $bio;
+			$changed = true;
+		}
+
+		$avatar = null;
+		/* 头像：必须是本站上传的附件（与 set_avatar 同一套校验与 meta） */
+		if (array_key_exists('avatar', $_REQUEST)) {
+			$url = trim((string)$_REQUEST['avatar']);
+			if ($url === '') {
+				delete_user_meta($uid, 'custom_avatar');
+				delete_user_meta($uid, 'custom_avatar_id');
+				$avatar = '';
+			} else {
+				$url = esc_url_raw($url);
+				if (!wp_http_validate_url($url)) self::err('头像地址无效', 400);
+				$att = attachment_url_to_postid($url);
+				if (!$att || !get_post($att)) self::err('请先在站内上传图片', 400);
+				update_user_meta($uid, 'custom_avatar', $url);
+				update_user_meta($uid, 'custom_avatar_id', $att);
+				$avatar = $url;
+			}
+		}
+
+		if ($changed) {
+			$ret = wp_update_user($update);
+			if (is_wp_error($ret)) self::err('保存失败：' . $ret->get_error_message(), 400);
+		}
+
+		if ($avatar === null) {
+			$custom = (string)get_user_meta($uid, 'custom_avatar', true);
+			$avatar = $custom !== '' ? $custom : mcp_avatar_url($uid, 120);
+		}
+		$fresh = get_userdata($uid);
+		self::ok(array(
+			'name'   => $fresh ? $fresh->display_name : $user->display_name,
+			'desc'   => (string)get_user_meta($uid, 'description', true),
+			'avatar' => $avatar,
+		));
+	}
+
 	/* ================================================================ 子比原生：签到（直接调 zib_user_checkin，积分与钩子全部生效） */
 	public static function user_checkin() {
 		self::$t0 = microtime(true);
@@ -5642,6 +5563,7 @@ class MCP_Ajax {
 			'following' => self::is_following($target),
 			'id'     => intval($target),
 			'name'   => $tu->display_name,
+			'desc'   => (string)get_user_meta($target, 'description', true),
 			'avatar' => mcp_avatar_url($target, 120),
 			'lv'     => $lv,
 			'uid'    => $tu->user_login,
@@ -5698,6 +5620,7 @@ class MCP_Ajax {
 			'logged' => true,
 			'id'     => intval($uid),
 			'name'   => $u ? $u->display_name : '',
+			'desc'   => (string)get_user_meta($uid, 'description', true),
 			'avatar' => mcp_avatar_url($uid, 120),
 			'lv'     => $lv,
 			'uid'    => $u ? $u->user_login : '',
