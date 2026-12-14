@@ -70,17 +70,15 @@ class MCP_Update {
 		$gh  = 'https://github.com/maizll/leaf-community/releases/latest/download/update.json';
 		$raw = 'https://raw.githubusercontent.com/maizll/leaf-community/main/update.json';
 		// ① Release 固定资产（每次发版自动指向最新，不吃 CDN 缓存）
-		$list[] = $gh;
-		// ② 国内可达的 GitHub 代理（多个，任一通即可）
-		$list[] = 'https://ghproxy.net/' . $gh;
+		// ② 国内可达的 GitHub 代理（实测可用，优先于直连）
 		$list[] = 'https://gh-proxy.com/' . $gh;
+		$list[] = 'https://ghproxy.net/' . $gh;
 		$list[] = 'https://ghfast.top/' . $gh;
-		$list[] = 'https://gh.llkk.cc/' . $gh;
-		// ③ raw 与免缓存镜像
-		$list[] = $raw;
-		$list[] = 'https://ghproxy.net/' . $raw;
-		// ④ jsDelivr 最后兜底：@main 会被 CDN 缓存到旧版本
+		// ③ jsDelivr：国内节点稳定，但 @main 会被 CDN 缓存（更新略有延迟）
 		$list[] = 'https://cdn.jsdelivr.net/gh/maizll/leaf-community@main/update.json';
+		// ④ 直连 GitHub（境外服务器可用，国内常不通，放最后）
+		$list[] = $gh;
+		$list[] = $raw;
 		return array_values(array_unique($list));
 	}
 
@@ -1210,11 +1208,16 @@ class MCP_Update {
 		if (is_array($info)) {
 			$proxy = admin_url('admin-ajax.php?action=mobile_community_download_apk');
 			if (!isset($info['apk']) || !is_array($info['apk'])) $info['apk'] = array();
-			$info['apk']['origin_url'] = isset($info['apk']['url']) ? $info['apk']['url'] : '';
-			$info['apk']['urls'] = array_values(array_unique(array_filter(array(
-				$proxy,
-				isset($info['apk']['url']) ? $info['apk']['url'] : '',
-			))));
+			$origin = isset($info['apk']['url']) ? (string)$info['apk']['url'] : '';
+			$info['apk']['origin_url'] = $origin;
+			$urls = array($proxy);
+			if ($origin !== '') {
+				// 国内可达的 GitHub 代理（实测 200）；站内代理失败时 App 会自动换源
+				$urls[] = 'https://gh-proxy.com/' . $origin;
+				$urls[] = 'https://ghproxy.net/' . $origin;
+				$urls[] = $origin;
+			}
+			$info['apk']['urls'] = array_values(array_unique(array_filter($urls)));
 			$info['apk']['url'] = $proxy;
 		}
 		// 远程不可达时仍返回本地副本，并在 source 字段标明来源，前端可提示用户
