@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.00",
+    "version": "3.92.01",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "文章页内嵌剧集播放器/选集（App 5.0.178-native）"
+    "changelog": "文章页剧集视频去重 + 全屏观看（App 5.0.179-native）"
   },
   "apk": {
-    "versionCode": 304,
-    "versionName": "5.0.178-native",
+    "versionCode": 305,
+    "versionName": "5.0.179-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "文章详情页显示连续剧/短剧剧集：内嵌播放器、选集、下一集，读取 Gutenberg Zibll 剧集模块和主题 meta"
+    "changelog": "文章详情剧集只显示一个播放器；正文重复视频隐藏；剧集播放器支持全屏观看"
   }
 }

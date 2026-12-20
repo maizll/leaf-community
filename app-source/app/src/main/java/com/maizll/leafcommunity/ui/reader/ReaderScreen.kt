@@ -946,6 +946,7 @@ private fun PostSection(
                     onHiddenAction = onHiddenAction,
                     fallbackPrice = priceFallback,
                     lineScale = lineScale,
+                    hideVideo = post.episodes.isNotEmpty(),
                 )
                 if (post.copyright.isNotBlank()) {
                     Spacer(Modifier.height(10.dp))

@@ -75,6 +75,7 @@ fun PostContent(
     onHiddenAction: ((HiddenAction) -> Unit)? = null,
     fallbackPrice: String? = null,
     lineScale: Float = 1f,
+    hideVideo: Boolean = false,
 ) {
     val blocks = remember(html) { parseBlocks(html) }
     val latestOnLink = rememberUpdatedState(onLinkClick)
@@ -176,7 +177,7 @@ fun PostContent(
                     )
                 }
 
-                is Block.Video -> InlineVideoPlayer(block.url, Modifier.fillMaxWidth())
+                is Block.Video -> if (!hideVideo) InlineVideoPlayer(block.url, Modifier.fillMaxWidth())
 
                 is Block.Image -> McmImage(
                     model = block.url,
