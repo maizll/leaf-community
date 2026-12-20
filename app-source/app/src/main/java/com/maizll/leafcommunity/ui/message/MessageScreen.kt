@@ -152,7 +152,7 @@ fun MessageScreen(modifier: Modifier = Modifier) {
                     state = displayState,
                     tabs = tabs,
                     onSelectCat = { userPicked = true; vm.selectCat(it) },
-                    onReadAll = { vm.markCatRead(state.selectedCat) },
+                    onReadAll = { vm.markCatRead("news") },
                     onlyUnread = onlyUnread,
                     onToggleOnlyUnread = { onlyUnread = !onlyUnread },
                 onRefresh = { vm.refresh() },
@@ -299,33 +299,6 @@ private fun MessageTabs(
             .background(McmColors.bg)
             .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val cur = tabs.firstOrNull { it.key == selected }
-            val curUnread = unread[selected] ?: 0
-            val totalUnread = (unread["news"] ?: tabs.sumOf { (unread[it.key] ?: 0).coerceAtLeast(0) }).coerceAtLeast(0)
-            Text(
-                text = if (totalUnread > 0) "共 $totalUnread 条未读 · 点分类查看" else (cur?.label ?: "当前分类") + " · 已全部阅读",
-                fontSize = 11.sp,
-                color = if (totalUnread > 0) McmColors.brand else McmColors.text4,
-                fontWeight = if (totalUnread > 0) FontWeight.SemiBold else FontWeight.Normal,
-                modifier = Modifier.weight(1f),
-            )
-            if (curUnread > 0) {
-                Text(
-                    text = "全部标为已读",
-                    fontSize = 11.sp,
-                    color = McmColors.brand,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .background(McmColors.brandSoft)
-                        .clickable(onClick = onReadAll)
-                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                )
-            }
-        }
         tabs.chunked(5).forEachIndexed { rowIndex, rowTabs ->
             if (rowIndex > 0) Spacer(Modifier.height(2.dp))
             Row(
@@ -391,8 +364,34 @@ private fun MessageTabs(
                         )
                     }
                 }
-                repeat(4 - rowTabs.size) { Spacer(Modifier.weight(1f)) }
+                repeat(5 - rowTabs.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(McmColors.line))
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val cur = tabs.firstOrNull { it.key == selected }
+            val totalUnread = (unread["news"] ?: tabs.sumOf { (unread[it.key] ?: 0).coerceAtLeast(0) }).coerceAtLeast(0)
+            Text(
+                text = if (totalUnread > 0) "共 $totalUnread 条未读 · 点分类查看" else (cur?.label ?: "当前分类") + " · 已全部阅读",
+                fontSize = 11.sp,
+                color = if (totalUnread > 0) McmColors.brand else McmColors.text4,
+                fontWeight = if (totalUnread > 0) FontWeight.SemiBold else FontWeight.Normal,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "全部标为已读",
+                fontSize = 11.sp,
+                color = if (totalUnread > 0) McmColors.brand else McmColors.text4,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(McmRadius.full))
+                    .background(if (totalUnread > 0) McmColors.brandSoft else McmColors.bg2)
+                    .clickable(enabled = totalUnread > 0, onClick = onReadAll)
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
+            )
         }
     }
 }
@@ -646,7 +645,7 @@ private fun MessageCategoryAvatar(cat: String) {
 
 /** 分类图标：评论/点赞/关注/收藏/订单/资产/系统/私信，兼容旧分类键。 */
 private fun messageCatIcon(cat: String) = when (cat) {
-    "news" -> McmIcons.Message
+    "news" -> McmIcons.Mail
     "comment", "posts" -> McmIcons.Comment
     "praise", "like" -> McmIcons.Like
     "follow" -> McmIcons.At
@@ -666,7 +665,7 @@ private fun messageCatPalette(cat: String): Pair<Color, Color> = when (cat) {
     "favorite" -> Color(0xFFE6A23C) to Color(0xFFFFF6E5)
     "order" -> Color(0xFF16A34A) to Color(0xFFE9F8EF)
     "finance" -> Color(0xFFDC2626) to Color(0xFFFEEBEB)
-    "notice", "system" -> McmColors.accentPurple to Color(0xFFF1EBFF)
+    "notice", "system" -> Color(0xFF8B5CF6) to Color(0xFFF1EBFF)
     "private" -> Color(0xFF2BA471) to Color(0xFFE9F8EF)
     else -> McmColors.brand to McmColors.brandSoft
 }

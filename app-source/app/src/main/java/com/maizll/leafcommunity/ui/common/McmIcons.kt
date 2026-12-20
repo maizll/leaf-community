@@ -216,6 +216,13 @@ object McmIcons {
     }
 
     val Bell: ImageVector get() = IconfontIcons.Bell
+    /** 信封：消息页「未读消息 / 私信消息」。 */
+    val Mail: ImageVector by lazy {
+        strokeIcon("mcm_mail") {
+            moveTo(3.2f, 5.5f); lineTo(20.8f, 5.5f); lineTo(20.8f, 18.5f); lineTo(3.2f, 18.5f); close()
+            moveTo(3.6f, 6.5f); lineTo(12f, 13.0f); lineTo(20.4f, 6.5f)
+        }
+    }
     val Camera: ImageVector by lazy {
         strokeIcon("mcm_camera") {
             moveTo(3.5f, 8.8f); lineTo(7.4f, 8.8f); lineTo(9f, 6.2f); lineTo(15f, 6.2f)
