@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.91.96",
+    "version": "3.91.97",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "登录 400 明确提示站点插件未启用（App 5.0.174-native）"
+    "changelog": "短剧播放页按设计图复刻（App 5.0.175-native）"
   },
   "apk": {
-    "versionCode": 300,
-    "versionName": "5.0.174-native",
+    "versionCode": 301,
+    "versionName": "5.0.175-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "接口返回 HTTP 400+0 时提示「站点接口未加载：请到 WP 后台 → 插件启用移动端社区面板」，不再显示无意义 400"
+    "changelog": "短剧播放页：侧栏只保留头像/点赞/评论/收藏/分享；选集与下一集放底部；倍速/声音/详情收进更多面板；选集底部抽屉与自动连播开关"
   }
 }

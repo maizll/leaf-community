@@ -65,6 +65,7 @@ import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.reader.ReaderScreen
+import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -96,21 +97,6 @@ fun ShortVideoScreen(
         ) { page ->
             ShortVideoPage(item = items[page], active = page == pager.currentPage, onBack = { nav.back() })
         }
-        Row(
-            modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                McmIcons.Back,
-                contentDescription = "返回",
-                tint = Color.White,
-                modifier = Modifier.clip(CircleShape).background(Color(0x55000000)).clickable { nav.back() }.padding(9.dp).size(20.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            Text("短视频", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Spacer(Modifier.weight(1f))
-            Text("${pager.currentPage + 1}/${items.size}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f))
-        }
     }
 }
 
@@ -127,6 +113,9 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
     val currentEp = episodes.getOrNull(epIndex) ?: episodes.first()
     val url = remember(currentEp.url, item.video) { absoluteUrl(currentEp.url.ifBlank { item.video }).trim() }
     var showEpisodes by remember(item.id) { mutableStateOf(false) }
+    var showMore by remember(item.id) { mutableStateOf(false) }
+    var faved by remember { mutableStateOf(false) }
+    var autoNext by remember { mutableStateOf(true) }
     val prefs = remember { context.applicationContext.getSharedPreferences("mcm_video", Context.MODE_PRIVATE) }
     val key = remember(url) { "pos_" + url.hashCode() }
     var paused by remember { mutableStateOf(false) }
@@ -145,7 +134,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
         p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(url)).build())
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && epIndex < episodes.lastIndex) {
+                if (playbackState == Player.STATE_ENDED && autoNext && epIndex < episodes.lastIndex) {
                     epIndex += 1
                 }
             }
@@ -219,9 +208,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
-                        useController = true
-                        controllerShowTimeoutMs = 3000
-                        controllerAutoShow = true
+                        useController = false
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                         setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -232,54 +219,95 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                     pv.player = player
                     pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 },
-                modifier = Modifier.align(Alignment.Center).width(vw).height(vh),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .width(vw)
+                    .height(vh)
+                    .pointerInput(Unit) { detectTapGestures(onTap = { paused = !paused }) },
             )
         } else {
             Text("该内容没有视频地址", color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
-        // 底部信息
-        Column(
-            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(16.dp).padding(bottom = 28.dp),
+        // 顶部：返回 / 集数胶囊 / 更多
+        Row(
+            modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(item.user.ifBlank { "作者" }, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Icon(
+                McmIcons.Back,
+                contentDescription = "返回",
+                tint = Color.White,
+                modifier = Modifier.clip(CircleShape).background(Color(0x55000000)).clickable { nav.back() }.padding(8.dp).size(20.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (episodes.size > 1) "短剧 · 第 ${epIndex + 1}/${episodes.size} 集" else "短视频",
+                fontSize = 11.sp,
+                color = Color.White,
+                modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(Color(0x55000000)).padding(horizontal = 10.dp, vertical = 5.dp),
+            )
+            Spacer(Modifier.weight(1f))
+            Icon(
+                McmIcons.MoreVertical,
+                contentDescription = "更多",
+                tint = Color.White,
+                modifier = Modifier.clip(CircleShape).background(Color(0x55000000)).clickable { showMore = true }.padding(8.dp).size(20.dp),
+            )
+        }
+        // 底部信息：作者 / 标题 / 集数条 + 选集 / 下一集 / 进度条
+        Column(
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Text(item.user.ifBlank { "作者" }, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
             if (item.title.isNotBlank()) {
                 Spacer(Modifier.height(4.dp))
-                Text(item.title, fontSize = 14.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(item.title, fontSize = 13.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            if (episodes.size > 1) {
-                Spacer(Modifier.height(2.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                    Text("第 ${epIndex + 1}/${episodes.size} 集 · ${currentEp.title}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 1, modifier = Modifier.weight(1f))
-                    if (epIndex < episodes.lastIndex) {
-                        Text(
-                            text = "下一集 ›",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(McmRadius.full))
-                                .background(Color(0x66000000))
-                                .clickable { epIndex += 1 }
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
-                        )
-                    }
+            Spacer(Modifier.height(9.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (episodes.size > 1) "短剧 · 第 ${epIndex + 1}/${episodes.size} 集 · 本集：${currentEp.title}" else (item.desc.ifBlank { "短视频" }),
+                    fontSize = 10.sp,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(McmRadius.full)).background(Color(0x6B000000)).padding(horizontal = 9.dp, vertical = 5.dp),
+                )
+                if (episodes.size > 1) {
+                    Text(
+                        "选集",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(Color(0x33FFFFFF)).clickable { showEpisodes = true }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                    Text(
+                        if (epIndex < episodes.lastIndex) "下一集 ›" else "已看最后",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(McmColors.brand).clickable(enabled = epIndex < episodes.lastIndex) { epIndex += 1 }.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
                 }
             }
-            if (item.desc.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text(item.desc, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            Spacer(Modifier.height(8.dp))
-            if (item.views > 0) {
-                Text("${item.views} 播放", fontSize = 11.sp, color = Color.White.copy(alpha = 0.65f))
+            Spacer(Modifier.height(10.dp))
+            val frac = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f
+            Box(Modifier.fillMaxWidth().height(2.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.3f))) {
+                Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Color.White))
             }
         }
-        // 右侧操作列
+        // 右侧：只保留 5 个核心操作
         Column(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 34.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 118.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            Box(
+                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFE8B18F)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(item.user.take(1).ifBlank { "麦" }, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF59351F))
+            }
             ShortVideoAction(if (liked) McmIcons.LikeFilled else McmIcons.Like, item.likes.toString()) {
                 scope.launch {
                     runCatching { ReaderApi.likePost(item.id) }.onSuccess { r ->
@@ -291,6 +319,14 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
             ShortVideoAction(McmIcons.Comment, item.comments.toString()) {
                 nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) }
             }
+            ShortVideoAction(if (faved) McmIcons.StarFilled else McmIcons.Star, "收藏") {
+                scope.launch {
+                    runCatching { ReaderApi.favoritePost(item.id) }.onSuccess { r ->
+                        faved = r.faved
+                        toast.show(if (r.faved) "已收藏" else "已取消收藏")
+                    }
+                }
+            }
             ShortVideoAction(McmIcons.Share, "分享") {
                 runCatching {
                     val send = Intent(Intent.ACTION_SEND).apply {
@@ -300,53 +336,95 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                     context.startActivity(Intent.createChooser(send, "分享"))
                 }
             }
-            ShortVideoAction(if (muted) McmIcons.VolumeOff else McmIcons.VolumeOn, if (muted) "静音" else "声音") { muted = !muted }
-            ShortVideoAction(McmIcons.Speed, "${speed}x") {
-                speed = when (speed) {
-                    1f -> 1.25f
-                    1.25f -> 1.5f
-                    1.5f -> 2f
-                    else -> 1f
-                }
-                player?.setPlaybackSpeed(speed)
-            }
-            if (episodes.size > 1) {
-                ShortVideoAction(McmIcons.Playlist, "选集") { showEpisodes = true }
-                if (epIndex < episodes.lastIndex) {
-                    ShortVideoAction(McmIcons.SkipNext, "下一集") { epIndex += 1 }
-                } else {
-                    ShortVideoAction(McmIcons.SkipNext, "已看最后") { }
-                }
-            }
-            ShortVideoAction(McmIcons.More, "详情") { nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) } }
         }
         if (showEpisodes && episodes.size > 1) {
             Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(16.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Color(0xE6000000))
-                    .padding(12.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .background(Color(0xFF17181C)).padding(horizontal = 14.dp, vertical = 14.dp),
             ) {
+                Box(Modifier.size(36.dp, 4.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(9.dp)).background(Color(0xFF555555)))
+                Spacer(Modifier.height(12.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("选集", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
-                    Text("关闭", fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.clickable { showEpisodes = false }.padding(6.dp))
+                    Text("选集", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Spacer(Modifier.width(8.dp))
+                    Text("共 ${episodes.size} 集", fontSize = 11.sp, color = Color(0xFF9AA0AD))
+                    Spacer(Modifier.weight(1f))
+                    Text("收起", fontSize = 11.sp, color = Color(0xFF9AA0AD), modifier = Modifier.clickable { showEpisodes = false }.padding(6.dp))
                 }
-                Spacer(Modifier.height(6.dp))
-                episodes.forEachIndexed { i, ep ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                            .background(if (i == epIndex) Color(0x33FFFFFF) else Color.Transparent)
-                            .clickable { epIndex = i; showEpisodes = false }
-                            .padding(horizontal = 10.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("${ep.index}", fontSize = 12.sp, color = if (i == epIndex) Color.White else Color.White.copy(alpha = 0.7f), modifier = Modifier.width(26.dp))
-                        Text(ep.title, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (i == epIndex) Text("播放中", fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
+                Spacer(Modifier.height(12.dp))
+                episodes.chunked(5).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEachIndexed { ci, ep ->
+                            val i = episodes.indexOf(ep)
+                            Box(
+                                modifier = Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(10.dp))
+                                    .background(if (i == epIndex) McmColors.brand else Color(0xFF25272E))
+                                    .clickable { epIndex = i; showEpisodes = false },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("${ep.index}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                    if (i == epIndex) Text("播放中", fontSize = 7.sp, color = Color.White.copy(alpha = 0.8f))
+                                }
+                            }
+                        }
+                        repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("自动连播下一集", fontSize = 12.sp, color = Color(0xFFD6D8DF), modifier = Modifier.weight(1f))
+                    Box(
+                        modifier = Modifier.width(36.dp).height(20.dp).clip(RoundedCornerShape(99.dp))
+                            .background(if (autoNext) McmColors.brand else Color(0xFF3A3D45))
+                            .clickable { autoNext = !autoNext }.padding(2.dp),
+                        contentAlignment = if (autoNext) Alignment.CenterEnd else Alignment.CenterStart,
+                    ) {
+                        Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White))
+                    }
+                }
+            }
+        }
+        if (showMore) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .background(Color(0xFF17181C)).padding(horizontal = 14.dp, vertical = 14.dp),
+            ) {
+                Box(Modifier.size(36.dp, 4.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(9.dp)).background(Color(0xFF555555)))
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("更多", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                    Text("收起", fontSize = 11.sp, color = Color(0xFF9AA0AD), modifier = Modifier.clickable { showMore = false }.padding(6.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("倍速", fontSize = 13.sp, color = Color(0xFFD6D8DF), modifier = Modifier.weight(1f))
+                    listOf(1f, 1.25f, 1.5f, 2f).forEach { v ->
+                        Text(
+                            "${v}x",
+                            fontSize = 11.sp,
+                            color = if (speed == v) Color.White else Color(0xFFC9CCD4),
+                            modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(99.dp))
+                                .background(if (speed == v) McmColors.brand else Color(0xFF25272E))
+                                .clickable { speed = v; player?.setPlaybackSpeed(v) }
+                                .padding(horizontal = 9.dp, vertical = 5.dp),
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("声音", fontSize = 13.sp, color = Color(0xFFD6D8DF), modifier = Modifier.weight(1f))
+                    Text(
+                        if (muted) "静音" else "有声",
+                        fontSize = 11.sp,
+                        color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(Color(0xFF25272E)).clickable { muted = !muted }.padding(horizontal = 9.dp, vertical = 5.dp),
+                    )
+                }
+                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("帖子详情", fontSize = 13.sp, color = Color(0xFFD6D8DF), modifier = Modifier.weight(1f))
+                    Text("›", fontSize = 16.sp, color = Color(0xFF9AA0AD), modifier = Modifier.clickable { showMore = false; nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) } }.padding(6.dp))
                 }
             }
         }
