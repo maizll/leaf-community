@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.02",
+    "version": "3.92.03",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "文章剧集播放器对齐网页 DPlayer 风格（App 5.0.180-native）"
+    "changelog": "短视频顶栏跟随页面 + 红心/大图标（App 5.0.181-native）"
   },
   "apk": {
-    "versionCode": 306,
-    "versionName": "5.0.180-native",
+    "versionCode": 307,
+    "versionName": "5.0.181-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "文章详情剧集播放器对齐网页：暂停/时间/进度条/下载/全屏，剧集页签「第N集」+当前集下划线"
+    "changelog": "短视频页顶栏独立跟随页面深色背景；点赞红心红色；点赞/评论/收藏/分享图标放大到 32-34dp、间距 20dp、标签 11sp"
   }
 }

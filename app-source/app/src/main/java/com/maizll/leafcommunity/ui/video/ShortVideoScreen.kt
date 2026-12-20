@@ -97,10 +97,34 @@ fun ShortVideoScreen(
     LaunchedEffect(pager.currentPage, items.size) {
         if (pager.currentPage >= items.size - 2) onLoadMore?.invoke()
     }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF1C1C1F))) {
+        Row(
+            modifier = Modifier.fillMaxWidth().background(Color(0xFF1C1C1F)).statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                McmIcons.Back,
+                contentDescription = "返回",
+                tint = Color.White,
+                modifier = Modifier.size(24.dp).clickable { nav.back() },
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (items.any { it.episodes.isNotEmpty() }) "短剧" else "短视频",
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "${pager.currentPage + 1}/${items.size}",
+                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.75f),
+            )
+        }
         VerticalPager(
             state = pager,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
             beyondViewportPageCount = 1,
         ) { page ->
             ShortVideoPage(item = items[page], active = page == pager.currentPage, onBack = { nav.back() })
@@ -242,32 +266,15 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
         } else {
             Text("该内容没有视频地址", color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
-        // 顶部：返回 / 集数胶囊 / 更多
-        Row(
-            modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                McmIcons.Back,
-                contentDescription = "返回",
-                tint = Color.White,
-                modifier = Modifier.clip(CircleShape).background(Color(0x55000000)).clickable { nav.back() }.padding(8.dp).size(20.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                if (episodes.size > 1) "短剧 · 第 ${epIndex + 1}/${episodes.size} 集" else "短视频",
-                fontSize = 11.sp,
-                color = Color.White,
-                modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(Color(0x55000000)).padding(horizontal = 10.dp, vertical = 5.dp),
-            )
-            Spacer(Modifier.weight(1f))
-            Icon(
-                McmIcons.MoreVertical,
-                contentDescription = "更多",
-                tint = Color.White,
-                modifier = Modifier.clip(CircleShape).background(Color(0x55000000)).clickable { showMore = true }.padding(8.dp).size(20.dp),
-            )
-        }
+        // 视频右上角：更多（顶栏已由页面统一承载）
+        Icon(
+            McmIcons.MoreVertical,
+            contentDescription = "更多",
+            tint = Color.White,
+            modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                .clip(CircleShape).background(Color(0x55000000))
+                .clickable { showMore = true }.padding(8.dp).size(20.dp),
+        )
         // 底部信息：作者 / 标题 / 集数条 + 选集 / 下一集 / 进度条
         Column(
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -312,17 +319,17 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
         }
         // 右侧：只保留 5 个核心操作
         Column(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 150.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 140.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(17.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             Box(
-                modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFE8B18F)),
+                modifier = Modifier.size(44.dp).clip(CircleShape).background(Color(0xFFE8B18F)),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(item.user.take(1).ifBlank { "麦" }, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF59351F))
+                Text(item.user.take(1).ifBlank { "麦" }, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Color(0xFF59351F))
             }
-            ShortVideoAction(if (liked) McmIcons.LikeFilled else McmIcons.Like, item.likes.toString()) {
+            ShortVideoAction(McmIcons.LikeFilled, item.likes.toString(), tint = Color(0xFFFF2D55), iconSize = 34.dp) {
                 scope.launch {
                     runCatching { ReaderApi.likePost(item.id) }.onSuccess { r ->
                         liked = r.liked
@@ -330,7 +337,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                     }
                 }
             }
-            ShortVideoAction(McmIcons.Comment, commentCount.toString()) {
+            ShortVideoAction(McmIcons.CommentFilled, commentCount.toString(), iconSize = 32.dp) {
                 showComments = true
                 if (comments.isEmpty() && !commentsLoading) {
                     commentsLoading = true
@@ -348,7 +355,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                     }
                 }
             }
-            ShortVideoAction(if (faved) McmIcons.StarFilled else McmIcons.Star, "收藏") {
+            ShortVideoAction(McmIcons.StarFilled, "收藏", iconSize = 32.dp) {
                 scope.launch {
                     runCatching { ReaderApi.favoritePost(item.id) }.onSuccess { r ->
                         faved = r.faved
@@ -356,7 +363,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                     }
                 }
             }
-            ShortVideoAction(McmIcons.Share, "分享") {
+            ShortVideoAction(McmIcons.Share, "分享", iconSize = 32.dp) {
                 runCatching {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -530,11 +537,17 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
 }
 
 @Composable
-private fun ShortVideoAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+private fun ShortVideoAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    iconSize: androidx.compose.ui.unit.Dp = 30.dp,
+    tint: Color = Color.White,
+    onClick: () -> Unit,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 9.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(iconSize))
+        Spacer(Modifier.height(3.dp))
+        Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = Color.White, maxLines = 1)
     }
 }
 
