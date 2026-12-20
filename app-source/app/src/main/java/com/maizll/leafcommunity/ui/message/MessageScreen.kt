@@ -95,8 +95,7 @@ fun MessageScreen(modifier: Modifier = Modifier) {
 
     val cfg by AppConfig.state.collectAsState()
     // 消息页分类入口顺序 DIY：按后台顺序排列（未出现在顺序表里的维持原相对顺序），显示由 messageTabs 控制
-    val rank = cfg.messageTabOrder.withIndex().associate { it.value to it.index }
-    val tabs = MESSAGE_TABS.sortedBy { rank[it.key] ?: Int.MAX_VALUE }
+    val tabs = MESSAGE_TABS
         .filter { it.key in cfg.messageTabs }
         .ifEmpty { MESSAGE_TABS }
     var userPicked by remember { mutableStateOf(false) }

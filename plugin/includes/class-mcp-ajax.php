@@ -2204,14 +2204,24 @@ class MCP_Ajax {
 		/* 「未读消息」不是独立 type，而是所有类型的未读汇总
 		   （主题 zibmsg_get_user_msg_count($uid, '') 就是这么算的） */
 		if ($cat === 'news' || $cat === 'all') {
-			$rows = $wpdb->get_results($wpdb->prepare(
-				"SELECT id, type, title, content, create_time, send_user, receive_user, no_readed_user FROM {$table}
-				  WHERE (send_user = %d OR receive_user LIKE %s)
-				    AND status = 0
-				    AND (no_readed_user IS NULL OR no_readed_user NOT LIKE %s)
-				  ORDER BY create_time DESC, id DESC LIMIT 30",
-				$uid, '%"' . $uid . '"%', '%"' . $uid . '"%'
-			));
+			/* 未读汇总：主题表的已读字段是 readed_user（不是 no_readed_user）；
+			   优先复用主题 ZibMsg::get 的 where/readed_user 处理，避免字段不存在导致空列表 */
+			if (class_exists('ZibMsg') && function_exists('zibmsg_get_receive_user_args')) {
+				$rows = ZibMsg::get(array(
+					'receive_user'   => zibmsg_get_receive_user_args($uid),
+					'status'         => 0,
+					'no_readed_user' => $uid,
+				), 'id', 0, 30, 'DESC');
+			} else {
+				$rows = $wpdb->get_results($wpdb->prepare(
+					"SELECT id, type, title, content, create_time, send_user, receive_user, readed_user FROM {$table}
+					  WHERE (send_user = %d OR receive_user = %d OR receive_user LIKE %s)
+					    AND status = 0
+					    AND (readed_user IS NULL OR readed_user NOT LIKE %s)
+					  ORDER BY create_time DESC, id DESC LIMIT 30",
+					$uid, $uid, '%"' . $uid . '"%', '%[' . $uid . ']%'
+				));
+			}
 		} else {
 			$types = self::msg_cat_types($cat);
 			if (!$types) return array();
@@ -2237,7 +2247,7 @@ class MCP_Ajax {
 				'time'    => $r->create_time ? mysql2date('m/d H:i', $r->create_time) : '',
 				'link'    => $link,
 				'post_id' => $postId,   // >0 时前端直接打开 App 内阅读器，不跳网页
-				'read'    => ((int)$r->send_user === (int)$uid || strpos((string)$r->no_readed_user, '"' . $uid . '"') !== false) ? 1 : 0,
+				'read'    => ((int)$r->send_user === (int)$uid || strpos((string)($r->readed_user ?? ''), '[' . $uid . ']') !== false) ? 1 : 0,
 			);
 		}
 		return apply_filters('mcp_msg_rows', $items, $uid, $cat);

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.91.94",
+    "version": "3.91.95",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "兼容 Gutenberg「Zibll剧集视频模块」多集解析（App 5.0.172-native）"
+    "changelog": "修复未读消息列表一直加载：新闻查询使用 readed_user/ZibMsg（App 5.0.173-native）"
   },
   "apk": {
-    "versionCode": 298,
-    "versionName": "5.0.172-native",
+    "versionCode": 299,
+    "versionName": "5.0.173-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "连续剧支持 Gutenberg 剧集视频模块：读取 a.switch-video 的多集地址，选集/下一集/播完自动下一集；视频频道包含 video-url 内容"
+    "changelog": "消息页未读消息列表正常加载；分类顺序恢复为未读消息/文章评论/点赞喜欢/私信消息/系统通知"
   }
 }
