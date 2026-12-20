@@ -61,6 +61,14 @@ import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.VideoEpisode
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.data.api.reader.ReaderApi
+import com.maizll.leafcommunity.data.api.reader.ReaderComment
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.heightIn
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
@@ -114,6 +122,12 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
     val url = remember(currentEp.url, item.video) { absoluteUrl(currentEp.url.ifBlank { item.video }).trim() }
     var showEpisodes by remember(item.id) { mutableStateOf(false) }
     var showMore by remember(item.id) { mutableStateOf(false) }
+    var showComments by remember(item.id) { mutableStateOf(false) }
+    var commentsLoading by remember { mutableStateOf(false) }
+    var comments by remember(item.id) { mutableStateOf<List<ReaderComment>>(emptyList()) }
+    var commentText by remember { mutableStateOf("") }
+    var commentCount by remember(item.id) { mutableIntStateOf(item.comments) }
+    var commentSending by remember { mutableStateOf(false) }
     var faved by remember { mutableStateOf(false) }
     var autoNext by remember { mutableStateOf(true) }
     val prefs = remember { context.applicationContext.getSharedPreferences("mcm_video", Context.MODE_PRIVATE) }
@@ -316,8 +330,23 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                     }
                 }
             }
-            ShortVideoAction(McmIcons.Comment, item.comments.toString()) {
-                nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) }
+            ShortVideoAction(McmIcons.Comment, commentCount.toString()) {
+                showComments = true
+                if (comments.isEmpty() && !commentsLoading) {
+                    commentsLoading = true
+                    scope.launch {
+                        runCatching { ReaderApi.getComments(item.id, 30, page = 1) }
+                            .onSuccess { page ->
+                                comments = page.items
+                                commentCount = page.total.coerceAtLeast(page.items.size)
+                                commentsLoading = false
+                            }
+                            .onFailure {
+                                commentsLoading = false
+                                toast.show(it.message?.ifBlank { "评论加载失败" } ?: "评论加载失败")
+                            }
+                    }
+                }
             }
             ShortVideoAction(if (faved) McmIcons.StarFilled else McmIcons.Star, "收藏") {
                 scope.launch {
@@ -334,6 +363,75 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                         putExtra(Intent.EXTRA_TEXT, item.title + "\n" + item.url)
                     }
                     context.startActivity(Intent.createChooser(send, "分享"))
+                }
+            }
+        }
+        if (showComments) {
+            Column(
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 460.dp)
+                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .background(Color(0xFF17181C)).padding(horizontal = 14.dp, vertical = 14.dp),
+            ) {
+                Box(Modifier.size(36.dp, 4.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(9.dp)).background(Color(0xFF555555)))
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("评论 $commentCount", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Spacer(Modifier.weight(1f))
+                    Text("收起", fontSize = 11.sp, color = Color(0xFF9AA0AD), modifier = Modifier.clickable { showComments = false }.padding(6.dp))
+                }
+                Spacer(Modifier.height(8.dp))
+                if (commentsLoading) {
+                    Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { Text("评论加载中…", color = Color(0xFF9AA0AD), fontSize = 12.sp) }
+                } else if (comments.isEmpty()) {
+                    Box(Modifier.fillMaxWidth().height(160.dp), contentAlignment = Alignment.Center) { Text("还没有评论，来抢沙发", color = Color(0xFF9AA0AD), fontSize = 12.sp) }
+                } else {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(comments, key = { it.id }) { c ->
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(c.user.ifBlank { "用户" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                                Text(c.time, fontSize = 10.sp, color = Color(0xFF737780))
+                                Spacer(Modifier.height(2.dp))
+                            }
+                            Text(c.content, fontSize = 12.sp, color = Color(0xFFD6D8DF), modifier = Modifier.padding(start = 0.dp, top = 3.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f).clip(RoundedCornerShape(99.dp)).background(Color(0xFF25272E)).padding(horizontal = 12.dp, vertical = 9.dp)) {
+                        if (commentText.isEmpty()) Text("说点什么…", fontSize = 12.sp, color = Color(0xFF737780))
+                        BasicTextField(
+                            value = commentText,
+                            onValueChange = { commentText = it },
+                            textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (commentSending) "发送中" else "发送",
+                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        modifier = Modifier.clip(RoundedCornerShape(99.dp)).background(McmColors.brand)
+                            .clickable(enabled = commentText.isNotBlank() && !commentSending) {
+                                commentSending = true
+                                val text = commentText.trim()
+                                scope.launch {
+                                    runCatching { ReaderApi.addComment(item.id, text) }
+                                        .onSuccess {
+                                            commentText = ""
+                                            commentSending = false
+                                            runCatching { ReaderApi.getComments(item.id, 30, page = 1) }
+                                                .onSuccess { page -> comments = page.items; commentCount = page.total.coerceAtLeast(page.items.size) }
+                                            toast.show("评论已发送")
+                                        }
+                                        .onFailure {
+                                            commentSending = false
+                                            toast.show(it.message?.ifBlank { "评论发送失败" } ?: "评论发送失败")
+                                        }
+                                }
+                            }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
                 }
             }
         }

@@ -31,7 +31,7 @@ class MCP_Update {
 	 *   3) 同步 assets/app/update.json（以及站点/APK 内/仓库里的副本）的 apk.versionCode、versionName
 	 * 只改其中一处会出现「update.json 说有新版、下载下来还是旧版」或反过来的死循环。
 	 */
-	const BUNDLED_APK_CODE = 302;              // 当前内置：5.0.176-native / versionCode 218（原生版）
+	const BUNDLED_APK_CODE = 303;              // 当前内置：5.0.177-native / versionCode 218（原生版）
 
 	public static function init() {
 		add_action('admin_menu', array(__CLASS__, 'menu'), 20);
