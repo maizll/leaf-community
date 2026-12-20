@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -355,9 +356,9 @@ internal fun ProfileSectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier.padding(start = McmSpace.s1),
-        fontSize = McmFont.f13,
-        fontWeight = FontWeight.SemiBold,
-        color = McmColors.text2,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        color = McmColors.text3,
     )
 }
 
@@ -406,20 +407,17 @@ internal fun ProfileRow(
     ) {
         if (icon != null) {
             Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(9.dp))
-                    .background(accent.copy(alpha = 0.12f)),
+                modifier = Modifier.size(24.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(18.dp),
+                    tint = McmColors.text3,
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(12.dp))
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(

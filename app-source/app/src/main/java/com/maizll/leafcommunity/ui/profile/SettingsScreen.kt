@@ -253,63 +253,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             .verticalScroll(rememberScrollState())
             .padding(McmSpace.gutter),
     ) {
-        if (user != null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(McmColors.brandSoft, McmColors.bg),
-                        ),
-                    )
-                    .clickable { nav.push("编辑资料") { EditProfileScreen() } }
-                    .padding(McmSpace.s4),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    McmAvatar(
-                        url = user.avatar,
-                        name = user.name.ifBlank { "用户" },
-                        size = 56.dp,
-                    )
-                    Spacer(Modifier.width(McmSpace.s3))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = user.name.ifBlank { user.login.ifBlank { "用户" } },
-                            fontSize = McmFont.f16,
-                            fontWeight = FontWeight.SemiBold,
-                            color = McmColors.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "麦麦号 ${user.login.ifBlank { "-" }}",
-                            fontSize = McmFont.f12,
-                            color = McmColors.text3,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    Icon(
-                        imageVector = McmIcons.Back,
-                        contentDescription = null,
-                        tint = McmColors.text4,
-                        modifier = Modifier
-                            .size(16.dp)
-                            .rotate(180f),
-                    )
-                }
-                Spacer(Modifier.height(McmSpace.s2))
-                Text(
-                    text = "管理账号、安全、通知与站点设置",
-                    fontSize = McmFont.f12,
-                    color = McmColors.text3,
-                )
-            }
-            Spacer(Modifier.height(McmSpace.s4))
-        }
-
         ProfileSectionTitle("账号与安全")
         Spacer(Modifier.height(McmSpace.s2))
         ProfileListCard {
@@ -323,7 +266,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ProfileDivider()
             ProfileRow(
                 title = "账户与安全",
-                value = "手机 / 邮箱 / 第三方",
                 icon = ProfileIcons.Shield,
                 accent = McmColors.brand,
                 onClick = { nav.push("账户与安全") { BindingsScreen() } },
@@ -332,7 +274,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 ProfileDivider()
                 ProfileRow(
                     title = "身份认证",
-                    value = "申请 / 查看认证状态",
                     icon = ProfileIcons.Shield,
                 accent = Color(0xFF4C7DFF),
                     onClick = { nav.push("身份认证") { AuthApplyScreen() } },
@@ -340,7 +281,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 ProfileDivider()
                 ProfileRow(
                     title = "封禁申诉",
-                    value = "账号被封可提交申诉",
                     icon = ProfileIcons.Info,
                     onClick = { nav.push("封禁申诉") { BanAppealScreen() } },
                 )
@@ -348,7 +288,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ProfileDivider()
             ProfileRow(
                 title = "我的等级",
-                value = "经验与进度",
                 icon = ProfileIcons.Crown,
                 accent = Color(0xFFD88A16),
                 onClick = { nav.push("我的等级") { LevelScreen() } },
@@ -357,7 +296,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 ProfileDivider()
                 ProfileRow(
                     title = "我的勋章",
-                    value = "佩戴成就勋章",
                     icon = ProfileIcons.Medal,
                     onClick = { nav.push("我的勋章") { MedalsScreen() } },
                 )
@@ -366,7 +304,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 ProfileDivider()
                 ProfileRow(
                     title = "黑名单",
-                    value = "管理已拉黑的用户",
                     icon = ProfileIcons.Shield,
                 accent = Color(0xFF8B5CF6),
                     onClick = { nav.push("黑名单") { BlacklistScreen() } },
@@ -376,7 +313,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 ProfileDivider()
                 ProfileRow(
                     title = "注销账号",
-                    value = "永久删除账号及名下内容",
                     icon = ProfileIcons.Trash,
                     onClick = {
                         deletePassword = ""
@@ -394,7 +330,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         ProfileListCard {
             ProfileRow(
                 title = "消息通知",
-                value = "评论 / 点赞 / 系统",
                 icon = ProfileIcons.Bell,
                 accent = Color(0xFF2BA471),
                 onClick = { nav.push("消息通知") { NotifyScreen() } },
@@ -402,7 +337,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ProfileDivider()
             ProfileRow(
                 title = "隐私设置",
-                value = "作品 / 关注 / 可见性",
                 icon = ProfileIcons.Lock,
                 accent = Color(0xFF8B5CF6),
                 onClick = { nav.push("隐私设置") { PrivacyScreen() } },
@@ -415,7 +349,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         ProfileListCard {
             ProfileRow(
                 title = "我的下载",
-                value = "最近下载的资源",
                 icon = ProfileIcons.Receipt,
                 accent = Color(0xFF12B8A6),
                 enabled = user != null,
@@ -477,7 +410,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ProfileDivider()
             ProfileRow(
                 title = "专题",
-                value = "浏览站点专题",
                 icon = ProfileIcons.Info,
                 accent = Color(0xFF8B5CF6),
                 onClick = { nav.push("专题") { TopicScreen() } },
@@ -485,7 +417,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ProfileDivider()
             ProfileRow(
                 title = "清理缓存",
-                value = "图片缓存",
                 icon = ProfileIcons.Trash,
                 accent = Color(0xFF5C6B7A),
                 onClick = { toast.show("图片缓存由 Coil 自动管理") },
@@ -493,7 +424,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ProfileDivider()
             ProfileRow(
                 title = "界面主题",
-                value = "跟随系统",
                 icon = ProfileIcons.Palette,
                 accent = McmColors.brand,
                 onClick = { toast.show("主题跟随系统，无需设置") },
@@ -501,7 +431,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             ProfileDivider()
             ProfileRow(
                 title = "关于",
-                value = "应用与站点信息",
                 icon = ProfileIcons.Info,
                 accent = Color(0xFF5C6B7A),
                 onClick = { nav.push("关于") { AboutScreen() } },

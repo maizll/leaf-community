@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.03",
+    "version": "3.92.04",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "短视频顶栏跟随页面 + 红心/大图标（App 5.0.181-native）"
+    "changelog": "我的页/设置页清理：统一灰色线性图标、精简分组（App 5.0.182-native）"
   },
   "apk": {
-    "versionCode": 307,
-    "versionName": "5.0.181-native",
+    "versionCode": 308,
+    "versionName": "5.0.182-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "短视频页顶栏独立跟随页面深色背景；点赞红心红色；点赞/评论/收藏/分享图标放大到 32-34dp、间距 20dp、标签 11sp"
+    "changelog": "我的页功能入口统一灰色线性图标；设置页移除渐变资料卡与彩色小图标、移除多余说明，分组更清爽"
   }
 }

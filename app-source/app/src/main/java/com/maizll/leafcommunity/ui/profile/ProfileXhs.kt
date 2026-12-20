@@ -752,46 +752,41 @@ private fun XhsToolsRow(onClick: (String) -> Unit) {
             ) {
                 row.forEach { entry ->
                     val icon = profileEntryIcon(entry.key)
-                    val accent = profileEntryColor(entry.key)
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(McmColors.bg)
+                            .clip(RoundedCornerShape(12.dp))
                             .clickable { onClick(entry.key) }
-                            .padding(vertical = 11.dp, horizontal = 4.dp),
+                            .padding(vertical = 9.dp, horizontal = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(accent.copy(alpha = 0.12f)),
+                            modifier = Modifier.size(34.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             if (icon != null) {
                                 Icon(
                                     imageVector = icon,
                                     contentDescription = entry.label,
-                                    tint = accent,
-                                    modifier = Modifier.size(21.dp),
+                                    tint = McmColors.text2,
+                                    modifier = Modifier.size(24.dp),
                                 )
                             } else {
                                 Text(
                                     text = entry.glyph,
-                                    fontSize = 15.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.Medium,
-                                    color = accent,
+                                    color = McmColors.text2,
                                     maxLines = 1,
                                 )
                             }
                         }
                         if (config.profileEntryLabels) {
-                            Spacer(Modifier.height(5.dp))
+                            Spacer(Modifier.height(3.dp))
                             Text(
                                 text = entry.label,
-                                fontSize = 10.sp,
-                                color = McmColors.text3,
+                                fontSize = 11.sp,
+                                color = McmColors.text2,
                                 maxLines = 1,
                             )
                         }
