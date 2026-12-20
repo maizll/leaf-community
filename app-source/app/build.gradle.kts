@@ -19,8 +19,8 @@ android {
         applicationId = "com.maizll.leafcommunity"
         minSdk = 24
         targetSdk = 34
-        versionCode = 296
-        versionName = "5.0.170-native"
+        versionCode = 297
+        versionName = "5.0.171-native"
         vectorDrawables { useSupportLibrary = true }
         buildConfigField(
             "String",
@@ -100,6 +100,7 @@ dependencies {
 
     // 视频播放：AndroidX Media3 ExoPlayer（Google 开源播放器内核）
     implementation("androidx.media3:media3-exoplayer:1.9.2")
+    implementation("androidx.media3:media3-ui:1.9.2")
 
     // 图片加载：Coil 2.x（内部用 OkHttp，不引入额外网络栈）
     implementation("io.coil-kt:coil-compose:2.7.0")

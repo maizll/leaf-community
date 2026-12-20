@@ -27,6 +27,7 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -54,11 +55,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.VideoEpisode
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.data.api.reader.ReaderApi
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.reader.ReaderScreen
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -96,11 +100,11 @@ fun ShortVideoScreen(
             modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "‹",
-                fontSize = 30.sp,
-                color = Color.White,
-                modifier = Modifier.clip(CircleShape).background(Color(0x55000000)).clickable { nav.back() }.padding(horizontal = 10.dp, vertical = 2.dp),
+            Icon(
+                McmIcons.Back,
+                contentDescription = "返回",
+                tint = Color.White,
+                modifier = Modifier.clip(CircleShape).background(Color(0x55000000)).clickable { nav.back() }.padding(9.dp).size(20.dp),
             )
             Spacer(Modifier.weight(1f))
             Text("短视频", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
@@ -211,25 +215,27 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                 vw = if (safeAspect > screenRatio) maxWidth else maxHeight * safeAspect
                 vh = vw / safeAspect
             }
+            val exo = player
             AndroidView(
                 factory = { ctx ->
-                    SurfaceView(ctx).also { sv ->
-                        player?.setVideoSurfaceView(sv)
-                        sv.setOnClickListener { paused = !paused }
+                    PlayerView(ctx).apply {
+                        useController = true
+                        controllerShowTimeoutMs = 3000
+                        controllerAutoShow = true
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        player = exo
                     }
                 },
-                update = { sv -> player?.setVideoSurfaceView(sv) },
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .width(vw)
-                    .height(vh)
-                    .pointerInput(Unit) { detectTapGestures(onTap = { paused = !paused }) },
+                update = { pv ->
+                    pv.player = player
+                    pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                },
+                modifier = Modifier.align(Alignment.Center).width(vw).height(vh),
             )
         } else {
             Text("该内容没有视频地址", color = Color.White, modifier = Modifier.align(Alignment.Center))
-        }
-        if (paused) {
-            Text("▶", fontSize = 44.sp, color = Color.White.copy(alpha = 0.85f), modifier = Modifier.align(Alignment.Center))
         }
         // 底部信息
         Column(
@@ -264,16 +270,8 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                 Text(item.desc, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (item.views > 0) "${item.views} 播放" else "", fontSize = 11.sp, color = Color.White.copy(alpha = 0.65f))
-                Spacer(Modifier.weight(1f))
-                // 进度条
-                Box(Modifier.width(120.dp).height(2.dp).background(Color.White.copy(alpha = 0.25f))) {
-                    val frac = if (duration > 0f) (position / duration).coerceIn(0f, 1f) else 0f
-                    Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Color.White))
-                }
-                Spacer(Modifier.width(8.dp))
-                Text(formatTime(position), fontSize = 10.sp, color = Color.White.copy(alpha = 0.7f))
+            if (item.views > 0) {
+                Text("${item.views} 播放", fontSize = 11.sp, color = Color.White.copy(alpha = 0.65f))
             }
         }
         // 右侧操作列
@@ -282,7 +280,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ShortVideoAction(if (liked) "♥" else "♡", item.likes.toString()) {
+            ShortVideoAction(if (liked) McmIcons.LikeFilled else McmIcons.Like, item.likes.toString()) {
                 scope.launch {
                     runCatching { ReaderApi.likePost(item.id) }.onSuccess { r ->
                         liked = r.liked
@@ -290,10 +288,10 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                     }
                 }
             }
-            ShortVideoAction("💬", item.comments.toString()) {
+            ShortVideoAction(McmIcons.Comment, item.comments.toString()) {
                 nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) }
             }
-            ShortVideoAction("↗", "分享") {
+            ShortVideoAction(McmIcons.Share, "分享") {
                 runCatching {
                     val send = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -302,8 +300,8 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                     context.startActivity(Intent.createChooser(send, "分享"))
                 }
             }
-            ShortVideoAction(if (muted) "🔇" else "🔊", if (muted) "静音" else "声音") { muted = !muted }
-            ShortVideoAction("${speed}x", "倍速") {
+            ShortVideoAction(if (muted) McmIcons.VolumeOff else McmIcons.VolumeOn, if (muted) "静音" else "声音") { muted = !muted }
+            ShortVideoAction(McmIcons.Speed, "${speed}x") {
                 speed = when (speed) {
                     1f -> 1.25f
                     1.25f -> 1.5f
@@ -313,14 +311,14 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                 player?.setPlaybackSpeed(speed)
             }
             if (episodes.size > 1) {
-                ShortVideoAction("☰", "选集") { showEpisodes = true }
+                ShortVideoAction(McmIcons.Playlist, "选集") { showEpisodes = true }
                 if (epIndex < episodes.lastIndex) {
-                    ShortVideoAction("⏭", "下一集") { epIndex += 1 }
+                    ShortVideoAction(McmIcons.SkipNext, "下一集") { epIndex += 1 }
                 } else {
-                    ShortVideoAction("⏭", "已看最后") { }
+                    ShortVideoAction(McmIcons.SkipNext, "已看最后") { }
                 }
             }
-            ShortVideoAction("Aa", "详情") { nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) } }
+            ShortVideoAction(McmIcons.More, "详情") { nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) } }
         }
         if (showEpisodes && episodes.size > 1) {
             Column(
@@ -356,9 +354,9 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
 }
 
 @Composable
-private fun ShortVideoAction(icon: String, label: String, onClick: () -> Unit) {
+private fun ShortVideoAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
-        Text(icon, fontSize = 24.sp, color = Color.White, fontWeight = FontWeight.Bold)
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(2.dp))
         Text(label, fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
     }

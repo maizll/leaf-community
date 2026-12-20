@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.91.92",
+    "version": "3.91.93",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "连续剧下一集入口 + 仅剧集 meta 兼容（App 5.0.170-native）"
+    "changelog": "短视频播放页 PlayerView 控件 + 矢量图标（App 5.0.171-native）"
   },
   "apk": {
-    "versionCode": 296,
-    "versionName": "5.0.170-native",
+    "versionCode": 297,
+    "versionName": "5.0.171-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "连续剧播放页新增「下一集」右侧按钮与底部「下一集 ›」入口；播完自动下一集；只有 featured_video_episode 也能解析剧集"
+    "changelog": "短视频改用 Media3 PlayerView 内置播放控件与进度条；操作栏图标全部改为矢量图标（点赞/评论/分享/声音/倍速/选集/下一集/详情/返回）"
   }
 }

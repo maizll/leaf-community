@@ -197,6 +197,54 @@ object McmIcons {
 
     /** 分享：从盒子向上飞出的箭头。 */
     val Share: ImageVector get() = IconfontIcons.Share
+    /** 播放页音量 / 静音。 */
+    val VolumeOn: ImageVector by lazy {
+        strokeIcon("mcm_volume_on") {
+            moveTo(2.2f, 9.2f); lineTo(5.4f, 9.2f); lineTo(9.2f, 5.8f); lineTo(9.2f, 18.2f); lineTo(5.4f, 14.8f); lineTo(2.2f, 14.8f); close()
+            moveTo(12.6f, 9.2f); curveTo(14.2f, 10.2f, 14.2f, 13.8f, 12.6f, 14.8f)
+            moveTo(15.6f, 6.9f); curveTo(18.6f, 8.7f, 18.6f, 15.3f, 15.6f, 17.1f)
+        }
+    }
+
+    val VolumeOff: ImageVector by lazy {
+        strokeIcon("mcm_volume_off") {
+            moveTo(2.2f, 9.2f); lineTo(5.4f, 9.2f); lineTo(9.2f, 5.8f); lineTo(9.2f, 18.2f); lineTo(5.4f, 14.8f); lineTo(2.2f, 14.8f); close()
+            moveTo(13f, 9.2f); lineTo(19f, 14.8f)
+            moveTo(19f, 9.2f); lineTo(13f, 14.8f)
+        }
+    }
+
+    val Pause: ImageVector by lazy {
+        strokeIcon("mcm_pause") {
+            moveTo(8f, 6f); lineTo(8f, 18f)
+            moveTo(16f, 6f); lineTo(16f, 18f)
+        }
+    }
+
+    val Speed: ImageVector by lazy {
+        strokeIcon("mcm_speed") {
+            circle(12f, 13f, 7.2f)
+            moveTo(12f, 13f); lineTo(15.8f, 9.2f)
+            moveTo(9.2f, 3.5f); lineTo(14.8f, 3.5f)
+        }
+    }
+
+    val Playlist: ImageVector by lazy {
+        strokeIcon("mcm_playlist") {
+            moveTo(4f, 6.5f); lineTo(16f, 6.5f)
+            moveTo(4f, 11.5f); lineTo(16f, 11.5f)
+            moveTo(4f, 16.5f); lineTo(11f, 16.5f)
+            moveTo(16.5f, 13.5f); lineTo(21f, 16.5f); lineTo(16.5f, 19.5f); close()
+        }
+    }
+
+    val SkipNext: ImageVector by lazy {
+        strokeIcon("mcm_skip_next") {
+            moveTo(5f, 6f); lineTo(12.5f, 12f); lineTo(5f, 18f); close()
+            moveTo(19f, 6f); lineTo(19f, 18f)
+        }
+    }
+
     /** 设置（齿轮）。 */
     val Settings: ImageVector by lazy {
         strokeIcon("mcm_settings") {
