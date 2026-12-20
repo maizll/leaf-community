@@ -191,6 +191,11 @@ object ApiClient {
                 val stream: InputStream = if (status in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
                 val raw = stream?.use { readAll(it) } ?: ""
                 if (status !in 200..299) {
+                    // WordPress admin-ajax 对「action 未注册」返回 HTTP 400 + 文本 0：
+                    // 这不是账号/密码错误，而是站点插件没启用或插件文件没加载
+                    if (status == 400 && raw.trim() == "0") {
+                        throw ApiException("站点接口未加载：请到 WP 后台 → 插件启用「移动端社区面板」后重试", 400)
+                    }
                     throw ApiException("HTTP $status：${raw.take(200)}", status)
                 }
                 parse(raw)

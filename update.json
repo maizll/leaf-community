@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.91.95",
+    "version": "3.91.96",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "修复未读消息列表一直加载：新闻查询使用 readed_user/ZibMsg（App 5.0.173-native）"
+    "changelog": "登录 400 明确提示站点插件未启用（App 5.0.174-native）"
   },
   "apk": {
-    "versionCode": 299,
-    "versionName": "5.0.173-native",
+    "versionCode": 300,
+    "versionName": "5.0.174-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "消息页未读消息列表正常加载；分类顺序恢复为未读消息/文章评论/点赞喜欢/私信消息/系统通知"
+    "changelog": "接口返回 HTTP 400+0 时提示「站点接口未加载：请到 WP 后台 → 插件启用移动端社区面板」，不再显示无意义 400"
   }
 }
