@@ -34,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -54,6 +55,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.maizll.leafcommunity.data.PostItem
+import com.maizll.leafcommunity.data.VideoEpisode
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.data.api.reader.ReaderApi
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
@@ -114,7 +116,13 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
     val toast = LocalMcmToast.current
     val nav = LocalMcmNavigator.current
     val scope = rememberCoroutineScope()
-    val url = remember(item.video) { absoluteUrl(item.video).trim() }
+    val episodes = remember(item.id, item.episodes, item.video) {
+        if (item.episodes.isNotEmpty()) item.episodes else listOf(VideoEpisode(1, "第1集", item.video))
+    }
+    var epIndex by remember(item.id) { mutableIntStateOf(0) }
+    val currentEp = episodes.getOrNull(epIndex) ?: episodes.first()
+    val url = remember(currentEp.url, item.video) { absoluteUrl(currentEp.url.ifBlank { item.video }).trim() }
+    var showEpisodes by remember(item.id) { mutableStateOf(false) }
     val prefs = remember { context.applicationContext.getSharedPreferences("mcm_video", Context.MODE_PRIVATE) }
     val key = remember(url) { "pos_" + url.hashCode() }
     var paused by remember { mutableStateOf(false) }
@@ -132,6 +140,11 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
         val p = ExoPlayer.Builder(context).build()
         p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(url)).build())
         val listener = object : Player.Listener {
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED && epIndex < episodes.lastIndex) {
+                    epIndex += 1
+                }
+            }
             override fun onVideoSizeChanged(videoSize: VideoSize) {
                 val r = if (videoSize.height > 0) {
                     (videoSize.width * videoSize.pixelWidthHeightRatio) / videoSize.height
@@ -227,6 +240,10 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                 Spacer(Modifier.height(4.dp))
                 Text(item.title, fontSize = 14.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
+            if (episodes.size > 1) {
+                Spacer(Modifier.height(2.dp))
+                Text("第 ${epIndex + 1}/${episodes.size} 集 · ${currentEp.title}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 1)
+            }
             if (item.desc.isNotBlank()) {
                 Spacer(Modifier.height(3.dp))
                 Text(item.desc, fontSize = 12.sp, color = Color.White.copy(alpha = 0.8f), maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -280,7 +297,40 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                 }
                 player?.setPlaybackSpeed(speed)
             }
+            if (episodes.size > 1) {
+                ShortVideoAction("☰", "选集") { showEpisodes = true }
+            }
             ShortVideoAction("Aa", "详情") { nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) } }
+        }
+        if (showEpisodes && episodes.size > 1) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(16.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color(0xE6000000))
+                    .padding(12.dp),
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("选集", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
+                    Text("关闭", fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.clickable { showEpisodes = false }.padding(6.dp))
+                }
+                Spacer(Modifier.height(6.dp))
+                episodes.forEachIndexed { i, ep ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            .background(if (i == epIndex) Color(0x33FFFFFF) else Color.Transparent)
+                            .clickable { epIndex = i; showEpisodes = false }
+                            .padding(horizontal = 10.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("${ep.index}", fontSize = 12.sp, color = if (i == epIndex) Color.White else Color.White.copy(alpha = 0.7f), modifier = Modifier.width(26.dp))
+                        Text(ep.title, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (i == epIndex) Text("播放中", fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f))
+                    }
+                }
+            }
         }
     }
 }

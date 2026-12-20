@@ -623,6 +623,7 @@ class MCP_Ajax {
 			/* 版块页用来分组：回复数、置顶、公告 */
 			'comments'     => $cardComments,
 			'is_top'       => $cardTop,
+			'episodes'     => self::video_episodes($post),
 			'is_notice'    => $cardNotice,
 			'cover'        => $coverUrl ?: ($thumb ?: ''),
 			'avatar'       => $author ? mcp_avatar_url($author_id, 48) : '',
@@ -1053,8 +1054,12 @@ class MCP_Ajax {
 
 		/* ③ 子比主题视频 meta */
 		if ($url === '') {
-			foreach (array('video', '_video', 'zib_video') as $mk) {
-				$v = self::card_video_url(get_post_meta($id, $mk, true));
+			foreach (array('featured_video', 'video', '_video', 'zib_video') as $mk) {
+				$raw = get_post_meta($id, $mk, true);
+				$v = self::card_video_url($raw);
+				if (!$v && is_numeric($raw) && function_exists('wp_get_attachment_url')) {
+					$v = self::card_video_url(wp_get_attachment_url((int)$raw));
+				}
 				if ($v) { $url = $v; break; }
 			}
 		}
@@ -1066,6 +1071,39 @@ class MCP_Ajax {
 			'url'    => $url,
 			'poster' => is_string($poster) ? $poster : '',
 		);
+	}
+
+	/** 子比视频剧集：featured_video（第1集）+ featured_video_episode 数组。 */
+	private static function video_episodes($post) {
+		$id = isset($post->ID) ? (int)$post->ID : 0;
+		if (!$id) return array();
+		$meta_url = function ($raw) {
+			if (is_array($raw)) $raw = reset($raw);
+			$v = self::card_video_url($raw);
+			if (!$v && is_numeric($raw) && function_exists('wp_get_attachment_url')) {
+				$v = self::card_video_url(wp_get_attachment_url((int)$raw));
+			}
+			return $v ?: '';
+		};
+		$out = array();
+		$main = $meta_url(get_post_meta($id, 'featured_video', true));
+		if ($main) {
+			$title = get_post_meta($id, 'featured_video_title', true);
+			$out[] = array('index' => 1, 'title' => is_string($title) && $title !== '' ? $title : '第1集', 'url' => $main);
+		}
+		$eps = get_post_meta($id, 'featured_video_episode', true);
+		if ($main && is_array($eps)) {
+			$i = 1;
+			foreach ($eps as $ep) {
+				if (!is_array($ep)) continue;
+				$u = $meta_url($ep['url'] ?? '');
+				if (!$u) continue;
+				$i++;
+				$t = isset($ep['title']) && is_string($ep['title']) && $ep['title'] !== '' ? $ep['title'] : ('第' . $i . '集');
+				$out[] = array('index' => $i, 'title' => $t, 'url' => $u);
+			}
+		}
+		return count($out) > 1 ? $out : array();
 	}
 
 	/**
@@ -2697,6 +2735,7 @@ class MCP_Ajax {
 			'vip'      => $isVip,
 			'video'    => self::card_video($post),
 			'copyright' => (function_exists('_pz') && _pz('post_copyright_s')) ? wp_strip_all_tags((string)_pz('post_copyright')) : '',
+			'episodes'  => self::video_episodes($post),
 		));
 	}
 

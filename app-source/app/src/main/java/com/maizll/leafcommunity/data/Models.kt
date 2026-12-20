@@ -44,6 +44,8 @@ data class PostItem(
     val resourceVersion: String = "",
     val resourcePlatform: String = "",
     val resourceType: String = "",
+    /** 子比视频剧集（featured_video + featured_video_episode）；普通视频为空。 */
+    val episodes: List<VideoEpisode> = emptyList(),
 ) {
     /** 列表卡片优先用 cover，退回 thumb */
     val imageUrl: String get() = cover.ifBlank { thumb }
@@ -89,10 +91,23 @@ data class PostItem(
                 resourceVersion = o.optJSONObject("resource")?.optString("version", "").orEmpty(),
                 resourcePlatform = o.optJSONObject("resource")?.optString("platform", "").orEmpty(),
                 resourceType = o.optJSONObject("resource")?.optString("type", "").orEmpty(),
+                episodes = o.optJSONArray("episodes")?.let { arr ->
+                    (0 until arr.length()).mapNotNull { i ->
+                        val e = arr.optJSONObject(i) ?: return@mapNotNull null
+                        val u = e.optString("url", "")
+                        if (u.isBlank()) null else VideoEpisode(
+                            index = e.optInt("index", i + 1),
+                            title = e.optString("title", "第${i + 1}集"),
+                            url = u,
+                        )
+                    }
+                } ?: emptyList(),
             )
         }
     }
 }
+
+data class VideoEpisode(val index: Int = 1, val title: String = "", val url: String = "")
 
 /**
  * 宽容取文本：null / JSON null → ""；对象取 url/src/file/video 里第一个非空字段；
