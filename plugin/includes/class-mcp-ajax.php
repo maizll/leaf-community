@@ -8230,8 +8230,12 @@ class MCP_Ajax {
 		$lv = (int)mcp_umeta_get($target, 'level', true);
 		$lv = max(1, min((int)$lv, self::user_level_max()));
 		list($follow, $fans) = self::user_follow_stats($target);
-		$bg     = mcp_umeta_get($target, 'mcp_cover', true);      // App 内用户自定义背景（set_cover 写入）
-		if (!$bg) $bg = mcp_umeta_get($target, 'cover', true);    // 兼容站点已有封面 meta
+		/* 跟随子比主题：用户封面 cover_image；主题默认封面 user_cover_img */
+		$bg     = mcp_umeta_get($target, 'cover_image', true);
+		if (!$bg) $bg = mcp_umeta_get($target, 'mcp_cover', true); // App 内用户自定义背景
+		if (!$bg) $bg = mcp_umeta_get($target, 'cover', true);
+		if (!$bg && function_exists('get_user_cover_img_url')) $bg = get_user_cover_img_url($target);
+		if (!$bg) $bg = mcp_get_opt('default_cover');
 		$works  = (int)$wpdb->get_var($wpdb->prepare(
 			"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_author = %d AND post_status = 'publish' AND post_type IN ('post','forum_post')",
 			$target
@@ -8300,9 +8304,12 @@ class MCP_Ajax {
 
 		// 关注/粉丝：与子比同源（follow-user / followed-user）
 		list($follow, $fans) = self::user_follow_stats($uid);
-		$bg     = mcp_umeta_get($uid, 'mcp_cover', true);   // App 内用户自定义背景
-		if (!$bg) $bg = mcp_umeta_get($uid, 'cover', true);    // 兼容站点已有封面 meta
-		if (!$bg) $bg = mcp_get_opt('default_cover');          // 后台全局默认背景 // 子比个人封面，无则空（App 用渐变兜底）
+		/* 跟随子比主题：用户封面 cover_image；主题默认封面 user_cover_img */
+		$bg     = mcp_umeta_get($uid, 'cover_image', true);
+		if (!$bg) $bg = mcp_umeta_get($uid, 'mcp_cover', true);
+		if (!$bg) $bg = mcp_umeta_get($uid, 'cover', true);
+		if (!$bg && function_exists('get_user_cover_img_url')) $bg = get_user_cover_img_url($uid);
+		if (!$bg) $bg = mcp_get_opt('default_cover');
 
 		$works = (int)$wpdb->get_var($wpdb->prepare(
 			"SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_author = %d AND post_status = 'publish' AND post_type IN ('post','forum_post')",

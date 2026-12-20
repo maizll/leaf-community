@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.04",
+    "version": "3.92.05",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "我的页/设置页清理：统一灰色线性图标、精简分组（App 5.0.182-native）"
+    "changelog": "我的页背景跟随主题用户封面（App 5.0.183-native）"
   },
   "apk": {
-    "versionCode": 308,
-    "versionName": "5.0.182-native",
+    "versionCode": 309,
+    "versionName": "5.0.183-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "我的页功能入口统一灰色线性图标；设置页移除渐变资料卡与彩色小图标、移除多余说明，分组更清爽"
+    "changelog": "我的页顶部背景改为读取主题用户封面 cover_image 和主题默认封面 user_cover_img；无封面才用 App 渐变兜底"
   }
 }
