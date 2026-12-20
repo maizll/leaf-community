@@ -1,0 +1,13 @@
+{
+  "plugin": {
+    "version": "3.91.89",
+    "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
+    "changelog": "消息页严格对齐设计图（NEW/只看未读/全部标为已读）+ 竖屏铺满（App 5.0.167-native）"
+  },
+  "apk": {
+    "versionCode": 293,
+    "versionName": "5.0.167-native",
+    "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
+    "changelog": "消息页新增 NEW 胶囊、只看未读切换、全部标为已读文案；短视频竖屏铺满、横屏/方形 contain 居中+模糊背景"
+  }
+}

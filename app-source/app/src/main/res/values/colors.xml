@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与 Compose 令牌 ui/theme/Tokens.kt 保持一致：品牌红对齐小红书 #FF2442 -->
+    <color name="mcm_bg">#FFFFFF</color>
+    <color name="mcm_brand">#FF2442</color>
+    <color name="mcm_brand_vivid">#FF3B57</color>
+    <color name="mcm_brand_press">#E01B36</color>
+    <color name="mcm_brand_soft">#FFEBEF</color>
+    <color name="mcm_launcher_bg">@color/mcm_brand_soft</color>
+</resources>

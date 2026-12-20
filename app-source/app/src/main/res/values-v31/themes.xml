@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Android 12+ 系统 SplashScreen：白底 + 应用图标（自适应图标由系统裁切成圆形）。
+        继承 Theme.Mcm.Base，其余窗口设置与低版本一致。
+    -->
+    <style name="Theme.Mcm" parent="Theme.Mcm.Base">
+        <item name="android:windowSplashScreenBackground">@color/mcm_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher</item>
+        <item name="android:windowSplashScreenAnimationDuration">200</item>
+    </style>
+</resources>

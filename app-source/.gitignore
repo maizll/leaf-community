@@ -1,0 +1,15 @@
+# Gradle / 构建产物
+.gradle/
+.kotlin/
+build/
+app/build/
+*.iml
+.idea/
+local.properties
+captures/
+.cxx/
+# 不要把调试/发布 APK 提交进仓库
+*.apk
+*.aab
+*.keystore
+*.jks

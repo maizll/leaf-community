@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Compose 承担全部 UI，原生主题只负责启动窗口与系统栏。
+        启动页（Android 11 及以下）：windowBackground = 白底 + 居中「麦」字图标。
+        Android 12+ 的系统启动页见 values-v31/themes.xml。
+    -->
+    <style name="Theme.Mcm.Base" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_window</item>
+        <item name="android:statusBarColor">@color/mcm_bg</item>
+        <item name="android:navigationBarColor">@color/mcm_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+
+    <style name="Theme.Mcm" parent="Theme.Mcm.Base" />
+</resources>
