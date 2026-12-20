@@ -928,6 +928,13 @@ private fun PostSection(
                 color = McmColors.text,
             )
 
+            // 文章内嵌连续剧/短剧：播放器 + 选集 + 下一集
+            if (post.episodes.isNotEmpty() || post.videoUrl.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                ReaderEpisodePlayer(episodes = post.episodes, fallbackUrl = post.videoUrl)
+                Spacer(Modifier.height(10.dp))
+            }
+
             Spacer(Modifier.height(10.dp))
 
             // 正文（保留现有 PostContent 渲染）

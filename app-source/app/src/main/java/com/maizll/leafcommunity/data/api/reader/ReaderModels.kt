@@ -1,5 +1,7 @@
 package com.maizll.leafcommunity.data.api.reader
 
+import com.maizll.leafcommunity.data.VideoEpisode
+
 import org.json.JSONObject
 
 /**
@@ -145,6 +147,8 @@ data class ReaderPost(
     val canLock: Boolean = false,
     val isLocked: Boolean = false,
     val videoUrl: String = "",
+    /** 连续剧/短剧剧集（Gutenberg 剧集模块或主题 meta）。 */
+    val episodes: List<VideoEpisode> = emptyList(),
     val authorAuth: Boolean = false,
     val copyright: String = "",
     val catId: Long,
@@ -193,6 +197,17 @@ data class ReaderPost(
             canLock = o.optInt("can_lock", 0) != 0,
             isLocked = o.optInt("is_locked", 0) != 0,
             videoUrl = o.optString("video", ""),
+            episodes = o.optJSONArray("episodes")?.let { arr ->
+                (0 until arr.length()).mapNotNull { i ->
+                    val e = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val u = e.optString("url", "")
+                    if (u.isBlank()) null else VideoEpisode(
+                        index = e.optInt("index", i + 1),
+                        title = e.optString("title", "第${i + 1}集"),
+                        url = u,
+                    )
+                }
+            } ?: emptyList(),
             authorAuth = o.optInt("author_auth", 0) != 0,
             copyright = o.optString("copyright", ""),
             catId = o.optLong("cat_id", 0L),

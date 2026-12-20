@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.91.99",
+    "version": "3.92.00",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "短剧播放页内评论面板（App 5.0.177-native）"
+    "changelog": "文章页内嵌剧集播放器/选集（App 5.0.178-native）"
   },
   "apk": {
-    "versionCode": 303,
-    "versionName": "5.0.177-native",
+    "versionCode": 304,
+    "versionName": "5.0.178-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "短视频/短剧评论按钮改为页内评论面板，可直接看评论和发评论，不再跳转文章详情"
+    "changelog": "文章详情页显示连续剧/短剧剧集：内嵌播放器、选集、下一集，读取 Gutenberg Zibll 剧集模块和主题 meta"
   }
 }
