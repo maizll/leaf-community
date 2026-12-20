@@ -409,8 +409,8 @@ class MCP_Ajax {
 			if ($tax && taxonomy_exists('category')) $args['category__in'] = array($tax);
 			$videoWhere = function ($where) use ($wpdb) {
 				return $where . $wpdb->prepare(
-					" AND ({$wpdb->posts}.post_content LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} vpm WHERE vpm.post_id = {$wpdb->posts}.ID AND vpm.meta_key IN ('video','_video','zib_video') AND vpm.meta_value <> ''))",
-					'%<video%'
+					" AND ({$wpdb->posts}.post_content LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR EXISTS (SELECT 1 FROM {$wpdb->postmeta} vpm WHERE vpm.post_id = {$wpdb->posts}.ID AND vpm.meta_key IN ('video','_video','zib_video','featured_video','featured_video_episode') AND vpm.meta_value <> ''))",
+					'%<video%', '%video-url=%', '%featured-video-episode%'
 				);
 			};
 			add_filter('posts_where', $videoWhere);
@@ -1077,6 +1077,27 @@ class MCP_Ajax {
 	private static function video_episodes($post) {
 		$id = isset($post->ID) ? (int)$post->ID : 0;
 		if (!$id) return array();
+		$content = isset($post->post_content) ? (string)$post->post_content : '';
+		/* Gutenberg「Zibll剧集视频模块」：new-dplayer + a.switch-video[video-url] */
+		$anchors = array();
+		if ($content !== '' && preg_match_all('/<a\b([^>]*\bclass=["\'][^"\']*\bswitch-video\b[^"\']*["\'][^>]*)>/i', $content, $am)) {
+			$idx = 0;
+			foreach ($am[1] as $attrs) {
+				if (!preg_match('/\bvideo-url=["\']([^"\']+)["\']/i', $attrs, $vu)) continue;
+				$u = html_entity_decode($vu[1], ENT_QUOTES, 'UTF-8');
+				$v = self::card_video_url($u);
+				if (!$v && is_numeric($u) && function_exists('wp_get_attachment_url')) {
+					$v = self::card_video_url(wp_get_attachment_url((int)$u));
+				}
+				if (!$v) continue;
+				$idx++;
+				$t = '';
+				if (preg_match('/\btitle=["\']([^"\']*)["\']/i', $attrs, $tm)) $t = html_entity_decode($tm[1], ENT_QUOTES, 'UTF-8');
+				if ($t === '') $t = '第' . $idx . '集';
+				$anchors[] = array('index' => $idx, 'title' => $t, 'url' => $v);
+			}
+		}
+		if (count($anchors) > 1) return $anchors;
 		$meta_url = function ($raw) {
 			if (is_array($raw)) $raw = reset($raw);
 			$v = self::card_video_url($raw);
