@@ -1092,8 +1092,12 @@ class MCP_Ajax {
 			$out[] = array('index' => 1, 'title' => is_string($title) && $title !== '' ? $title : '第1集', 'url' => $main);
 		}
 		$eps = get_post_meta($id, 'featured_video_episode', true);
-		if ($main && is_array($eps)) {
-			$i = 1;
+		if (is_string($eps) && $eps !== '') {
+			$decoded = json_decode($eps, true);
+			$eps = is_array($decoded) ? $decoded : maybe_unserialize($eps);
+		}
+		if (is_array($eps)) {
+			$i = count($out);
 			foreach ($eps as $ep) {
 				if (!is_array($ep)) continue;
 				$u = $meta_url($ep['url'] ?? '');
@@ -1103,6 +1107,7 @@ class MCP_Ajax {
 				$out[] = array('index' => $i, 'title' => $t, 'url' => $u);
 			}
 		}
+		/* 只有 featured_video_episode、没有 featured_video 的连续剧也返回剧集 */
 		return count($out) > 1 ? $out : array();
 	}
 

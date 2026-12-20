@@ -242,7 +242,22 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
             }
             if (episodes.size > 1) {
                 Spacer(Modifier.height(2.dp))
-                Text("第 ${epIndex + 1}/${episodes.size} 集 · ${currentEp.title}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    Text("第 ${epIndex + 1}/${episodes.size} 集 · ${currentEp.title}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f), maxLines = 1, modifier = Modifier.weight(1f))
+                    if (epIndex < episodes.lastIndex) {
+                        Text(
+                            text = "下一集 ›",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(McmRadius.full))
+                                .background(Color(0x66000000))
+                                .clickable { epIndex += 1 }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        )
+                    }
+                }
             }
             if (item.desc.isNotBlank()) {
                 Spacer(Modifier.height(3.dp))
@@ -299,6 +314,11 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
             }
             if (episodes.size > 1) {
                 ShortVideoAction("☰", "选集") { showEpisodes = true }
+                if (epIndex < episodes.lastIndex) {
+                    ShortVideoAction("⏭", "下一集") { epIndex += 1 }
+                } else {
+                    ShortVideoAction("⏭", "已看最后") { }
+                }
             }
             ShortVideoAction("Aa", "详情") { nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) } }
         }
