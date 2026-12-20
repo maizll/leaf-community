@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.91.97",
+    "version": "3.91.98",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "短剧播放页按设计图复刻（App 5.0.175-native）"
+    "changelog": "短剧侧栏间距按设计值修正（App 5.0.176-native）"
   },
   "apk": {
-    "versionCode": 301,
-    "versionName": "5.0.175-native",
+    "versionCode": 302,
+    "versionName": "5.0.176-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "短剧播放页：侧栏只保留头像/点赞/评论/收藏/分享；选集与下一集放底部；倍速/声音/详情收进更多面板；选集底部抽屉与自动连播开关"
+    "changelog": "短剧播放页侧栏图标 28dp、间距 17dp、标签 9sp、底部 150dp，和设计图一致"
   }
 }

@@ -298,9 +298,9 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
         }
         // 右侧：只保留 5 个核心操作
         Column(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 118.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 150.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(17.dp),
         ) {
             Box(
                 modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0xFFE8B18F)),
@@ -434,9 +434,9 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
 @Composable
 private fun ShortVideoAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable(onClick = onClick)) {
-        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(26.dp))
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(28.dp))
         Spacer(Modifier.height(2.dp))
-        Text(label, fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
+        Text(label, fontSize = 9.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
     }
 }
 
