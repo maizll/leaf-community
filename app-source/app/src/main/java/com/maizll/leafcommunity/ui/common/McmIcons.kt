@@ -245,6 +245,24 @@ object McmIcons {
         }
     }
 
+    /** 下载 / 全屏。 */
+    val Download: ImageVector by lazy {
+        strokeIcon("mcm_download") {
+            moveTo(12f, 4f); lineTo(12f, 15f)
+            moveTo(8f, 11f); lineTo(12f, 15f); lineTo(16f, 11f)
+            moveTo(5f, 19f); lineTo(19f, 19f)
+        }
+    }
+
+    val Fullscreen: ImageVector by lazy {
+        strokeIcon("mcm_fullscreen") {
+            moveTo(4f, 9f); lineTo(4f, 4f); lineTo(9f, 4f)
+            moveTo(15f, 4f); lineTo(20f, 4f); lineTo(20f, 9f)
+            moveTo(20f, 15f); lineTo(20f, 20f); lineTo(15f, 20f)
+            moveTo(9f, 20f); lineTo(4f, 20f); lineTo(4f, 15f)
+        }
+    }
+
     /** 设置（齿轮）。 */
     val Settings: ImageVector by lazy {
         strokeIcon("mcm_settings") {

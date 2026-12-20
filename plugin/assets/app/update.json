@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.01",
+    "version": "3.92.02",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "文章页剧集视频去重 + 全屏观看（App 5.0.179-native）"
+    "changelog": "文章剧集播放器对齐网页 DPlayer 风格（App 5.0.180-native）"
   },
   "apk": {
-    "versionCode": 305,
-    "versionName": "5.0.179-native",
+    "versionCode": 306,
+    "versionName": "5.0.180-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "文章详情剧集只显示一个播放器；正文重复视频隐藏；剧集播放器支持全屏观看"
+    "changelog": "文章详情剧集播放器对齐网页：暂停/时间/进度条/下载/全屏，剧集页签「第N集」+当前集下划线"
   }
 }
