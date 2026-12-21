@@ -317,9 +317,9 @@ private fun XhsHeader(
         }
 
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = McmProfile.gutter),
+            // 外层栅格 contentPadding 已提供 16dp 页边距，这里不再重复加，
+            // 否则头像/昵称/数据行/按钮会比下方入口网格多缩进 16dp（不对称）
+            modifier = Modifier.fillMaxWidth(),
         ) {
             if (!showBanner) Spacer(Modifier.height(McmProfile.gutter))
 

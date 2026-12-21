@@ -147,13 +147,6 @@ internal object ProfileIcons {
         )
     }
 
-    val Palette: ImageVector by lazy {
-        strokeIcon(
-            "pf_palette",
-            "M12 3.8C7 3.8 3.5 7.5 3.5 12c0 4.5 3.5 8 8 8 1.5 0 2-1 2-2 0-1.5 1.5-2 3-2h1.5c2 0 2.5-1.5 2.5-3 0-5-3.5-9.2-8.5-9.2zM7.5 11h.1M10.5 8h.1M14 8.5h.1M16.5 11.5h.1",
-        )
-    }
-
     val Trash: ImageVector by lazy {
         strokeIcon(
             "pf_trash",
@@ -292,14 +285,6 @@ internal object ProfileIcons {
         strokeIcon(
             "pf_refresh",
             "M20 8c-1.4-2.7-4.2-4.5-7.4-4.5-4.7 0-8.6 3.9-8.6 8.6s3.9 8.6 8.6 8.6c4 0 7.4-2.7 8.4-6.4M20.5 3.8v4.4h-4.4",
-        )
-    }
-
-    /** 清理缓存：星芒。 */
-    val Sparkles: ImageVector by lazy {
-        strokeIcon(
-            "pf_sparkles",
-            "M12 3.5L14 10l6.5 2L14 14l-2 6.5L10 14l-6.5-2L10 10zM18.5 3.2l.7 2.1 2.1.7-2.1.7-.7 2.1-.7-2.1-2.1-.7 2.1-.7z",
         )
     }
 

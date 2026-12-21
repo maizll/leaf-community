@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.06",
+    "version": "3.92.07",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "我的页/设置页重做：5×2 对称入口网格 + 4 组卡片（App 5.0.184-native）"
+    "changelog": "设置页删除「清理缓存」「界面主题」两项空操作；我的页头部对齐修复（App 5.0.185-native）"
   },
   "apk": {
-    "versionCode": 310,
-    "versionName": "5.0.184-native",
+    "versionCode": 311,
+    "versionName": "5.0.185-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "我的页改为 5×2 对称入口网格与统一 24dp 线性图标；设置页改为 4 组卡片（账号与安全/通知与隐私/阅读偏好/通用），行高统一 56dp"
+    "changelog": "设置页移除清理缓存/界面主题两项无效设置并清理对应图标；我的页头部内容 Column 去掉重复横向 padding，封面仍通栏"
   }
 }

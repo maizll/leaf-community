@@ -4,7 +4,7 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-/** 阅读字号本地偏好（0.9 / 1.0 / 1.1 / 1.2），只影响阅读页正文。 */
+/** 阅读偏好本地存储：字号（0.9 / 1.0 / 1.1 / 1.2）与行距只影响阅读页正文；night 是全 App 深色模式开关。 */
 object ReaderPrefs {
     private val _scale = MutableStateFlow(1f)
     val scale: StateFlow<Float> = _scale

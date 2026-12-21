@@ -348,16 +348,6 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             onClick = { nav.push("专题") { TopicScreen() } },
         ),
         ProfileRowSpec(
-            title = "清理缓存",
-            icon = ProfileIcons.Sparkles,
-            onClick = { toast.show("图片缓存由 Coil 自动管理") },
-        ),
-        ProfileRowSpec(
-            title = "界面主题",
-            icon = ProfileIcons.Palette,
-            onClick = { toast.show("主题跟随系统，无需设置") },
-        ),
-        ProfileRowSpec(
             title = "关于",
             icon = ProfileIcons.Info,
             onClick = { nav.push("关于") { AboutScreen() } },
