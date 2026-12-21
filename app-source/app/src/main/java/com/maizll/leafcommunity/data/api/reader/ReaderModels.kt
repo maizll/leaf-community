@@ -18,6 +18,34 @@ internal fun JSONObject.optBool(key: String, default: Boolean = false): Boolean 
     }
 }
 
+/**
+ * 安全取视频地址：get_post 的 video 可能是 null（无视频）或 {url, poster} 对象（card_video 的返回）。
+ * 注意 org.json 的 optString 对 JSON null 会返回字符串 "null"，直接当非空用会在每篇文章上凭空出现播放器。
+ */
+internal fun JSONObject.optVideoUrl(key: String): String {
+    val v = opt(key)
+    return when (v) {
+        null, JSONObject.NULL -> ""
+        is JSONObject -> listOf("url", "src", "file", "video")
+            .asSequence()
+            .mapNotNull { k -> v.optString(k, "").takeIf { it.isNotBlank() && !it.equals("null", ignoreCase = true) } }
+            .firstOrNull()
+            .orEmpty()
+        is String -> if (v.equals("null", ignoreCase = true)) "" else v.trim()
+        else -> ""
+    }
+}
+
+/** 安全取字符串：把 JSON null（org.json 的 "null"）归一为空串。 */
+internal fun JSONObject.optTextSafe(key: String): String {
+    val v = opt(key)
+    return when (v) {
+        null, JSONObject.NULL -> ""
+        is String -> if (v.equals("null", ignoreCase = true)) "" else v
+        else -> ""
+    }
+}
+
 /** 论坛帖专属字段：对应 mobile_community_get_post 的 data.forum。 */
 data class ReaderForum(
     val plateId: Long,
@@ -196,14 +224,14 @@ data class ReaderPost(
             isTopping = o.optInt("is_topping", 0) != 0,
             canLock = o.optInt("can_lock", 0) != 0,
             isLocked = o.optInt("is_locked", 0) != 0,
-            videoUrl = o.optString("video", ""),
+            videoUrl = o.optVideoUrl("video"),
             episodes = o.optJSONArray("episodes")?.let { arr ->
                 (0 until arr.length()).mapNotNull { i ->
                     val e = arr.optJSONObject(i) ?: return@mapNotNull null
-                    val u = e.optString("url", "")
+                    val u = e.optTextSafe("url")
                     if (u.isBlank()) null else VideoEpisode(
                         index = e.optInt("index", i + 1),
-                        title = e.optString("title", "第${i + 1}集"),
+                        title = e.optTextSafe("title").ifBlank { "第${i + 1}集" },
                         url = u,
                     )
                 }

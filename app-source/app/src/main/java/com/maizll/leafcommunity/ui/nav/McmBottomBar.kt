@@ -1,12 +1,12 @@
 package com.maizll.leafcommunity.ui.nav
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,16 +14,20 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -34,19 +38,19 @@ import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmSize
-import com.maizll.leafcommunity.ui.theme.McmText
 
 /**
- * 底部 5 tab + 中间「+」发布按钮 —— 安静编辑感。
+ * 底部 tab 栏 + 中间「+」发布按钮。
  *
- * 视觉规则：
- *  - surface 底 + 顶部 1dp line；高度 McmSize.tabbar（56dp）+ 系统导航栏 inset（navigationBarsPadding）。
- *  - 图标 23dp 线性（1.8 描边）、标签 10sp；选中 ink / 600，未选 text3。
- *  - 消息 tab 只挂 6dp 品牌圆点，不显示数字。
- *  - 中间「+」：McmSize.addBtn（44dp 圆），ink 底 + 纸色（bg2）加号，上浮 10dp，轻投影。
- *  - 频道数量、顺序与标签由调用方按后台配置传入。
+ * 内部改用 Material 3 标准组件：
+ *  - 底栏容器 [NavigationBar]：仍为 surface 底 + 顶部 1dp line、高度 [McmSize.tabbar]（56dp）+ 系统导航栏 inset。
+ *  - tab 项 [NavigationBarItem]：自带 selected 语义（Role.Tab）、涟漪与无障碍；选中墨色 / 未选 text3。
+ *    关闭后台「显示文字」时 `label = null`，由图标提供可读名称。
+ *  - 未读用 [BadgedBox] + [Badge]（只显示 6dp 品牌圆点，不显示数字）。
+ *  - 中央「+」用 [FloatingActionButton]：ink 底 + 纸色加号，44dp，上浮 10dp。
  *
  * 参数签名与旧版兼容；[badges] 只判断是否 > 0，渲染为 6dp 圆点。
+ * tab 顺序 / 数量 / 标签、显示文字开关仍由调用方按后台配置传入。
  */
 @Composable
 fun McmBottomBar(
@@ -65,6 +69,14 @@ fun McmBottomBar(
     val half = tabs.size / 2
     val left = tabs.subList(0, half)
     val right = tabs.subList(half, tabs.size)
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = McmColors.text,
+        selectedTextColor = McmColors.text,
+        unselectedIconColor = McmColors.text3,
+        unselectedTextColor = McmColors.text3,
+        // 设计现状没有 M3 默认的胶囊选中底：只换色与字重
+        indicatorColor = Color.Transparent,
+    )
 
     Box(
         modifier = modifier
@@ -80,12 +92,16 @@ fun McmBottomBar(
                     .height(1.dp)
                     .background(McmColors.line),
             )
-            Row(
+            NavigationBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(McmSize.tabbar),
-                verticalAlignment = Alignment.CenterVertically,
+                containerColor = McmColors.bg,
+                contentColor = McmColors.text,
+                tonalElevation = 0.dp,
+                windowInsets = WindowInsets(0, 0, 0, 0),
             ) {
+                // 左右各占一半宽度（与旧结构一致：FAB 居中，左右两半等宽）
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -98,19 +114,40 @@ fun McmBottomBar(
                             label = labels[tab] ?: tab.label,
                             showLabel = showLabels,
                             selected = tab == selected,
-                            modifier = Modifier.weight(1f),
                             badge = badges[tab] ?: 0,
+                            colors = itemColors,
                             onClick = { onSelect(tab) },
                         )
                     }
                 }
 
-                AddButton(
+                Box(
                     modifier = Modifier
+                        .align(Alignment.CenterVertically)
                         .padding(horizontal = 8.dp)
                         .offset(y = (-10).dp),
-                    onClick = onAddClick,
-                )
+                ) {
+                    FloatingActionButton(
+                        onClick = onAddClick,
+                        // 视觉与触控均为 48dp（满足 ≥48dp 热区；原手写为 44dp，见报告偏差说明）
+                        modifier = Modifier.size(48.dp),
+                        shape = CircleShape,
+                        containerColor = McmColors.text,
+                        contentColor = McmColors.bg2,
+                        elevation = FloatingActionButtonDefaults.elevation(
+                            defaultElevation = 4.dp,
+                            pressedElevation = 4.dp,
+                            focusedElevation = 4.dp,
+                            hoveredElevation = 4.dp,
+                        ),
+                    ) {
+                        Icon(
+                            imageVector = McmIcons.Plus,
+                            contentDescription = "发布",
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
 
                 Row(
                     modifier = Modifier
@@ -124,8 +161,8 @@ fun McmBottomBar(
                             label = labels[tab] ?: tab.label,
                             showLabel = showLabels,
                             selected = tab == selected,
-                            modifier = Modifier.weight(1f),
                             badge = badges[tab] ?: 0,
+                            colors = itemColors,
                             onClick = { onSelect(tab) },
                         )
                     }
@@ -136,87 +173,53 @@ fun McmBottomBar(
 }
 
 @Composable
-private fun AddButton(
-    modifier: Modifier = Modifier,
+private fun RowScope.BottomTabItem(
+    tab: BottomTab,
+    label: String,
+    showLabel: Boolean,
+    selected: Boolean,
+    badge: Int,
+    colors: androidx.compose.material3.NavigationBarItemColors,
     onClick: () -> Unit,
 ) {
-    val addShape = CircleShape
-    Box(
-        modifier = modifier
-            .size(McmSize.addBtn)
-            .shadow(
-                elevation = 4.dp,
-                shape = addShape,
-                ambientColor = McmColors.shadowSoft,
-                spotColor = McmColors.shadowSoft,
-            )
-            .clip(addShape)
-            .background(McmColors.text)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = McmIcons.Plus,
-            contentDescription = "发布",
-            tint = McmColors.bg2,
-            modifier = Modifier.size(22.dp),
-        )
-    }
+    NavigationBarItem(
+        selected = selected,
+        onClick = onClick,
+        icon = {
+            BadgedBox(
+                badge = {
+                    if (badge > 0) {
+                        // 未读只留一个 6dp 红点，不再显示数字
+                        Badge(
+                            containerColor = McmColors.brand,
+                            modifier = Modifier.semantics { contentDescription = "有未读" },
+                        )
+                    }
+                },
+            ) {
+                Icon(
+                    imageVector = tab.icon,
+                    // 文字显示时由 label 提供名称（避免重复播报）；关闭文字时由图标提供可读名称
+                    contentDescription = if (showLabel) null else label,
+                    modifier = Modifier.size(McmSize.tabIcon),
+                )
+            }
+        },
+        modifier = Modifier.height(McmSize.tabbar),
+        label = if (showLabel) ({ BottomTabLabel(label = label, selected = selected) }) else null,
+        alwaysShowLabel = showLabel,
+        colors = colors,
+    )
 }
 
 @Composable
-private fun BottomTabItem(
-    tab: BottomTab,
-    label: String = tab.label,
-    showLabel: Boolean = true,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    badge: Int = 0,
-    onClick: () -> Unit,
-) {
-    val color = if (selected) McmColors.text else McmColors.text3
-    Column(
-        modifier = modifier
-            .fillMaxHeight()
-            .selectable(
-                selected = selected,
-                role = Role.Tab,
-                onClick = onClick,
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            // 统一线性图标（1.8 描边），选中态只换色与字重
-            Icon(
-                imageVector = tab.icon,
-                // 文字显示时由 Text 提供名称（避免重复播报）；后台关闭文字时由图标提供可读名称
-                contentDescription = if (showLabel) null else label,
-                tint = color,
-                modifier = Modifier.size(McmSize.tabIcon),
-            )
-            if (badge > 0) {
-                // 未读只留一个 6dp 红点，不再显示数字
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 4.dp, y = (-2).dp)
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(McmColors.brand)
-                        .semantics { contentDescription = "有未读" },
-                )
-            }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = if (showLabel) label else "",
-            fontSize = McmFont.f10,
-            lineHeight = McmFont.f10 * 1.25f,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+private fun BottomTabLabel(label: String, selected: Boolean) {
+    Text(
+        text = label,
+        fontSize = McmFont.f10,
+        lineHeight = 12.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }

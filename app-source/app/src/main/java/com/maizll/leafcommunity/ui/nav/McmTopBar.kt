@@ -1,42 +1,38 @@
 package com.maizll.leafcommunity.ui.nav
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
-import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSize
-import com.maizll.leafcommunity.ui.theme.McmSpace
 
 /**
- * 通用顶栏：高 52dp（McmSize.header），标题 20sp Bold / 行高 28，返回箭头 22dp、热区 44dp。
- * 页面可用 [background] 传入纸色底（消息页）；默认 surface。
+ * 通用顶栏：内部改用 Material 3 [TopAppBar]（交互 / 无障碍 / 状态由官方组件提供）。
+ *
+ * 对外签名保持不变，调用方无需改动：
+ *  - 高度仍为 [McmSize.header]（52dp，通过 `expandedHeight` 指定）。
+ *  - 返回按钮用 M3 [IconButton]（48dp 热区），图标 22dp；`contentDescription` 仍为「返回」。
+ *  - 标题沿用 20sp Bold / 行高 28、单行省略；右侧动作区原样透传。
+ *  - 背景由 `colors.containerColor` 承接 `background` 参数（默认 surface），不叠加状态栏 inset。
  *
  * @param title  标题，单行省略
  * @param onBack 非空时左侧显示返回按钮
  * @param right  可选右侧按钮区（如「发布」「更多」），调用方自己摆 Icon/Text
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun McmTopBar(
     title: String,
@@ -45,38 +41,10 @@ fun McmTopBar(
     right: (@Composable () -> Unit)? = null,
     background: Color = McmColors.bg,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(background),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(McmSize.header)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                Box(
-                    modifier = Modifier
-                        .size(McmSize.topBarHit)
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = McmIcons.Back,
-                        contentDescription = "返回",
-                        tint = McmColors.text,
-                        modifier = Modifier.size(McmSize.topBarBack),
-                    )
-                }
-                Spacer(Modifier.width(2.dp))
-            }
+    TopAppBar(
+        title = {
             Text(
                 text = title,
-                modifier = Modifier.weight(1f),
                 fontSize = McmFont.display,
                 lineHeight = McmFont.displayLine,
                 fontWeight = FontWeight.Bold,
@@ -84,10 +52,31 @@ fun McmTopBar(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (right != null) {
-                Spacer(Modifier.width(McmSpace.s2))
-                right()
+        },
+        modifier = modifier.fillMaxWidth(),
+        navigationIcon = {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = McmIcons.Back,
+                        contentDescription = "返回",
+                        tint = McmColors.text,
+                        modifier = Modifier.size(McmSize.topBarBack),
+                    )
+                }
             }
-        }
-    }
+        },
+        actions = {
+            if (right != null) right()
+        },
+        expandedHeight = McmSize.header,
+        windowInsets = WindowInsets(0, 0, 0, 0),
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = background,
+            scrolledContainerColor = background,
+            titleContentColor = McmColors.text,
+            navigationIconContentColor = McmColors.text,
+            actionIconContentColor = McmColors.text,
+        ),
+    )
 }

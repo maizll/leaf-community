@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,22 +22,36 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -68,7 +82,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -88,6 +101,8 @@ import com.maizll.leafcommunity.data.api.reader.ReaderApi
 import com.maizll.leafcommunity.data.api.reader.ReaderComment
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmAvatar
+import com.maizll.leafcommunity.ui.common.McmBottomSheet
+import com.maizll.leafcommunity.ui.common.McmDarkFieldColors
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
@@ -510,10 +525,8 @@ fun ShortDramaDetailScreen(item: PostItem) {
                 epIndex = epIndex,
                 autoNext = autoNext,
                 onAutoNextChange = { autoNext = it },
-                onSelect = {
-                    epIndex = it
-                    showEpisodes = false
-                },
+                // 选中后由面板内部播放 M3 收起动画，再回调 onDismiss 置 false
+                onSelect = { epIndex = it },
                 onDismiss = closeEpisodes,
             )
         }
@@ -548,56 +561,52 @@ fun ShortDramaDetailScreen(item: PostItem) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DramaTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(DramaDetailTokens.Background)
-            .statusBarsPadding()
-            .height(DramaDetailTokens.NavHeight)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onBack),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                McmIcons.Back,
-                contentDescription = "返回",
-                tint = Color.White,
-                modifier = Modifier.size(24.dp),
+    // 深色顶栏改用 M3 CenterAlignedTopAppBar：48dp 高度，状态栏 inset 由官方组件处理
+    CenterAlignedTopAppBar(
+        title = {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        }
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
-            textAlign = TextAlign.Center,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onMore),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                McmIcons.MoreVertical,
-                contentDescription = "更多",
-                tint = Color.White.copy(alpha = 0.88f),
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
+        },
+        modifier = Modifier.fillMaxWidth(),
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(
+                    McmIcons.Back,
+                    contentDescription = "返回",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        },
+        actions = {
+            IconButton(onClick = onMore) {
+                Icon(
+                    McmIcons.MoreVertical,
+                    contentDescription = "更多",
+                    tint = Color.White.copy(alpha = 0.88f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        },
+        expandedHeight = DramaDetailTokens.NavHeight,
+        windowInsets = WindowInsets.statusBars,
+        colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+            containerColor = DramaDetailTokens.Background,
+            scrolledContainerColor = DramaDetailTokens.Background,
+            titleContentColor = Color.White,
+            navigationIconContentColor = Color.White,
+            actionIconContentColor = Color.White,
+        ),
+    )
 }
 
 @Composable
@@ -1213,6 +1222,7 @@ private fun DramaFullscreenDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DramaCommentsSheet(
     comments: List<ReaderComment>,
@@ -1226,126 +1236,113 @@ private fun DramaCommentsSheet(
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DramaSheetFrame(onDismiss = onDismiss, maxHeight = 560.dp) {
-        SheetHandle()
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "评论 $total",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(Modifier.weight(1f))
-            Box(
-                modifier = Modifier
-                    .widthIn(min = 48.dp)
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .clickable(onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) {
+    // 评论区：M3 ModalBottomSheet（拖拽关闭 / 遮罩点击关闭 / 返回键关闭）
+    McmBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = DramaDetailTokens.Panel,
+        contentColor = Color.White,
+        dragHandleColor = Color(0xFF555555),
+    ) { hide ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = 14.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "收起",
-                    color = DramaDetailTokens.SecondaryText,
-                    fontSize = 11.sp,
+                    text = "评论 $total",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                 )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        when {
-            loading -> Box(
-                modifier = Modifier.fillMaxWidth().height(180.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("评论加载中…", color = DramaDetailTokens.SecondaryText, fontSize = 12.sp)
-            }
-            error != null -> Column(
-                modifier = Modifier.fillMaxWidth().height(180.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(error, color = DramaDetailTokens.SecondaryText, fontSize = 12.sp)
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .widthIn(min = 48.dp)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable(onClick = onRetry),
-                    contentAlignment = Alignment.Center,
-                ) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = hide) {
                     Text(
-                        text = "重试",
-                        color = Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(DramaDetailTokens.Surface)
-                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        text = "收起",
+                        color = DramaDetailTokens.SecondaryText,
+                        fontSize = 11.sp,
                     )
                 }
             }
-            comments.isEmpty() -> Box(
-                modifier = Modifier.fillMaxWidth().height(180.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text("还没有评论，来抢沙发", color = DramaDetailTokens.SecondaryText, fontSize = 12.sp)
-            }
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(comments, key = { it.id }) { comment ->
-                    CommentRow(comment)
+            Spacer(Modifier.height(8.dp))
+            when {
+                loading -> Box(
+                    modifier = Modifier.fillMaxWidth().height(180.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("评论加载中…", color = DramaDetailTokens.SecondaryText, fontSize = 12.sp)
+                }
+                error != null -> Column(
+                    modifier = Modifier.fillMaxWidth().height(180.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(error, color = DramaDetailTokens.SecondaryText, fontSize = 12.sp)
+                    Spacer(Modifier.height(8.dp))
+                    Button(
+                        onClick = onRetry,
+                        shape = RoundedCornerShape(99.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = DramaDetailTokens.Surface,
+                            contentColor = Color.White,
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    ) {
+                        Text("重试", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                comments.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxWidth().height(180.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("还没有评论，来抢沙发", color = DramaDetailTokens.SecondaryText, fontSize = 12.sp)
+                }
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(comments, key = { it.id }) { comment ->
+                        CommentRow(comment)
+                    }
                 }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(DramaDetailTokens.InputHeight)
-                .clip(RoundedCornerShape(22.dp))
-                .background(DramaDetailTokens.Input)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            BasicTextField(
-                value = text,
-                onValueChange = onTextChange,
-                modifier = Modifier.weight(1f),
-                textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
-                singleLine = true,
-                cursorBrush = SolidColor(McmColors.brand),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-                decorationBox = { innerTextField ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (text.isEmpty()) {
-                            Text(
-                                text = "说点什么…",
-                                color = DramaDetailTokens.HintText,
-                                fontSize = 12.sp,
-                            )
-                        }
-                        innerTextField()
-                    }
-                },
-            )
-            Box(
+            Spacer(Modifier.height(8.dp))
+            Row(
                 modifier = Modifier
-                    .size(48.dp)
-                    .clickable(enabled = text.isNotBlank() && !sending, onClick = onSend),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = if (sending) "发送中" else "发送",
-                    color = if (text.isBlank() || sending) Color.White.copy(alpha = 0.4f) else Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = onTextChange,
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text("说点什么…", fontSize = 12.sp) },
+                    singleLine = true,
+                    textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
+                    shape = RoundedCornerShape(99.dp),
+                    colors = McmDarkFieldColors(),
                 )
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = onSend,
+                    enabled = text.isNotBlank() && !sending,
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = McmColors.brand,
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFF2B2B30),
+                        disabledContentColor = Color.White.copy(alpha = 0.4f),
+                    ),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = if (sending) "发送中" else "发送",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
     }
@@ -1389,6 +1386,7 @@ private fun CommentRow(comment: ReaderComment) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DramaEpisodesSheet(
     episodes: List<VideoEpisode>,
@@ -1399,76 +1397,64 @@ private fun DramaEpisodesSheet(
     onDismiss: () -> Unit,
 ) {
     val rows = remember(episodes) { episodes.withIndex().chunked(5) }
-    val listHeight = remember(rows.size) {
-        (rows.size.coerceIn(1, 6) * 56 - 8).coerceAtLeast(48).dp
-    }
-    DramaSheetFrame(onDismiss = onDismiss, maxHeight = 520.dp) {
-        SheetHandle()
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("选集", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = "共 ${episodes.size} 集 · 第 ${epIndex + 1}/${episodes.size} 集",
-                color = DramaDetailTokens.SecondaryText,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .widthIn(min = 48.dp)
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .clickable(onClick = onDismiss),
-                contentAlignment = Alignment.Center,
-            ) {
+    // 选集：M3 ModalBottomSheet；剧集格用 M3 Button / FilledTonalButton，连播用 M3 Switch
+    McmBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = DramaDetailTokens.Panel,
+        contentColor = Color.White,
+        dragHandleColor = Color(0xFF555555),
+    ) { hide ->
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("选集", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "收起",
+                    text = "共 ${episodes.size} 集 · 第 ${epIndex + 1}/${episodes.size} 集",
                     color = DramaDetailTokens.SecondaryText,
                     fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
+                TextButton(onClick = hide) {
+                    Text("收起", color = DramaDetailTokens.SecondaryText, fontSize = 11.sp)
+                }
             }
-        }
-        Spacer(Modifier.height(12.dp))
-        LazyColumn(
-            modifier = Modifier.fillMaxWidth().height(listHeight),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(rows) { row ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    row.forEach { indexed ->
-                        val i = indexed.index
-                        val ep = indexed.value
-                        // 外层 48dp 触控热区，内层保持原 44dp 视觉格
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onSelect(i) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (i == epIndex) McmColors.brand else DramaDetailTokens.Surface),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = "${ep.index}",
-                                        color = Color.White,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    if (i == epIndex) {
+            Spacer(Modifier.height(12.dp))
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 336.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(rows) { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        row.forEach { indexed ->
+                            val i = indexed.index
+                            val ep = indexed.value
+                            val select: () -> Unit = {
+                                onSelect(i)
+                                hide()
+                            }
+                            if (i == epIndex) {
+                                Button(
+                                    onClick = select,
+                                    modifier = Modifier.weight(1f).height(48.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = McmColors.brand,
+                                        contentColor = Color.White,
+                                    ),
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(
+                                            text = "${ep.index}",
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                        )
                                         Text(
                                             text = "播放中",
                                             color = Color.White.copy(alpha = 0.8f),
@@ -1476,53 +1462,63 @@ private fun DramaEpisodesSheet(
                                         )
                                     }
                                 }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = select,
+                                    modifier = Modifier.weight(1f).height(48.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(0.dp),
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = DramaDetailTokens.Surface,
+                                        contentColor = Color.White,
+                                    ),
+                                ) {
+                                    Text(
+                                        text = "${ep.index}",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+                                }
                             }
                         }
-                    }
-                    repeat(5 - row.size) {
-                        Spacer(Modifier.weight(1f))
+                        repeat(5 - row.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "自动连播下一集",
-                color = Color(0xFFD6D8DF),
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
+            Spacer(Modifier.height(8.dp))
+            Row(
                 modifier = Modifier
-                    .widthIn(min = 48.dp)
-                    .heightIn(min = 48.dp)
-                    .toggleable(
-                        value = autoNext,
-                        role = Role.Switch,
-                        onValueChange = onAutoNextChange,
-                    ),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(top = 4.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .width(36.dp)
-                        .height(20.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(if (autoNext) McmColors.brand else Color(0xFF3A3D45))
-                        .padding(2.dp),
-                    contentAlignment = if (autoNext) Alignment.CenterEnd else Alignment.CenterStart,
-                ) {
-                    Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White))
-                }
+                Text(
+                    text = "自动连播下一集",
+                    color = Color(0xFFD6D8DF),
+                    fontSize = 12.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = autoNext,
+                    onCheckedChange = onAutoNextChange,
+                    modifier = Modifier.semantics { contentDescription = "自动连播下一集" },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = McmColors.brand,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = Color(0xFF3A3D45),
+                        uncheckedBorderColor = Color.Transparent,
+                    ),
+                )
             }
         }
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DramaMoreSheet(
     speed: Float,
@@ -1533,164 +1529,115 @@ private fun DramaMoreSheet(
     onOpenPost: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    DramaSheetFrame(onDismiss = onDismiss, maxHeight = 420.dp) {
-        SheetHandle()
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "更多",
-                color = Color.White,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
+    // 更多：M3 ModalBottomSheet；倍速用 FilterChip、声音用 Switch、帖子详情用 ListItem
+    McmBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = DramaDetailTokens.Panel,
+        contentColor = Color.White,
+        dragHandleColor = Color(0xFF555555),
+    ) { hide ->
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "更多",
+                    color = Color.White,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = hide) {
+                    Text("收起", color = DramaDetailTokens.SecondaryText, fontSize = 11.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
                 modifier = Modifier
-                    .widthIn(min = 48.dp)
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .clickable(onClick = onDismiss),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "收起",
-                    color = DramaDetailTokens.SecondaryText,
-                    fontSize = 11.sp,
+                    text = "倍速",
+                    color = Color(0xFFD6D8DF),
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
                 )
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "倍速",
-                color = Color(0xFFD6D8DF),
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f),
-            )
-            listOf(1f, 1.25f, 1.5f, 2f).forEach { value ->
-                Box(
-                    modifier = Modifier
-                        .padding(start = 6.dp)
-                        .widthIn(min = 48.dp)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(99.dp))
-                        .clickable { onSpeedChange(value) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "${value}x",
-                        color = if (speed == value) Color.White else Color(0xFFC9CCD4),
-                        fontSize = 11.sp,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(if (speed == value) McmColors.brand else DramaDetailTokens.Surface)
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                listOf(1f, 1.25f, 1.5f, 2f).forEach { value ->
+                    FilterChip(
+                        selected = speed == value,
+                        onClick = { onSpeedChange(value) },
+                        label = { Text("${value}x", fontSize = 11.sp, maxLines = 1) },
+                        modifier = Modifier.padding(start = 6.dp),
+                        shape = RoundedCornerShape(99.dp),
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = DramaDetailTokens.Surface,
+                            labelColor = Color(0xFFC9CCD4),
+                            selectedContainerColor = McmColors.brand,
+                            selectedLabelColor = Color.White,
+                        ),
+                        border = null,
                     )
                 }
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "声音",
-                color = Color(0xFFD6D8DF),
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
+            Row(
                 modifier = Modifier
-                    .widthIn(min = 48.dp)
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .clickable(onClick = onToggleMute),
-                contentAlignment = Alignment.Center,
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = if (muted) "静音" else "有声",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
-                        .background(DramaDetailTokens.Surface)
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    text = "声音",
+                    color = Color(0xFFD6D8DF),
+                    fontSize = 13.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = !muted,
+                    onCheckedChange = { onToggleMute() },
+                    modifier = Modifier.semantics { contentDescription = "声音" },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = McmColors.brand,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = Color(0xFF3A3D45),
+                        uncheckedBorderColor = Color.Transparent,
+                    ),
                 )
             }
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(McmRadius.sm))
-                .clickable(onClick = onOpenPost),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "帖子详情",
-                color = Color(0xFFD6D8DF),
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "›",
-                color = DramaDetailTokens.SecondaryText,
-                fontSize = 16.sp,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
-        }
-        if (authorUnavailable) {
-            Text(
-                text = "作者信息未取到，暂不能关注；可稍后重试或进入帖子详情查看作者。",
-                color = DramaDetailTokens.SecondaryText,
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
-            )
-        }
-    }
-}
-
-@Composable
-private fun DramaSheetFrame(
-    onDismiss: () -> Unit,
-    maxHeight: androidx.compose.ui.unit.Dp,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val dismissLatest by rememberUpdatedState(onDismiss)
-    Box(Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(Color.Black.copy(alpha = 0.45f))
-                .pointerInput(Unit) {
-                    detectTapGestures(onTap = { dismissLatest() })
+            ListItem(
+                headlineContent = {
+                    Text("帖子详情", color = Color(0xFFD6D8DF), fontSize = 13.sp)
                 },
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .heightIn(max = maxHeight)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
-                .background(DramaDetailTokens.Panel)
-                .pointerInput(Unit) { detectTapGestures(onTap = { }) }
-                .padding(horizontal = 14.dp, vertical = 14.dp),
-            content = content,
-        )
+                trailingContent = {
+                    Text(
+                        text = "›",
+                        color = DramaDetailTokens.SecondaryText,
+                        fontSize = 16.sp,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        hide()
+                        onOpenPost()
+                    }
+                    .semantics { role = Role.Button },
+            )
+            if (authorUnavailable) {
+                Text(
+                    text = "作者信息未取到，暂不能关注；可稍后重试或进入帖子详情查看作者。",
+                    color = DramaDetailTokens.SecondaryText,
+                    fontSize = 11.sp,
+                    lineHeight = 16.sp,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            } else {
+                Spacer(Modifier.height(8.dp))
+            }
+        }
     }
-}
-
-@Composable
-private fun SheetHandle() {
-    Box(
-        modifier = Modifier
-            .size(36.dp, 4.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFF555555)),
-    )
 }
 
 private fun formatCount(n: Int): String = when {

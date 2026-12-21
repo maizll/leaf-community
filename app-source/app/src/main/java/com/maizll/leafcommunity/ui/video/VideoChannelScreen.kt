@@ -1,8 +1,6 @@
 package com.maizll.leafcommunity.ui.video
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,22 +12,25 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,10 +41,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,6 +64,7 @@ import com.maizll.leafcommunity.ui.common.StateUi
 import com.maizll.leafcommunity.ui.common.StateView
 import com.maizll.leafcommunity.ui.home.HomeSkeleton
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
+import com.maizll.leafcommunity.ui.nav.McmTopBar
 import com.maizll.leafcommunity.ui.reader.ReaderScreen
 import com.maizll.leafcommunity.ui.search.SearchScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -262,57 +265,26 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
             .fillMaxSize()
             .background(McmColors.bg),
     ) {
-        // 顶栏 52dp：返回 + 标题 20/700 + 搜索；图标 22dp、热区 48dp
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(McmSize.header)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable { nav.back() },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = McmIcons.Back,
-                    contentDescription = "返回",
-                    tint = McmColors.text,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Text(
-                text = "视频",
-                fontSize = McmFont.display,
-                lineHeight = McmFont.displayLine,
-                fontWeight = FontWeight.Bold,
-                color = McmColors.text,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable { nav.push(SearchScreen.TITLE) { SearchScreen.Open() } },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = McmIcons.Search,
-                    contentDescription = "搜索视频",
-                    tint = McmColors.text,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
+        // 顶栏 52dp：返回 + 标题 20/700 + 搜索；改用 M3 TopAppBar（内部由 McmTopBar 封装）
+        McmTopBar(
+            title = "视频",
+            onBack = { nav.back() },
+            right = {
+                IconButton(onClick = { nav.push(SearchScreen.TITLE) { SearchScreen.Open() } }) {
+                    Icon(
+                        imageVector = McmIcons.Search,
+                        contentDescription = "搜索视频",
+                        tint = McmColors.text,
+                    )
+                }
+            },
+        )
 
-        // 分类 chip：高 32、选中墨底纸字 / 未选描边，点击热区 44；右缘 26dp 渐隐；左右 16dp
+        // 分类 chip：M3 FilterChip（视觉高 32、触控热区由最小交互尺寸保证 48）；右缘 26dp 渐隐；左右 16dp
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp),
+                .height(48.dp),
         ) {
             Row(
                 modifier = Modifier
@@ -341,17 +313,13 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
             )
         }
 
-        // 排序：T15，选中 600 + 16×2 墨色短横，行高 44；删掉无信息的「视频列表」
-        Row(
+        // 排序：M3 PrimaryTabRow + Tab（自带下划线平移动效），左对齐、M3 文字 Tab 行高 48
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(44.dp)
                 .padding(horizontal = McmSpace.s4),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            VideoSortTab(label = "最新", selected = state.sort == "date") { vm.selectSort("date") }
-            VideoSortTab(label = "最热", selected = state.sort == "views") { vm.selectSort("views") }
+            VideoSortTabs(sort = state.sort, onSelect = { vm.selectSort(it) })
         }
 
         Box(
@@ -422,66 +390,76 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
 
 @Composable
 private fun VideoTypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(McmRadius.sm)
-    Box(
-        modifier = Modifier
-            .height(44.dp)
-            .clip(shape)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .height(32.dp)
-                .clip(shape)
-                .background(if (selected) McmColors.text else Color.Transparent)
-                .then(
-                    if (selected) Modifier
-                    else Modifier.border(1.dp, McmColors.line2, shape),
-                )
-                .padding(horizontal = 13.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+    // M3 FilterChip：自带 selected 状态、涟漪与 48dp 最小交互热区；视觉高 32
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = {
             Text(
                 text = label,
                 fontSize = McmFont.caption,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) McmColors.bg else McmColors.text3,
                 maxLines = 1,
             )
-        }
-    }
+        },
+        modifier = Modifier.semantics { role = Role.Tab },
+        shape = RoundedCornerShape(McmRadius.sm),
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = Color.Transparent,
+            labelColor = McmColors.text3,
+            selectedContainerColor = McmColors.text,
+            selectedLabelColor = McmColors.bg,
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = true,
+            selected = selected,
+            borderColor = McmColors.line2,
+            selectedBorderColor = Color.Transparent,
+            borderWidth = 1.dp,
+            selectedBorderWidth = 0.dp,
+        ),
+    )
 }
 
+private val VIDEO_SORT_TABS = listOf("date" to "最新", "views" to "最热")
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun VideoSortTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    // 最小 48×48 触控热区（文字宽度不足 44dp 时由 widthIn 补齐）
-    Box(
-        modifier = Modifier
-            .widthIn(min = 48.dp)
-            .heightIn(min = 44.dp)
-            .clip(RoundedCornerShape(McmRadius.sm))
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = label,
-                fontSize = McmFont.noteTitle,
-                lineHeight = McmFont.noteTitleLine,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) McmColors.text else McmColors.text3,
+private fun VideoSortTabs(sort: String, onSelect: (String) -> Unit) {
+    val selectedIndex = VIDEO_SORT_TABS.indexOfFirst { it.first == sort }.coerceAtLeast(0)
+    PrimaryTabRow(
+        selectedTabIndex = selectedIndex,
+        modifier = Modifier.width(120.dp),
+        containerColor = McmColors.bg,
+        contentColor = McmColors.text,
+        divider = {},
+        indicator = {
+            TabRowDefaults.PrimaryIndicator(
+                modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
+                width = 16.dp,
+                height = 2.dp,
+                color = McmColors.text,
+                shape = RoundedCornerShape(McmRadius.full),
             )
-            Box(
-                modifier = Modifier
-                    .padding(top = 4.dp)
-                    .width(16.dp)
-                    .height(2.dp)
-                    .background(
-                        color = if (selected) McmColors.text else Color.Transparent,
-                        shape = RoundedCornerShape(McmRadius.full),
-                    ),
+        },
+    ) {
+        VIDEO_SORT_TABS.forEachIndexed { index, (key, label) ->
+            val active = index == selectedIndex
+            // 文字型 Tab 用 M3 自带基线布局（48dp 高，满足 ≥48dp 热区）
+            Tab(
+                selected = active,
+                onClick = { onSelect(key) },
+                selectedContentColor = McmColors.text,
+                unselectedContentColor = McmColors.text3,
+                text = {
+                    Text(
+                        text = label,
+                        fontSize = McmFont.noteTitle,
+                        lineHeight = McmFont.noteTitleLine,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                    )
+                },
             )
         }
     }

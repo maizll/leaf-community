@@ -20,21 +20,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -50,7 +53,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -305,7 +307,13 @@ private fun MessageContent(
     }
 }
 
-/** 消息分类入口：5 等分、无彩色圆底；选中 = text 色 + 16×2 短横；未读角标挂图标右上。 */
+/**
+ * 消息分类入口：改为 Material 3 [PrimaryTabRow] + [Tab]。
+ *
+ * 视觉保留：5 等分、图标 20dp、选中 text 色 + 16×2 短横（[TabRowDefaults.PrimaryIndicator]，
+ * 自带跨 tab 平移动效）、未读 6dp 品牌圆点（[BadgedBox] + [Badge]）。选中语义 / 点选回调不变。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MessageTabs(
     tabs: List<MessageTab>,
@@ -320,48 +328,59 @@ private fun MessageTabs(
             .fillMaxWidth()
             .background(McmColors.bg),
     ) {
-        Row(
+        val selectedIndex = tabs.indexOfFirst { it.key == selected }.coerceAtLeast(0)
+        PrimaryTabRow(
+            selectedTabIndex = selectedIndex,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = McmSpace.s2),
+            containerColor = McmColors.bg,
+            contentColor = McmColors.text,
+            divider = {},
+            indicator = {
+                TabRowDefaults.PrimaryIndicator(
+                    modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
+                    width = 16.dp,
+                    height = 2.dp,
+                    color = McmColors.text,
+                    shape = RoundedCornerShape(McmRadius.full),
+                )
+            },
         ) {
             tabs.forEach { tab ->
                 val active = tab.key == selected
                 val count = (unread[tab.key] ?: 0).coerceAtLeast(0)
-                val tint = if (active) McmColors.text else McmColors.text3
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(60.dp)
-                        .clip(RoundedCornerShape(McmRadius.sm))
-                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab.key) }),
+                Tab(
+                    selected = active,
+                    onClick = { onSelect(tab.key) },
+                    modifier = Modifier.height(60.dp),
+                    selectedContentColor = McmColors.text,
+                    unselectedContentColor = McmColors.text3,
                 ) {
                     Column(
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(60.dp)
                             .padding(top = McmSpace.s2),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
+                        BadgedBox(
+                            badge = {
+                                if (count > 0) {
+                                    // 未读只留 6dp 品牌圆点，不显示数字
+                                    Badge(
+                                        containerColor = McmColors.brand,
+                                        modifier = Modifier.semantics { contentDescription = "有未读" },
+                                    )
+                                }
+                            },
+                        ) {
                             Icon(
                                 imageVector = messageCatIcon(tab.key),
                                 // 图标与下方可见文字重复：读屏只保留一处名称
                                 contentDescription = null,
-                                tint = tint,
                                 modifier = Modifier.size(20.dp),
                             )
-                            if (count > 0) {
-                                // 未读只留 6dp 品牌圆点，不显示数字
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.TopEnd)
-                                        .offset(x = 2.dp, y = (-2).dp)
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(McmColors.brand)
-                                        .semantics { contentDescription = "有未读" },
-                                )
-                            }
                         }
                         Spacer(Modifier.height(5.dp))
                         Text(
@@ -369,18 +388,7 @@ private fun MessageTabs(
                             fontSize = McmFont.caption,
                             lineHeight = McmFont.captionLine,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            color = tint,
                             maxLines = 1,
-                        )
-                    }
-                    if (active) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .width(16.dp)
-                                .height(2.dp)
-                                .clip(RoundedCornerShape(McmRadius.full))
-                                .background(McmColors.text),
                         )
                     }
                 }

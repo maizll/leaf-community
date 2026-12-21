@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import android.content.Intent
@@ -323,15 +324,13 @@ private fun tabTitle(tab: BottomTab, labels: Map<BottomTab, String> = emptyMap()
 @Composable
 private fun ShopTopActions() {
     val nav = LocalMcmNavigator.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    IconButton(onClick = { openShopCart(nav) }) {
         Icon(
             imageVector = McmIcons.Cart,
             contentDescription = "购物车",
             tint = McmColors.text,
-            modifier = Modifier
-                .size(McmSize.iconBtn)
-                .clickable(onClick = { openShopCart(nav) })
-                .padding(McmSpace.s2),
+            // 原实现为 36dp 热区 + 8dp 内边距，图标视觉 20dp；IconButton 负责 48dp 热区
+            modifier = Modifier.size(20.dp),
         )
     }
 }

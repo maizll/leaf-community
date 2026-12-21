@@ -929,7 +929,9 @@ private fun PostSection(
             )
 
             // 文章内嵌连续剧/短剧：播放器 + 选集 + 下一集
-            if (post.episodes.isNotEmpty() || post.videoUrl.isNotBlank()) {
+            // 注意：文章没有视频时不显示任何播放器区域（video 为 null 时解析层已归一为空串）
+            val hasVideo = post.videoUrl.isNotBlank() && !post.videoUrl.equals("null", ignoreCase = true)
+            if (post.episodes.isNotEmpty() || hasVideo) {
                 Spacer(Modifier.height(10.dp))
                 ReaderEpisodePlayer(episodes = post.episodes, fallbackUrl = post.videoUrl)
                 Spacer(Modifier.height(10.dp))

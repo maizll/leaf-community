@@ -1,6 +1,7 @@
 package com.maizll.leafcommunity.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -107,17 +108,25 @@ private fun mcmColorScheme(dark: Boolean) = if (dark) {
     )
 }
 
-/** M3 字阶角色 ← 项目四级字阶 T20 / T15 / T14 / T12（颜色跟随深浅色）。 */
+/**
+ * M3 字阶角色 ← 项目四级字阶 T20 / T15 / T14 / T12。
+ *
+ * 这里刻意不写字色：M3 组件（Tab / NavigationBarItem / FilterChip / TextField ...）会把
+ * 当前状态色放进 LocalContentColor，再通过 `ProvideContentColorTextStyle` 合并字阶。
+ * 若字阶里写死颜色，会盖住选中/未选的颜色动画，组件就取不到 ColorScheme 的角色色。
+ * 根容器 Surface 与各面板 Surface 会提供正确的 onSurface / onBackground / contentColor，
+ * 因此普通 Text 的默认颜色仍随深浅色切换。
+ */
 private fun mcmTypography() = Typography(
-    titleLarge = TextStyle(fontSize = McmFont.display, lineHeight = McmFont.displayLine, fontWeight = FontWeight.Bold, color = McmColors.text),
-    titleMedium = TextStyle(fontSize = McmFont.noteTitle, lineHeight = McmFont.noteTitleLine, fontWeight = FontWeight.SemiBold, color = McmColors.text),
-    titleSmall = TextStyle(fontSize = McmFont.body, lineHeight = McmFont.bodyLine22, fontWeight = FontWeight.SemiBold, color = McmColors.text),
-    bodyLarge = TextStyle(fontSize = McmFont.noteTitle, lineHeight = McmFont.bodyLine22, fontWeight = FontWeight.Normal, color = McmColors.text),
-    bodyMedium = TextStyle(fontSize = McmFont.body, lineHeight = McmFont.bodyLine22, fontWeight = FontWeight.Normal, color = McmColors.text2),
-    bodySmall = TextStyle(fontSize = McmFont.caption, lineHeight = McmFont.captionLine, fontWeight = FontWeight.Normal, color = McmColors.text3),
-    labelLarge = TextStyle(fontSize = McmFont.noteTitle, lineHeight = McmFont.noteTitleLine, fontWeight = FontWeight.SemiBold, color = McmColors.text),
-    labelMedium = TextStyle(fontSize = McmFont.caption, lineHeight = McmFont.captionLine, fontWeight = FontWeight.Medium, color = McmColors.text2),
-    labelSmall = TextStyle(fontSize = McmFont.caption, lineHeight = McmFont.captionLine, fontWeight = FontWeight.Medium, color = McmColors.text3),
+    titleLarge = TextStyle(fontSize = McmFont.display, lineHeight = McmFont.displayLine, fontWeight = FontWeight.Bold),
+    titleMedium = TextStyle(fontSize = McmFont.noteTitle, lineHeight = McmFont.noteTitleLine, fontWeight = FontWeight.SemiBold),
+    titleSmall = TextStyle(fontSize = McmFont.body, lineHeight = McmFont.bodyLine22, fontWeight = FontWeight.SemiBold),
+    bodyLarge = TextStyle(fontSize = McmFont.noteTitle, lineHeight = McmFont.bodyLine22, fontWeight = FontWeight.Normal),
+    bodyMedium = TextStyle(fontSize = McmFont.body, lineHeight = McmFont.bodyLine22, fontWeight = FontWeight.Normal),
+    bodySmall = TextStyle(fontSize = McmFont.caption, lineHeight = McmFont.captionLine, fontWeight = FontWeight.Normal),
+    labelLarge = TextStyle(fontSize = McmFont.noteTitle, lineHeight = McmFont.noteTitleLine, fontWeight = FontWeight.SemiBold),
+    labelMedium = TextStyle(fontSize = McmFont.caption, lineHeight = McmFont.captionLine, fontWeight = FontWeight.Medium),
+    labelSmall = TextStyle(fontSize = McmFont.caption, lineHeight = McmFont.captionLine, fontWeight = FontWeight.Medium),
 )
 
 /** M3 圆角角色 ← 项目圆角刻度（chip/图标底 8、卡片 12、白卡/弹层 16）。 */
@@ -141,7 +150,14 @@ fun McmTheme(content: @Composable () -> Unit) {
     val dark = McmColors.dark
     val scheme = mcmColorScheme(dark)
     val typography = mcmTypography()
-    CompositionLocalProvider(LocalDensity provides density) {
+    CompositionLocalProvider(
+        LocalDensity provides density,
+        // 字阶不再写死字色后，给根作用域一个与旧行为一致的默认内容色：
+        // 未包 Surface/Scaffold 的自绘 Dialog 里，默认 Text 仍取 text 色而不是黑色。
+        // M3 组件（Tab / NavigationBarItem / FilterChip / TextField ...）会各自用
+        // LocalContentColor 覆盖它，所以选中/未选颜色动画不受影响。
+        LocalContentColor provides McmColors.text,
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = typography,

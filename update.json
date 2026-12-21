@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.11",
+    "version": "3.92.12",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "R2 中性灰配色（去暖纸色）+ 三页/导航交互修复：页面/卡片/文字/线统一中性灰白（bg #FFFFFF、bg2 #F5F6F7；深色 bg2 #111214），封面兜底改中性灰渐变，三页页面底统一白 bg；全部标为已读后 Tab/行/汇总/底栏红点一致，只看未读仅 news 生效，未读数从 getCenter cats 一次取，私聊成功才标已读；视频失败不再无限自动重试且可点重试，排序项最小宽 48dp；StateView 支持 icon、视频空态用 Play，McmNoteCard 恢复 ripple 并接入视频点赞/双击点赞；分类/排序/Tab 补 selectable 语义，底栏图标与红点补无障碍描述；我的页下拉刷新、切 tab 不闪空帧、滚动阈值扣状态栏、访客显示 --、获赞不可点样式统一；状态栏跟随深色模式，播放/返回热区统一 ≥48dp；再点当前底栏 tab 回顶（App 5.0.189-native）"
+    "changelog": "手写组件换成 Material 3 标准组件：顶栏/底栏/分类 Tab/排序 Tab/chip/底部面板/开关/输入框改用 Material 3 官方组件，主题字阶与圆角映射到 McmColors；修复普通文章顶部凭空出现视频播放器（video 为 JSON null 被当作有视频）（App 5.0.190-native）"
   },
   "apk": {
-    "versionCode": 315,
-    "versionName": "5.0.189-native",
+    "versionCode": 316,
+    "versionName": "5.0.190-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "R2 中性灰配色（去暖纸色）：bg2 #F5F6F7 / 深色 #111214，封面兜底中性灰渐变，三页页面底统一白 bg；三页/导航交互修复：未读红点/底栏角标一致，只看未读仅 news，未读数一次取 cats，私聊成功才标已读，视频加载失败不无限重试并可重试，排序项最小宽 48dp，StateView 可选 icon + 视频空态 Play，McmNoteCard 恢复 ripple + 视频点赞/双击点赞，selectable 语义与无障碍描述，我的页下拉刷新/切 tab 稳定/滚动阈值/访客 --/获赞不可点，状态栏跟随深色模式，播放/返回热区 ≥48dp，再点底栏 tab 回顶（5.0.189-native / versionCode 315）"
+    "changelog": "手写组件换成 Material 3 标准组件（顶栏/底栏/分类 Tab/排序 Tab/chip/底部面板/开关/输入框）+ 修复普通文章误显示视频播放器（video JSON null 归一为空串）（5.0.190-native / versionCode 316）"
   }
 }

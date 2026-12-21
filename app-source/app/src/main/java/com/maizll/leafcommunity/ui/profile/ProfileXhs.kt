@@ -42,8 +42,13 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -932,38 +937,42 @@ private fun XhsToolsGrid(onClick: (String) -> Unit) {
             maxLines = 1,
             modifier = Modifier.padding(start = 2.dp, bottom = McmSpace.s2),
         )
-        Column(
+        // 白卡容器改用 M3 Surface：自带 surface 配色 / 形态裁切 / 描边；内部 5 列网格与行间细线保持不变
+        Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape)
-                .padding(McmProfile.toolCardPad),
+                .clip(shape),
+            shape = shape,
+            color = McmColors.bg,
+            contentColor = McmColors.text,
+            border = BorderStroke(1.dp, McmColors.line2),
         ) {
-            entries.chunked(cols).forEachIndexed { rowIndex, rowEntries ->
-                if (rowIndex > 0) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(McmProfile.toolDividerHeight)
-                            .background(McmColors.line),
-                    )
-                }
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val gap = McmProfile.toolGap
-                    val cellWidth = (maxWidth - gap * (cols - 1)) / cols.toFloat()
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        rowEntries.forEach { entry ->
-                            ProfileToolCell(
-                                entry = entry,
-                                showLabel = config.profileEntryLabels,
-                                modifier = Modifier.width(cellWidth),
-                                onClick = { onClick(entry.key) },
-                            )
+            Column(modifier = Modifier.padding(McmProfile.toolCardPad)) {
+                entries.chunked(cols).forEachIndexed { rowIndex, rowEntries ->
+                    if (rowIndex > 0) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(McmProfile.toolDividerHeight)
+                                .background(McmColors.line),
+                        )
+                    }
+                    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                        val gap = McmProfile.toolGap
+                        val cellWidth = (maxWidth - gap * (cols - 1)) / cols.toFloat()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            rowEntries.forEach { entry ->
+                                ProfileToolCell(
+                                    entry = entry,
+                                    showLabel = config.profileEntryLabels,
+                                    modifier = Modifier.width(cellWidth),
+                                    onClick = { onClick(entry.key) },
+                                )
+                            }
                         }
                     }
                 }
@@ -1020,7 +1029,14 @@ private val PROFILE_POST_TABS = listOf(
     ProfilePostTab("liked", "赞过"),
 )
 
-/** 内容 Tab：等宽 4 列（按后台开启数量均分），行高 48dp，指示条 20×2。 */
+/**
+ * 内容 Tab：改为 Material 3 [PrimaryTabRow] + [Tab]。
+ *
+ * 等宽 N 列（按后台开启数量均分）保留；行高改用 M3 文字 Tab 自带的 48dp（≥48dp 热区，
+ * 原手写 44dp），指示条用 [TabRowDefaults.PrimaryIndicator] 保留 16×2 墨色短横
+ * （自带跨 tab 平移动效），底部 1dp 分隔线交给 M3 divider。选中语义 / 点选回调不变。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun XhsPostTabs(
     tabs: List<ProfilePostTab>,
@@ -1028,49 +1044,49 @@ private fun XhsPostTabs(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val selectedIndex = tabs.indexOfFirst { it.key == selected }.coerceAtLeast(0)
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(McmProfile.tabHeight),
-            verticalAlignment = Alignment.CenterVertically,
+        PrimaryTabRow(
+            selectedTabIndex = selectedIndex,
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = McmColors.bg,
+            contentColor = McmColors.text,
+            indicator = {
+                TabRowDefaults.PrimaryIndicator(
+                    modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
+                    width = McmProfile.tabIndicatorWidth,
+                    height = McmProfile.tabIndicatorHeight,
+                    color = McmColors.text,
+                    shape = RoundedCornerShape(McmRadius.full),
+                )
+            },
+            divider = {
+                HorizontalDivider(
+                    thickness = McmProfile.tabDividerHeight,
+                    color = McmColors.line,
+                )
+            },
         ) {
             tabs.forEach { tab ->
                 val active = tab.key == selected
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab.key) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = tab.label,
-                        fontSize = McmFont.noteTitle,
-                        lineHeight = McmFont.noteTitleLine,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (active) McmColors.text else McmColors.text3,
-                        maxLines = 1,
-                    )
-                    if (active) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .width(McmProfile.tabIndicatorWidth)
-                                .height(McmProfile.tabIndicatorHeight)
-                                .clip(RoundedCornerShape(McmRadius.full))
-                                .background(McmColors.text),
+                // 文字型 Tab 用 M3 自带基线布局（48dp 高，满足 ≥48dp 热区）
+                Tab(
+                    selected = active,
+                    onClick = { onSelect(tab.key) },
+                    selectedContentColor = McmColors.text,
+                    unselectedContentColor = McmColors.text3,
+                    text = {
+                        Text(
+                            text = tab.label,
+                            fontSize = McmFont.noteTitle,
+                            lineHeight = McmFont.noteTitleLine,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
                         )
-                    }
-                }
+                    },
+                )
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(McmProfile.tabDividerHeight)
-                .background(McmColors.line),
-        )
         Spacer(Modifier.height(McmProfile.noteRowGap))
     }
 }
