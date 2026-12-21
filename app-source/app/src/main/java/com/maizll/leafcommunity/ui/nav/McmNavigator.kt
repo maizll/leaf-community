@@ -3,6 +3,7 @@ package com.maizll.leafcommunity.ui.nav
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -72,4 +73,10 @@ class McmNavigator {
 
 val LocalMcmNavigator = staticCompositionLocalOf<McmNavigator> {
     error("LocalMcmNavigator 未提供：请在 McmApp 内使用")
+}
+
+
+/** 再次点击当前底栏 tab 时的计数：页面据此回到顶部（微信 / 小红书等通用习惯）。 */
+object McmTabReselect {
+    var tick by mutableIntStateOf(0)
 }

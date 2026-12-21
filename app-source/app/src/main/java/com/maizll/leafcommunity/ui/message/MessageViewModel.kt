@@ -109,7 +109,6 @@ class MessageViewModel : ViewModel() {
     private var userId: Long = 0L
     private var centerJob: Job? = null
     private var listJob: Job? = null
-    private var unreadJob: Job? = null
 
     /**
      * 页面进入（或登录用户变化）时调用。
@@ -133,10 +132,8 @@ class MessageViewModel : ViewModel() {
     private fun cancelJobs() {
         centerJob?.cancel()
         listJob?.cancel()
-        unreadJob?.cancel()
         centerJob = null
         listJob = null
-        unreadJob = null
     }
 
     /** 首次加载：拉消息中心（isLogin/cats/chats），成功后加载当前分类列表与各分类未读。 */
@@ -152,10 +149,10 @@ class MessageViewModel : ViewModel() {
         centerJob = viewModelScope.launch {
             try {
                 val center = MessageApi.getCenter()
-                val totalUnread = if (center.isLogin) {
-                    center.cats.sumOf { it.count.coerceAtLeast(0) }
+                val (unreadMap, totalUnread) = if (center.isLogin) {
+                    unreadFromCats(center.cats)
                 } else {
-                    0
+                    emptyMap<String, Int>() to 0
                 }
                 MessageUnread.updateFromCats(center.isLogin, center.cats)
                 _state.value = _state.value.copy(
@@ -164,13 +161,13 @@ class MessageViewModel : ViewModel() {
                     isLogin = center.isLogin,
                     cats = center.cats,
                     chats = center.chats,
+                    unread = unreadMap,
                     totalUnread = totalUnread,
                 )
                 if (!center.isLogin) {
                     _state.value = _state.value.copy(items = emptyList(), listLoading = false)
                     return@launch
                 }
-                loadUnreadCounts()
                 fetchList(page = 1, replace = true, pullRefresh = false)
             } catch (e: CancellationException) {
                 throw e
@@ -193,10 +190,10 @@ class MessageViewModel : ViewModel() {
         centerJob = viewModelScope.launch {
             try {
                 val center = MessageApi.getCenter()
-                val totalUnread = if (center.isLogin) {
-                    center.cats.sumOf { it.count.coerceAtLeast(0) }
+                val (unreadMap, totalUnread) = if (center.isLogin) {
+                    unreadFromCats(center.cats)
                 } else {
-                    0
+                    emptyMap<String, Int>() to 0
                 }
                 MessageUnread.updateFromCats(center.isLogin, center.cats)
                 _state.value = _state.value.copy(
@@ -205,13 +202,13 @@ class MessageViewModel : ViewModel() {
                     cats = center.cats,
                     chats = center.chats,
                     centerError = null,
+                    unread = unreadMap,
                     totalUnread = totalUnread,
                 )
                 if (!center.isLogin) {
                     _state.value = _state.value.copy(refreshing = false, listLoading = false)
                     return@launch
                 }
-                loadUnreadCounts()
                 fetchList(page = 1, replace = true, pullRefresh = true)
             } catch (e: CancellationException) {
                 throw e
@@ -331,8 +328,12 @@ class MessageViewModel : ViewModel() {
         if (cat.isBlank() || !_state.value.isLogin) return
         viewModelScope.launch {
             try {
-                unreadJob?.cancel()   // 停掉旧的未读计数拉取，避免旧值覆盖刚清掉的状态
                 applyReadResult(MessageApi.markRead(cat = cat))
+                // 「全部标为已读」/分类已读后，当前列表里的行内未读圆点同步消失，避免与汇总行不一致。
+                val cur = _state.value
+                if (cat == "news" || cur.selectedCat == cat) {
+                    _state.value = cur.copy(items = cur.items.map { it.copy(read = true) })
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -376,26 +377,35 @@ class MessageViewModel : ViewModel() {
         MessageUnread.setCount(r.unread)
     }
 
-    /** 各分类未读数（对齐 H5：逐个请求 get_msg&cat=xxx 取 data.unread）。 */
-    private fun loadUnreadCounts() {
-        unreadJob?.cancel()
-        unreadJob = viewModelScope.launch {
-            for (cat in MessageApi.CATS) {
-                try {
-                    val r = MessageApi.getList(cat, 1)
-                    if (_state.value.isLogin) {
-                        _state.value = _state.value.copy(
-                            unread = _state.value.unread + (cat to r.unread),
-                            totalUnread = if (cat == "news") r.unread else _state.value.totalUnread,
-                        )
-                        if (cat == "news") MessageUnread.setCount(r.unread)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // 未读数失败不影响列表主流程
-                }
-            }
+    /**
+     * 用消息中心已经返回的 cats[].count 一次性填充各分类未读（不再逐分类请求整页列表）。
+     * news = 全部未读汇总（与后端 zibmsg_get_user_msg_count($uid,'') 语义一致）。
+     */
+    private fun unreadFromCats(cats: List<MsgCategory>): Pair<Map<String, Int>, Int> {
+        val map = LinkedHashMap<String, Int>()
+        var total = 0
+        for (c in cats) {
+            val n = c.count.coerceAtLeast(0)
+            total += n
+            val key = catKey(c)
+            if (key != null) map[key] = n
+        }
+        map["news"] = total
+        return map to total
+    }
+
+    /** 后端 cats[] 只有 name/count/url：优先按 url 末段还原分类 key，再按固定名称兜底。 */
+    private fun catKey(cat: MsgCategory): String? {
+        val url = cat.url.trim().trimEnd('/')
+        MessageApi.CATS.firstOrNull { key ->
+            url.endsWith("/$key") || url.contains("msg_center=$key")
+        }?.let { return it }
+        return when (cat.name.trim()) {
+            "内容互动" -> "posts"
+            "赞和关注" -> "like"
+            "系统/订单" -> "system"
+            "私信" -> "private"
+            else -> null
         }
     }
 }

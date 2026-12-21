@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -188,7 +190,8 @@ private fun BottomTabItem(
             // 统一线性图标（1.8 描边），选中态只换色与字重
             Icon(
                 imageVector = tab.icon,
-                contentDescription = null,
+                // 文字显示时由 Text 提供名称（避免重复播报）；后台关闭文字时由图标提供可读名称
+                contentDescription = if (showLabel) null else label,
                 tint = color,
                 modifier = Modifier.size(McmSize.tabIcon),
             )
@@ -200,7 +203,8 @@ private fun BottomTabItem(
                         .offset(x = 4.dp, y = (-2).dp)
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(McmColors.brand),
+                        .background(McmColors.brand)
+                        .semantics { contentDescription = "有未读" },
                 )
             }
         }

@@ -230,7 +230,8 @@ object MessageApi {
         val d = env.data.firstOrNull() ?: throw ApiException("标记已读响应为空")
         val catsObj = d.optJSONObject("cats") ?: JSONObject()
         val m = HashMap<String, Int>()
-        for (k in listOf("posts", "like", "system", "private")) {
+        // 后端 msg_read 额外返回 news = 全部未读总数；一并纳入，避免汇总行已清空但「未读消息」Tab 红点残留。
+        for (k in listOf("news", "posts", "like", "system", "private")) {
             if (catsObj.has(k)) m[k] = catsObj.optInt(k, 0)
         }
         return MsgReadResult(

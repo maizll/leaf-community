@@ -414,8 +414,8 @@ internal fun ProfileListCard(
 
 /**
  * 分组标题：caption 12sp 轻量灰字，左缩进 4dp。
- * 颜色用 text2 而不是 text3：设置页标题落在 bg2 底上，text3 在 #F5F6F8 上仅约 4.36:1，
- * 不满足正文 4.5:1；text2 在 bg2 上约 7.6:1（夜间约 11:1）。
+ * 颜色用 text2 而不是 text3：设置页标题落在 bg2 底上，text3 在 #F5F6F7 上约 4.7:1，
+ * 余量偏小；text2 在 bg2 上约 8.8:1（夜间约 11.3:1），更稳妥。
  */
 @Composable
 internal fun ProfileSectionTitle(text: String, modifier: Modifier = Modifier) {

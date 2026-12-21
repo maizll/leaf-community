@@ -45,10 +45,12 @@ fun StateView(
     state: StateUi,
     modifier: Modifier = Modifier,
     onRetry: (() -> Unit)? = null,
+    /** 空态可选图标；默认保持通用信封图标，调用方可按场景（如视频频道）替换。 */
+    icon: ImageVector? = null,
 ) {
     when (state) {
         is StateUi.Loading -> LoadingState(modifier)
-        is StateUi.Empty -> EmptyState(state.message, state.subtitle, modifier)
+        is StateUi.Empty -> EmptyState(state.message, state.subtitle, modifier, icon = icon ?: McmIcons.Mail)
         is StateUi.Error -> ErrorState(state.message, state.subtitle, onRetry, modifier)
     }
 }
@@ -142,9 +144,14 @@ private fun StateMessage(
 }
 
 @Composable
-fun EmptyState(message: String = "暂无内容", subtitle: String? = null, modifier: Modifier = Modifier) {
+fun EmptyState(
+    message: String = "暂无内容",
+    subtitle: String? = null,
+    modifier: Modifier = Modifier,
+    icon: ImageVector = McmIcons.Mail,
+) {
     StateMessage(
-        icon = McmIcons.Mail,
+        icon = icon,
         title = message.ifBlank { "暂无内容" },
         subtitle = subtitle,
         modifier = modifier,

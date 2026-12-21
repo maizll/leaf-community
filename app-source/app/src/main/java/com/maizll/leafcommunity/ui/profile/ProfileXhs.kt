@@ -35,10 +35,18 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +69,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,6 +87,7 @@ import com.maizll.leafcommunity.ui.common.McmAvatar
 import com.maizll.leafcommunity.ui.common.McmImage
 import com.maizll.leafcommunity.ui.common.McmNoteCard
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
+import com.maizll.leafcommunity.ui.nav.McmTabReselect
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmProfile
@@ -111,10 +122,13 @@ internal object McmProfileChrome {
     var topBarSolid by mutableStateOf(false)
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProfileXhsScreen(
     user: User?,
     errorText: String?,
+    refreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
     onRetryRefresh: () -> Unit,
     onLogin: () -> Unit,
     onEntry: (String) -> Unit,
@@ -141,9 +155,12 @@ internal fun ProfileXhsScreen(
     var loaded by remember(userId) { mutableStateOf(false) }
     var error by remember(userId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(userId) { mutableIntStateOf(0) }
+    /** 本页下拉刷新中（与 Session.refreshing 任一为 true 时显示转圈）。 */
+    var listRefreshing by remember(userId) { mutableStateOf(false) }
     // 当前选中的 tab 被后台关掉时切到第一个可用项
     LaunchedEffect(tabs) {
         if (tabs.none { it.key == selected }) {
+            loading = userId > 0L
             selected = tabs.first().key
             page = 1
             items = emptyList()
@@ -168,6 +185,7 @@ internal fun ProfileXhsScreen(
             error = e.message?.ifBlank { "加载失败" } ?: "加载失败"
         } finally {
             loading = false
+            listRefreshing = false
         }
     }
 
@@ -175,10 +193,18 @@ internal fun ProfileXhsScreen(
     val showBanner = "banner" in cfg.profileHeaderBlocks
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val gridState = rememberLazyStaggeredGridState()
-    val thresholdPx = with(LocalDensity.current) { (McmProfile.coverHeight - McmSize.header).toPx() }
+    // 状态栏高度也要扣除：否则滚动到最后一段时背景已透明、白字会印在浅色页面上看不清。
+    val thresholdPx = with(LocalDensity.current) {
+        (McmProfile.coverHeight - McmSize.header - statusTop).coerceAtLeast(0.dp).toPx()
+    }
     val barSolid by remember(showBanner, thresholdPx) {
         derivedStateOf {
             !showBanner || gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > thresholdPx
+        }
+    }
+    LaunchedEffect(McmTabReselect.tick) {
+        if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
+            gridState.animateScrollToItem(0)
         }
     }
     SideEffect { McmProfileChrome.topBarSolid = barSolid }
@@ -187,8 +213,21 @@ internal fun ProfileXhsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg2),
+            .background(McmColors.bg),
     ) {
+        // 下拉刷新：同时刷新资料（Session.refreshMe）与当前内容 Tab 第一页
+        PullToRefreshBox(
+            isRefreshing = refreshing || listRefreshing,
+            onRefresh = {
+                if (userId > 0L) {
+                    listRefreshing = true
+                    if (page != 1) page = 1
+                    reloadKey++
+                }
+                onRefresh()
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(2),
             state = gridState,
@@ -231,6 +270,8 @@ internal fun ProfileXhsScreen(
                     selected = selected,
                     onSelect = { key ->
                         if (key != selected) {
+                            // 先置 loading 再清列表：避免清空后、请求发出前闪一帧空白
+                            loading = true
                             selected = key
                             page = 1
                             items = emptyList()
@@ -296,10 +337,11 @@ internal fun ProfileXhsScreen(
             }
         }
         }
+        }
 
         // 顶栏浮层：状态栏 + 52dp 顶栏，白字 → 纸色实底
         val barBg by animateColorAsState(
-            targetValue = if (barSolid) McmColors.bg2 else Color.Transparent,
+            targetValue = if (barSolid) McmColors.bg else Color.Transparent,
             animationSpec = tween(160),
             label = "profileBarBg",
         )
@@ -375,7 +417,7 @@ private fun XhsHeader(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (showBanner) {
-            // 背景始终有品牌渐变兜底：bg 为空或图片加载失败时不再出现大块灰色裂图占位
+            // 背景始终有中性灰渐变兜底：bg 为空或图片加载失败时不再出现大块灰色裂图占位
             Box(
                 modifier = Modifier
                     .bleedHorizontal(McmProfile.gutter)
@@ -451,7 +493,7 @@ private fun XhsHeader(
                             modifier = Modifier
                                 .size(McmProfile.avatar + McmProfile.avatarRing * 2f)
                                 .clip(CircleShape)
-                                .background(McmColors.bg2)
+                                .background(McmColors.bg)
                                 .padding(McmProfile.avatarRing),
                         ) {
                             McmAvatar(url = user.avatar, name = name, size = McmProfile.avatar)
@@ -668,6 +710,7 @@ private fun LevelCapsule(lv: Int) {
 @Composable
 private fun StatsRow(user: User?) {
     val nav = LocalMcmNavigator.current
+    val logged = user != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -676,22 +719,25 @@ private fun StatsRow(user: User?) {
     ) {
         StatItem(
             label = "关注",
-            value = user?.follow ?: 0,
+            // 访客态不展示 0，改用占位符，避免像真实数据
+            value = user?.let { compactCount(it.follow) } ?: "--",
             modifier = Modifier.weight(1f),
-            enabled = user != null,
-            onClick = { if (user != null) nav.push("关注") { UserListScreen("follow", user.id) } },
+            interactive = logged,
+            onClick = user?.let { u -> { nav.push("关注") { UserListScreen("follow", u.id) } } },
         )
         StatItem(
             label = "粉丝",
-            value = user?.fans ?: 0,
+            value = user?.let { compactCount(it.fans) } ?: "--",
             modifier = Modifier.weight(1f),
-            enabled = user != null,
-            onClick = { if (user != null) nav.push("粉丝") { UserListScreen("followed", user.id) } },
+            interactive = logged,
+            onClick = user?.let { u -> { nav.push("粉丝") { UserListScreen("followed", u.id) } } },
         )
         StatItem(
             label = "获赞",
-            value = user?.likes ?: 0,
+            value = user?.let { compactCount(it.likes) } ?: "--",
             modifier = Modifier.weight(1f),
+            // 获赞没有可进入的页面：不做点击态，视觉上比可点的关注/粉丝低一档
+            interactive = false,
         )
     }
 }
@@ -699,31 +745,32 @@ private fun StatsRow(user: User?) {
 @Composable
 private fun StatItem(
     label: String,
-    value: Int,
+    value: String,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
+    interactive: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
     val clickable = if (onClick != null) {
         Modifier
             .clip(RoundedCornerShape(McmRadius.sm))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
     } else {
         Modifier
     }
     Column(
         modifier = modifier
             .height(McmProfile.statsHeight)
-            .then(clickable),
+            .then(clickable)
+            .semantics(mergeDescendants = true) { contentDescription = "$label $value" },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            text = compactCount(value),
+            text = value,
             fontSize = McmFont.display,
             lineHeight = McmFont.displayLine,
             fontWeight = FontWeight.Bold,
-            color = McmColors.text,
+            color = if (interactive) McmColors.text else McmColors.text2,
             style = McmText.tnum,
             maxLines = 1,
         )
@@ -731,7 +778,7 @@ private fun StatItem(
         Text(
             text = label,
             fontSize = McmFont.caption,
-            color = McmColors.text3,
+            color = if (interactive) McmColors.text3 else McmColors.text4,
             maxLines = 1,
         )
     }
@@ -752,25 +799,39 @@ private fun XhsPillButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    // 用 Material3 官方按钮：自带 ripple / 状态语义 / 48dp 最小热区
     val shape = RoundedCornerShape(McmProfile.buttonRadius)
-    val background = if (primary) McmColors.brandFill else McmColors.bg
-    val contentColor = if (primary) McmColors.onBrand else McmColors.text
-    Box(
-        modifier = modifier
-            .height(McmProfile.buttonHeight)
-            .clip(shape)
-            .background(background)
-            .then(if (primary) Modifier else Modifier.border(1.dp, McmColors.line2, shape))
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
+    val cpad = PaddingValues(horizontal = McmSpace.s4, vertical = 0.dp)
+    val label: @Composable () -> Unit = {
         Text(
             text = text,
             fontSize = McmFont.noteTitle,
             lineHeight = McmFont.noteTitleLine,
             fontWeight = FontWeight.SemiBold,
-            color = contentColor,
             maxLines = 1,
+        )
+    }
+    if (primary) {
+        Button(
+            onClick = onClick,
+            modifier = modifier.height(McmProfile.buttonHeight),
+            shape = shape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+            ),
+            contentPadding = cpad,
+            content = { label() },
+        )
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            modifier = modifier.height(McmProfile.buttonHeight),
+            shape = shape,
+            border = BorderStroke(1.dp, McmColors.line2),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = McmColors.text),
+            contentPadding = cpad,
+            content = { label() },
         )
     }
 }
@@ -980,7 +1041,7 @@ private fun XhsPostTabs(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable(role = Role.Tab, onClick = { onSelect(tab.key) }),
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab.key) }),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1024,21 +1085,17 @@ private fun TextAction(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Box(
-        modifier = modifier
-            .heightIn(min = McmProfile.touchMin)
-            .clip(RoundedCornerShape(McmRadius.full))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = McmProfile.gutter),
-        contentAlignment = Alignment.Center,
+    TextButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        colors = ButtonDefaults.textButtonColors(
+            contentColor = McmColors.brandText,
+            disabledContentColor = McmColors.text4,
+        ),
+        contentPadding = PaddingValues(horizontal = McmProfile.gutter, vertical = 0.dp),
     ) {
-        Text(
-            text = text,
-            fontSize = McmFont.body,
-            fontWeight = FontWeight.Medium,
-            color = if (enabled) McmColors.brandText else McmColors.text4,
-            maxLines = 1,
-        )
+        Text(text = text, fontSize = McmFont.body, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 

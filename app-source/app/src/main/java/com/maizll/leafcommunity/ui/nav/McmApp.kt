@@ -4,11 +4,10 @@ import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.maizll.leafcommunity.R
 import com.maizll.leafcommunity.ui.profile.McmProfileChrome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -82,38 +81,36 @@ fun McmApp() {
     val cfg by AppConfig.state.collectAsState()
     val night by ReaderPrefs.night.collectAsState()
     LaunchedEffect(night) { McmColors.dark = night }
+    val dark = McmColors.dark
     val context = LocalContext.current
     val view = LocalView.current
     val activity = context as? Activity
     val immersiveMe = navigator.overlay == null && navigator.tab == BottomTab.ME
     val profileBarSolid = McmProfileChrome.topBarSolid
-    // 我的页沉浸顶栏：进入 ME tab 时窗口切到 edge-to-edge + 透明状态栏；离开恢复
+    // 我的页沉浸顶栏：进入 ME tab 时窗口切到 edge-to-edge；离开恢复。
     DisposableEffect(immersiveMe) {
         val w = activity?.window
-        if (immersiveMe && w != null) {
-            WindowCompat.setDecorFitsSystemWindows(w, false)
-            w.statusBarColor = android.graphics.Color.TRANSPARENT
-            WindowInsetsControllerCompat(w, view).isAppearanceLightStatusBars = false
-        } else if (w != null) {
-            WindowCompat.setDecorFitsSystemWindows(w, true)
-            w.statusBarColor = ContextCompat.getColor(context, R.color.mcm_bg)
-            WindowInsetsControllerCompat(w, view).isAppearanceLightStatusBars = true
-        }
+        if (w != null) WindowCompat.setDecorFitsSystemWindows(w, !immersiveMe)
         onDispose {
             val win = activity?.window
             if (immersiveMe && win != null) {
                 WindowCompat.setDecorFitsSystemWindows(win, true)
-                win.statusBarColor = ContextCompat.getColor(context, R.color.mcm_bg)
-                WindowInsetsControllerCompat(win, view).isAppearanceLightStatusBars = true
+                win.statusBarColor = McmColors.bg.toArgb()
+                WindowInsetsControllerCompat(win, view).isAppearanceLightStatusBars = !McmColors.dark
             }
         }
     }
-    LaunchedEffect(immersiveMe, profileBarSolid, McmColors.dark) {
-        val w = activity?.window
-        if (immersiveMe && w != null) {
+    // 状态栏颜色与图标明暗随主题走：浅色=浅底深图标，深色=深底浅图标（不再写死白底黑字）。
+    LaunchedEffect(immersiveMe, profileBarSolid, dark) {
+        val w = activity?.window ?: return@LaunchedEffect
+        val controller = WindowInsetsControllerCompat(w, view)
+        if (immersiveMe) {
+            w.statusBarColor = android.graphics.Color.TRANSPARENT
             // 纸色实底上：浅色主题用深色图标、深色主题用浅色图标；封面上始终白字
-            WindowInsetsControllerCompat(w, view).isAppearanceLightStatusBars =
-                profileBarSolid && !McmColors.dark
+            controller.isAppearanceLightStatusBars = profileBarSolid && !dark
+        } else {
+            w.statusBarColor = McmColors.bg.toArgb()
+            controller.isAppearanceLightStatusBars = !dark
         }
     }
     var splash by remember { mutableStateOf<com.maizll.leafcommunity.data.api.SplashAdInfo?>(null) }
@@ -193,7 +190,7 @@ fun McmApp() {
             } else {
                 BackHandler(enabled = false) { }
                 Scaffold(
-                    containerColor = if (navigator.tab == BottomTab.MESSAGE) McmColors.bg2 else McmColors.bg,
+                    containerColor = McmColors.bg,
                     // 我的页沉浸：内容铺到状态栏下，由 ProfileXhs 自绘顶栏
                     contentWindowInsets = if (navigator.tab == BottomTab.ME) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                     topBar = {
@@ -205,7 +202,7 @@ fun McmApp() {
                             McmTopBar(
                                 title = tabTitle(navigator.tab, tabLabels),
                                 right = right,
-                                background = if (navigator.tab == BottomTab.MESSAGE) McmColors.bg2 else McmColors.bg,
+                                background = McmColors.bg,
                             )
                         }
                     },
@@ -216,7 +213,10 @@ fun McmApp() {
                             labels = tabLabels,
                             showLabels = cfg.bottomTabText,
                             selected = navigator.tab,
-                            onSelect = { navigator.switchTab(it) },
+                            onSelect = { tab ->
+                                // 再次点击当前 tab：列表回到顶部；切到别的 tab 则正常切换
+                                if (tab == navigator.tab) McmTabReselect.tick++ else navigator.switchTab(tab)
+                            },
                             onAddClick = {
                                 navigator.push("发布") { PublishScreen() }
                             },

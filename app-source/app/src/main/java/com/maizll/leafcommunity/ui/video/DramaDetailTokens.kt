@@ -17,7 +17,7 @@ internal object DramaDetailTokens {
     val SecondaryText = Color(0xFF9AA0AD)
     val HintText = Color(0xFF737780)
 
-    val NavHeight = 44.dp
+    val NavHeight = 48.dp
     val DanmuHeight = 188.dp
     const val VideoAspectRatio = 16f / 9f
 
@@ -29,6 +29,6 @@ internal object DramaDetailTokens {
     const val DanmuMaxChars = 60
 
     val ActionIconSize = 24.dp
-    val InputHeight = 44.dp
+    val InputHeight = 48.dp
     val SeriesHeight = 38.dp
 }

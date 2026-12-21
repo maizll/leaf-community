@@ -15,6 +15,8 @@ import kotlinx.coroutines.launch
 data class MessageChatUiState(
     val loading: Boolean = false,
     val error: String? = null,
+    /** 历史记录至少成功加载过一次（页面据此标对方消息已读，失败不标）。 */
+    val loaded: Boolean = false,
     val items: List<ChatMessage> = emptyList(),
     val sending: Boolean = false,
     val sendError: String? = null,
@@ -32,13 +34,15 @@ class MessageChatViewModel : ViewModel() {
 
     fun load(peer: Long) {
         loadJob?.cancel()
-        _state.value = _state.value.copy(loading = true, error = null)
+        // 每次进入都重新等待本次加载成功后再标已读，避免命中旧 loaded 状态提前标已读
+        _state.value = _state.value.copy(loading = true, error = null, loaded = false)
         loadJob = viewModelScope.launch {
             try {
                 val history = MessageApi.getHistory(peer)
                 _state.value = _state.value.copy(
                     loading = false,
                     error = null,
+                    loaded = true,
                     items = history.items,
                 )
             } catch (e: CancellationException) {

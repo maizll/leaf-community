@@ -14,20 +14,24 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +54,7 @@ import com.maizll.leafcommunity.data.ApiException
 import com.maizll.leafcommunity.data.CommunityApi
 import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.api.reader.ReaderApi
+import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmNoteCard
@@ -67,9 +73,13 @@ import com.maizll.leafcommunity.ui.theme.McmSpace
 import com.maizll.leafcommunity.ui.theme.McmText
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -86,10 +96,47 @@ data class VideoUiState(
     val page: Int = 0,
 )
 
+/** 视频频道卡片点赞状态覆盖（列表接口不返回「我是否已赞」）。 */
+data class VideoLikeUi(
+    val liked: Boolean,
+    val count: Int,
+)
+
 class VideoViewModel : ViewModel() {
     private val _state = MutableStateFlow(VideoUiState())
     val state: StateFlow<VideoUiState> = _state.asStateFlow()
     private var inFlight: Job? = null
+
+    private val _likes = MutableStateFlow<Map<Long, VideoLikeUi>>(emptyMap())
+    val likes: StateFlow<Map<Long, VideoLikeUi>> = _likes.asStateFlow()
+    private val _likeEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val likeEvents: SharedFlow<String> = _likeEvents.asSharedFlow()
+    private val likeInFlight = mutableSetOf<Long>()
+
+    /**
+     * 卡片双击 / 心形按钮的点赞切换（与首页一致）。
+     * @return true 表示已受理并发出请求；false 表示未登录或同一帖子请求在途。
+     */
+    fun toggleNoteLike(post: PostItem): Boolean {
+        if (!Session.isLoggedIn) {
+            _likeEvents.tryEmit("登录后才能点赞")
+            return false
+        }
+        if (!likeInFlight.add(post.id)) return false
+        viewModelScope.launch {
+            try {
+                val r = ReaderApi.likePost(post.id)
+                _likes.update { it + (post.id to VideoLikeUi(liked = r.liked, count = r.count)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _likeEvents.tryEmit(e.message?.takeIf { it.isNotBlank() } ?: "点赞失败，请稍后再试")
+            } finally {
+                likeInFlight.remove(post.id)
+            }
+        }
+        return true
+    }
 
     init {
         viewModelScope.launch {
@@ -183,10 +230,14 @@ class VideoViewModel : ViewModel() {
 @Composable
 fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
     val state by vm.state.collectAsState()
+    val likes by vm.likes.collectAsState()
     val nav = LocalMcmNavigator.current
     val toast = LocalMcmToast.current
     val gridState = rememberLazyStaggeredGridState()
 
+    LaunchedEffect(vm) {
+        vm.likeEvents.collect { toast.show(it) }
+    }
     LaunchedEffect(state.error) {
         if (state.error != null && state.items.isNotEmpty()) {
             toast.show(state.error ?: "")
@@ -201,16 +252,17 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
             total > 0 && last >= total - 4
         }
     }
-    LaunchedEffect(nearEnd, state.hasMore, state.loading, state.loadingMore) {
-        if (nearEnd && state.hasMore && !state.loading && !state.loadingMore) vm.loadMore()
+    LaunchedEffect(nearEnd, state.hasMore, state.loading, state.loadingMore, state.error) {
+        // 加载更多失败后 error != null：停止自动重试，必须由用户点「重试」或切换分类/排序/下拉刷新重新触发。
+        if (nearEnd && state.hasMore && !state.loading && !state.loadingMore && state.error == null) vm.loadMore()
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg2),
+            .background(McmColors.bg),
     ) {
-        // 顶栏 52dp：返回 + 标题 20/700 + 搜索；图标 22dp、热区 44dp
+        // 顶栏 52dp：返回 + 标题 20/700 + 搜索；图标 22dp、热区 48dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -220,7 +272,7 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
         ) {
             Box(
                 modifier = Modifier
-                    .size(McmSize.topBarHit)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable { nav.back() },
                 contentAlignment = Alignment.Center,
@@ -242,7 +294,7 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
             )
             Box(
                 modifier = Modifier
-                    .size(McmSize.topBarHit)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable { nav.push(SearchScreen.TITLE) { SearchScreen.Open() } },
                 contentAlignment = Alignment.Center,
@@ -283,7 +335,7 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
                     .width(26.dp)
                     .background(
                         Brush.horizontalGradient(
-                            listOf(McmColors.bg2.copy(alpha = 0f), McmColors.bg2),
+                            listOf(McmColors.bg.copy(alpha = 0f), McmColors.bg),
                         ),
                     ),
             )
@@ -320,7 +372,10 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
                     StateUi.Error(state.error ?: "加载失败"),
                     onRetry = { vm.retry() },
                 )
-                state.items.isEmpty() -> StateView(StateUi.Empty("这个类型还没有视频"))
+                state.items.isEmpty() -> StateView(
+                    StateUi.Empty("这个类型还没有视频"),
+                    icon = McmIcons.Play,
+                )
                 else -> LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(2),
                     state = gridState,
@@ -335,9 +390,13 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
                     verticalItemSpacing = McmProfile.noteRowGap,
                 ) {
                     items(state.items, key = { it.id }) { item ->
+                        val like = likes[item.id]
                         McmNoteCard(
                             item = item,
                             imageRatio = videoNoteRatio(item.id),
+                            liked = like?.liked ?: false,
+                            likeCount = like?.count ?: item.likes,
+                            onLike = { vm.toggleNoteLike(item) },
                             onClick = {
                                 val videos = state.items
                                 val idx = videos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
@@ -368,7 +427,7 @@ private fun VideoTypeChip(label: String, selected: Boolean, onClick: () -> Unit)
         modifier = Modifier
             .height(44.dp)
             .clip(shape)
-            .clickable(onClick = onClick),
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -387,7 +446,7 @@ private fun VideoTypeChip(label: String, selected: Boolean, onClick: () -> Unit)
                 text = label,
                 fontSize = McmFont.caption,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) McmColors.bg2 else McmColors.text3,
+                color = if (selected) McmColors.bg else McmColors.text3,
                 maxLines = 1,
             )
         }
@@ -396,27 +455,35 @@ private fun VideoTypeChip(label: String, selected: Boolean, onClick: () -> Unit)
 
 @Composable
 private fun VideoSortTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier.clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    // 最小 48×48 触控热区（文字宽度不足 44dp 时由 widthIn 补齐）
+    Box(
+        modifier = Modifier
+            .widthIn(min = 48.dp)
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(McmRadius.sm))
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            fontSize = McmFont.noteTitle,
-            lineHeight = McmFont.noteTitleLine,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) McmColors.text else McmColors.text3,
-        )
-        Box(
-            modifier = Modifier
-                .padding(top = 4.dp)
-                .width(16.dp)
-                .height(2.dp)
-                .background(
-                    color = if (selected) McmColors.text else Color.Transparent,
-                    shape = RoundedCornerShape(McmRadius.full),
-                ),
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = label,
+                fontSize = McmFont.noteTitle,
+                lineHeight = McmFont.noteTitleLine,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) McmColors.text else McmColors.text3,
+            )
+            Box(
+                modifier = Modifier
+                    .padding(top = 4.dp)
+                    .width(16.dp)
+                    .height(2.dp)
+                    .background(
+                        color = if (selected) McmColors.text else Color.Transparent,
+                        shape = RoundedCornerShape(McmRadius.full),
+                    ),
+            )
+        }
     }
 }
 
@@ -434,17 +501,18 @@ private fun VideoFooter(loading: Boolean, hasMore: Boolean, error: String?, onRe
                 Spacer(Modifier.width(McmSpace.s2))
                 Text("加载中…", fontSize = McmFont.f12, color = McmColors.text4)
             }
-            error != null -> Text(
-                text = "加载失败，点此重试",
-                fontSize = McmFont.caption,
-                fontWeight = FontWeight.Medium,
-                color = McmColors.brandText,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.full))
-                    .clickable(onClick = onRetry)
-                    .padding(horizontal = McmSpace.s3, vertical = McmSpace.s2),
-            )
-            hasMore -> Text("上拉加载更多", fontSize = McmFont.f12, color = McmColors.text4)
+            error != null -> TextButton(
+                onClick = onRetry,
+                contentPadding = PaddingValues(horizontal = McmSpace.s3, vertical = 0.dp),
+            ) {
+                Text(
+                    text = "加载失败，点此重试",
+                    fontSize = McmFont.caption,
+                    fontWeight = FontWeight.Medium,
+                    color = McmColors.brandText,
+                )
+            }
+            hasMore -> Text("继续上滑，自动加载更多", fontSize = McmFont.f12, color = McmColors.text4)
             else -> Text("没有更多了", fontSize = McmFont.f12, color = McmColors.text4)
         }
     }

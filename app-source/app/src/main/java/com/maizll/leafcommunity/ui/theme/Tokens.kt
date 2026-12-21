@@ -27,7 +27,7 @@ object McmColors {
     private val DefaultBrandPress = Color(0xFFE01B36)
     private val DefaultBrandSoft = Color(0xFFFFE9EC)
     private val DefaultBrandText = Color(0xFFD81B33)
-    private val PageLight = Color(0xFFF6F3ED)
+    private val PageLight = Color(0xFFF5F6F7)
     private val BrandHexRegex = Regex("^#[0-9a-fA-F]{6}$")
 
     // ── 品牌红（默认小红书色板；后台配置到达后可动态替换）──
@@ -59,10 +59,10 @@ object McmColors {
     /** 品牌主按钮上的文字色：固定白色，不随夜间模式变成深色。 */
     val onBrand: Color = Color(0xFFFFFFFF)
 
-    /** 封面兜底渐变（无封面图 / 图片加载失败）；夜间切到低亮度品牌色。 */
-    val coverStart: Color get() = if (dark) Color(0xFF6E2233) else Color(0xFFFF5A73)
-    val coverMid: Color get() = if (dark) Color(0xFF4A1B28) else Color(0xFFFF93A4)
-    val coverEnd: Color get() = if (dark) Color(0xFF1E1418) else Color(0xFFFFD9DF)
+    /** 封面兜底渐变（无封面图 / 图片加载失败）；中性灰阶，不偏暖。 */
+    val coverStart: Color get() = if (dark) Color(0xFF3A3D42) else Color(0xFF6E7177)
+    val coverMid: Color get() = if (dark) Color(0xFF2B2D31) else Color(0xFF9A9DA3)
+    val coverEnd: Color get() = if (dark) Color(0xFF1A1B1D) else Color(0xFFC9CCD1)
 
     /** 封面底部压暗层（旧值，保留兼容）。 */
     val coverScrim: Color = Color(0x1F000000)
@@ -90,17 +90,17 @@ object McmColors {
     /** 阅读夜间模式：由阅读页进入时开启，退出阅读页恢复，避免影响其他页面。 */
     var dark by mutableStateOf(false)
 
-    // ── 中性（暖白纸感 / 墨夜，夜间模式下自动切换）──
+    // ── 中性灰白（R2 中和版：收回中性灰白，不再使用暖纸色；夜间模式下自动切换）──
     // 语义映射：page = bg2、surface = bg、sunken = bg3
-    val text: Color get() = if (dark) Color(0xFFF2EFE7) else Color(0xFF181714)
-    val text2: Color get() = if (dark) Color(0xFFC8C4BA) else Color(0xFF47453F)
-    val text3: Color get() = if (dark) Color(0xFF9A958B) else Color(0xFF6B675E)
-    val text4: Color get() = if (dark) Color(0xFF77726A) else Color(0xFF8B857B)
-    val bg: Color get() = if (dark) Color(0xFF1A1917) else Color(0xFFFFFFFF)
-    val bg2: Color get() = if (dark) Color(0xFF111110) else Color(0xFFF6F3ED)
-    val bg3: Color get() = if (dark) Color(0xFF24211D) else Color(0xFFEDE7DC)
-    val line: Color get() = if (dark) Color(0xFF2B2925) else Color(0xFFE6E1D6)
-    val line2: Color get() = if (dark) Color(0xFF3A3732) else Color(0xFFD5CFC2)
+    val text: Color get() = if (dark) Color(0xFFF2F3F5) else Color(0xFF17181A)
+    val text2: Color get() = if (dark) Color(0xFFC7C9CE) else Color(0xFF43464C)
+    val text3: Color get() = if (dark) Color(0xFF9B9EA6) else Color(0xFF6A6E76)
+    val text4: Color get() = if (dark) Color(0xFF7A7E86) else Color(0xFF9AA0A8)
+    val bg: Color get() = if (dark) Color(0xFF1B1C1E) else Color(0xFFFFFFFF)
+    val bg2: Color get() = if (dark) Color(0xFF111214) else Color(0xFFF5F6F7)
+    val bg3: Color get() = if (dark) Color(0xFF26272A) else Color(0xFFEFEFF1)
+    val line: Color get() = if (dark) Color(0xFF2E3033) else Color(0xFFEAEBED)
+    val line2: Color get() = if (dark) Color(0xFF3C3E42) else Color(0xFFDCDEE2)
 
     // 令牌里没有、但组件用到的固定值（照抄 mcm-tokens.css 的组件覆盖段）
     val badgeV = Color(0xFFE8342A)         // .mcm-badge-v 的 #e8342a

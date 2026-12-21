@@ -7,6 +7,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -174,10 +175,12 @@ fun McmNoteCard(
     }
 
     val interaction = remember { MutableInteractionSource() }
+    // 恢复水波纹：整卡点击必须有可见反馈（此前 indication = null 导致点了没反应）。
+    val indication = LocalIndication.current
     val clickModifier = if (onLike != null) {
         Modifier.combinedClickable(
             interactionSource = interaction,
-            indication = null,
+            indication = indication,
             onClickLabel = "查看笔记",
             role = Role.Button,
             onDoubleClick = { if (onLike()) burstTick += 1 },
@@ -186,7 +189,7 @@ fun McmNoteCard(
     } else {
         Modifier.clickable(
             interactionSource = interaction,
-            indication = null,
+            indication = indication,
             onClickLabel = "查看笔记",
             role = Role.Button,
             onClick = onClick,
@@ -468,7 +471,8 @@ fun McmNoteCard(
                         if (onLike != null) {
                             Modifier.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
+                                // 心形按钮恢复水波纹反馈
+                                indication = LocalIndication.current,
                                 role = Role.Button,
                                 onClickLabel = if (liked) "取消点赞" else "点赞",
                             ) { onLike() }

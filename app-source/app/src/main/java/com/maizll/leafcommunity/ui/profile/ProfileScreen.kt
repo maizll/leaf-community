@@ -63,7 +63,7 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg2),
+            .background(McmColors.bg),
     ) {
         when {
             user == null && !session.ready -> StateView(StateUi.Loading)
@@ -71,6 +71,8 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
             else -> ProfileXhsScreen(
                 user = user,
                 errorText = session.error,
+                refreshing = session.refreshing,
+                onRefresh = { scope.launch { Session.refreshMe() } },
                 onRetryRefresh = { scope.launch { Session.refreshMe() } },
                 onLogin = { openLogin() },
                 onShare = {

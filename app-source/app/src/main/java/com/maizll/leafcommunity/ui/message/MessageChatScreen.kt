@@ -72,7 +72,7 @@ import com.maizll.leafcommunity.ui.theme.McmSpace
  * 16dp 圆角 + 小尖角（气泡内侧下角 4dp）；输入栏浅灰胶囊 + 品牌红发送。
  */
 @Composable
-fun MessageChatScreen(peer: MsgChat) {
+fun MessageChatScreen(peer: MsgChat, onRead: () -> Unit = {}) {
     val vm: MessageChatViewModel = viewModel(key = "message-chat-${peer.id}")
     val state by vm.state.collectAsState()
     val session by Session.state.collectAsState()
@@ -81,6 +81,14 @@ fun MessageChatScreen(peer: MsgChat) {
     var draft by remember { mutableStateOf("") }
 
     LaunchedEffect(peer.id) { vm.load(peer.id) }
+    // 与消息详情一致：只有聊天记录真正加载成功后才把对方私信标为已读，加载失败不标。
+    var notifiedRead by remember(peer.id) { mutableStateOf(false) }
+    LaunchedEffect(state.loaded, state.error) {
+        if (!notifiedRead && state.loaded && state.error == null) {
+            notifiedRead = true
+            onRead()
+        }
+    }
     LaunchedEffect(state.sendSuccessTick) {
         if (state.sendSuccessTick > 0) draft = ""
     }

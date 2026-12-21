@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -35,6 +36,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,6 +70,7 @@ import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.StateUi
 import com.maizll.leafcommunity.ui.common.StateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
+import com.maizll.leafcommunity.ui.nav.McmTabReselect
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -144,7 +150,7 @@ fun MessageScreen(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg2),
+            .background(McmColors.bg),
     ) {
         val user = session.user
         val needLogin = user == null || (state.centerLoaded && !state.isLogin)
@@ -152,12 +158,14 @@ fun MessageScreen(modifier: Modifier = Modifier) {
             user == null && !session.ready -> StateView(StateUi.Loading)
             needLogin -> MessageLoginGuide(onLogin = { nav.push("登录") { MessageLoginScreen() } })
             else -> {
-                val displayState = if (onlyUnread && state.selectedCat != "private") {
+                // 「只看未读」开关只在「未读消息」分类显示，也只在该分类生效；其它分类不受影响。
+                val displayState = if (onlyUnread && state.selectedCat == "news") {
                     state.copy(items = state.items.filter { !it.read })
                 } else state
                 MessageContent(
                     state = displayState,
                     tabs = tabs,
+                    reselectTick = McmTabReselect.tick,
                     onSelectCat = { userPicked = true; vm.selectCat(it) },
                     onReadAll = { vm.markCatRead("news") },
                     onlyUnread = onlyUnread,
@@ -172,8 +180,10 @@ fun MessageScreen(modifier: Modifier = Modifier) {
                     }
                 },
                     onOpenChat = { chat ->
-                        vm.markPeerRead(chat.id)
-                        nav.push(chat.name.ifBlank { "私聊" }) { MessageChatScreen(peer = chat) }
+                        // 先把聊天页压栈；只有聊天记录真正加载成功后，聊天页才回调标已读。
+                        nav.push(chat.name.ifBlank { "私聊" }) {
+                            MessageChatScreen(peer = chat, onRead = { vm.markPeerRead(chat.id) })
+                        }
                     },
                 )
             }
@@ -186,7 +196,7 @@ private fun MessageLoginGuide(onLogin: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg2)
+            .background(McmColors.bg)
             .padding(McmSpace.s4),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -241,6 +251,7 @@ private fun MessageLoginGuide(onLogin: () -> Unit) {
 private fun MessageContent(
     state: MessageUiState,
     tabs: List<MessageTab>,
+    reselectTick: Int,
     onSelectCat: (String) -> Unit,
     onReadAll: () -> Unit,
     onlyUnread: Boolean = false,
@@ -256,7 +267,7 @@ private fun MessageContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg2),
+            .background(McmColors.bg),
     ) {
         MessageTabs(
             tabs = tabs,
@@ -280,6 +291,7 @@ private fun MessageContent(
                     MessageSkeleton()
                 else -> MessagePullToRefresh(
                     state = state,
+                    reselectTick = reselectTick,
                     onlyUnread = onlyUnread,
                     onToggleOnlyUnread = onToggleOnlyUnread,
                     onRefresh = onRefresh,
@@ -306,7 +318,7 @@ private fun MessageTabs(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(McmColors.bg2),
+            .background(McmColors.bg),
     ) {
         Row(
             modifier = Modifier
@@ -322,7 +334,7 @@ private fun MessageTabs(
                         .weight(1f)
                         .height(60.dp)
                         .clip(RoundedCornerShape(McmRadius.sm))
-                        .clickable { onSelect(tab.key) },
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(tab.key) }),
                 ) {
                     Column(
                         modifier = Modifier
@@ -333,7 +345,8 @@ private fun MessageTabs(
                         Box(modifier = Modifier.size(26.dp), contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = messageCatIcon(tab.key),
-                                contentDescription = tab.label,
+                                // 图标与下方可见文字重复：读屏只保留一处名称
+                                contentDescription = null,
                                 tint = tint,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -345,7 +358,8 @@ private fun MessageTabs(
                                         .offset(x = 2.dp, y = (-2).dp)
                                         .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(McmColors.brand),
+                                        .background(McmColors.brand)
+                                        .semantics { contentDescription = "有未读" },
                                 )
                             }
                         }
@@ -405,20 +419,20 @@ private fun MessageTabs(
                     maxLines = 1,
                 )
             }
-            Box(
-                modifier = Modifier
-                    .heightIn(min = 44.dp)
-                    .clip(RoundedCornerShape(McmRadius.sm))
-                    .clickable(enabled = totalUnread > 0, onClick = onReadAll),
-                contentAlignment = Alignment.CenterEnd,
+            TextButton(
+                onClick = onReadAll,
+                enabled = totalUnread > 0,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = McmColors.brandText,
+                    disabledContentColor = McmColors.text4,
+                ),
+                contentPadding = PaddingValues(horizontal = McmSpace.s2, vertical = 0.dp),
             ) {
                 Text(
                     text = "全部标为已读",
                     fontSize = McmFont.caption,
                     fontWeight = FontWeight.SemiBold,
-                    color = McmColors.brandText,
                     maxLines = 1,
-                    modifier = Modifier.padding(start = McmSpace.s3),
                 )
             }
         }
@@ -429,6 +443,7 @@ private fun MessageTabs(
 @Composable
 private fun MessagePullToRefresh(
     state: MessageUiState,
+    reselectTick: Int,
     onlyUnread: Boolean,
     onToggleOnlyUnread: () -> Unit,
     onRefresh: () -> Unit,
@@ -444,6 +459,7 @@ private fun MessagePullToRefresh(
     ) {
         MessageListBody(
             state = state,
+            reselectTick = reselectTick,
             onlyUnread = onlyUnread,
             onToggleOnlyUnread = onToggleOnlyUnread,
             onRetryList = onRetryList,
@@ -457,6 +473,7 @@ private fun MessagePullToRefresh(
 @Composable
 private fun MessageListBody(
     state: MessageUiState,
+    reselectTick: Int,
     onlyUnread: Boolean,
     onToggleOnlyUnread: () -> Unit,
     onRetryList: () -> Unit,
@@ -479,6 +496,7 @@ private fun MessageListBody(
         )
         else -> MessageLazyList(
             state = state,
+            reselectTick = reselectTick,
             onlyUnread = onlyUnread,
             onToggleOnlyUnread = onToggleOnlyUnread,
             onRetryList = onRetryList,
@@ -492,6 +510,7 @@ private fun MessageListBody(
 @Composable
 private fun MessageLazyList(
     state: MessageUiState,
+    reselectTick: Int,
     onlyUnread: Boolean,
     onToggleOnlyUnread: () -> Unit,
     onRetryList: () -> Unit,
@@ -512,6 +531,11 @@ private fun MessageLazyList(
     LaunchedEffect(cat) {
         if (listState.firstVisibleItemIndex > 0) listState.scrollToItem(0)
     }
+    LaunchedEffect(reselectTick) {
+        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+            listState.animateScrollToItem(0)
+        }
+    }
     LaunchedEffect(nearEnd, state.items.size, state.hasMore, state.loadingMore, state.listLoading, state.refreshing) {
         if (nearEnd && state.hasMore && !state.loadingMore && !state.listLoading && !state.refreshing) {
             onLoadMore()
@@ -521,7 +545,7 @@ private fun MessageLazyList(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg2),
+            .background(McmColors.bg),
         contentPadding = PaddingValues(top = 2.dp, bottom = McmSpace.s6),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
@@ -855,7 +879,7 @@ private fun ListFooter(state: MessageUiState, onRetry: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(McmColors.bg2)
+            .background(McmColors.bg)
             .padding(vertical = McmSpace.s4),
         contentAlignment = Alignment.Center,
     ) {
@@ -886,15 +910,17 @@ private fun FooterAction(
     color: Color,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = text,
-        fontSize = McmFont.f12,
-        color = color,
-        modifier = Modifier
-            .clip(RoundedCornerShape(McmRadius.full))
-            .clickable(onClick = onClick)
-            .padding(horizontal = McmSpace.s4, vertical = McmSpace.s1),
-    )
+    TextButton(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = McmSpace.s4, vertical = 0.dp),
+    ) {
+        Text(
+            text = text,
+            fontSize = McmFont.caption,
+            color = color,
+            maxLines = 1,
+        )
+    }
 }
 
 /** 首屏同构骨架：5 行（40dp 圆 + 标题线 + 摘要线），块色 sunken + 1.2s 线性高光。 */
@@ -913,7 +939,7 @@ private fun MessageSkeleton(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg2)
+            .background(McmColors.bg)
             .padding(top = McmSpace.s2),
     ) {
         repeat(5) {

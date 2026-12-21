@@ -27,8 +27,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -60,6 +62,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -90,6 +93,7 @@ import com.maizll.leafcommunity.ui.common.McmImage
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.reader.ReaderScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmRadius
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -557,7 +561,7 @@ private fun DramaTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onBack),
             contentAlignment = Alignment.Center,
@@ -581,7 +585,7 @@ private fun DramaTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
         )
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onMore),
             contentAlignment = Alignment.Center,
@@ -638,7 +642,14 @@ private fun DramaVideoBox(
                 },
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(Unit) { detectTapGestures(onTap = { onTogglePause() }) },
+                    .pointerInput(Unit) { detectTapGestures(onTap = { onTogglePause() }) }
+                    .semantics {
+                        contentDescription = if (paused) "已暂停，点按继续播放" else "正在播放，点按暂停"
+                        onClick(label = if (paused) "继续播放" else "暂停") {
+                            onTogglePause()
+                            true
+                        }
+                    },
             )
         } else {
             Text(
@@ -678,49 +689,65 @@ private fun DramaFullscreenRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 12.dp),
+            .padding(top = 6.dp),
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .align(Alignment.Center)
+                .heightIn(min = 48.dp)
+                .widthIn(min = 48.dp)
                 .clip(RoundedCornerShape(99.dp))
-                .background(DramaDetailTokens.Surface)
-                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(99.dp))
-                .clickable(onClick = onFullscreen)
-                .padding(horizontal = 16.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .clickable(onClick = onFullscreen),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                McmIcons.Fullscreen,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(14.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = "全屏观看",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White,
-            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(DramaDetailTokens.Surface)
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(99.dp))
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    McmIcons.Fullscreen,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "全屏观看",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White,
+                )
+            }
         }
-        Row(
+        Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 12.dp)
+                .padding(start = 6.dp)
+                .heightIn(min = 48.dp)
+                .widthIn(min = 48.dp)
                 .clip(RoundedCornerShape(99.dp))
-                .background(DramaDetailTokens.Surface)
-                .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(99.dp))
-                .clickable(enabled = hasNext, onClick = onNext)
-                .padding(horizontal = 12.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .clickable(enabled = hasNext, onClick = onNext),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = if (hasNext) "下一集 ›" else "已看最后",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (hasNext) Color.White else Color.White.copy(alpha = 0.45f),
-            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(DramaDetailTokens.Surface)
+                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(99.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (hasNext) "下一集 ›" else "已看最后",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (hasNext) Color.White else Color.White.copy(alpha = 0.45f),
+                )
+            }
         }
     }
 }
@@ -754,7 +781,7 @@ private fun DramaActionBar(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(13.dp),
     ) {
-        Box(Modifier.width(44.dp).height(48.dp)) {
+        Box(Modifier.width(48.dp).height(48.dp)) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -774,36 +801,38 @@ private fun DramaActionBar(
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .size(28.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
                         .clickable(enabled = !followBusy, onClick = onToggleFollow)
                         .semantics {
                             contentDescription = if (following) "取消关注作者" else "关注作者"
                             role = Role.Button
                         },
-                    contentAlignment = Alignment.Center,
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clip(CircleShape)
-                            .background(if (following) Color(0xFF2B2B30) else McmColors.brand),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (following) {
-                            Icon(
-                                McmIcons.Check,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(10.dp),
-                            )
-                        } else {
-                            Text(
-                                text = "+",
-                                color = Color.White,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                            )
+                    Box(Modifier.padding(bottom = 5.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(if (following) Color(0xFF2B2B30) else McmColors.brand),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (following) {
+                                Icon(
+                                    McmIcons.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(10.dp),
+                                )
+                            } else {
+                                Text(
+                                    text = "+",
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                )
+                            }
                         }
                     }
                 }
@@ -853,6 +882,7 @@ private fun DramaActionButton(
     Column(
         modifier = Modifier
             .width(48.dp)
+            .heightIn(min = 48.dp)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -898,14 +928,8 @@ private fun DramaBottomInfo(
     ) {
         Box(
             modifier = Modifier
-                .size(22.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (danmuEnabled) McmColors.brand else Color.Transparent)
-                .border(
-                    width = 1.dp,
-                    color = if (danmuEnabled) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.35f),
-                    shape = RoundedCornerShape(6.dp),
-                )
+                .heightIn(min = 48.dp)
+                .widthIn(min = 48.dp)
                 .clickable(onClick = onToggleDanmu)
                 .semantics {
                     contentDescription = if (danmuEnabled) "关闭弹幕" else "打开弹幕"
@@ -913,12 +937,25 @@ private fun DramaBottomInfo(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "弹",
-                color = if (danmuEnabled) Color.White else Color.White.copy(alpha = 0.55f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-            )
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(if (danmuEnabled) McmColors.brand else Color.Transparent)
+                    .border(
+                        width = 1.dp,
+                        color = if (danmuEnabled) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(6.dp),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "弹",
+                    color = if (danmuEnabled) Color.White else Color.White.copy(alpha = 0.55f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
         Spacer(Modifier.height(6.dp))
 
@@ -955,32 +992,39 @@ private fun DramaBottomInfo(
         )
         Spacer(Modifier.height(8.dp))
 
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(DramaDetailTokens.SeriesHeight)
-                .clip(RoundedCornerShape(8.dp))
-                .background(DramaDetailTokens.Surface)
-                .clickable(onClick = onOpenEpisodes)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .heightIn(min = 48.dp)
+                .clickable(onClick = onOpenEpisodes),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = "≡ 精彩片段 · 全${episodeCount}集",
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "看全集",
-                color = Color.White.copy(alpha = 0.92f),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(DramaDetailTokens.SeriesHeight)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(DramaDetailTokens.Surface)
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "≡ 精彩片段 · 全${episodeCount}集",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "看全集",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
 
@@ -1017,32 +1061,44 @@ private fun DramaBottomInfo(
                 },
             )
             if (commentText.isBlank()) {
-                Text(
-                    text = "@",
-                    color = DramaDetailTokens.SecondaryText,
-                    fontSize = 15.sp,
+                Box(
                     modifier = Modifier
-                        .clickable { onCommentTextChange("@") }
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                )
-                Text(
-                    text = "☺",
-                    color = DramaDetailTokens.SecondaryText,
-                    fontSize = 15.sp,
+                        .size(48.dp)
+                        .clickable { onCommentTextChange("@") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "@",
+                        color = DramaDetailTokens.SecondaryText,
+                        fontSize = 15.sp,
+                    )
+                }
+                Box(
                     modifier = Modifier
-                        .clickable { onCommentTextChange("😊") }
-                        .padding(horizontal = 4.dp, vertical = 4.dp),
-                )
+                        .size(48.dp)
+                        .clickable { onCommentTextChange("😊") },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "☺",
+                        color = DramaDetailTokens.SecondaryText,
+                        fontSize = 15.sp,
+                    )
+                }
             } else {
-                Text(
-                    text = if (commentSending) "发送中" else "发送",
-                    color = if (commentSending) Color.White.copy(alpha = 0.5f) else Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                Box(
                     modifier = Modifier
-                        .clickable(enabled = !commentSending, onClick = onSendComment)
-                        .padding(horizontal = 6.dp, vertical = 4.dp),
-                )
+                        .size(48.dp)
+                        .clickable(enabled = !commentSending, onClick = onSendComment),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (commentSending) "发送中" else "发送",
+                        color = if (commentSending) Color.White.copy(alpha = 0.5f) else Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
             }
         }
     }
@@ -1112,23 +1168,31 @@ private fun DramaFullscreenDialog(
                 update = { pv -> pv.player = fsPlayer },
                 modifier = Modifier.fillMaxSize(),
             )
-            Text(
-                text = "关闭",
-                color = Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(12.dp)
+                    .padding(6.dp)
+                    .widthIn(min = 48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(Color(0x88000000))
                     .clickable {
                         onEpisodeChange(fsIndex)
                         onDismiss()
-                    }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-            )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "关闭",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(Color(0x88000000))
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+            }
             if (episodes.size > 1) {
                 Text(
                     text = "第 ${fsIndex + 1}/${episodes.size} 集 · ${fsEpisode.title.ifBlank { "第${fsEpisode.index}集" }}",
@@ -1173,12 +1237,20 @@ private fun DramaCommentsSheet(
                 fontWeight = FontWeight.Bold,
             )
             Spacer(Modifier.weight(1f))
-            Text(
-                text = "收起",
-                color = DramaDetailTokens.SecondaryText,
-                fontSize = 11.sp,
-                modifier = Modifier.clickable(onClick = onDismiss).padding(6.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 48.dp)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "收起",
+                    color = DramaDetailTokens.SecondaryText,
+                    fontSize = 11.sp,
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
         when {
@@ -1195,17 +1267,25 @@ private fun DramaCommentsSheet(
             ) {
                 Text(error, color = DramaDetailTokens.SecondaryText, fontSize = 12.sp)
                 Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "重试",
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                Box(
                     modifier = Modifier
+                        .widthIn(min = 48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(99.dp))
-                        .background(DramaDetailTokens.Surface)
-                        .clickable(onClick = onRetry)
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                )
+                        .clickable(onClick = onRetry),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "重试",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(DramaDetailTokens.Surface)
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
             }
             comments.isEmpty() -> Box(
                 modifier = Modifier.fillMaxWidth().height(180.dp),
@@ -1254,15 +1334,19 @@ private fun DramaCommentsSheet(
                     }
                 },
             )
-            Text(
-                text = if (sending) "发送中" else "发送",
-                color = if (text.isBlank() || sending) Color.White.copy(alpha = 0.4f) else Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
+            Box(
                 modifier = Modifier
-                    .clickable(enabled = text.isNotBlank() && !sending, onClick = onSend)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-            )
+                    .size(48.dp)
+                    .clickable(enabled = text.isNotBlank() && !sending, onClick = onSend),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (sending) "发送中" else "发送",
+                    color = if (text.isBlank() || sending) Color.White.copy(alpha = 0.4f) else Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         }
     }
 }
@@ -1316,7 +1400,7 @@ private fun DramaEpisodesSheet(
 ) {
     val rows = remember(episodes) { episodes.withIndex().chunked(5) }
     val listHeight = remember(rows.size) {
-        (rows.size.coerceIn(1, 6) * 52 - 8).coerceAtLeast(44).dp
+        (rows.size.coerceIn(1, 6) * 56 - 8).coerceAtLeast(48).dp
     }
     DramaSheetFrame(onDismiss = onDismiss, maxHeight = 520.dp) {
         SheetHandle()
@@ -1332,12 +1416,20 @@ private fun DramaEpisodesSheet(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                text = "收起",
-                color = DramaDetailTokens.SecondaryText,
-                fontSize = 11.sp,
-                modifier = Modifier.clickable(onClick = onDismiss).padding(6.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 48.dp)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "收起",
+                    color = DramaDetailTokens.SecondaryText,
+                    fontSize = 11.sp,
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         LazyColumn(
@@ -1352,28 +1444,37 @@ private fun DramaEpisodesSheet(
                     row.forEach { indexed ->
                         val i = indexed.index
                         val ep = indexed.value
+                        // 外层 48dp 触控热区，内层保持原 44dp 视觉格
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(44.dp)
+                                .height(48.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (i == epIndex) McmColors.brand else DramaDetailTokens.Surface)
                                 .clickable { onSelect(i) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "${ep.index}",
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                                if (i == epIndex) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(if (i == epIndex) McmColors.brand else DramaDetailTokens.Surface),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(
-                                        text = "播放中",
-                                        color = Color.White.copy(alpha = 0.8f),
-                                        fontSize = 7.sp,
+                                        text = "${ep.index}",
+                                        color = Color.White,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
                                     )
+                                    if (i == epIndex) {
+                                        Text(
+                                            text = "播放中",
+                                            color = Color.White.copy(alpha = 0.8f),
+                                            fontSize = 7.sp,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1397,15 +1498,26 @@ private fun DramaEpisodesSheet(
             )
             Box(
                 modifier = Modifier
-                    .width(36.dp)
-                    .height(20.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(if (autoNext) McmColors.brand else Color(0xFF3A3D45))
-                    .clickable { onAutoNextChange(!autoNext) }
-                    .padding(2.dp),
-                contentAlignment = if (autoNext) Alignment.CenterEnd else Alignment.CenterStart,
+                    .widthIn(min = 48.dp)
+                    .heightIn(min = 48.dp)
+                    .toggleable(
+                        value = autoNext,
+                        role = Role.Switch,
+                        onValueChange = onAutoNextChange,
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White))
+                Box(
+                    modifier = Modifier
+                        .width(36.dp)
+                        .height(20.dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(if (autoNext) McmColors.brand else Color(0xFF3A3D45))
+                        .padding(2.dp),
+                    contentAlignment = if (autoNext) Alignment.CenterEnd else Alignment.CenterStart,
+                ) {
+                    Box(Modifier.size(16.dp).clip(CircleShape).background(Color.White))
+                }
             }
         }
     }
@@ -1432,12 +1544,20 @@ private fun DramaMoreSheet(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                text = "收起",
-                color = DramaDetailTokens.SecondaryText,
-                fontSize = 11.sp,
-                modifier = Modifier.clickable(onClick = onDismiss).padding(6.dp),
-            )
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 48.dp)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .clickable(onClick = onDismiss),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "收起",
+                    color = DramaDetailTokens.SecondaryText,
+                    fontSize = 11.sp,
+                )
+            }
         }
         Spacer(Modifier.height(8.dp))
         Row(
@@ -1451,17 +1571,25 @@ private fun DramaMoreSheet(
                 modifier = Modifier.weight(1f),
             )
             listOf(1f, 1.25f, 1.5f, 2f).forEach { value ->
-                Text(
-                    text = "${value}x",
-                    color = if (speed == value) Color.White else Color(0xFFC9CCD4),
-                    fontSize = 11.sp,
+                Box(
                     modifier = Modifier
                         .padding(start = 6.dp)
+                        .widthIn(min = 48.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(99.dp))
-                        .background(if (speed == value) McmColors.brand else DramaDetailTokens.Surface)
-                        .clickable { onSpeedChange(value) }
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                )
+                        .clickable { onSpeedChange(value) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "${value}x",
+                        color = if (speed == value) Color.White else Color(0xFFC9CCD4),
+                        fontSize = 11.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(if (speed == value) McmColors.brand else DramaDetailTokens.Surface)
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                    )
+                }
             }
         }
         Row(
@@ -1474,19 +1602,31 @@ private fun DramaMoreSheet(
                 fontSize = 13.sp,
                 modifier = Modifier.weight(1f),
             )
-            Text(
-                text = if (muted) "静音" else "有声",
-                color = Color.White,
-                fontSize = 11.sp,
+            Box(
                 modifier = Modifier
+                    .widthIn(min = 48.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .background(DramaDetailTokens.Surface)
-                    .clickable(onClick = onToggleMute)
-                    .padding(horizontal = 9.dp, vertical = 5.dp),
-            )
+                    .clickable(onClick = onToggleMute),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (muted) "静音" else "有声",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(DramaDetailTokens.Surface)
+                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                )
+            }
         }
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(McmRadius.sm))
+                .clickable(onClick = onOpenPost),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1499,7 +1639,7 @@ private fun DramaMoreSheet(
                 text = "›",
                 color = DramaDetailTokens.SecondaryText,
                 fontSize = 16.sp,
-                modifier = Modifier.clickable(onClick = onOpenPost).padding(6.dp),
+                modifier = Modifier.padding(horizontal = 12.dp),
             )
         }
         if (authorUnavailable) {
