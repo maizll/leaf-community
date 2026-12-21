@@ -42,6 +42,7 @@ import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.update.UpdateCheckResult
+import com.maizll.leafcommunity.update.UpdateDownloadState
 import com.maizll.leafcommunity.update.UpdateManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -73,6 +74,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     val readerNight by ReaderPrefs.night.collectAsState()
     var loggingOut by remember { mutableStateOf(false) }
     var checkingUpdate by remember { mutableStateOf(false) }
+    val updateState by UpdateManager.downloadState.collectAsState()
     var siteDialog by remember { mutableStateOf(false) }
     var siteInput by remember { mutableStateOf("") }
     var siteSaving by remember { mutableStateOf(false) }
@@ -355,10 +357,15 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         ProfileRowSpec(
             title = "检查更新",
             icon = ProfileIcons.Refresh,
-            value = if (checkingUpdate) {
-                "检查中…"
-            } else {
-                currentVersionName.takeIf { it.isNotBlank() }?.let { "当前 $it" }.orEmpty()
+            value = when {
+                checkingUpdate -> "检查中…"
+                else -> when (val s = updateState) {
+                    is UpdateDownloadState.Downloading -> if (s.percent >= 0) "下载中 ${s.percent}%" else "下载中…"
+                    is UpdateDownloadState.Failed -> "下载失败：${s.reason}"
+                    UpdateDownloadState.Installing -> "等待安装确认"
+                    UpdateDownloadState.Done -> "更新完成"
+                    else -> currentVersionName.takeIf { it.isNotBlank() }?.let { "当前 $it" }.orEmpty()
+                }
             },
             enabled = !checkingUpdate,
             onClick = { doCheckUpdate() },

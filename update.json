@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.12",
+    "version": "3.92.13",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "手写组件换成 Material 3 标准组件：顶栏/底栏/分类 Tab/排序 Tab/chip/底部面板/开关/输入框改用 Material 3 官方组件，主题字阶与圆角映射到 McmColors；修复普通文章顶部凭空出现视频播放器（video 为 JSON null 被当作有视频）（App 5.0.190-native）"
+    "changelog": "在线更新下载可靠性优化：同一源失败先退避重试（1s/3s，最多 2 次）再切换下载源；下载状态/源/重试与待安装文件持久化，重启可续；更新弹窗与设置页显示下载进度、失败原因与重试；下载完成用 PackageManager 校验包名与版本（App 5.0.191-native）"
   },
   "apk": {
-    "versionCode": 316,
-    "versionName": "5.0.190-native",
+    "versionCode": 317,
+    "versionName": "5.0.191-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "手写组件换成 Material 3 标准组件（顶栏/底栏/分类 Tab/排序 Tab/chip/底部面板/开关/输入框）+ 修复普通文章误显示视频播放器（video JSON null 归一为空串）（5.0.190-native / versionCode 316）"
+    "changelog": "在线更新下载可靠性优化：失败退避重试并自动换源，下载状态持久化可重启续传，弹窗与设置页展示进度/失败原因/重试，安装包统一校验包名与 versionCode（5.0.191-native / versionCode 317）"
   }
 }

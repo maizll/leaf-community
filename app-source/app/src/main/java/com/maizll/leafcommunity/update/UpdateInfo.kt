@@ -3,7 +3,8 @@ package com.maizll.leafcommunity.update
 /**
  * 一次在线更新检查的结果。
  *
- * [downloadUrls] 已按优先级去重：接口的 `apk.url` 在前，随后是 `apk.urls` 的顺序。
+ * [downloadUrls] 已按优先级去重：按接口 `apk.urls` 的顺序（站内代理在最前），
+ * 若 `apk.url` 不在其中则补在末尾。
  */
 data class UpdateInfo(
     val versionCode: Long,
