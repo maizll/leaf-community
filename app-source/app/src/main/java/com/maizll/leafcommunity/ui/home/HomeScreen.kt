@@ -196,10 +196,10 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
                                 val liked = like?.liked ?: false
                                 val likeCount = like?.count ?: item.likes
                                 val onClick: () -> Unit = {
-                                    if (item.video.isNotBlank()) {
-                                        val videos = state.items.filter { it.video.isNotBlank() }
+                                    if (item.video.isNotBlank() || item.episodes.size > 1) {
+                                        val videos = state.items.filter { it.video.isNotBlank() || it.episodes.size > 1 }
                                         val idx = videos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-                                        nav.push("短视频") { ShortVideoScreen(items = videos, startIndex = idx) }
+                                        nav.push("短视频", ownTopBar = true) { ShortVideoScreen(items = videos, startIndex = idx) }
                                     } else {
                                         nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) }
                                     }

@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.07",
+    "version": "3.92.08",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "设置页删除「清理缓存」「界面主题」两项空操作；我的页头部对齐修复（App 5.0.185-native）"
+    "changelog": "短剧播放页按快手详情页重做（188dp 弹幕区 / 16:9 视频 / 全屏观看 / 右侧头像+关注+点赞评论收藏分享 / 底部「弹」开关·作者·简介·剧集条·评论输入）；弹幕由真实评论生成、最多 6 轨、无评论不伪造（App 5.0.186-native）"
   },
   "apk": {
-    "versionCode": 311,
-    "versionName": "5.0.185-native",
+    "versionCode": 312,
+    "versionName": "5.0.186-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "设置页移除清理缓存/界面主题两项无效设置并清理对应图标；我的页头部内容 Column 去掉重复横向 padding，封面仍通栏"
+    "changelog": "短剧播放页按快手详情页重做：188dp 弹幕区、16:9 视频、全屏观看、右侧头像+关注+点赞/评论/收藏/分享、底部「弹」开关与评论输入；弹幕使用真实评论（ReaderApi.getComments）生成、最多 6 轨、无评论不伪造；普通短视频保留竖屏 Pager 并过滤多集短剧"
   }
 }

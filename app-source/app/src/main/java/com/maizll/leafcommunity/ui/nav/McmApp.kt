@@ -6,10 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
@@ -127,11 +129,15 @@ fun McmApp() {
                 BackHandler { navigator.back() }
                 Scaffold(
                     containerColor = McmColors.bg,
+                    // 自带顶栏的全屏页（短视频/短剧）自己处理状态栏，壳层不再补留白
+                    contentWindowInsets = if (overlay.ownTopBar) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                     topBar = {
-                        McmTopBar(
-                            title = overlay.title,
-                            onBack = { navigator.back() },
-                        )
+                        if (!overlay.ownTopBar) {
+                            McmTopBar(
+                                title = overlay.title,
+                                onBack = { navigator.back() },
+                            )
+                        }
                     },
                 ) { padding ->
                     Box(

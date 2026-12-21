@@ -86,16 +86,30 @@ fun ShortVideoScreen(
     onLoadMore: (() -> Unit)? = null,
 ) {
     val nav = LocalMcmNavigator.current
-    if (items.isEmpty()) {
+    val selectedIndex = startIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
+    val selected = items.getOrNull(selectedIndex)
+
+    // 多集短剧走独立详情页；普通短视频继续用全屏竖屏滑动流，两种布局不混排。
+    if (selected != null && selected.episodes.size > 1) {
+        ShortDramaDetailScreen(item = selected)
+        return
+    }
+
+    val normalItems = remember(items, selected?.id) {
+        items.filter { it.episodes.size <= 1 }
+    }
+    if (normalItems.isEmpty()) {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Text("没有可播放的视频", color = Color.White, fontSize = 14.sp)
         }
         return
     }
-    val start = startIndex.coerceIn(0, items.lastIndex)
-    val pager = rememberPagerState(initialPage = start, pageCount = { items.size })
-    LaunchedEffect(pager.currentPage, items.size) {
-        if (pager.currentPage >= items.size - 2) onLoadMore?.invoke()
+    val start = remember(normalItems, selected?.id) {
+        normalItems.indexOfFirst { it.id == selected?.id }.takeIf { it >= 0 } ?: 0
+    }
+    val pager = rememberPagerState(initialPage = start, pageCount = { normalItems.size })
+    LaunchedEffect(pager.currentPage, normalItems.size) {
+        if (pager.currentPage >= normalItems.size - 2) onLoadMore?.invoke()
     }
     Column(Modifier.fillMaxSize().background(Color(0xFF1C1C1F))) {
         Row(
@@ -110,14 +124,14 @@ fun ShortVideoScreen(
             )
             Spacer(Modifier.weight(1f))
             Text(
-                if (items.any { it.episodes.isNotEmpty() }) "短剧" else "短视频",
+                "短视频",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
             )
             Spacer(Modifier.weight(1f))
             Text(
-                "${pager.currentPage + 1}/${items.size}",
+                "${pager.currentPage + 1}/${normalItems.size}",
                 fontSize = 12.sp,
                 color = Color.White.copy(alpha = 0.75f),
             )
@@ -127,7 +141,7 @@ fun ShortVideoScreen(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             beyondViewportPageCount = 1,
         ) { page ->
-            ShortVideoPage(item = items[page], active = page == pager.currentPage, onBack = { nav.back() })
+            ShortVideoPage(item = normalItems[page], active = page == pager.currentPage, onBack = { nav.back() })
         }
     }
 }

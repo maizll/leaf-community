@@ -310,7 +310,7 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
                             onClick = {
                                 val videos = state.items
                                 val idx = videos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-                                nav.push("短视频") {
+                                nav.push("短视频", ownTopBar = true) {
                                     ShortVideoScreen(items = videos, startIndex = idx, onLoadMore = vm::loadMore)
                                 }
                             },

@@ -16,6 +16,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 data class McmOverlay(
     val title: String,
     val content: @Composable (McmNavigator) -> Unit,
+    /** 页面自带顶栏（如全屏深色短视频/短剧页）时置 true，壳层不再叠加通用白色顶栏。 */
+    val ownTopBar: Boolean = false,
 )
 
 /**
@@ -47,8 +49,12 @@ class McmNavigator {
         tab = target
     }
 
-    fun push(title: String, content: @Composable (McmNavigator) -> Unit) {
-        stack.add(McmOverlay(title, content))
+    fun push(
+        title: String,
+        ownTopBar: Boolean = false,
+        content: @Composable (McmNavigator) -> Unit,
+    ) {
+        stack.add(McmOverlay(title = title, content = content, ownTopBar = ownTopBar))
     }
 
     /** @return true 表示消费了本次返回（栈非空已弹出一页） */
