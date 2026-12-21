@@ -63,7 +63,7 @@ fun ProfileScreen(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
         when {
             user == null && !session.ready -> StateView(StateUi.Loading)

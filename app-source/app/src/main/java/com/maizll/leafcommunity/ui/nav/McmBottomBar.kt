@@ -38,12 +38,13 @@ import com.maizll.leafcommunity.ui.theme.McmText
  * 底部 5 tab + 中间「+」发布按钮 —— 安静编辑感。
  *
  * 视觉规则：
- *  - 白底 + 顶部 1dp line；高度 McmSize.tabbar（56dp）+ 系统导航栏 inset（navigationBarsPadding）。
- *  - 图标 23dp 线性（1.8 描边）、标签 10sp；选中 text 色 / 600，未选 text4。
- *  - 中间「+」：McmSize.addBtn（44dp 圆），text 底 + bg 加号，上浮 10dp，轻投影 0 2 8 / 16%。
+ *  - surface 底 + 顶部 1dp line；高度 McmSize.tabbar（56dp）+ 系统导航栏 inset（navigationBarsPadding）。
+ *  - 图标 23dp 线性（1.8 描边）、标签 10sp；选中 ink / 600，未选 text3。
+ *  - 消息 tab 只挂 6dp 品牌圆点，不显示数字。
+ *  - 中间「+」：McmSize.addBtn（44dp 圆），ink 底 + 纸色（bg2）加号，上浮 10dp，轻投影。
  *  - 频道数量、顺序与标签由调用方按后台配置传入。
  *
- * 参数签名与旧版兼容；新增可选 [badges]：tab → 未读数，0 不显示，>99 显示 "99+"。
+ * 参数签名与旧版兼容；[badges] 只判断是否 > 0，渲染为 6dp 圆点。
  */
 @Composable
 fun McmBottomBar(
@@ -142,7 +143,7 @@ private fun AddButton(
         modifier = modifier
             .size(McmSize.addBtn)
             .shadow(
-                elevation = 8.dp,
+                elevation = 4.dp,
                 shape = addShape,
                 ambientColor = McmColors.shadowSoft,
                 spotColor = McmColors.shadowSoft,
@@ -155,7 +156,7 @@ private fun AddButton(
         Icon(
             imageVector = McmIcons.Plus,
             contentDescription = "发布",
-            tint = McmColors.bg,
+            tint = McmColors.bg2,
             modifier = Modifier.size(22.dp),
         )
     }
@@ -171,7 +172,7 @@ private fun BottomTabItem(
     badge: Int = 0,
     onClick: () -> Unit,
 ) {
-    val color = if (selected) McmColors.text else McmColors.text4
+    val color = if (selected) McmColors.text else McmColors.text3
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -192,25 +193,15 @@ private fun BottomTabItem(
                 modifier = Modifier.size(McmSize.tabIcon),
             )
             if (badge > 0) {
+                // 未读只留一个 6dp 红点，不再显示数字
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .offset(x = 5.dp, y = (-4).dp)
+                        .offset(x = 4.dp, y = (-2).dp)
+                        .size(6.dp)
                         .clip(CircleShape)
-                        .background(McmColors.brand)
-                        .padding(horizontal = 4.dp, vertical = 1.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = if (badge > 99) "99+" else badge.toString(),
-                        color = McmColors.onBrand,
-                        fontSize = 9.sp,
-                        lineHeight = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        style = McmText.tnum,
-                        maxLines = 1,
-                    )
-                }
+                        .background(McmColors.brand),
+                )
             }
         }
         Spacer(Modifier.height(4.dp))

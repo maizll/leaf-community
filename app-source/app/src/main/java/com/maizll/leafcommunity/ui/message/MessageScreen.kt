@@ -1,5 +1,11 @@
 package com.maizll.leafcommunity.ui.message
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -138,7 +144,7 @@ fun MessageScreen(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
         val user = session.user
         val needLogin = user == null || (state.centerLoaded && !state.isLogin)
@@ -180,50 +186,53 @@ private fun MessageLoginGuide(onLogin: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg)
+            .background(McmColors.bg2)
             .padding(McmSpace.s4),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(72.dp)
+                .size(56.dp)
                 .clip(CircleShape)
-                .background(McmColors.brandSoft),
+                .background(McmColors.bg3),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = McmIcons.Message,
                 contentDescription = null,
-                tint = McmColors.brand,
-                modifier = Modifier.size(32.dp),
+                tint = McmColors.text3,
+                modifier = Modifier.size(24.dp),
             )
         }
         Spacer(Modifier.height(McmSpace.s4))
         Text(
             text = "登录后查看消息与私聊",
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = McmFont.noteTitle,
+            lineHeight = McmFont.noteTitleLine,
+            fontWeight = FontWeight.SemiBold,
             color = McmColors.text,
         )
         Spacer(Modifier.height(McmSpace.s2))
         Text(
             text = "消息提醒、评论互动和私信都会出现在这里",
-            fontSize = McmFont.f13,
+            fontSize = McmFont.caption,
+            lineHeight = McmFont.captionLine,
             color = McmColors.text3,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(McmSpace.s5))
         Button(
             onClick = onLogin,
+            modifier = Modifier.height(44.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = McmColors.bg,
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
             ),
-            shape = RoundedCornerShape(McmRadius.full),
+            shape = RoundedCornerShape(McmRadius.md),
             contentPadding = PaddingValues(horizontal = McmSpace.s6, vertical = McmSpace.s2),
         ) {
-            Text("立即登录", fontSize = McmFont.f14, fontWeight = FontWeight.Medium)
+            Text("立即登录", fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -247,7 +256,7 @@ private fun MessageContent(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
         MessageTabs(
             tabs = tabs,
@@ -268,7 +277,7 @@ private fun MessageContent(
                     onRetry = onRetryCenter,
                 )
                 state.centerLoading && state.chats.isEmpty() && state.items.isEmpty() ->
-                    StateView(StateUi.Loading)
+                    MessageSkeleton()
                 else -> MessagePullToRefresh(
                     state = state,
                     onlyUnread = onlyUnread,
@@ -297,7 +306,7 @@ private fun MessageTabs(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
         Row(
             modifier = Modifier
@@ -311,7 +320,7 @@ private fun MessageTabs(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(58.dp)
+                        .height(60.dp)
                         .clip(RoundedCornerShape(McmRadius.sm))
                         .clickable { onSelect(tab.key) },
                 ) {
@@ -326,36 +335,26 @@ private fun MessageTabs(
                                 imageVector = messageCatIcon(tab.key),
                                 contentDescription = tab.label,
                                 tint = tint,
-                                modifier = Modifier.size(23.dp),
+                                modifier = Modifier.size(20.dp),
                             )
                             if (count > 0) {
+                                // 未读只留 6dp 品牌圆点，不显示数字
                                 Box(
                                     modifier = Modifier
                                         .align(Alignment.TopEnd)
-                                        .offset(x = 7.dp, y = (-5).dp)
-                                        .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
-                                        .clip(RoundedCornerShape(McmRadius.full))
-                                        .background(McmColors.brand)
-                                        .padding(horizontal = McmSpace.s1),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = if (count > 99) "99+" else count.toString(),
-                                        fontSize = McmFont.f10,
-                                        lineHeight = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = McmColors.onBrand,
-                                        style = McmText.tnum,
-                                        maxLines = 1,
-                                    )
-                                }
+                                        .offset(x = 2.dp, y = (-2).dp)
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(McmColors.brand),
+                                )
                             }
                         }
                         Spacer(Modifier.height(5.dp))
                         Text(
                             text = tab.label,
-                            fontSize = McmFont.micro,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            fontSize = McmFont.caption,
+                            lineHeight = McmFont.captionLine,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                             color = tint,
                             maxLines = 1,
                         )
@@ -373,7 +372,6 @@ private fun MessageTabs(
                 }
             }
         }
-        MessageDivider(insetStart = 0.dp)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -381,14 +379,32 @@ private fun MessageTabs(
                 .heightIn(min = 44.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = if (totalUnread > 0) "共 $totalUnread 条未读" else "已全部阅读",
-                fontSize = McmFont.caption,
-                color = if (totalUnread > 0) McmColors.text3 else McmColors.text4,
-                style = McmText.tnum,
-                modifier = Modifier.weight(1f),
-                maxLines = 1,
-            )
+            if (totalUnread > 0) {
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = totalUnread.toString(),
+                        fontSize = McmFont.caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = McmColors.text3,
+                        style = McmText.tnum,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = " 条未读",
+                        fontSize = McmFont.caption,
+                        color = McmColors.text3,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                Text(
+                    text = "已全部阅读",
+                    fontSize = McmFont.caption,
+                    color = McmColors.text4,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                )
+            }
             Box(
                 modifier = Modifier
                     .heightIn(min = 44.dp)
@@ -453,7 +469,7 @@ private fun MessageListBody(
     val showChats = cat == "private" && state.chats.isNotEmpty()
     val hasContent = showChats || state.items.isNotEmpty()
     when {
-        state.listLoading && !hasContent -> StateView(StateUi.Loading)
+        state.listLoading && !hasContent -> MessageSkeleton()
         state.listError != null && !hasContent -> StateView(
             state = StateUi.Error(state.listError),
             onRetry = onRetryList,
@@ -505,7 +521,7 @@ private fun MessageLazyList(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
         contentPadding = PaddingValues(top = 2.dp, bottom = McmSpace.s6),
         verticalArrangement = Arrangement.spacedBy(0.dp),
     ) {
@@ -577,13 +593,21 @@ private fun SectionHeader(
             fontSize = McmFont.caption,
             fontWeight = FontWeight.SemiBold,
             color = McmColors.text3,
-            modifier = Modifier.weight(1f),
+            letterSpacing = 0.6.sp,
             maxLines = 1,
+        )
+        // 尾随 1dp line 细线：分类名与内容之间建立秩序，不再重复未读条数
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = McmSpace.s2, end = if (actionLabel != null) McmSpace.s2 else 0.dp)
+                .height(1.dp)
+                .background(McmColors.line),
         )
         if (actionLabel != null && onAction != null) {
             Box(
                 modifier = Modifier
-                    .heightIn(min = 32.dp)
+                    .heightIn(min = 44.dp)
                     .clip(RoundedCornerShape(McmRadius.sm))
                     .clickable(onClick = onAction),
                 contentAlignment = Alignment.CenterEnd,
@@ -593,7 +617,6 @@ private fun SectionHeader(
                     fontSize = McmFont.caption,
                     color = McmColors.text3,
                     maxLines = 1,
-                    modifier = Modifier.padding(start = McmSpace.s2),
                 )
             }
         }
@@ -604,8 +627,8 @@ private fun SectionHeader(
 private fun SectionHint(text: String) {
     Text(
         text = text,
-        fontSize = McmFont.f13,
-        color = McmColors.text4,
+        fontSize = McmFont.caption,
+        color = McmColors.text3,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
@@ -617,7 +640,7 @@ private fun MessageDivider(insetStart: Dp) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = insetStart)
+            .padding(start = insetStart, end = 16.dp)
             .height(1.dp)
             .background(McmColors.line),
     )
@@ -630,7 +653,7 @@ private fun MessageCategoryAvatar(cat: String) {
         modifier = Modifier
             .size(40.dp)
             .clip(CircleShape)
-            .background(McmColors.bg2),
+            .background(McmColors.bg3),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -690,7 +713,8 @@ private fun MessageRow(
                     Text(
                         text = item.title.ifBlank { "新消息" },
                         fontSize = McmFont.noteTitle,
-                        fontWeight = if (item.read) FontWeight.Medium else FontWeight.SemiBold,
+                        lineHeight = McmFont.noteTitleLine,
+                        fontWeight = FontWeight.SemiBold,
                         color = McmColors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -700,8 +724,8 @@ private fun MessageRow(
                         Spacer(Modifier.width(McmSpace.s2))
                         Text(
                             text = item.time,
-                            fontSize = McmFont.micro,
-                            color = McmColors.text4,
+                            fontSize = McmFont.caption,
+                            color = McmColors.text3,
                             style = McmText.tnum,
                             maxLines = 1,
                         )
@@ -711,8 +735,8 @@ private fun MessageRow(
                     Spacer(Modifier.height(McmSpace.s1))
                     Text(
                         text = item.preview,
-                        fontSize = McmFont.f13,
-                        lineHeight = 19.sp,
+                        fontSize = McmFont.body,
+                        lineHeight = McmFont.bodyLine22,
                         color = McmColors.text3,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -748,10 +772,10 @@ private fun ChatRow(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
-                            .size(10.dp)
+                            .size(9.dp)
                             .clip(CircleShape)
-                            .background(McmColors.accentGreen)
-                            .border(2.dp, McmColors.bg, CircleShape),
+                            .background(McmColors.positive)
+                            .border(2.dp, McmColors.bg2, CircleShape),
                     )
                 }
             }
@@ -765,6 +789,7 @@ private fun ChatRow(
                         Text(
                             text = chat.name.ifBlank { "用户${chat.id}" },
                             fontSize = McmFont.noteTitle,
+                            lineHeight = McmFont.noteTitleLine,
                             fontWeight = FontWeight.SemiBold,
                             color = McmColors.text,
                             maxLines = 1,
@@ -780,8 +805,8 @@ private fun ChatRow(
                         Spacer(Modifier.width(McmSpace.s2))
                         Text(
                             text = chat.time,
-                            fontSize = McmFont.micro,
-                            color = McmColors.text4,
+                            fontSize = McmFont.caption,
+                            color = McmColors.text3,
                             style = McmText.tnum,
                             maxLines = 1,
                         )
@@ -790,8 +815,8 @@ private fun ChatRow(
                 Spacer(Modifier.height(McmSpace.s1))
                 Text(
                     text = chat.preview.ifBlank { "暂无消息" },
-                    fontSize = McmFont.f13,
-                    lineHeight = 19.sp,
+                    fontSize = McmFont.body,
+                    lineHeight = McmFont.bodyLine22,
                     color = McmColors.text3,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -808,7 +833,7 @@ internal fun MessageLvTag(lv: Int) {
     val shape = RoundedCornerShape(McmRadius.full)
     Box(
         modifier = Modifier
-            .height(18.dp)
+            .height(20.dp)
             .border(1.dp, McmColors.line2, shape)
             .clip(shape)
             .padding(horizontal = 6.dp),
@@ -817,7 +842,7 @@ internal fun MessageLvTag(lv: Int) {
         Text(
             text = "LV.$lv",
             fontSize = McmFont.caption,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.Normal,
             color = McmColors.text3,
             style = McmText.tnum,
             maxLines = 1,
@@ -830,7 +855,7 @@ private fun ListFooter(state: MessageUiState, onRetry: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(McmColors.bg)
+            .background(McmColors.bg2)
             .padding(vertical = McmSpace.s4),
         contentAlignment = Alignment.Center,
     ) {
@@ -870,4 +895,59 @@ private fun FooterAction(
             .clickable(onClick = onClick)
             .padding(horizontal = McmSpace.s4, vertical = McmSpace.s1),
     )
+}
+
+/** 首屏同构骨架：5 行（40dp 圆 + 标题线 + 摘要线），块色 sunken + 1.2s 线性高光。 */
+@Composable
+private fun MessageSkeleton(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "messageSkeleton")
+    val alpha by transition.animateFloat(
+            initialValue = 0.55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 600, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "alpha",
+        )
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(McmColors.bg2)
+            .padding(top = McmSpace.s2),
+    ) {
+        repeat(5) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(McmColors.bg3.copy(alpha = alpha)),
+                )
+                Spacer(Modifier.width(McmSpace.s3))
+                Column(modifier = Modifier.weight(1f)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.62f)
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(McmRadius.xs))
+                            .background(McmColors.bg3.copy(alpha = alpha)),
+                    )
+                    Spacer(Modifier.height(McmSpace.s2))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.9f)
+                            .height(12.dp)
+                            .clip(RoundedCornerShape(McmRadius.xs))
+                            .background(McmColors.bg3.copy(alpha = alpha)),
+                    )
+                }
+            }
+        }
+    }
 }

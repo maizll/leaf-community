@@ -36,6 +36,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -53,7 +54,14 @@ private val SKELETON_RATIOS = listOf(
 )
 
 @Composable
-fun HomeSkeleton(modifier: Modifier = Modifier, columns: Int = 2) {
+fun HomeSkeleton(
+    modifier: Modifier = Modifier,
+    columns: Int = 2,
+    hPadding: Dp = McmSize.noteGutter,
+    hGap: Dp = McmSize.noteGutter,
+    vGap: Dp = McmSpace.s4,
+    coverRadius: Dp = McmRadius.sm,
+) {
     val transition = rememberInfiniteTransition(label = "homeSkeletonShimmer")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -81,23 +89,23 @@ fun HomeSkeleton(modifier: Modifier = Modifier, columns: Int = 2) {
             .semantics { contentDescription = "正在加载内容" },
         userScrollEnabled = false,
         contentPadding = PaddingValues(
-            start = McmSize.noteGutter,
-            end = McmSize.noteGutter,
+            start = hPadding,
+            end = hPadding,
             top = McmSpace.s2,
             bottom = McmSpace.s6,
         ),
-        horizontalArrangement = Arrangement.spacedBy(McmSize.noteGutter),
-        verticalItemSpacing = McmSpace.s4,
+        horizontalArrangement = Arrangement.spacedBy(hGap),
+        verticalItemSpacing = vGap,
     ) {
         itemsIndexed(SKELETON_RATIOS) { _, ratio ->
-            SkeletonNoteCard(ratio = ratio, brush = brush)
+            SkeletonNoteCard(ratio = ratio, brush = brush, coverRadius = coverRadius)
         }
     }
 }
 
 @Composable
-private fun SkeletonNoteCard(ratio: Float, brush: Brush) {
-    val coverShape = RoundedCornerShape(McmRadius.sm)
+private fun SkeletonNoteCard(ratio: Float, brush: Brush, coverRadius: Dp = McmRadius.sm) {
+    val coverShape = RoundedCornerShape(coverRadius)
     val lineShape = RoundedCornerShape(McmRadius.xs)
 
     Column(modifier = Modifier.fillMaxWidth()) {

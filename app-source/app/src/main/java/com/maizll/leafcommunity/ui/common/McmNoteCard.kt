@@ -114,11 +114,15 @@ fun McmNoteCard(
     onLike: (() -> Boolean)? = null,
     /** 作品流模式：点赞数（11sp/600 白字 + 13dp 空心心形）叠在封面底部 42dp 压暗渐变上，不再画在元信息行。 */
     overlayLikes: Boolean = false,
+    /** 调用方覆盖：我的页「作品」不显示作者行（默认仍跟随后台 card fields）。 */
+    showAuthorRow: Boolean = true,
+    /** 我的页「作品」元信息：标题下只留「♡ 数 · 时间」。 */
+    metaTime: Boolean = false,
 ) {
     val imageKey = absoluteUrl(item.imageUrl).ifBlank { null }
     val fallbackRatio = if (imageRatio > 0f) imageRatio else DEFAULT_COVER_RATIO
     val cfg by AppConfig.state.collectAsState()
-    val showAuthor = "author" in cfg.noteCardFields
+    val showAuthor = "author" in cfg.noteCardFields && showAuthorRow
     val showLv = "lv" in cfg.noteCardFields
     val showLikes = "likes" in cfg.noteCardFields
     val showBadges = "badges" in cfg.noteCardFields
@@ -214,7 +218,7 @@ fun McmNoteCard(
                 .fillMaxWidth()
                 .aspectRatio(coverRatio)
                 .clip(RoundedCornerShape(McmRadius.md))
-                .background(McmColors.bg2),
+                .background(McmColors.bg3),
         ) {
             if (imageKey != null) {
                 val context = LocalContext.current
@@ -378,7 +382,7 @@ fun McmNoteCard(
                         text = item.title,
                         modifier = Modifier.weight(1f),
                         fontSize = McmFont.noteTitle,
-                        lineHeight = McmFont.noteTitle * 1.36f,
+                        lineHeight = McmFont.noteTitleLine,
                         fontWeight = FontWeight.SemiBold,
                         color = McmColors.text,
                         maxLines = 2,
@@ -388,8 +392,37 @@ fun McmNoteCard(
             }
         }
 
-        // ── 作者 + 点赞 ──
-        Row(
+        // ── 元信息：我的页作品只留「♡ 数 · 时间」，其余场景保持作者 + 点赞 ──
+        if (metaTime) {
+            Row(
+                modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = if (liked) HeartFilled else McmIcons.Like,
+                    contentDescription = if (liked) "已点赞" else "未点赞",
+                    tint = if (liked) McmColors.brand else McmColors.text3,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    text = likeText(likeCount),
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
+                    style = McmText.tnum,
+                    maxLines = 1,
+                )
+                if (item.time.isNotBlank()) {
+                    Text(
+                        text = " · " + item.time,
+                        fontSize = McmFont.caption,
+                        color = McmColors.text3,
+                        style = McmText.tnum,
+                        maxLines = 1,
+                    )
+                }
+            }
+        } else Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = McmSpace.s2, start = 2.dp, end = 0.dp, bottom = 2.dp),
@@ -449,7 +482,7 @@ fun McmNoteCard(
                 Icon(
                     imageVector = if (liked) HeartFilled else McmIcons.Like,
                     contentDescription = if (liked) "已点赞" else "未点赞",
-                    tint = if (liked) McmColors.brand else McmColors.text4,
+                    tint = if (liked) McmColors.brand else McmColors.text3,
                     modifier = Modifier
                         .size(15.dp)
                         .graphicsLayer {
@@ -461,7 +494,7 @@ fun McmNoteCard(
                 Text(
                     text = likeText(likeCount),
                     fontSize = McmFont.caption,
-                    color = if (liked) McmColors.text3 else McmColors.text4,
+                    color = McmColors.text3,
                     style = McmText.tnum,
                     maxLines = 1,
                 )
@@ -476,13 +509,13 @@ fun McmNoteCard(
 private fun VideoBadge() {
     Box(
         modifier = Modifier
-            .size(22.dp)
+            .size(24.dp)
             .clip(CircleShape)
             .background(McmColors.coverBadgeScrim)
             .semantics { contentDescription = "视频" },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(10.dp)) {
+        Canvas(Modifier.size(11.dp)) {
             val triangle = Path().apply {
                 moveTo(size.width * 0.16f, 0f)
                 lineTo(size.width, size.height * 0.5f)

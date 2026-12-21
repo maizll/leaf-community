@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -29,8 +30,8 @@ import com.maizll.leafcommunity.ui.theme.McmSize
 import com.maizll.leafcommunity.ui.theme.McmSpace
 
 /**
- * 通用二级页顶栏：高 48dp（McmSize.header），白底、无阴影、无分割线。
- * 标题 17sp SemiBold；返回箭头 22dp，点击热区 36dp。
+ * 通用顶栏：高 52dp（McmSize.header），标题 20sp Bold / 行高 28，返回箭头 22dp、热区 44dp。
+ * 页面可用 [background] 传入纸色底（消息页）；默认 surface。
  *
  * @param title  标题，单行省略
  * @param onBack 非空时左侧显示返回按钮
@@ -42,23 +43,24 @@ fun McmTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     right: (@Composable () -> Unit)? = null,
+    background: Color = McmColors.bg,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(McmColors.bg),
+            .background(background),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(McmSize.header)
-                .padding(horizontal = McmSpace.gutter),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onBack != null) {
                 Box(
                     modifier = Modifier
-                        .size(McmSize.iconBtn)
+                        .size(McmSize.topBarHit)
                         .clip(RoundedCornerShape(McmRadius.full))
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center,
@@ -70,14 +72,14 @@ fun McmTopBar(
                         modifier = Modifier.size(McmSize.topBarBack),
                     )
                 }
-                Spacer(Modifier.width(McmSpace.s1))
+                Spacer(Modifier.width(2.dp))
             }
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
-                fontSize = McmFont.f17,
-                lineHeight = McmFont.f17 * 1.3f,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = McmFont.display,
+                lineHeight = McmFont.displayLine,
+                fontWeight = FontWeight.Bold,
                 color = McmColors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

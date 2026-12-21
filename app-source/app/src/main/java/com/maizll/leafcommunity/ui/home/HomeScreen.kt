@@ -128,7 +128,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
             categories = categoryChannels,
             selectedChannel = state.channel,
             onSelectCategory = { switchChannel(3 + it) },
-            onVideo = { nav.push("视频") { VideoChannelScreen() } },
+            onVideo = { nav.push("视频", ownTopBar = true) { VideoChannelScreen() } },
             onAllCategories = { showCategorySheet = true },
         )
 

@@ -1,6 +1,15 @@
 package com.maizll.leafcommunity.ui.nav
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.maizll.leafcommunity.R
+import com.maizll.leafcommunity.ui.profile.McmProfileChrome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -74,6 +83,39 @@ fun McmApp() {
     val night by ReaderPrefs.night.collectAsState()
     LaunchedEffect(night) { McmColors.dark = night }
     val context = LocalContext.current
+    val view = LocalView.current
+    val activity = context as? Activity
+    val immersiveMe = navigator.overlay == null && navigator.tab == BottomTab.ME
+    val profileBarSolid = McmProfileChrome.topBarSolid
+    // 我的页沉浸顶栏：进入 ME tab 时窗口切到 edge-to-edge + 透明状态栏；离开恢复
+    DisposableEffect(immersiveMe) {
+        val w = activity?.window
+        if (immersiveMe && w != null) {
+            WindowCompat.setDecorFitsSystemWindows(w, false)
+            w.statusBarColor = android.graphics.Color.TRANSPARENT
+            WindowInsetsControllerCompat(w, view).isAppearanceLightStatusBars = false
+        } else if (w != null) {
+            WindowCompat.setDecorFitsSystemWindows(w, true)
+            w.statusBarColor = ContextCompat.getColor(context, R.color.mcm_bg)
+            WindowInsetsControllerCompat(w, view).isAppearanceLightStatusBars = true
+        }
+        onDispose {
+            val win = activity?.window
+            if (immersiveMe && win != null) {
+                WindowCompat.setDecorFitsSystemWindows(win, true)
+                win.statusBarColor = ContextCompat.getColor(context, R.color.mcm_bg)
+                WindowInsetsControllerCompat(win, view).isAppearanceLightStatusBars = true
+            }
+        }
+    }
+    LaunchedEffect(immersiveMe, profileBarSolid, McmColors.dark) {
+        val w = activity?.window
+        if (immersiveMe && w != null) {
+            // 纸色实底上：浅色主题用深色图标、深色主题用浅色图标；封面上始终白字
+            WindowInsetsControllerCompat(w, view).isAppearanceLightStatusBars =
+                profileBarSolid && !McmColors.dark
+        }
+    }
     var splash by remember { mutableStateOf<com.maizll.leafcommunity.data.api.SplashAdInfo?>(null) }
     var splashVisible by remember { mutableStateOf(false) }
     var splashLeft by remember { mutableStateOf(0) }
@@ -151,16 +193,20 @@ fun McmApp() {
             } else {
                 BackHandler(enabled = false) { }
                 Scaffold(
-                    containerColor = McmColors.bg,
+                    containerColor = if (navigator.tab == BottomTab.MESSAGE) McmColors.bg2 else McmColors.bg,
+                    // 我的页沉浸：内容铺到状态栏下，由 ProfileXhs 自绘顶栏
+                    contentWindowInsets = if (navigator.tab == BottomTab.ME) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                     topBar = {
-                        /* 首页不用通用顶栏：小红书式布局把顶栏位置让给频道条
-                           （推荐 / 关注 / 分类…），由 HomeScreen 自己渲染，
-                           这样顶部不放标题也不浪费一条 50dp 的空白。 */
-                        if (navigator.tab != BottomTab.HOME) {
+                        /* 首页用自己的频道条；我的页用 ProfileXhs 自绘沉浸顶栏；其余 tab 用通用顶栏。 */
+                        if (navigator.tab != BottomTab.HOME && navigator.tab != BottomTab.ME) {
                             // 商城：顶栏右侧只放购物车图标；「我的订单」入口在商城金刚区（shopNav）
                             val right: (@Composable () -> Unit)? =
                                 if (navigator.tab == BottomTab.SHOP) ({ ShopTopActions() }) else null
-                            McmTopBar(title = tabTitle(navigator.tab, tabLabels), right = right)
+                            McmTopBar(
+                                title = tabTitle(navigator.tab, tabLabels),
+                                right = right,
+                                background = if (navigator.tab == BottomTab.MESSAGE) McmColors.bg2 else McmColors.bg,
+                            )
                         }
                     },
                     bottomBar = {

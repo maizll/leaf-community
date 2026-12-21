@@ -19,8 +19,8 @@ android {
         applicationId = "com.maizll.leafcommunity"
         minSdk = 24
         targetSdk = 34
-        versionCode = 313
-        versionName = "5.0.187-native"
+        versionCode = 314
+        versionName = "5.0.188-native"
         vectorDrawables { useSupportLibrary = true }
         buildConfigField(
             "String",

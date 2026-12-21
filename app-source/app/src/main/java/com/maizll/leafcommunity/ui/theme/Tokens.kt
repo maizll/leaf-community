@@ -5,10 +5,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.pow
 
 /**
  * 设计令牌。
@@ -23,7 +25,9 @@ object McmColors {
     private val DefaultBrand = Color(0xFFFF2442)
     private val DefaultBrandVivid = Color(0xFFFF3B57)
     private val DefaultBrandPress = Color(0xFFE01B36)
-    private val DefaultBrandSoft = Color(0xFFFFEBEF)
+    private val DefaultBrandSoft = Color(0xFFFFE9EC)
+    private val DefaultBrandText = Color(0xFFD81B33)
+    private val PageLight = Color(0xFFF6F3ED)
     private val BrandHexRegex = Regex("^#[0-9a-fA-F]{6}$")
 
     // ── 品牌红（默认小红书色板；后台配置到达后可动态替换）──
@@ -36,14 +40,21 @@ object McmColors {
     var brandSoft by mutableStateOf(DefaultBrandSoft)     // 浅底：选中态底色、标签底
         private set
 
+    /** 浅色模式下品牌文字的可读色：默认 #D81B33，后台换色时按与页面底对比度 ≥4.5 向黑校正。 */
+    private var brandTextLight by mutableStateOf(DefaultBrandText)
+
     /** 品牌浅底（夜间自适应）：浅色用 brandSoft，夜间用品牌色 22% 叠加，避免夜间出现亮粉色块。 */
     val brandSoftSurface: Color get() = if (dark) brand.copy(alpha = 0.22f) else brandSoft
 
-    /** 品牌色作为文字时的可读色：浅色 brandPress / 夜间 brandVivid，均 ≥ 4.5:1。 */
-    val brandText: Color get() = if (dark) brandVivid else brandPress
+    /** 品牌色作为文字时的可读色：浅色 #D81B33（换色时按对比度校正）/ 夜间 brandVivid。 */
+    val brandText: Color get() = if (dark) brandVivid else brandTextLight
 
-    /** 品牌主按钮底色：配 [onBrand] 白字，浅色与夜间对比度均 ≥ 4.5:1。 */
+    /** 品牌主按钮 / 角标底色：默认 #E01B36，配 [onBrand] 白字。 */
+    val brandFill: Color get() = brandPress
     val brandAction: Color get() = brandPress
+
+    /** 在线点等积极状态色。 */
+    val positive: Color get() = if (dark) Color(0xFF3DBE83) else Color(0xFF2E9E6B)
 
     /** 品牌主按钮上的文字色：固定白色，不随夜间模式变成深色。 */
     val onBrand: Color = Color(0xFFFFFFFF)
@@ -79,16 +90,17 @@ object McmColors {
     /** 阅读夜间模式：由阅读页进入时开启，退出阅读页恢复，避免影响其他页面。 */
     var dark by mutableStateOf(false)
 
-    // ── 中性（夜间模式下自动切换）──
-    val text: Color get() = if (dark) Color(0xFFE8E8ED) else Color(0xFF16181C)
-    val text2: Color get() = if (dark) Color(0xFFC5C8D0) else Color(0xFF4A4F58)
-    val text3: Color get() = if (dark) Color(0xFFA0A4AE) else Color(0xFF6E747C)
-    val text4: Color get() = if (dark) Color(0xFF7C818B) else Color(0xFF8D939B)
-    val bg: Color get() = if (dark) Color(0xFF121214) else Color(0xFFFFFFFF)
-    val bg2: Color get() = if (dark) Color(0xFF1B1B1F) else Color(0xFFF5F6F8)
-    val bg3: Color get() = if (dark) Color(0xFF26262C) else Color(0xFFF0F1F4)
-    val line: Color get() = if (dark) Color(0xFF2C2C33) else Color(0xFFEBEDF0)
-    val line2: Color get() = if (dark) Color(0xFF3A3A43) else Color(0xFFE2E5EA)
+    // ── 中性（暖白纸感 / 墨夜，夜间模式下自动切换）──
+    // 语义映射：page = bg2、surface = bg、sunken = bg3
+    val text: Color get() = if (dark) Color(0xFFF2EFE7) else Color(0xFF181714)
+    val text2: Color get() = if (dark) Color(0xFFC8C4BA) else Color(0xFF47453F)
+    val text3: Color get() = if (dark) Color(0xFF9A958B) else Color(0xFF6B675E)
+    val text4: Color get() = if (dark) Color(0xFF77726A) else Color(0xFF8B857B)
+    val bg: Color get() = if (dark) Color(0xFF1A1917) else Color(0xFFFFFFFF)
+    val bg2: Color get() = if (dark) Color(0xFF111110) else Color(0xFFF6F3ED)
+    val bg3: Color get() = if (dark) Color(0xFF24211D) else Color(0xFFEDE7DC)
+    val line: Color get() = if (dark) Color(0xFF2B2925) else Color(0xFFE6E1D6)
+    val line2: Color get() = if (dark) Color(0xFF3A3732) else Color(0xFFD5CFC2)
 
     // 令牌里没有、但组件用到的固定值（照抄 mcm-tokens.css 的组件覆盖段）
     val badgeV = Color(0xFFE8342A)         // .mcm-badge-v 的 #e8342a
@@ -105,12 +117,35 @@ object McmColors {
             brandVivid = DefaultBrandVivid
             brandPress = DefaultBrandPress
             brandSoft = DefaultBrandSoft
+            brandTextLight = DefaultBrandText
         } else {
             brandVivid = lerp(base, Color.White, 0.10f)
             brandPress = lerp(base, Color.Black, 0.14f)
             brandSoft = lerp(base, Color.White, 0.90f)
+            brandTextLight = ensureContrast(brandPress, PageLight)
         }
         return true
+    }
+
+    private fun luminance(c: Color): Float {
+        fun ch(v: Float) = if (v <= 0.03928f) v / 12.92f else ((v + 0.055f) / 1.055f).pow(2.4f)
+        return 0.2126f * ch(c.red) + 0.7152f * ch(c.green) + 0.0722f * ch(c.blue)
+    }
+
+    private fun contrast(a: Color, b: Color): Float {
+        val la = luminance(a)
+        val lb = luminance(b)
+        return (maxOf(la, lb) + 0.05f) / (minOf(la, lb) + 0.05f)
+    }
+
+    private fun ensureContrast(fg: Color, bg: Color): Color {
+        if (contrast(fg, bg) >= 4.5f) return fg
+        var out = fg
+        for (i in 1..24) {
+            out = lerp(fg, Color.Black, i / 24f)
+            if (contrast(out, bg) >= 4.5f) break
+        }
+        return out
     }
 
     /** 当前品牌色是否为默认小红书红。 */
@@ -131,7 +166,7 @@ object McmSpace {
     val s6: Dp get() = scaled(24f)
     val s7: Dp get() = scaled(32f)
     val s8: Dp get() = scaled(40f)
-    val gutter: Dp get() = scaled(13f)     // --mcm-gutter
+    val gutter: Dp get() = scaled(16f)     // 三页统一 16dp 页边距
 }
 
 /** 圆角刻度；支持后台圆角缩放（跟随子比主题 theme_main_radius / 8 派生） */
@@ -174,12 +209,17 @@ object McmFont {
     val body = 14.sp       // 正文、按钮、Tab、设置行标题
     val caption = 12.sp    // 次要说明、分组标题、数值、图标标签
     val titleLine = 24.sp  // 主标题行高
-    val bodyLine = 20.sp   // 正文行高
+    val bodyLine = 22.sp   // 正文行高（T14）
 
-    // ── 「安静编辑感」三页统一语义字号：20 / 15 / 14 / 12 / 11 ──
-    val pageTitle = 20.sp  // 页面标题（视频）
-    val noteTitle = 15.sp  // 条目 / 卡片标题、消息行标题
-    val micro = 11.sp      // 角标、时间、微小标签
+    // ── 三页统一四级字阶：20 / 15 / 14 / 12（Premium R1）──
+    val display = 20.sp            // T20 页面标题、昵称、数据数字
+    val displayLine = 28.sp
+    val pageTitle = 20.sp          // 兼容旧调用
+    val noteTitle = 15.sp          // T15 列表/卡片标题、Tab、按钮
+    val noteTitleLine = 22.sp
+    val bodyLine22 = 22.sp         // T14 行高
+    val captionLine = 18.sp        // T12 行高
+    val micro = 11.sp              // 仅遗留调用；三页内不再使用
 }
 
 /** 统一文本样式令牌（只加样式，不改字体族）。 */
@@ -190,7 +230,8 @@ object McmText {
 
 /** 固定尺寸 */
 object McmSize {
-    val header = 48.dp                     // 二级页顶栏高度
+    val header = 52.dp                     // 顶栏高度（Premium R1）
+    val topBarHit = 44.dp                  // 顶栏图标热区
     val tabbar = 56.dp                     // --mcm-tabbar-h（不含系统导航栏 inset）
     val iconBtn = 36.dp                    // 顶栏图标点击热区
     val avatar = 38.dp                     // --mcm-avatar
@@ -214,37 +255,45 @@ object McmProfile {
     // 页面栅格
     val gutter = 16.dp
     val blockGap = 20.dp                 // 头部 / 功能入口 / Tab 之间的块间距
-    val noteGap = 12.dp                  // 双列笔记列距、行距
+    val noteGap = 12.dp                  // 双列笔记列距（旧名）
+    val noteColGap = 12.dp               // 双列列距
+    val noteRowGap = 16.dp               // 双列行距
     val touchMin = 48.dp                 // 最小触控目标
 
     // 头部
     val coverHeight = 156.dp
+    val coverScrimHeight = 116.dp
     val avatar = 76.dp
     val avatarRing = 3.dp
     val avatarOverlap = 32.dp            // 头像上压封面的高度
     val nameTop = 10.dp
     val bioTop = 8.dp
     val statsTop = 12.dp
-    val statsHeight = 48.dp
+    val statsHeight = 52.dp
     val buttonTop = 12.dp
     val buttonHeight = 44.dp
     val buttonGap = 12.dp
     val buttonRadius = 12.dp
 
-    // 功能入口横向列表（原 5 列网格；数量/顺序/标签显隐仍由后台配置决定）
+    // 功能入口白卡：5 列 × 2 行，行间 1dp 细线（数量/顺序/标签显隐仍由后台配置决定）
     val toolColsMax = 5
-    val toolIcon = 22.dp
+    val toolIcon = 24.dp
     val toolIconLabelGap = 6.dp
     val toolGap = 8.dp
-    val toolCellHeight = 60.dp
+    val toolCellHeight = 64.dp
     val toolCellWidth = 60.dp
     val toolTile = 40.dp
     val toolTileRadius = 12.dp
     val toolFadeWidth = 28.dp
+    val toolCardRadius = 16.dp
+    val toolCardPad = 8.dp
+    val toolDividerHeight = 1.dp
+    val toolLabelTop = 6.dp
+    val toolSectionGap = 20.dp
 
     // 内容 Tab
-    val tabHeight = 48.dp
-    val tabIndicatorWidth = 20.dp
+    val tabHeight = 44.dp
+    val tabIndicatorWidth = 16.dp
     val tabIndicatorHeight = 2.dp
     val tabDividerHeight = 1.dp
 
@@ -263,7 +312,7 @@ object McmProfile {
     val groupTitleGap = 8.dp
     val groupGap = 24.dp
     val cardRadius = 16.dp
-    val badgeHeight = 18.dp
+    val badgeHeight = 20.dp
     val badgePadH = 6.dp
     val medalSize = 18.dp
     val logoutHeight = 48.dp
@@ -271,4 +320,13 @@ object McmProfile {
 
     /** 线性图标描边宽度（24 viewBox，所有入口图标与设置行图标共用）。 */
     const val iconStroke = 1.8f
+}
+
+
+/**
+ * 跨页 chrome 状态：我的页沉浸封面是否仍在顶栏下方（true = 状态栏图标用浅色）。
+ * ProfileXhs 写入，McmApp 读取并驱动窗口状态栏图标；退出 ME tab 时复位。
+ */
+object McmChrome {
+    var profileOnCover by mutableStateOf(false)
 }

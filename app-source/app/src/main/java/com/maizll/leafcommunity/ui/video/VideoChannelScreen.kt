@@ -1,6 +1,7 @@
 package com.maizll.leafcommunity.ui.video
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +60,7 @@ import com.maizll.leafcommunity.ui.reader.ReaderScreen
 import com.maizll.leafcommunity.ui.search.SearchScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
+import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSize
 import com.maizll.leafcommunity.ui.theme.McmSpace
@@ -206,19 +208,19 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
-        // 顶栏：返回 + 标题 + 搜索（50dp；标题 20sp Bold；图标 22dp / 热区 40dp）
+        // 顶栏 52dp：返回 + 标题 20/700 + 搜索；图标 22dp、热区 44dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(McmSize.header)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(McmSize.topBarHit)
                     .clip(CircleShape)
                     .clickable { nav.back() },
                 contentAlignment = Alignment.Center,
@@ -232,14 +234,15 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
             }
             Text(
                 text = "视频",
-                fontSize = McmFont.pageTitle,
+                fontSize = McmFont.display,
+                lineHeight = McmFont.displayLine,
                 fontWeight = FontWeight.Bold,
                 color = McmColors.text,
                 modifier = Modifier.weight(1f),
             )
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(McmSize.topBarHit)
                     .clip(CircleShape)
                     .clickable { nav.push(SearchScreen.TITLE) { SearchScreen.Open() } },
                 contentAlignment = Alignment.Center,
@@ -253,12 +256,11 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
             }
         }
 
-        // 分类 chip：横向滑动，右缘 26dp 渐隐；左右 16dp 页边距
+        // 分类 chip：高 32、选中墨底纸字 / 未选描边，点击热区 44；右缘 26dp 渐隐；左右 16dp
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 2.dp)
-                .height(30.dp),
+                .height(44.dp),
         ) {
             Row(
                 modifier = Modifier
@@ -281,32 +283,23 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
                     .width(26.dp)
                     .background(
                         Brush.horizontalGradient(
-                            listOf(McmColors.bg.copy(alpha = 0f), McmColors.bg),
+                            listOf(McmColors.bg2.copy(alpha = 0f), McmColors.bg2),
                         ),
                     ),
             )
         }
 
-        // 排序：选中 text 色 16×2 短横；13sp 600 / 400；右侧仅在总数确定时显示 N 个视频
+        // 排序：T15，选中 600 + 16×2 墨色短横，行高 44；删掉无信息的「视频列表」
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = McmSpace.s4, end = McmSpace.s4, top = McmSpace.s3, bottom = McmSpace.s2),
+                .height(44.dp)
+                .padding(horizontal = McmSpace.s4),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             VideoSortTab(label = "最新", selected = state.sort == "date") { vm.selectSort("date") }
             VideoSortTab(label = "最热", selected = state.sort == "views") { vm.selectSort("views") }
-            Spacer(Modifier.weight(1f))
-            // 接口没有 total 字段：只有列表已到底（无更多）时数量才是真实总数，其余留空
-            if (!state.loading && !state.hasMore && state.items.isNotEmpty()) {
-                Text(
-                    text = "${state.items.size} 个视频",
-                    fontSize = McmFont.micro,
-                    color = McmColors.text4,
-                    style = McmText.tnum,
-                )
-            }
         }
 
         Box(
@@ -315,14 +308,14 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
                 .weight(1f),
         ) {
             when {
-                // 骨架屏沿用统一组件；通过外补 8dp 使左右边距与真实瀑布流一致（16dp），列距 8 / 行距 16 不变
-                state.loading && state.items.isEmpty() -> Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = (McmSpace.s4 - McmSize.noteGutter).coerceAtLeast(0.dp)),
-                ) {
-                    HomeSkeleton(columns = 2)
-                }
+                // 首屏同构两列瀑布流骨架：16dp 页边距、12dp 列距、16dp 行距、R12 封面
+                state.loading && state.items.isEmpty() -> HomeSkeleton(
+                    columns = 2,
+                    hPadding = McmSpace.s4,
+                    hGap = McmProfile.noteColGap,
+                    vGap = McmProfile.noteRowGap,
+                    coverRadius = McmRadius.md,
+                )
                 state.error != null && state.items.isEmpty() -> StateView(
                     StateUi.Error(state.error ?: "加载失败"),
                     onRetry = { vm.retry() },
@@ -338,13 +331,13 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
                         top = 4.dp,
                         bottom = McmSpace.s6,
                     ),
-                    horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
-                    verticalItemSpacing = McmSpace.s4,
+                    horizontalArrangement = Arrangement.spacedBy(McmProfile.noteColGap),
+                    verticalItemSpacing = McmProfile.noteRowGap,
                 ) {
                     items(state.items, key = { it.id }) { item ->
                         McmNoteCard(
                             item = item,
-                            imageRatio = 0.78f,
+                            imageRatio = videoNoteRatio(item.id),
                             onClick = {
                                 val videos = state.items
                                 val idx = videos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
@@ -370,22 +363,34 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
 
 @Composable
 private fun VideoTypeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(McmRadius.sm)
     Box(
         modifier = Modifier
-            .height(30.dp)
-            .clip(RoundedCornerShape(McmRadius.sm))
-            .background(if (selected) McmColors.text else McmColors.bg2)
-            .clickable(onClick = onClick)
-            .padding(horizontal = McmSpace.s3),
+            .height(44.dp)
+            .clip(shape)
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            fontSize = McmFont.caption,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) McmColors.bg else McmColors.text3,
-            maxLines = 1,
-        )
+        Box(
+            modifier = Modifier
+                .height(32.dp)
+                .clip(shape)
+                .background(if (selected) McmColors.text else Color.Transparent)
+                .then(
+                    if (selected) Modifier
+                    else Modifier.border(1.dp, McmColors.line2, shape),
+                )
+                .padding(horizontal = 13.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                fontSize = McmFont.caption,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) McmColors.bg2 else McmColors.text3,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -397,7 +402,8 @@ private fun VideoSortTab(label: String, selected: Boolean, onClick: () -> Unit) 
     ) {
         Text(
             text = label,
-            fontSize = McmFont.f13,
+            fontSize = McmFont.noteTitle,
+            lineHeight = McmFont.noteTitleLine,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (selected) McmColors.text else McmColors.text3,
         )
@@ -442,4 +448,12 @@ private fun VideoFooter(loading: Boolean, hasMore: Boolean, error: String?, onRe
             else -> Text("没有更多了", fontSize = McmFont.f12, color = McmColors.text4)
         }
     }
+}
+
+/** 真实比例加载前的稳定回退比例（与首页同一组）：刷新/重组不跳版，图片加载后由真实比例覆盖。 */
+private val VIDEO_NOTE_RATIOS = floatArrayOf(0.75f, 0.8f, 0.667f, 1f, 0.85f)
+
+private fun videoNoteRatio(id: Long): Float {
+    val idx = ((id * 2654435761L) ushr 7).toInt()
+    return VIDEO_NOTE_RATIOS[Math.floorMod(idx, VIDEO_NOTE_RATIOS.size)]
 }
