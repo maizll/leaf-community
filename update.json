@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.08",
+    "version": "3.92.09",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "短剧播放页按快手详情页重做（188dp 弹幕区 / 16:9 视频 / 全屏观看 / 右侧头像+关注+点赞评论收藏分享 / 底部「弹」开关·作者·简介·剧集条·评论输入）；弹幕由真实评论生成、最多 6 轨、无评论不伪造（App 5.0.186-native）"
+    "changelog": "视频页/消息页/我的页 + 共用底栏「安静编辑感」A 方案：三页统一 16dp 边距与语义字号（20/15/11）、等宽数字 tnum；视频页顶栏 50dp / 标题 20sp Bold / 分类 chip 横向滑动右缘渐隐 / 瀑布流 16-8-16 与 0.78 封面；消息页白底去卡片、5 分类纯线性图标 + 16×2 短横选中、44dp 热区全部已读；我的页 156dp 封面压暗、横向滑动入口、44dp 圆角 12 按钮、数据等宽；底栏白底发丝线 + 44dp 圆 text 底加号（App 5.0.187-native）"
   },
   "apk": {
-    "versionCode": 312,
-    "versionName": "5.0.186-native",
+    "versionCode": 313,
+    "versionName": "5.0.187-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "短剧播放页按快手详情页重做：188dp 弹幕区、16:9 视频、全屏观看、右侧头像+关注+点赞/评论/收藏/分享、底部「弹」开关与评论输入；弹幕使用真实评论（ReaderApi.getComments）生成、最多 6 轨、无评论不伪造；普通短视频保留竖屏 Pager 并过滤多集短剧"
+    "changelog": "视频页/消息页/我的页改版与共用底栏落地「安静编辑感」A 方案：三页统一 16dp gutter 与语义字号 20/15/11，数字统一 McmText.tnum；视频页 50dp 顶栏、20sp Bold 标题、30dp 分类 chip 横向滚动渐隐、排序短横、双列瀑布流 16/8/16 边距与 12dp 圆角 0.78 封面；消息页白底去卡片、5 个线性分类图标（Mail/Comment/Like/Message/Bell）、6dp 未读圆点、13/19 两行摘要、68dp 内缩分隔线、私聊行保留；我的页 156dp 封面上下压暗、22dp 落叶号热区、等宽数据、44dp/12dp 主次按钮、LazyRow 横向入口（60 格/40 图标块/右缘 28dp 渐隐）、4 等分 Tab、42dp 底部压暗；公共卡片标题 15/600；底栏白底 + 1dp line、23dp 线性图标、10sp 标签、44dp text 底 bg 加号上移 10dp"
   }
 }

@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -21,6 +20,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -67,25 +68,27 @@ import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.ui.theme.McmRadius
+import com.maizll.leafcommunity.ui.theme.McmText
 import kotlinx.coroutines.CancellationException
 import java.util.Locale
 
 /**
- * 小红书式「我的」页 v2。
+ * 「安静编辑感」我的页。
  *
- * 整页是一个 LazyVerticalStaggeredGrid(2)，头部 / 功能入口网格 / Tab 都是整行 item（FullLine），
- * 随列表一起滚走；笔记区复用首页的 [McmNoteCard]，保持与首页一致的瀑布流观感。
+ * 整页是一个 LazyVerticalStaggeredGrid(2)，头部 / 功能入口横向列表 / Tab 都是整行 item（FullLine），
+ * 随列表一起滚走；笔记区复用首页的 [McmNoteCard]（作品流点赞叠在封面底部）。
  *
- * 结构（数值全部来自 McmProfile，与 design-mockups/ProfileV2.html 同源）：
- *   banner(156dp，有 bg 才出现) → 头像(76dp，白环 3dp，上压封面 32dp) → 昵称 18sp Bold + 中性 LV 胶囊
- *   → 落叶号 12sp（48dp 行，整行可点复制）→ 简介 14sp 两行 → 数据行（3 等分：18sp/12sp，高 48dp）
- *   → 两个等宽 48dp 按钮 → 24dp 留白 → 10 个入口 5 列×2 行（图标 24dp/描边 1.8，标签 12sp，格 65.2×60dp，间距 8dp）
- *   → 等宽 4 个内容 Tab（高 48dp，指示条 20×2）→ 双列笔记（边距 16dp，间距 12dp）。
+ * 结构（数值全部来自 McmProfile）：
+ *   banner(156dp，有 bg 才出现，顶部 14% / 底部 20% 压暗) → 头像(76dp，白环 3dp，上压封面 32dp)
+ *   → 昵称 18sp Bold + 中性 LV 胶囊 → 落叶号 12sp（视觉 22dp / 热区 48dp，整行可点复制）
+ *   → 简介 14sp 两行 → 数据行（3 等分，数字 tnum，高 48dp）
+ *   → 两个等宽 44dp 圆角 12 按钮（text 底 / bg 描边）→ 功能入口 LazyRow（60dp 格 / 间距 8 / 40dp 图标块）
+ *   → 等宽内容 Tab（高 48dp，指示条 20×2 text 色）→ 双列笔记（边距 16dp，间距 12dp）。
  *
- * 功能入口数量与列数由 [profileToolColumns] 决定：能被 5/4/3 整除时用对应列数，余行整体居中，
- * 不会再出现 4 列排 10 个入口时「最后一行左挤右空」的残行。
+ * 功能入口的数量、顺序与标签显隐仍由后台 profileEntries / profileEntryOrder / profileEntryLabels 决定；
+ * 旧的 [profileToolColumns] 仅为兼容保留。
  *
- * 正文列颜色只用 McmColors（夜间自适应），图标统一来自 ProfileIcons、统一中性色 McmColors.text2。
+ * 颜色、字号、圆角全部走 McmColors / McmFont / McmRadius（夜间与品牌换色自适应）。
  */
 @Composable
 internal fun ProfileXhsScreen(
@@ -225,6 +228,7 @@ internal fun ProfileXhsScreen(
                             // 与首页同一套按 id 稳定派生的宽高比：刷新前后不跳版
                             imageRatio = profileNoteRatio(item.id),
                             modifier = Modifier.padding(bottom = McmProfile.noteGap),
+                            overlayLikes = true,
                             onClick = { onOpenPost(item.id) },
                         )
                     }
@@ -303,13 +307,18 @@ private fun XhsHeader(
                         errorPlaceholder = {},
                     )
                 }
-                // 底部轻微压暗，头像与白底内容过渡更自然
+                // 顶部约 14% + 底部约 20% 压暗（自 62% 起）：状态栏文字与头像过渡可读
                 Box(
                     Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, McmColors.coverScrim),
+                                colorStops = arrayOf(
+                                    0f to McmColors.coverScrimTop,
+                                    0.30f to Color.Transparent,
+                                    0.62f to Color.Transparent,
+                                    1f to McmColors.coverScrimStrong,
+                                ),
                             ),
                         ),
                 )
@@ -393,7 +402,7 @@ private fun XhsHeader(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = McmProfile.touchMin)
+                        .touchRowHeight(visual = 22.dp, touch = McmProfile.touchMin)
                         .clip(RoundedCornerShape(McmRadius.sm))
                         .then(
                             if (login.isNotBlank()) {
@@ -412,6 +421,7 @@ private fun XhsHeader(
                         text = if (login.isBlank()) "落叶号：-" else "落叶号：$login",
                         fontSize = McmFont.caption,
                         color = McmColors.text3,
+                        style = McmText.tnum,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -493,30 +503,26 @@ private fun XhsHeader(
                     if (user != null) {
                         XhsPillButton(
                             text = "编辑资料",
-                            background = McmColors.brandAction,
-                            contentColor = McmColors.onBrand,
+                            primary = true,
                             modifier = Modifier.weight(1f),
                             onClick = onEdit,
                         )
                         XhsPillButton(
                             text = "分享主页",
-                            background = McmColors.bg2,
-                            contentColor = McmColors.text,
+                            primary = false,
                             modifier = Modifier.weight(1f),
                             onClick = onShare,
                         )
                     } else {
                         XhsPillButton(
                             text = "登录",
-                            background = McmColors.brandAction,
-                            contentColor = McmColors.onBrand,
+                            primary = true,
                             modifier = Modifier.weight(1f),
                             onClick = onLogin,
                         )
                         XhsPillButton(
                             text = "分享主页",
-                            background = McmColors.bg2,
-                            contentColor = McmColors.text,
+                            primary = false,
                             modifier = Modifier.weight(1f),
                             onClick = onShare,
                         )
@@ -547,6 +553,7 @@ private fun LevelCapsule(lv: Int) {
             fontSize = McmFont.caption,
             fontWeight = FontWeight.Medium,
             color = McmColors.text3,
+            style = McmText.tnum,
             maxLines = 1,
         )
     }
@@ -612,6 +619,7 @@ private fun StatItem(
             lineHeight = McmFont.titleLine,
             fontWeight = FontWeight.SemiBold,
             color = McmColors.text,
+            style = McmText.tnum,
             maxLines = 1,
         )
         Spacer(Modifier.height(2.dp))
@@ -635,24 +643,26 @@ private fun compactCount(n: Int): String {
 @Composable
 private fun XhsPillButton(
     text: String,
-    background: Color,
-    contentColor: Color,
+    primary: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(McmProfile.buttonRadius)
+    val background = if (primary) McmColors.text else McmColors.bg
+    val contentColor = if (primary) McmColors.bg else McmColors.text
     Box(
         modifier = modifier
             .height(McmProfile.buttonHeight)
             .clip(shape)
             .background(background)
+            .then(if (primary) Modifier else Modifier.border(1.dp, McmColors.line2, shape))
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             fontSize = McmFont.body,
-            fontWeight = FontWeight.Medium,
+            fontWeight = FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
         )
@@ -737,38 +747,47 @@ internal fun profileToolColumns(count: Int): Int = when {
     else -> McmProfile.toolColsMax
 }
 
-/** 功能入口网格：等宽列、固定格宽、行列同间距，末行居中。 */
+/** 功能入口：一行横向滑动（LazyRow，无滚动条）；首屏 5 个完整 + 第 6 个露出一部分，右缘 28dp 渐隐。 */
 @Composable
 private fun XhsToolsGrid(onClick: (String) -> Unit) {
     val config by AppConfig.state.collectAsState()
     val entries = visibleProfileEntries(config.mods, config.profileEntries, config.profileEntryOrder)
     if (entries.isEmpty()) return
-    val cols = profileToolColumns(entries.size)
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val gap = McmProfile.toolGap
-            val cellWidth = (maxWidth - gap * (cols - 1)) / cols.toFloat()
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(gap),
+        Box(
+            modifier = Modifier
+                .bleedHorizontal(McmProfile.gutter)
+                .fillMaxWidth()
+                .height(McmProfile.toolCellHeight),
+        ) {
+            LazyRow(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = McmProfile.gutter),
+                horizontalArrangement = Arrangement.spacedBy(McmProfile.toolGap),
             ) {
-                entries.chunked(cols).forEach { rowEntries ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally),
-                    ) {
-                        rowEntries.forEach { entry ->
-                            ProfileToolCell(
-                                entry = entry,
-                                showLabel = config.profileEntryLabels,
-                                modifier = Modifier.width(cellWidth),
-                                onClick = { onClick(entry.key) },
-                            )
-                        }
-                    }
+                items(entries, key = { it.key }) { entry ->
+                    ProfileToolCell(
+                        entry = entry,
+                        showLabel = config.profileEntryLabels,
+                        onClick = { onClick(entry.key) },
+                    )
                 }
             }
+            // 右缘渐隐：提示可横向滑动，不遮挡点击
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(McmProfile.toolFadeWidth)
+                    .background(
+                        Brush.horizontalGradient(
+                            0f to McmColors.bg.copy(alpha = 0f),
+                            0.86f to McmColors.bg,
+                            1f to McmColors.bg,
+                        ),
+                    ),
+            )
         }
         Spacer(Modifier.height(McmProfile.blockGap))
     }
@@ -778,29 +797,38 @@ private fun XhsToolsGrid(onClick: (String) -> Unit) {
 private fun ProfileToolCell(
     entry: ProfileEntry,
     showLabel: Boolean,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Column(
-        modifier = modifier
+        modifier = Modifier
+            .width(McmProfile.toolCellWidth)
             .height(McmProfile.toolCellHeight)
             .clip(RoundedCornerShape(McmRadius.sm))
             .clickable(role = Role.Button, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = profileEntryIcon(entry.key),
-            contentDescription = if (showLabel) null else entry.label,
-            tint = McmColors.text2,
-            modifier = Modifier.size(McmProfile.toolIcon),
-        )
+        Box(
+            modifier = Modifier
+                .size(McmProfile.toolTile)
+                .clip(RoundedCornerShape(McmProfile.toolTileRadius))
+                .background(McmColors.bg2),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = profileEntryIcon(entry.key),
+                contentDescription = if (showLabel) null else entry.label,
+                tint = McmColors.text2,
+                modifier = Modifier.size(McmProfile.toolIcon),
+            )
+        }
         if (showLabel) {
             Spacer(Modifier.height(McmProfile.toolIconLabelGap))
             Text(
                 text = entry.label,
-                fontSize = McmFont.caption,
-                color = McmColors.text2,
+                fontSize = McmFont.micro,
+                fontWeight = FontWeight.Medium,
+                color = McmColors.text3,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -858,7 +886,7 @@ private fun XhsPostTabs(
                                 .width(McmProfile.tabIndicatorWidth)
                                 .height(McmProfile.tabIndicatorHeight)
                                 .clip(RoundedCornerShape(McmRadius.full))
-                                .background(McmColors.brand),
+                                .background(McmColors.text),
                         )
                     }
                 }
@@ -1042,6 +1070,21 @@ private fun profileNoteRatio(id: Long): Float {
 }
 
 // ───────────────────────────── 布局小工具 ─────────────────────────────
+
+/**
+ * 视觉行高 [visual]、点击热区 [touch]：内部按 touch 高度测量与响应点击，
+ * 对外只上报 visual 高度并上下居中，避免 48dp 热区把「落叶号」一行撑高。
+ */
+private fun Modifier.touchRowHeight(visual: Dp, touch: Dp): Modifier = layout { measurable, constraints ->
+    val visualPx = visual.roundToPx()
+    val touchPx = touch.roundToPx()
+    val placeable = measurable.measure(
+        constraints.copy(minHeight = touchPx, maxHeight = touchPx),
+    )
+    layout(placeable.width, visualPx) {
+        placeable.place(0, (visualPx - touchPx) / 2)
+    }
+}
 
 /** 让子项在水平方向向左右各「出血」amount，用于让 banner 突破网格内边距铺满整宽。 */
 private fun Modifier.bleedHorizontal(amount: Dp): Modifier = layout { measurable, constraints ->

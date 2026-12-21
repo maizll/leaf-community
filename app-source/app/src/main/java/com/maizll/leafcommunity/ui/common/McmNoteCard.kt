@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -67,6 +69,7 @@ import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSize
 import com.maizll.leafcommunity.ui.theme.McmSpace
+import com.maizll.leafcommunity.ui.theme.McmText
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -109,6 +112,8 @@ fun McmNoteCard(
     liked: Boolean = false,
     likeCount: Int = item.likes,
     onLike: (() -> Boolean)? = null,
+    /** 作品流模式：点赞数（11sp/600 白字 + 13dp 空心心形）叠在封面底部 42dp 压暗渐变上，不再画在元信息行。 */
+    overlayLikes: Boolean = false,
 ) {
     val imageKey = absoluteUrl(item.imageUrl).ifBlank { null }
     val fallbackRatio = if (imageRatio > 0f) imageRatio else DEFAULT_COVER_RATIO
@@ -208,7 +213,7 @@ fun McmNoteCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(coverRatio)
-                .clip(RoundedCornerShape(McmRadius.sm))
+                .clip(RoundedCornerShape(McmRadius.md))
                 .background(McmColors.bg2),
         ) {
             if (imageKey != null) {
@@ -287,6 +292,43 @@ fun McmNoteCard(
                 }
             }
 
+            // ── 作品流：底部 42dp 压暗渐变 + 白色点赞（文字不再靠描边/阴影）──
+            if (overlayLikes && showLikes) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .height(42.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, McmColors.workScrim),
+                            ),
+                        ),
+                )
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = McmSpace.s2, bottom = McmSpace.s1 + 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = if (liked) HeartFilled else McmIcons.Like,
+                        contentDescription = if (liked) "已点赞" else "未点赞",
+                        tint = McmColors.onCover,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = likeText(likeCount),
+                        fontSize = McmFont.micro,
+                        fontWeight = FontWeight.SemiBold,
+                        color = McmColors.onCover,
+                        style = McmText.tnum,
+                        maxLines = 1,
+                    )
+                }
+            }
+
             // ── 双击点赞的心形迸发 ──
             if (burstVisible) {
                 Icon(
@@ -327,7 +369,7 @@ fun McmNoteCard(
                         fontSize = McmFont.f10,
                         lineHeight = McmFont.f10 * 1.25f,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
+                        color = McmColors.onCover,
                         maxLines = 1,
                     )
                 }
@@ -335,9 +377,9 @@ fun McmNoteCard(
                     Text(
                         text = item.title,
                         modifier = Modifier.weight(1f),
-                        fontSize = McmFont.f14,
-                        lineHeight = McmFont.f14 * 1.36f,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = McmFont.noteTitle,
+                        lineHeight = McmFont.noteTitle * 1.36f,
+                        fontWeight = FontWeight.SemiBold,
                         color = McmColors.text,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -367,7 +409,7 @@ fun McmNoteCard(
                 Text(
                     text = item.user.ifBlank { "匿名用户" },
                     modifier = Modifier.weight(1f, fill = false),
-                    fontSize = McmFont.f11,
+                    fontSize = McmFont.caption,
                     color = McmColors.text3,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -385,7 +427,7 @@ fun McmNoteCard(
             }
             Spacer(Modifier.width(McmSpace.s1))
             }
-            if (showLikes) {
+            if (showLikes && !overlayLikes) {
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(McmRadius.full))
@@ -409,7 +451,7 @@ fun McmNoteCard(
                     contentDescription = if (liked) "已点赞" else "未点赞",
                     tint = if (liked) McmColors.brand else McmColors.text4,
                     modifier = Modifier
-                        .size(14.dp)
+                        .size(15.dp)
                         .graphicsLayer {
                             scaleX = heartScale.value
                             scaleY = heartScale.value
@@ -418,8 +460,9 @@ fun McmNoteCard(
                 Spacer(Modifier.width(2.dp))
                 Text(
                     text = likeText(likeCount),
-                    fontSize = McmFont.f11,
+                    fontSize = McmFont.caption,
                     color = if (liked) McmColors.text3 else McmColors.text4,
+                    style = McmText.tnum,
                     maxLines = 1,
                 )
             }
@@ -435,7 +478,7 @@ private fun VideoBadge() {
         modifier = Modifier
             .size(22.dp)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.5f))
+            .background(McmColors.coverBadgeScrim)
             .semantics { contentDescription = "视频" },
         contentAlignment = Alignment.Center,
     ) {
@@ -446,7 +489,7 @@ private fun VideoBadge() {
                 lineTo(size.width * 0.16f, size.height)
                 close()
             }
-            drawPath(triangle, Color.White)
+            drawPath(triangle, McmColors.onCover)
         }
     }
 }
@@ -458,12 +501,12 @@ private fun ImageCountBadge(count: Int) {
         text = "1/$count",
         modifier = Modifier
             .clip(RoundedCornerShape(McmRadius.full))
-            .background(Color.Black.copy(alpha = 0.55f))
+            .background(McmColors.coverBadgeScrimSoft)
             .padding(horizontal = 6.dp, vertical = 2.dp),
         fontSize = McmFont.f10,
         lineHeight = McmFont.f10 * 1.2f,
         fontWeight = FontWeight.Medium,
-        color = Color.White,
+        color = McmColors.onCover,
         maxLines = 1,
     )
 }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,8 +53,23 @@ object McmColors {
     val coverMid: Color get() = if (dark) Color(0xFF4A1B28) else Color(0xFFFF93A4)
     val coverEnd: Color get() = if (dark) Color(0xFF1E1418) else Color(0xFFFFD9DF)
 
-    /** 封面底部压暗层。 */
+    /** 封面底部压暗层（旧值，保留兼容）。 */
     val coverScrim: Color = Color(0x1F000000)
+
+    // ── 「安静编辑感」三页共用的封面/覆盖层令牌（不写死色值，深色自适应）──
+    /** 封面顶部轻压暗（约 14%），保证状态栏文字可读。 */
+    val coverScrimTop: Color get() = if (dark) Color(0x400A0C10) else Color(0x240A0C10)
+    /** 封面底部压暗（约 20%，自 62% 处开始）。 */
+    val coverScrimStrong: Color get() = if (dark) Color(0x590A0C10) else Color(0x330A0C10)
+    /** 作品卡封面底部 42dp 压暗渐变终点（约 42%）。 */
+    val workScrim: Color get() = if (dark) Color(0x8F0A0C10) else Color(0x6B0A0C10)
+    /** 封面/图片上的白色文字与图标。 */
+    val onCover: Color = Color(0xFFFFFFFF)
+    /** 封面角标底（视频 50% 黑 / 多图 55% 黑），保留原设计尺寸与观感。 */
+    val coverBadgeScrim: Color = Color(0x80000000)
+    val coverBadgeScrimSoft: Color = Color(0x8C000000)
+    /** 轻投影色（底栏「+」：0 2px 8px rgba(15,18,24,.16)）。 */
+    val shadowSoft: Color = Color(0x29151824)
 
     val accentBlue = Color(0xFF3D7EFF)     // --mcm-accent-blue
     val accentGreen = Color(0xFF35D05E)    // --mcm-accent-green
@@ -159,6 +175,17 @@ object McmFont {
     val caption = 12.sp    // 次要说明、分组标题、数值、图标标签
     val titleLine = 24.sp  // 主标题行高
     val bodyLine = 20.sp   // 正文行高
+
+    // ── 「安静编辑感」三页统一语义字号：20 / 15 / 14 / 12 / 11 ──
+    val pageTitle = 20.sp  // 页面标题（视频）
+    val noteTitle = 15.sp  // 条目 / 卡片标题、消息行标题
+    val micro = 11.sp      // 角标、时间、微小标签
+}
+
+/** 统一文本样式令牌（只加样式，不改字体族）。 */
+object McmText {
+    /** 数字等宽：计数 / 时间 / 获赞等数字文本使用，与 fontSize、fontWeight 参数并用。 */
+    val tnum = TextStyle(fontFeatureSettings = "tnum")
 }
 
 /** 固定尺寸 */
@@ -172,8 +199,8 @@ object McmSize {
     val homeTabs = 44.dp                   // 首页频道 tab 行高（顶栏位置改为频道条）
     val noteAvatar = 16.dp                 // 瀑布流卡片作者头像
     val noteGutter = 8.dp                  // 瀑布流左右边距 / 列间距（比正文页更窄，图片占比更大）
-    val addBtn = 44.dp                     // 底栏中间「+」红色按钮
-    val tabIcon = 24.dp                    // 底栏图标（小红书 24dp）
+    val addBtn = 44.dp                     // 底栏中间「+」按钮
+    val tabIcon = 23.dp                    // 底栏图标（1.8 描边）
     val topBarBack = 22.dp                 // 顶栏返回箭头
 }
 
@@ -200,16 +227,20 @@ object McmProfile {
     val statsTop = 12.dp
     val statsHeight = 48.dp
     val buttonTop = 12.dp
-    val buttonHeight = 48.dp
+    val buttonHeight = 44.dp
     val buttonGap = 12.dp
-    val buttonRadius = 24.dp
+    val buttonRadius = 12.dp
 
-    // 功能入口网格
+    // 功能入口横向列表（原 5 列网格；数量/顺序/标签显隐仍由后台配置决定）
     val toolColsMax = 5
-    val toolIcon = 24.dp
+    val toolIcon = 22.dp
     val toolIconLabelGap = 6.dp
     val toolGap = 8.dp
     val toolCellHeight = 60.dp
+    val toolCellWidth = 60.dp
+    val toolTile = 40.dp
+    val toolTileRadius = 12.dp
+    val toolFadeWidth = 28.dp
 
     // 内容 Tab
     val tabHeight = 48.dp

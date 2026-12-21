@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,15 +32,16 @@ import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmSize
+import com.maizll.leafcommunity.ui.theme.McmText
 
 /**
- * 底部 5 tab + 中间「+」发布按钮 —— 小红书式。
+ * 底部 5 tab + 中间「+」发布按钮 —— 安静编辑感。
  *
  * 视觉规则：
- *  - 白底、无分割线；高度 McmSize.tabbar（56dp）+ 系统导航栏 inset（navigationBarsPadding）。
- *  - 未选中：线性图标 + text3 灰字；选中：实心图标 + 品牌红字（Medium）。
- *  - 图标 24dp，文字 11sp。
- *  - 中间「+」：品牌红圆角方形 McmSize.addBtn（44dp，圆角 14dp），轻微品牌色投影，上浮 8dp。
+ *  - 白底 + 顶部 1dp line；高度 McmSize.tabbar（56dp）+ 系统导航栏 inset（navigationBarsPadding）。
+ *  - 图标 23dp 线性（1.8 描边）、标签 10sp；选中 text 色 / 600，未选 text4。
+ *  - 中间「+」：McmSize.addBtn（44dp 圆），text 底 + bg 加号，上浮 10dp，轻投影 0 2 8 / 16%。
+ *  - 频道数量、顺序与标签由调用方按后台配置传入。
  *
  * 参数签名与旧版兼容；新增可选 [badges]：tab → 未读数，0 不显示，>99 显示 "99+"。
  */
@@ -70,54 +69,63 @@ fun McmBottomBar(
             .background(McmColors.bg)
             .navigationBarsPadding(),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(McmSize.tabbar),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // 顶部 1dp 发丝线：用细线而不是阴影与页面分层
+            Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                left.forEach { tab ->
-                    BottomTabItem(
-                        tab = tab,
-                        label = labels[tab] ?: tab.label,
-                        showLabel = showLabels,
-                        selected = tab == selected,
-                        modifier = Modifier.weight(1f),
-                        badge = badges[tab] ?: 0,
-                        onClick = { onSelect(tab) },
-                    )
-                }
-            }
-
-            AddButton(
-                modifier = Modifier
-                    .padding(horizontal = 6.dp)
-                    .offset(y = (-8).dp),
-                onClick = onAddClick,
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(McmColors.line),
             )
-
             Row(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                horizontalArrangement = Arrangement.Start,
+                    .fillMaxWidth()
+                    .height(McmSize.tabbar),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                right.forEach { tab ->
-                    BottomTabItem(
-                        tab = tab,
-                        label = labels[tab] ?: tab.label,
-                        showLabel = showLabels,
-                        selected = tab == selected,
-                        modifier = Modifier.weight(1f),
-                        badge = badges[tab] ?: 0,
-                        onClick = { onSelect(tab) },
-                    )
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    left.forEach { tab ->
+                        BottomTabItem(
+                            tab = tab,
+                            label = labels[tab] ?: tab.label,
+                            showLabel = showLabels,
+                            selected = tab == selected,
+                            modifier = Modifier.weight(1f),
+                            badge = badges[tab] ?: 0,
+                            onClick = { onSelect(tab) },
+                        )
+                    }
+                }
+
+                AddButton(
+                    modifier = Modifier
+                        .padding(horizontal = 8.dp)
+                        .offset(y = (-10).dp),
+                    onClick = onAddClick,
+                )
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    horizontalArrangement = Arrangement.Start,
+                ) {
+                    right.forEach { tab ->
+                        BottomTabItem(
+                            tab = tab,
+                            label = labels[tab] ?: tab.label,
+                            showLabel = showLabels,
+                            selected = tab == selected,
+                            modifier = Modifier.weight(1f),
+                            badge = badges[tab] ?: 0,
+                            onClick = { onSelect(tab) },
+                        )
+                    }
                 }
             }
         }
@@ -129,26 +137,26 @@ private fun AddButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val addShape = RoundedCornerShape(14.dp)
+    val addShape = CircleShape
     Box(
         modifier = modifier
             .size(McmSize.addBtn)
             .shadow(
-                elevation = 6.dp,
+                elevation = 8.dp,
                 shape = addShape,
-                ambientColor = McmColors.brand.copy(alpha = 0.35f),
-                spotColor = McmColors.brand.copy(alpha = 0.45f),
+                ambientColor = McmColors.shadowSoft,
+                spotColor = McmColors.shadowSoft,
             )
             .clip(addShape)
-            .background(McmColors.brand)
+            .background(McmColors.text)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = McmIcons.Plus,
             contentDescription = "发布",
-            tint = Color.White,
-            modifier = Modifier.size(24.dp),
+            tint = McmColors.bg,
+            modifier = Modifier.size(22.dp),
         )
     }
 }
@@ -163,7 +171,7 @@ private fun BottomTabItem(
     badge: Int = 0,
     onClick: () -> Unit,
 ) {
-    val color = if (selected) McmColors.brand else McmColors.text3
+    val color = if (selected) McmColors.text else McmColors.text4
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -176,8 +184,9 @@ private fun BottomTabItem(
         verticalArrangement = Arrangement.Center,
     ) {
         Box(contentAlignment = Alignment.Center) {
+            // 统一线性图标（1.8 描边），选中态只换色与字重
             Icon(
-                imageVector = if (selected) tab.selectedIcon else tab.icon,
+                imageVector = tab.icon,
                 contentDescription = null,
                 tint = color,
                 modifier = Modifier.size(McmSize.tabIcon),
@@ -194,21 +203,22 @@ private fun BottomTabItem(
                 ) {
                     Text(
                         text = if (badge > 99) "99+" else badge.toString(),
-                        color = Color.White,
+                        color = McmColors.onBrand,
                         fontSize = 9.sp,
                         lineHeight = 11.sp,
                         fontWeight = FontWeight.Medium,
+                        style = McmText.tnum,
                         maxLines = 1,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
             text = if (showLabel) label else "",
-            fontSize = McmFont.f11,
-            lineHeight = McmFont.f11 * 1.25f,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            fontSize = McmFont.f10,
+            lineHeight = McmFont.f10 * 1.25f,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
