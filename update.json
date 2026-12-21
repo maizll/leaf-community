@@ -1,13 +1,13 @@
 {
   "plugin": {
-    "version": "3.92.05",
+    "version": "3.92.06",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "我的页背景跟随主题用户封面（App 5.0.183-native）"
+    "changelog": "我的页/设置页重做：5×2 对称入口网格 + 4 组卡片（App 5.0.184-native）"
   },
   "apk": {
-    "versionCode": 309,
-    "versionName": "5.0.183-native",
+    "versionCode": 310,
+    "versionName": "5.0.184-native",
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "我的页顶部背景改为读取主题用户封面 cover_image 和主题默认封面 user_cover_img；无封面才用 App 渐变兜底"
+    "changelog": "我的页改为 5×2 对称入口网格与统一 24dp 线性图标；设置页改为 4 组卡片（账号与安全/通知与隐私/阅读偏好/通用），行高统一 56dp"
   }
 }

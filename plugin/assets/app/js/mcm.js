@@ -47,7 +47,9 @@
     follow: 'mobile_community_follow_user',
     privacy: 'mobile_community_set_privacy',
     avatar: 'mobile_community_set_avatar',
+    updateProfile: 'mobile_community_update_profile',
     checkin: 'mobile_community_checkin',
+    checkinInfo: 'mobile_community_checkin_info',
     userList: 'mobile_community_get_user_list',
     upload: 'mobile_community_upload_image',
     orders: 'mobile_community_get_orders',
@@ -428,7 +430,17 @@
     if (url.indexOf('mcp_clean=1') > -1) return url;
     return url + (url.indexOf('?') > -1 ? '&' : '?') + 'mcp_clean=1';
   }
-  function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  /* HTML 转义：textContent→innerHTML 只转义 & < >，这里再补上 " 和 '。
+     原因：大量用法是拼进双引号属性（value="…"、data-name="…"、src="…"），
+     只转 & < > 时昵称里的 a" onfocus="… 能注入事件处理器。
+     补引号不影响任何现有用法：文本位置 &quot; / &#39; 照常显示成引号；
+     属性位置浏览器解析时还原成原字符，getAttribute() 读回来仍是原值。
+     （全文件没有任何把 esc() 结果拼进内联事件属性或 <script> 块的写法。） */
+  function esc(s) {
+    var d = document.createElement('div');
+    d.textContent = s == null ? '' : String(s);
+    return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
   function qs(sel, root) { return (root || document).querySelector(sel); }
   function qsa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
 
@@ -1891,6 +1903,10 @@
         window.MCM_HOME_TABS_ON = circleData.homeTabsOn !== false;
         /* 配置可能晚于首页初始化到达：重新渲染一次分类 Tab，否则开关不生效 */
         try { if (typeof renderHomeTabs === 'function') renderHomeTabs(); } catch (e4) { }
+        /* 同理：「我的」页功能入口的 DIY 配置（profileEntries / profileEntryOrder /
+           profileEntryLabels）也在这份响应里，到货后原地重画一次功能行。
+           复用这一次 get_circles 的结果，不额外发请求。 */
+        try { renderProfileTools(); } catch (e5) { }
       } catch (e3) { }
 
       /* DIY 频道：后台配置优先，收到后立即重建底部导航 */
@@ -2272,6 +2288,9 @@
 
   /* App 内「我的订单」：读子比 zib_order 表 */
   function openOrders() {
+    /* 游客守卫：get_orders 没有 nopriv 注册，未登录时 WP 直接返回 "0"，
+       旧代码在 res.code 处抛错 → catch 里 retryUntil 无限重试，页面永远卡在骨架屏。 */
+    if (!isLogged()) { openLoginModal(); return; }
     var el = qs('#mcmPageUserList');
     if (!el) { toast('订单页加载中'); return; }
     qs('#mcmUserListTitle') && (qs('#mcmUserListTitle').textContent = '我的订单');
@@ -5193,7 +5212,11 @@
     el.innerHTML = dynPageHead('账号申诉') + stateHtml('loading');
     showPage('banAppeal');
 
-    api(ACTIONS.banStatus, {}).then(function (r) {
+    /* 【API】ban_status：插件读的是 $_REQUEST['user_id']，取不到才退回 get_current_user_id()。
+       原来这里传空对象 → 插件按 uid=0 走，直接返回「未封禁」，被封的用户永远看不到申诉表单。
+       user_id 依次取：当前登录用户 id（get_user 返回的 id 字段）→ 链接上的 ?user_id=（禁封用户登不上，只能从链接带）。 */
+    var banUid = (userData && userData.id) || qp('user_id') || 0;
+    api(ACTIONS.banStatus, { user_id: banUid }).then(function (r) {
       var d = (r && r.data) || {};
       if (!d.banned) {
         el.innerHTML = dynPageHead('账号申诉') +
@@ -5346,50 +5369,70 @@
    *
    * 现在：
    *   · 7 个目的地还给「我的」页
-   *   · 设置页只留 19 项真设置
-   *   · 首屏直接给最常用的 7 项 + 搜索框，一屏放得下
+   *   · 设置页只留真设置（当前 13 项，登录态含「退出登录」）
+   *   · 首屏直接给最常用的 4 项（消息通知 / 身份认证 / 黑名单 / 清除缓存）+ 搜索框，一屏放得下
    *   · 长尾项靠搜索，1 次输入直达（比原来滚 1.6 屏快）
    */
+  /* 设置页内部 render 的句柄：改完昵称 / 头像后原地重画一次，不重新发请求 */
+  var settingsRerender = null;
+  /* 设置页的管理类入口：只有 get_user 明确返回「当前登录者」具备该能力（=== true）才出现。
+     caps 缺省（旧缓存 / 游客 / 老版本插件）→ 空数组，设置页仍是多少条就是多少条，不会多出无权入口。 */
+  function settingsCapItems(u) {
+    var caps = (u && u.caps) || {};
+    var out = [];
+    if (caps.audit === true) {
+      out.push({ g: '内容管理', icon: 'eye', label: '内容审核', desc: '处理待审核的帖子（需权限）', act: function () { openAuditPage(); } });
+    }
+    if (caps.plateAdmin === true) {
+      out.push({ g: '内容管理', icon: 'grid', label: '版块管理', desc: '创建和管理你的版块', act: function () { openPlateAdmin(); } });
+    }
+    return out;
+  }
   function openSettings() {
     var el = qs('#mcmPageSettings');
     var u = userData || {};
 
-    /* 全部 19 项真设置。group 只是展示用归类，搜索不看分组。 */
+    /* 全部 13 项真设置（登录态含「退出登录」）。group 只是展示用归类，搜索不看分组。
+       已下线的 6 项（隐私设置 / 界面主题 / 账户与安全 / 我的等级 / 内容审核 / 版块管理）
+       只从这张表里摘掉，对应函数全部留在原地：openLevelPage 仍被「我的」页 LV 徽章调用，
+       其余函数保留代码但已无入口，等后续统一处理。 */
     var ALL = [
-      { g: '通知与隐私', icon: 'bell',      label: '消息通知',   desc: '评论 / 点赞 / 系统消息',        act: function () { openNotifyPage(); },   pinned: 1 },
-      { g: '通知与隐私', icon: 'lock',      label: '隐私设置',   desc: '落叶号、关注列表可见性',        act: function () { togglePrivacy(); },    pinned: 1 },
+      /* alias：只参与搜索匹配的别名，不显示出来，也不影响分组 / 排序。
+         原「通知与隐私」分组改名「通知」后，搜「隐私」搜不到消息通知了，这里把它补回来。 */
+      { g: '通知',       icon: 'bell',      label: '消息通知',   desc: '评论 / 点赞 / 系统消息',        alias: '隐私 消息提醒',  act: function () { openNotifyPage(); },   pinned: 1 },
 
-      { g: '账号与安全', icon: 'shield',    label: '账户与安全', desc: '手机 / 邮箱 / 第三方绑定',      act: function () { openBindingsPage(); }, pinned: 1 },
       { g: '账号与安全', icon: 'check',     label: '身份认证',   desc: '申请认证身份，显示专属标识',    act: function () { openAuthPage(); },     pinned: 1 },
-      { g: '账号与安全', icon: 'block',     label: '黑名单',     desc: '屏蔽后不再接收对方私信',        act: function () { openBlacklistPage(); }, pinned: 1 },
-      { g: '账号与安全', icon: 'user',      label: '账号资料',   desc: u.name ? u.name : '未登录',  act: function () { openAvatarModal(); } },
-      { g: '账号与安全', icon: 'fire',      label: '我的等级',   desc: '查看经验值与升级进度',          act: function () { openLevelPage(); } },
+      { g: '账号与安全', icon: 'block',     label: '黑名单',     desc: '屏蔽后不再接收对方私信',        alias: '拉黑 屏蔽',     act: function () { openBlacklistPage(); }, pinned: 1 },
+      /* live：小字实时读 userData，desc 不再使用（见 descOf），故不写死 */
+      { g: '账号与安全', icon: 'user',      label: '账号资料',   live: 1,  act: function () { openProfileModal(); } },
       { g: '账号与安全', icon: 'megaphone', label: '账号申诉',   desc: '账号被限制时提交申诉',          act: function () { openBanAppeal(); } },
 
       { g: '内容管理',   icon: 'users',     label: '申请版主',   desc: '申请成为某个版块的管理者',      act: function () { openModeratorPage(); } },
-      { g: '内容管理',   icon: 'eye',       label: '内容审核',   desc: '处理待审核的帖子（需权限）',    act: function () { openAuditPage(); } },
-      { g: '内容管理',   icon: 'grid',      label: '版块管理',   desc: '创建和管理你的版块',            act: function () { openPlateAdmin(); } },
       { g: '内容管理',   icon: 'forum',     label: '关注的版块', desc: '你关注的论坛版块',              act: function () { openFollowPlatesPage(); } },
       { g: '内容管理',   icon: 'star',      label: '我的勋章',   desc: '查看并佩戴成就勋章',            act: function () { openMedalsPage(); } },
       { g: '内容管理',   icon: 'image',     label: '个人页背景图', desc: '自定义你的主页背景',          act: function () { setCover(); } },
 
-      { g: '通用',       icon: 'theme',     label: '界面主题',   desc: '跟随系统',                      act: function () { toast('主题跟随系统，无需设置'); }, pinned: 1 },
       { g: '通用',       icon: 'broom',     label: '清除缓存',   desc: '释放本地存储的列表缓存',        act: function () { clearCache(); },       pinned: 1 },
       { g: '通用',       icon: 'share',     label: '检查更新',   desc: '当前 v' + (localVer().name || '—'), act: function () { checkAppUpdate(); } },
       { g: '通用',       icon: 'leaf',      label: '关于' + brandName(), desc: '版本与备案信息',       act: function () { showAbout(); } }
-    ].concat(u.logged ? [
+    ].concat(settingsCapItems(u)).concat(u.logged ? [
       { g: '通用', icon: 'logout', label: '退出登录', desc: '切换账号或退出当前账号', act: function () { doLogout(); }, danger: true }
     ] : []);
 
     var expanded = false;     /* 是否展开全部 */
     var keyword = '';         /* 搜索词 */
 
+    /* 小字取值：live 条目实时读 userData（改完昵称回来、或者列表重画后都是新值） */
+    var descOf = function (it) {
+      return it.live ? ((userData && userData.name) || '未登录') : it.desc;
+    };
+
     var itemHtml = function (it) {
       return '<div class="mcm-set-item' + (it.danger ? ' mcm-set-danger' : '') + '" data-set-label="' + esc(it.label) + '">' +
         '<span class="mcm-set-icon">' + MCM_ICON.resolve(it.icon, 18) + '</span>' +
         '<span class="mcm-set-main">' +
           '<span class="mcm-set-label">' + esc(it.label) + '</span>' +
-          '<span class="mcm-set-desc">' + esc(it.desc) + '</span>' +
+          '<span class="mcm-set-desc">' + esc(descOf(it)) + '</span>' +
         '</span>' +
         '<span class="mcm-set-arrow">' + MCM_ICON.resolve('arrow', 16) + '</span>' +
       '</div>';
@@ -5397,7 +5440,7 @@
 
     /* 按分组渲染，空组自动跳过 */
     var renderGroups = function (list) {
-      var order = ['通知与隐私', '账号与安全', '内容管理', '通用'];
+      var order = ['通知', '账号与安全', '内容管理', '通用'];
       var out = '';
       order.forEach(function (g) {
         var rows = list.filter(function (it) { return it.g === g; });
@@ -5410,33 +5453,38 @@
       return out;
     };
 
+    /* 页面拆成三块容器：身份卡（cardDom）、搜索框（searchDom，常驻节点）、列表（listDom）。
+       render() 只重画身份卡和列表 —— 搜索框不参与重画，输入框节点始终是同一个，
+       否则 input 事件一触发就把输入框销毁，键入第一个字后光标和焦点全丢。 */
     var render = function () {
       var list = ALL;
       var searching = keyword.trim() !== '';
       if (searching) {
         var kw = keyword.trim().toLowerCase();
         list = ALL.filter(function (it) {
-          return (it.label + ' ' + it.desc + ' ' + it.g).toLowerCase().indexOf(kw) > -1;
+          return (it.label + ' ' + descOf(it) + ' ' + it.g + ' ' + (it.alias || '')).toLowerCase().indexOf(kw) > -1;
         });
       } else if (!expanded) {
         list = ALL.filter(function (it) { return it.pinned; });
       }
 
-      var body = searchDom;
-      if (searching || expanded) {
-        /* 搜索或展开时只出列表，不再显示身份卡和搜索框的重复块 */
-        body.innerHTML =
-          (searching
-            ? (list.length
-                ? '<div class="mcm-set-searchhint">找到 ' + list.length + ' 项</div>' + renderGroups(list)
-                : '<div class="mcm-set-empty">没有匹配「' + esc(keyword) + '」的设置</div>')
-            : renderGroups(list) +
-              '<div class="mcm-set-collapse"><button type="button" data-set-collapse="1">收起</button></div>');
+      /* 身份卡只在首屏出现（展开 / 搜索时不显示，与拆分前一致） */
+      cardDom.innerHTML = (searching || expanded) ? '' : profileCardHtml();
+
+      if (searching) {
+        listDom.innerHTML =
+          list.length
+            ? '<div class="mcm-set-searchhint">找到 ' + list.length + ' 项</div>' + renderGroups(list)
+            : '<div class="mcm-set-empty">没有匹配「' + esc(keyword) + '」的设置</div>';
+      } else if (expanded) {
+        listDom.innerHTML = renderGroups(list) +
+          '<div class="mcm-set-collapse"><button type="button" data-set-collapse="1">收起</button></div>';
       } else {
-        body.innerHTML =
-          profileCard +
-          searchBox +
-          renderGroups(list) +
+        /* 占位 <i hidden>：css 里 .mcm-settings .mcm-set-group:first-child .mcm-set-title 会加 10px 上边距。
+           拆分前收起态的分组前面有身份卡（不是首子元素），这条规则不生效；拆成三块后分组成了
+           列表容器的首子元素，规则会突然生效把「通知」标题压下去 10px。放一个 display:none 的
+           占位元素挡在前面，首屏外观与拆分前逐像素一致。展开 / 搜索态本来就生效，不加占位。 */
+        listDom.innerHTML = '<i hidden></i>' + renderGroups(list) +
           '<div class="mcm-set-more"><button type="button" data-set-expand="1">查看全部 ' + ALL.length + ' 项设置</button></div>' +
           '<div class="mcm-set-foot">钱包 · 订单 · 购物车等功能入口已移到「我的」</div>';
       }
@@ -5452,30 +5500,40 @@
           if (it && it.act) it.act();
         });
       });
+      /* 顶部身份卡：进昵称 / 简介弹窗（原来开的是改头像弹窗）。
+         必须放在 bindEvents 里：render() 每次都会把身份卡节点换掉，
+         只在首屏绑一次的话，展开 / 搜索 / 收起之后它就点不动了。 */
+      var pc = qs('[data-set-profile]', el);
+      if (pc) pc.addEventListener('click', function () { openProfileModal(); });
       var ex = qs('[data-set-expand]', el);
       if (ex) ex.addEventListener('click', function () { expanded = true; render(); });
       var co = qs('[data-set-collapse]', el);
-      if (co) co.addEventListener('click', function () { expanded = false; keyword = ''; render(); });
-      var si = qs('#mcmSetSearch', el);
-      if (si) {
-        si.addEventListener('input', function () { keyword = this.value || ''; render(); });
-      }
-      var sb = qs('#mcmSetSearchClear', el);
-      if (sb) sb.addEventListener('click', function () { keyword = ''; render(); });
+      if (co) co.addEventListener('click', function () {
+        expanded = false;
+        keyword = '';
+        /* 搜索框现在是常驻节点，回到首屏时要把输入框里的字一起清掉 */
+        var si = qs('#mcmSetSearch', el);
+        if (si) si.value = '';
+        render();
+      });
+      /* 搜索框的 input 监听不在这里绑：它绑在常驻节点上，只绑一次（见下方） */
     };
 
-    /* 顶部身份卡 */
-    var profileCard =
-      '<div class="mcm-set-profile" data-set-profile="1">' +
-        '<img class="mcm-set-pav" src="' + esc(u.avatar || '') + '" alt="" onerror="this.style.display=\'none\'">' +
+    /* 顶部身份卡：做成函数，render() 每次都按最新的 userData 现算，
+       改完昵称 / 头像回来后不会退回旧值 */
+    var profileCardHtml = function () {
+      var cu = userData || {};
+      return '<div class="mcm-set-profile" data-set-profile="1">' +
+        '<img class="mcm-set-pav" src="' + esc(cu.avatar || '') + '" alt="" onerror="this.style.display=\'none\'">' +
         '<div class="mcm-set-pmain">' +
-          '<div class="mcm-set-pname">' + esc(u.name || '未登录') +
-            (u.lv ? '<span class="mcm-lv">LV.' + esc(u.lv) + '</span>' : '') +
+          '<div class="mcm-set-pname">' + esc(cu.name || '未登录') +
+            (cu.lv ? '<span class="mcm-lv">LV.' + esc(cu.lv) + '</span>' : '') +
           '</div>' +
-          '<div class="mcm-set-pdesc">' + (u.logged ? '编辑资料与账号设置' : '登录后同步你的数据') + '</div>' +
+          '<div class="mcm-set-pdesc">' + (cu.logged ? '编辑资料与账号设置' : '登录后同步你的数据') + '</div>' +
         '</div>' +
         '<span class="mcm-set-parrow">编辑 ›</span>' +
       '</div>';
+    };
 
     var searchBox =
       '<div class="mcm-set-search">' +
@@ -5483,15 +5541,26 @@
         '<input id="mcmSetSearch" type="search" placeholder="搜索设置项，如「通知」「缓存」" autocomplete="off">' +
       '</div>';
 
+    /* 三块容器按「身份卡 / 搜索框 / 列表」的顺序挂进去，搜索框只写一次、之后不再重画 */
+    var cardDom = document.createElement('div');
     var searchDom = document.createElement('div');
+    var listDom = document.createElement('div');
+    searchDom.innerHTML = searchBox;
     el.innerHTML = dynPageHead('设置') + '<div class="mcm-settings"></div>';
     var host = qs('.mcm-settings', el);
+    host.appendChild(cardDom);
     host.appendChild(searchDom);
-    render();
+    host.appendChild(listDom);
 
-    /* 身份卡点击进资料编辑 */
-    var pc = qs('[data-set-profile]', el);
-    if (pc) pc.addEventListener('click', function () { openAvatarModal(); });
+    /* input 只绑一次（常驻节点，绑在 bindEvents 里会被反复叠加监听） */
+    var searchInput = qs('#mcmSetSearch', el);
+    if (searchInput) {
+      searchInput.addEventListener('input', function () { keyword = this.value || ''; render(); });
+    }
+
+    render();
+    /* 把 render 交给外部：改完昵称后原地重画一次（不重新请求、不丢展开 / 搜索状态） */
+    settingsRerender = render;
 
     showPage('settings');
   }
@@ -5588,6 +5657,10 @@
     apiWrite(ACTIONS.appLogout, {}).then(function () {
       /* 无论接口返回如何，本地状态一律重置，避免"退了还显示已登录" */
       userData = { logged: false, name: '', avatar: '', id: 0 };
+      checkinInfo = null;
+      checkinBusy = false;
+      /* 把「我的」页签到格上的角标和文案清掉（页面可能隐藏着，也一并清，避免换号登录时闪一下上个账号的状态） */
+      applyCheckinState();
       try { localStorage.removeItem('mcm_user'); } catch (e) { }
       refreshNonce();
       toast('已退出登录');
@@ -5596,22 +5669,96 @@
       renderHomeTabs();
     }).catch(function () {
       userData = { logged: false, name: '', avatar: '', id: 0 };
+      checkinInfo = null;
+      checkinBusy = false;
+      applyCheckinState();
       refreshNonce();
       toast('已退出登录');
     });
   }
 
-  /* 子比原生：签到 */
+  /* 子比原生：签到
+     状态（是否已签到 / 站点是否开启签到）存模块变量，图标行每次重画都能重新贴回去 */
+  var checkinInfo = null;
+  var checkinBusy = false;   /* 签到请求在途：连点只发一次 */
+  function applyCheckinState() {
+    var btn = qs('#mcmPageProfile .mcm-profile-tools [data-ptool="checkin"]');
+    if (!btn) return;   /* 后台把签到入口隐藏 / 重排了，没有这一格就跳过 */
+    var st = checkinInfo;
+    if (!st || st.enabled !== true) {
+      /* 无状态（游客 / 未开启 / 请求失败 / 已登出）：角标和文案都恢复默认 */
+      btn.removeAttribute('data-checkin');
+      var i0 = qs('i', btn);
+      if (i0) i0.textContent = '签到';
+      if (btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', '签到');
+      return;
+    }
+    var done = st.checked === true;
+    btn.setAttribute('data-checkin', done ? 'done' : 'todo');
+    var lbl = done ? '已签到' : '签到';
+    var i = qs('i', btn);
+    if (i) i.textContent = lbl;
+    /* 后台关掉入口文字时按钮只有 aria-label，也要跟着变 */
+    if (btn.hasAttribute('aria-label')) btn.setAttribute('aria-label', lbl);
+  }
+  function loadCheckinInfo() {
+    /* 【API】checkin_info：只读，有 nopriv；游客由 isLogin / enabled 兜住，这里只对登录用户请求 */
+    api(ACTIONS.checkinInfo, {}).then(function (res) {
+      /* 请求在途时用户可能已经退出登录 / 换了账号：晚到的响应一律丢弃，不写状态也不碰界面 */
+      if (!userData || !userData.logged) return;
+      if (!res || res.code !== 200 || !res.data) { checkinInfo = null; applyCheckinState(); return; }
+      var d = res.data;
+      checkinInfo = {
+        enabled: (d.enabled === true || d.enabled === 1),
+        checked: (d.checked === true || d.checked === 1),
+        continuous: parseInt(d.continuous, 10) || 0
+      };
+      applyCheckinState();
+    }).catch(function () {
+      if (!userData || !userData.logged) return;
+      checkinInfo = null; applyCheckinState();
+    });
+  }
   function doCheckin() {
     if (!isLogged()) { openLoginModal(); return; }
+    /* 签到请求还没回来：连点直接忽略，避免重复发请求 */
+    if (checkinBusy) return;
+    /* 站点没开签到（checkin_info 明确返回 enabled=false）：不发请求。
+       checkinInfo 为 null（请求还没回来 / 失败）时不拦，照常走请求。 */
+    if (checkinInfo && checkinInfo.enabled === false) { toast('站点未开启签到'); return; }
+    /* 已签到：不再发请求，直接提示 */
+    if (checkinInfo && checkinInfo.enabled === true && checkinInfo.checked === true) {
+      toast('今天已经签到过' + (checkinInfo.continuous ? ' · 连续 ' + checkinInfo.continuous + ' 天' : ''));
+      return;
+    }
+    checkinBusy = true;
     toast('签到中…');
     /* 【API】checkin：调 zib_user_checkin，积分与 user_checkined 钩子全部生效 */
     apiWrite(ACTIONS.checkin, {}).then(function (res) {
+      checkinBusy = false;
+      /* 请求在途时已登出 / 换号：晚到的响应不写状态、不提示 */
+      if (!userData || !userData.logged) return;
       if (res.code === 200 && res.data) {
         var d = res.data.detail || {};
-        toast((res.data.msg || '签到成功') + (d.continuous ? '（连续 ' + d.continuous + ' 天）' : ''));
+        var today = d.today || {};
+        var pts = (parseInt(today.points, 10) || 0) + (parseInt(today.integral, 10) || 0);
+        var msg = (res.data.msg || '签到成功') +
+          (d.continuous ? ' · 连续 ' + d.continuous + ' 天' : '') +
+          (pts ? ' · +' + pts + ' 积分' : '');
+        toast(msg);
+        /* 原地切成「已签到」，不重进页面、不重新请求 get_user */
+        checkinInfo = {
+          enabled: true,
+          checked: true,
+          continuous: parseInt(d.continuous, 10) || (checkinInfo && checkinInfo.continuous) || 0
+        };
+        applyCheckinState();
       } else { toast(res.msg || '签到失败'); }
-    }).catch(function () { toast('网络异常'); });
+    }).catch(function () {
+      checkinBusy = false;
+      if (!userData || !userData.logged) return;
+      toast('网络异常');
+    });
   }
 
   /* 子比原生：资料隐私（privacy user meta） */
@@ -5695,6 +5842,71 @@
         if (res.code === 200) { userData.avatar = ''; m.remove(); toast('已恢复默认头像'); }
         else toast(res.msg || '重置失败');
       }).catch(function () { toast('网络异常'); });
+    });
+  }
+
+  /* 子比原生：编辑昵称 / 简介（写 WP display_name + user description） */
+  function openProfileModal() {
+    if (!isLogged()) { openLoginModal(); return; }
+    var u = userData || {};
+    var m = document.createElement('div');
+    m.className = 'mcm-modal-mask'; m.id = 'mcmProfileModal';
+    m.innerHTML = '<div class="mcm-login-modal">' +
+      '<div class="mcm-login-title">账号资料</div>' +
+      '<p class="mcm-login-sub">昵称与简介会同步到站内个人主页</p>' +
+      '<label class="mcm-auth-lb" for="mcmProfName">昵称</label>' +
+      /* maxlength 按 UTF-16 码元计数，所以给到码点上限的 2 倍：30 个 emoji 占 60 个码元才不会被浏览器截断；
+         真正的 2–30 / ≤200（按码点）由保存时的 Array.from().length 校验把关。 */
+      '<input class="mcm-auth-input" id="mcmProfName" maxlength="60" placeholder="2-30 个字符" value="' + esc(u.name || '') + '">' +
+      '<label class="mcm-auth-lb" for="mcmProfDesc">简介</label>' +
+      '<textarea class="mcm-auth-textarea" id="mcmProfDesc" rows="4" maxlength="400" placeholder="介绍一下自己（选填，200 字以内）">' + esc(u.desc || u.bio || u.description || '') + '</textarea>' +
+      '<div class="mcm-login-err" id="mcmProfErr" hidden></div>' +
+      '<button type="button" class="mcm-login-submit" id="mcmProfSave">保存</button>' +
+      '<button type="button" class="mcm-login-cancel" id="mcmProfCancel">取消</button>' +
+    '</div>';
+    mountOverlay(m, m.id);
+
+    var showErr = function (msg) {
+      var e2 = qs('#mcmProfErr', m);
+      e2.textContent = msg; e2.hidden = false;
+    };
+    qs('#mcmProfCancel', m).addEventListener('click', function () { m.remove(); });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+    qs('#mcmProfSave', m).addEventListener('click', function () {
+      var btn = this;
+      var name = (qs('#mcmProfName', m).value || '').trim();
+      var desc = (qs('#mcmProfDesc', m).value || '').trim();
+      /* 前端校验与插件 update_profile 保持一致：昵称 2-30 个字符，简介 ≤200 字符。
+         插件用 mb_strlen(…, 'UTF-8') 按字符数算，这里必须按码点计数（Array.from），
+         否则一个 emoji（UTF-16 里占 2 个码元）会被前端误判成 2 个字符而提前拦下。 */
+      var nameLen = Array.from(name).length;
+      var descLen = Array.from(desc).length;
+      if (nameLen < 2 || nameLen > 30) { showErr('昵称需为 2-30 个字符'); return; }
+      if (descLen > 200) { showErr('简介最多 200 个字符'); return; }
+      var e3 = qs('#mcmProfErr', m);
+      e3.textContent = ''; e3.hidden = true;
+      btn.disabled = true;
+      btn.textContent = '保存中…';
+      /* 【API】update_profile：写 display_name / description，返回 {name, desc, avatar} */
+      apiWrite(ACTIONS.updateProfile, { name: name, desc: desc }).then(function (res) {
+        if (res && res.code === 200 && res.data) {
+          userData.name = res.data.name;
+          userData.desc = res.data.desc;
+          m.remove();
+          /* 「我的」页头部 + 设置页（身份卡昵称与「账号资料」小字）都按新 userData 重画，不重新发请求 */
+          refreshProfileHead();
+          if (settingsRerender) settingsRerender();
+          toast('资料已保存');
+        } else {
+          btn.disabled = false;
+          btn.textContent = '保存';
+          showErr((res && res.msg) || '保存失败');
+        }
+      }).catch(function () {
+        btn.disabled = false;
+        btn.textContent = '保存';
+        showErr('网络异常');
+      });
     });
   }
 
@@ -6032,6 +6244,114 @@
   var profileCtrl = null;
 
   /* --------------------------------------------------------------
+     「我的」页功能入口行（钱包/订单/购物车/地址/草稿/打赏/签到/设置）
+     入口的「显示哪些 / 顺序 / 是否带文字」由后台插件 get_circles 下发的
+     profileEntries / profileEntryOrder / profileEntryLabels 决定
+     （PHP: class-mcp-ajax.php get_circles，选项在 class-mcp-options.php
+      的 profile_entries / profile_entry_order / profile_entry_labels）。
+     取值规则：
+       · profileEntries 是数组 → 完全以后台为准：空数组就是「管理员全关了」，
+         整行不渲染；数组里混进前端不认识的新 key 时只过滤掉那几条，剩下的照常渲染。
+       · profileEntries 缺失 / 不是数组 → 才退回下面这 8 个写死的入口。
+       · profileEntryOrder 是数组 → 按它排序（未知 key 过滤，没出现在 order 里的排最后）。
+         只有 order、没有 entries 时也按 order 排这 8 个。
+     注意：后台只下发 key 与开关，没有下发「入口名称」，名称只能用这里的中文名。
+     -------------------------------------------------------------- */
+  var PROFILE_ENTRIES = [
+    { key: 'wallet',   label: '钱包',   icon: 'wallet' },
+    { key: 'orders',   label: '订单',   icon: 'receipt' },
+    { key: 'cart',     label: '购物车', icon: 'shop' },
+    { key: 'address',  label: '地址',   icon: 'location' },
+    { key: 'drafts',   label: '草稿',   icon: 'doc' },
+    { key: 'rewards',  label: '打赏',   icon: 'gift' },
+    { key: 'checkin',  label: '签到',   icon: 'calendar' },
+    { key: 'settings', label: '设置',   icon: 'gear' }
+  ];
+  function profileEntryList() {
+    var known = {};
+    PROFILE_ENTRIES.forEach(function (e) { known[e.key] = e; });
+    var cfg = circleData || {};
+    var enabled = cfg.profileEntries;
+    var order = cfg.profileEntryOrder;
+
+    /* 只保留前端认识的 key，并按首次出现去重。
+       未知 key 逐条丢弃，不牵连整行 —— 插件升级加了新入口、H5 还没跟上时，
+       管理员在后台做的开关和排序不能因此全部失效。 */
+    var keepKnown = function (arr) {
+      var seen = {};
+      var out = [];
+      arr.forEach(function (k) {
+        if (typeof k !== 'string' || !known[k] || seen[k]) return;
+        seen[k] = true;
+        out.push(known[k]);
+      });
+      return out;
+    };
+
+    /* 入口集合：数组（含空数组）以后台为准；只有字段缺失 / 不是数组才退回写死的 8 个 */
+    var list = Array.isArray(enabled) ? keepKnown(enabled) : PROFILE_ENTRIES.slice();
+
+    /* 顺序：order 是数组就按它排；order 里没提到的入口排在后面并保持原有相对顺序
+       （Array.prototype.sort 在现代引擎里是稳定排序）。 */
+    if (Array.isArray(order)) {
+      var pos = {};
+      order.forEach(function (k, i) {
+        if (typeof k === 'string' && known[k] && pos[k] === undefined) pos[k] = i;
+      });
+      list = list.slice().sort(function (a, b) {
+        var pa = pos[a.key] === undefined ? 999 : pos[a.key];
+        var pb = pos[b.key] === undefined ? 999 : pos[b.key];
+        return pa - pb;
+      });
+    }
+
+    /* profileEntryLabels：后台是「是否显示文字」开关（布尔），不是名称表。
+       缺省视为显示文字；只有明确为 false / 0 / '' 时才只渲染图标。 */
+    var labels = cfg.profileEntryLabels;
+    var showLabels = !(labels === false || labels === 0 || labels === '0' || labels === '');
+    return { list: list, labels: showLabels };
+  }
+  function profileToolsHtml() {
+    var cfg = profileEntryList();
+    return cfg.list.map(function (e) {
+      var icon = MCM_ICON[e.icon] ? MCM_ICON[e.icon](22) : MCM_ICON.grid(22);
+      /* 文字被后台关掉时按钮里只剩 SVG，读屏只会念「按钮」——补 aria-label 用内置中文名。
+         图标本身是纯装饰，统一 aria-hidden（只加在图标行这一层，不动 mcm-icons.js 的 wrap()）。 */
+      return '<button type="button" class="mcm-ptool" data-ptool="' + e.key + '"' +
+          (cfg.labels ? '' : ' aria-label="' + esc(e.label) + '"') + '>' +
+        '<span class="mcm-ptool-ic" aria-hidden="true">' + icon + '</span>' +
+        (cfg.labels ? '<i>' + e.label + '</i>' : '') +
+      '</button>';
+    }).join('');
+  }
+  /* 画完按钮后同步容器显隐：后台把入口全部关掉（profileEntries: []，或过滤掉未知 key 后一个不剩）时
+     整行 hidden —— 容器自带的 padding:12px 0 4px 不再留出 16px 空白；
+     display:none 同时让读屏读不到这个空分组。有按钮时 hidden 置回 false，外观与原来完全一致。
+     （hidden 生效靠 css/mcm.css 里已有的 .mcm-app [hidden] { display:none !important }。） */
+  /* 只同步容器显隐（按钮已经在 DOM 里时用，不重写 innerHTML） */
+  function syncProfileToolsRowHidden(row) {
+    if (!row) return;
+    row.hidden = !row.querySelector('.mcm-ptool');
+  }
+  /* 重画按钮 + 同步显隐（配置到货后整行重画用） */
+  function syncProfileToolsRow(row) {
+    if (!row) return;
+    row.innerHTML = profileToolsHtml();
+    syncProfileToolsRowHidden(row);
+    /* 重画会把签到格上的状态（data-checkin / 文案）一起冲掉，这里统一贴回去 */
+    applyCheckinState();
+  }
+  /* 后台配置可能晚于「我的」页首屏到达（get_circles 是异步的），到货后原地重画一次 */
+  function renderProfileTools() {
+    var row = qs('#mcmPageProfile .mcm-profile-tools');
+    if (!row) return;
+    /* innerHTML 重画会把横向滚动位置归零：先记住再还原，用户滑到第 6 格时不会被弹回最左 */
+    var left = row.scrollLeft;
+    syncProfileToolsRow(row);
+    row.scrollLeft = left;
+  }
+
+  /* --------------------------------------------------------------
      「我的」页布局模板
      大厂常见三种结构，用户可在设置里切换，后端配置作为默认值：
        immersive  沉浸式：背景图 + 浮层白卡（小红书/抖音）
@@ -6067,10 +6387,26 @@
    * @param opts   {isSelf}
    */
   function profileHeadHtml(u, stats, tpl) {
+    /* 头像加载失败兜底：与他人主页 / 评论 / 私聊同一套 window.__mcmAvatarFallback，
+       否则头像 URL 挂掉时「我的」页头部会直接露出裂图。 */
     var avatar = u.avatar
-      ? '<img class="mcm-profile-avatar" src="' + esc(u.avatar) + '" data-name="' + esc(u.name || '') + '" alt="">'
+      ? '<img class="mcm-profile-avatar" src="' + esc(u.avatar) + '" data-name="' + esc(u.name || '') + '" onerror="window.__mcmAvatarFallback&&window.__mcmAvatarFallback(this)" alt="">'
       : '<span class="mcm-profile-avatar mcm-avatar-fallback">' + MCM_ICON.user(30) + '</span>';
     var lv = lvTag(u.lv);
+    /* 已佩戴勋章（get_user 的 medal{name,icon}）：位置在昵称和 LV 之间。
+       medal 为空数组 / name 为空 → 不渲染（回到没勋章的样子）；
+       icon 为空串时用 22px 圆底 + 14px 星形兜底；icon 是 URL，走 esc。 */
+    var medal = '';
+    if (u.medal && u.medal.name) {
+      var mName = String(u.medal.name);
+      var mInner = u.medal.icon
+        ? '<img src="' + esc(u.medal.icon) + '" alt="">'
+        : '<span class="mcm-medal-fb">' + (MCM_ICON.star ? MCM_ICON.star(14) : '') + '</span>';
+      medal = '<span class="mcm-medal-badge" role="img" aria-label="佩戴勋章：' + esc(mName) + '" title="勋章：' + esc(mName) + '">' + mInner + '</span>';
+    }
+    /* 昵称文本必须包一层 .mcm-ph-nm（min-width:0 + 省略号）：长昵称自己截断，
+       勋章和 LV 是 flex:none，不会被挤走也不会换行。四套模板共用这一份。 */
+    var nameHtml = '<span class="mcm-ph-nm">' + esc(u.name || '未登录') + '</span>' + medal + lv;
     var uidRow = u.logged
       ? '<span class="mcm-profile-uid">落叶号 ' + esc(u.uid) + '</span>'
       : '<span class="mcm-profile-uid">登录后查看落叶号</span>';
@@ -6081,7 +6417,9 @@
     if (tpl === 'xhs') {
       /* 小红书式：头像独占一行 → 昵称另起一行 → 号 → 简介 → 数据 → 按钮。
          关键差别是「头像和昵称不挤同一行」，这是显不显土的分水岭。 */
-      var bio = (u.bio || u.description || '').toString().trim();
+      /* 简介：插件 get_user 返回的键是 desc（PHP:8244-8267），旧代码只读 bio / description，
+         所以后台填了简介这里一直是空的。desc 优先，另两个键留作旧数据兜底。 */
+      var bio = (u.desc || u.bio || u.description || '').toString().trim();
       var xbg = (u.bg || '');
       return '<div class="mcm-profile-head mcm-ph-xhs' + (xbg ? ' has-bg' : '') + '">' +
         /* 有自定义背景图时，顶部铺一条横幅，头像压在下边缘（小红书的做法） */
@@ -6095,7 +6433,7 @@
             '</svg>' +
           '</button>' +
         '</div>' +
-        '<div class="mcm-ph-name mcm-xhs-name">' + esc(u.name || '未登录') + lv + '</div>' +
+        '<div class="mcm-ph-name mcm-xhs-name">' + nameHtml + '</div>' +
         (u.logged
           ? '<div class="mcm-profile-uid mcm-xhs-uid" data-ptool="copyuid">落叶号 ' + esc(u.uid) +
             '<span class="mcm-xhs-cp">复制</span></div>'
@@ -6103,7 +6441,7 @@
         (bio ? '<div class="mcm-xhs-bio">' + esc(bio) + '</div>' : '') +
         '<div class="mcm-xhs-stats">' + statHtml + '</div>' +
         '<div class="mcm-xhs-btns">' +
-          '<button type="button" class="mcm-xhs-btn mcm-xhs-btn-main" data-ptool="settings">编辑资料</button>' +
+          '<button type="button" class="mcm-xhs-btn mcm-xhs-btn-main" data-ptool="editprofile">编辑资料</button>' +
           '<button type="button" class="mcm-xhs-btn mcm-xhs-btn-line" data-ptool="share">分享主页</button>' +
         '</div>' +
       '</div>';
@@ -6116,7 +6454,7 @@
         '<div class="mcm-ph-bg"' + (cbg ? ' style="background-image:url(&quot;' + esc(cbg) + '&quot;);background-size:cover;background-position:center"' : '') + '></div>' +
         '<div class="mcm-ph-body">' +
           '<div class="mcm-ph-avatar-wrap">' + avatar + '</div>' +
-          '<div class="mcm-ph-name">' + esc(u.name || '未登录') + lv + '</div>' +
+          '<div class="mcm-ph-name">' + nameHtml + '</div>' +
           '<div class="mcm-ph-uid-row">' + uidRow + '</div>' +
           '<div class="mcm-ph-stats">' + statHtml + '</div>' +
         '</div>' +
@@ -6131,7 +6469,7 @@
         '<div class="mcm-ph-row">' +
           avatar +
           '<div class="mcm-ph-info">' +
-            '<div class="mcm-ph-name">' + esc(u.name || '未登录') + lv + '</div>' +
+            '<div class="mcm-ph-name">' + nameHtml + '</div>' +
             uidRow +
           '</div>' +
         '</div>' +
@@ -6147,12 +6485,31 @@
       '<div class="mcm-ph-card">' +
         avatar +
         '<div class="mcm-ph-info">' +
-          '<div class="mcm-ph-name">' + esc(u.name || '未登录') + lv + '</div>' +
+          '<div class="mcm-ph-name">' + nameHtml + '</div>' +
           uidRow +
           '<div class="mcm-ph-stats">' + statHtml + '</div>' +
         '</div>' +
       '</div>' +
     '</div>';
+  }
+
+  /**
+   * 原地重画「我的」页头部（不改列表、不重新请求）。
+   * 用于改完昵称 / 简介后让头部立刻跟着变；事件是委托在 #mcmPageProfile 上的，
+   * 换掉头部节点不会丢监听。
+   */
+  function refreshProfileHead() {
+    var el = qs('#mcmPageProfile');
+    var head = el && qs('.mcm-profile-head', el);
+    if (!head || !userData) return;
+    var u = userData;
+    var stats = [
+      { n: u.likes, label: '获赞' }, { n: u.follow, label: '关注' }, { n: u.fans, label: '粉丝' }
+    ];
+    var box = document.createElement('div');
+    box.innerHTML = profileHeadHtml(u, stats, profileTpl());
+    var fresh = box.firstElementChild;
+    if (fresh) head.parentNode.replaceChild(fresh, head);
   }
 
   /* ==============================================================
@@ -6218,6 +6575,8 @@
      收货地址簿（复用主题 shop_addresses user meta）
      ============================================================== */
   function openAddressPage(pickMode) {
+    /* 游客守卫：get_addresses 没有 nopriv 注册，未登录时 !res 命中骨架屏，卡死不动 */
+    if (!isLogged()) { openLoginModal(); return; }
     var el = qs('#mcmPageAddress');
     if (!el) {
       el = document.createElement('div');
@@ -6460,6 +6819,8 @@
   }
 
   function openWalletPage() {
+    /* 游客守卫：get_wallet 没有 nopriv 注册，未登录时 res 解析成 0 → !res 命中骨架屏，卡死不动 */
+    if (!isLogged()) { openLoginModal(); return; }
     var el = qs('#mcmPageWallet');
     if (!el) {
       el = document.createElement('div');
@@ -6757,24 +7118,22 @@
         !!(u.bg && (tpl === 'xhs' || tpl === 'immersive' || tpl === 'compact')));
       el.innerHTML =
         profileHeadHtml(u, stats, tpl) +
-        /* 功能行用图标按钮，不再把三个文字按钮堆在头像下面 */
-        /* 功能入口行：原来只放「消息/隐私/布局/设置」四个按钮，
-           但钱包、订单、购物车这些用户真正会反复点的地方却藏在设置页里。
-           按「功能归功能、设置归设置」重新排：7 个常用目的地直给，末尾留设置入口。 */
-        '<div class="mcm-profile-tools">' +
-          '<button class="mcm-ptool" data-ptool="wallet">' + MCM_ICON.wallet(20) + '<i>钱包</i></button>' +
-          '<button class="mcm-ptool" data-ptool="orders">' + MCM_ICON.receipt(20) + '<i>订单</i></button>' +
-          '<button class="mcm-ptool" data-ptool="cart">' + MCM_ICON.shop(20) + '<i>购物车</i></button>' +
-          '<button class="mcm-ptool" data-ptool="address">' + MCM_ICON.location(20) + '<i>地址</i></button>' +
-          '<button class="mcm-ptool" data-ptool="drafts">' + MCM_ICON.doc(20) + '<i>草稿</i></button>' +
-          '<button class="mcm-ptool" data-ptool="rewards">' + MCM_ICON.gift(20) + '<i>打赏</i></button>' +
-          '<button class="mcm-ptool" data-ptool="checkin">' + MCM_ICON.calendar(20) + '<i>签到</i></button>' +
-          '<button class="mcm-ptool" data-ptool="settings">' + MCM_ICON.edit(20) + '<i>设置</i></button>' +
+        /* 功能入口行：单行横向可滑，首屏 5 格。
+           显示哪些 / 顺序 / 是否带文字读后台 get_circles 的 DIY 配置，
+           拿不到就退回写死的 8 个（见 profileEntryList）。 */
+        '<div class="mcm-profile-tools" role="group" aria-label="常用入口">' +
+          profileToolsHtml() +
         '</div>' +
         '<div class="mcm-profile-tabs">' +
           '<span class="mcm-profile-tab active">作品 ' + esc(u.works || 0) + '</span>' +
           profileTabs.slice(1).map(function (t) { return '<span class="mcm-profile-tab" data-idx="' + profileTabs.indexOf(t) + '">' + t.label + '</span>'; }).join('') +
         '</div>';
+      /* 首屏也要按后台配置决定图标行显隐（后台全关时整行不留空白）。
+         按钮刚写在上面，这里只同步 hidden，不要再重写一遍 innerHTML。 */
+      syncProfileToolsRowHidden(qs('.mcm-profile-tools', el));
+      /* 签到状态：已拿到的先贴回去，登录用户再请求一次 checkin_info（只读） */
+      applyCheckinState();
+      if (u.logged) loadCheckinInfo();
       if (u.logged) {
         profileCtrl = mountCtrl('profile', function () { return ListController(el, {
           emptyText: '还没有发布作品',
@@ -6812,6 +7171,8 @@
             if (k === 'secret') { openPrivacyModal(); return; }
             if (k === 'theme') { openProfileTplModal(); return; }
             if (k === 'settings') { openSettings(); return; }
+            /* 头部「编辑资料」：直接开昵称 / 简介弹窗，不再和图标行的「设置」指向同一页 */
+            if (k === 'editprofile') { openProfileModal(); return; }
           if (k === 'wallet')   { openWalletPage(); return; }
           if (k === 'orders')   { openOrders(); return; }
           if (k === 'cart')     { openCartPage(); return; }
@@ -6873,15 +7234,21 @@
             }
             return;
           }
-          var stat = e.target.closest('.mcm-stat');
+          /* 头部统计（获赞 / 关注 / 粉丝）：
+             渲染出来的是 .mcm-ps（<b>数字</b><i>标签</i>），旧代码只找 .mcm-stat，
+             所以这三个数字一直点不动。两种结构都认，标签从 <i> 或 .mcm-stat-label 里取。 */
+          var stat = e.target.closest('.mcm-ps, .mcm-stat');
           if (stat) {
-            var lbl = stat.querySelector('.mcm-stat-label').textContent;
+            var lblNode = stat.querySelector('.mcm-stat-label') || stat.querySelector('i');
+            var lbl = lblNode ? lblNode.textContent : '';
             var map = { '获赞': 'liked', '关注': 'follow', '粉丝': 'followed' };
             var t = map[lbl];
             if (t) openUserList(t, lbl);
-            else toast(lbl + '暂未支持');
+            else toast((lbl || '该数据') + '暂未支持');
             return;
           }
+          /* 等级徽章（LV.01）：点了进等级页 */
+          if (e.target.closest('.mcm-lv')) { openLevelPage(); return; }
           if (e.target.closest('.mcm-profile-avatar')) { openAvatarModal(); return; }
         });
       }

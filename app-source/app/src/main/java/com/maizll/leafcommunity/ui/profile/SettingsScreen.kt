@@ -1,7 +1,6 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -9,16 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,80 +23,40 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.data.ApiClient
-import com.maizll.leafcommunity.data.ReaderPrefs
 import com.maizll.leafcommunity.data.AppConfig
+import com.maizll.leafcommunity.data.ReaderPrefs
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.McmAvatar
-import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.topic.TopicScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
-import com.maizll.leafcommunity.ui.theme.McmRadius
-import com.maizll.leafcommunity.ui.theme.McmSpace
+import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.update.UpdateCheckResult
 import com.maizll.leafcommunity.update.UpdateManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-/** 设置页「检查更新」行用的下载箭头图标（与 ProfileIcons 同一套 24dp 线性描边）。 */
-private val UpdateIcon: ImageVector by lazy {
-    ImageVector.Builder(
-        name = "settings_update",
-        defaultWidth = 24.dp,
-        defaultHeight = 24.dp,
-        viewportWidth = 24f,
-        viewportHeight = 24f,
-    ).apply {
-        path(
-            stroke = SolidColor(Color.Black),
-            strokeLineWidth = 1.8f,
-            strokeLineCap = StrokeCap.Round,
-            strokeLineJoin = StrokeJoin.Round,
-        ) {
-            moveTo(12f, 3.5f)
-            lineTo(12f, 14.5f)
-            moveTo(7.5f, 10f)
-            lineTo(12f, 14.5f)
-            lineTo(16.5f, 10f)
-            moveTo(4.5f, 16.5f)
-            lineTo(4.5f, 19f)
-            curveTo(4.5f, 20f, 5.2f, 20.5f, 6.2f, 20.5f)
-            lineTo(17.8f, 20.5f)
-            curveTo(18.8f, 20.5f, 19.5f, 20f, 19.5f, 19f)
-            lineTo(19.5f, 16.5f)
-        }
-    }.build()
-}
-
 /**
- * 设置页（overlay）。对应 H5 openSettings：
- * 账号信息 + 设置入口 + 退出登录。
- * 视觉走小红书设置页：白底 12dp 圆角分组卡片 + 52dp 列表行（左图标 + 标题 + 右侧值/箭头）+ 小号灰分组标题。
+ * 设置页 v2（overlay）。对应 H5 openSettings，全部功能入口保持不变，仅重排视觉：
+ *  - 页面 bg2 底、左右 16dp；分组标题 12sp 灰字；分组卡片圆角 16dp，组间距 24dp；
+ *  - 行高 56dp、左 24dp 图标盒（20dp 线性图标）+ 标题 14sp + 右侧值 12sp + 16dp 箭头；
+ *  - 所有图标统一 ProfileIcons 同一套 1.8 描边线性图标、统一中性色，不再有任何彩色图标底；
+ *  - 退出登录为中性卡片按钮（48dp），仅未登录时的「去登录」使用品牌主按钮。
+ *
+ * 分组：账号与安全 / 通知与隐私 / 阅读偏好 / 通用。
  * 已接入：隐私设置（set_privacy）、消息通知（get/set_notify_prefs）、
  * 账户与安全（get_bindings）、我的等级（get_level）、我的勋章（get_medals / wear_medal）。
  * 退出登录统一走 Session.logout()（接口成败都会本地清态），完成后回到「我的」一级页。
- * 账号资料卡片可点击进入编辑资料。
  */
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
@@ -246,72 +200,67 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(McmColors.bg2)
-            .verticalScroll(rememberScrollState())
-            .padding(McmSpace.gutter),
-    ) {
-        ProfileSectionTitle("账号与安全")
-        Spacer(Modifier.height(McmSpace.s2))
-        ProfileListCard {
-            ProfileRow(
+    // ── 设置分组：功能与旧版逐项一致，只重排分组与视觉 ──────────────────
+    val accountRows = buildList {
+        add(
+            ProfileRowSpec(
                 title = "账号资料",
-                value = user?.name.orEmpty(),
                 icon = ProfileIcons.Edit,
-                accent = McmColors.brand,
+                value = user?.name.orEmpty(),
                 onClick = { nav.push("编辑资料") { EditProfileScreen() } },
-            )
-            ProfileDivider()
-            ProfileRow(
+            ),
+        )
+        add(
+            ProfileRowSpec(
                 title = "账户与安全",
                 icon = ProfileIcons.Shield,
-                accent = McmColors.brand,
                 onClick = { nav.push("账户与安全") { BindingsScreen() } },
-            )
-            if (user != null) {
-                ProfileDivider()
-                ProfileRow(
+            ),
+        )
+        if (user != null) {
+            add(
+                ProfileRowSpec(
                     title = "身份认证",
-                    icon = ProfileIcons.Shield,
-                accent = Color(0xFF4C7DFF),
+                    icon = ProfileIcons.IdCard,
                     onClick = { nav.push("身份认证") { AuthApplyScreen() } },
-                )
-                ProfileDivider()
-                ProfileRow(
+                ),
+            )
+            add(
+                ProfileRowSpec(
                     title = "封禁申诉",
-                    icon = ProfileIcons.Info,
+                    icon = ProfileIcons.Flag,
                     onClick = { nav.push("封禁申诉") { BanAppealScreen() } },
-                )
-            }
-            ProfileDivider()
-            ProfileRow(
+                ),
+            )
+        }
+        add(
+            ProfileRowSpec(
                 title = "我的等级",
                 icon = ProfileIcons.Crown,
-                accent = Color(0xFFD88A16),
                 onClick = { nav.push("我的等级") { LevelScreen() } },
-            )
-            if (cfg.medalsEnabled) {
-                ProfileDivider()
-                ProfileRow(
+            ),
+        )
+        if (cfg.medalsEnabled) {
+            add(
+                ProfileRowSpec(
                     title = "我的勋章",
                     icon = ProfileIcons.Medal,
                     onClick = { nav.push("我的勋章") { MedalsScreen() } },
-                )
-            }
-            if (cfg.mods.blacklist) {
-                ProfileDivider()
-                ProfileRow(
+                ),
+            )
+        }
+        if (cfg.mods.blacklist) {
+            add(
+                ProfileRowSpec(
                     title = "黑名单",
-                    icon = ProfileIcons.Shield,
-                accent = Color(0xFF8B5CF6),
+                    icon = ProfileIcons.Block,
                     onClick = { nav.push("黑名单") { BlacklistScreen() } },
-                )
-            }
-            if (user != null) {
-                ProfileDivider()
-                ProfileRow(
+                ),
+            )
+        }
+        if (user != null) {
+            add(
+                ProfileRowSpec(
                     title = "注销账号",
                     icon = ProfileIcons.Trash,
                     onClick = {
@@ -320,206 +269,203 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                         deleteError = null
                         deleteDialog = true
                     },
-                )
-            }
-        }
-
-        Spacer(Modifier.height(McmSpace.s5))
-        ProfileSectionTitle("通知与隐私")
-        Spacer(Modifier.height(McmSpace.s2))
-        ProfileListCard {
-            ProfileRow(
-                title = "消息通知",
-                icon = ProfileIcons.Bell,
-                accent = Color(0xFF2BA471),
-                onClick = { nav.push("消息通知") { NotifyScreen() } },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "隐私设置",
-                icon = ProfileIcons.Lock,
-                accent = Color(0xFF8B5CF6),
-                onClick = { nav.push("隐私设置") { PrivacyScreen() } },
+                ),
             )
         }
+    }
 
-        Spacer(Modifier.height(McmSpace.s5))
-        ProfileSectionTitle("通用")
-        Spacer(Modifier.height(McmSpace.s2))
-        ProfileListCard {
-            ProfileRow(
-                title = "我的下载",
-                icon = ProfileIcons.Receipt,
-                accent = Color(0xFF12B8A6),
-                enabled = user != null,
-                onClick = {
-                    if (user == null) toast.show("请先登录")
-                    else nav.push("我的下载") { DownloadsScreen() }
-                },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "站点地址",
-                value = ApiClient.currentSiteRoot.removePrefix("https://").removePrefix("http://"),
-                icon = ProfileIcons.Info,
-                accent = Color(0xFFD88A16),
-                onClick = {
-                    siteInput = ApiClient.currentSiteRoot
-                    siteDialog = true
-                },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "阅读字号",
-                value = ReaderPrefs.label(readerScale),
-                icon = ProfileIcons.Edit,
-                accent = Color(0xFF4C7DFF),
-                onClick = {
-                    val order = listOf(0.9f, 1.0f, 1.1f, 1.2f)
-                    val idx = order.indexOfFirst { kotlin.math.abs(it - readerScale) < 0.03f }.coerceAtLeast(0)
-                    val next = order[(idx + 1) % order.size]
-                    ReaderPrefs.setScale(context, next)
-                    toast.show("阅读字号：${ReaderPrefs.label(next)}")
-                },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "深色模式",
-                value = if (readerNight) "已开启" else "关闭",
-                icon = ProfileIcons.Lock,
-                accent = Color(0xFF5C6B7A),
-                onClick = {
-                    ReaderPrefs.setNight(context, !readerNight)
-                    toast.show(if (readerNight) "已关闭深色模式" else "深色模式已开启")
-                },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "阅读行距",
-                value = ReaderPrefs.lineLabel(readerLineScale),
-                icon = ProfileIcons.Edit,
-                accent = Color(0xFF4C7DFF),
-                onClick = {
-                    val order = listOf(1.0f, 1.12f, 1.25f, 1.35f)
-                    val idx = order.indexOfFirst { kotlin.math.abs(it - readerLineScale) < 0.03f }.coerceAtLeast(0)
-                    val next = order[(idx + 1) % order.size]
-                    ReaderPrefs.setLineScale(context, next)
-                    toast.show("阅读行距：${ReaderPrefs.lineLabel(next)}")
-                },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "专题",
-                icon = ProfileIcons.Info,
-                accent = Color(0xFF8B5CF6),
-                onClick = { nav.push("专题") { TopicScreen() } },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "清理缓存",
-                icon = ProfileIcons.Trash,
-                accent = Color(0xFF5C6B7A),
-                onClick = { toast.show("图片缓存由 Coil 自动管理") },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "界面主题",
-                icon = ProfileIcons.Palette,
-                accent = McmColors.brand,
-                onClick = { toast.show("主题跟随系统，无需设置") },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "关于",
-                icon = ProfileIcons.Info,
-                accent = Color(0xFF5C6B7A),
-                onClick = { nav.push("关于") { AboutScreen() } },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "检查更新",
-                value = if (checkingUpdate) {
-                    "检查中…"
-                } else {
-                    currentVersionName.takeIf { it.isNotBlank() }?.let { "当前 $it" }.orEmpty()
-                },
-                icon = UpdateIcon,
-                enabled = !checkingUpdate,
-                onClick = { doCheckUpdate() },
-            )
-        }
+    val notifyRows = listOf(
+        ProfileRowSpec(
+            title = "消息通知",
+            icon = ProfileIcons.Bell,
+            onClick = { nav.push("消息通知") { NotifyScreen() } },
+        ),
+        ProfileRowSpec(
+            title = "隐私设置",
+            icon = ProfileIcons.Lock,
+            onClick = { nav.push("隐私设置") { PrivacyScreen() } },
+        ),
+    )
 
-        Spacer(Modifier.height(McmSpace.s6))
+    val readingRows = listOf(
+        ProfileRowSpec(
+            title = "阅读字号",
+            icon = ProfileIcons.TextSize,
+            value = ReaderPrefs.label(readerScale),
+            onClick = {
+                val order = listOf(0.9f, 1.0f, 1.1f, 1.2f)
+                val idx = order.indexOfFirst { kotlin.math.abs(it - readerScale) < 0.03f }.coerceAtLeast(0)
+                val next = order[(idx + 1) % order.size]
+                ReaderPrefs.setScale(context, next)
+                toast.show("阅读字号：${ReaderPrefs.label(next)}")
+            },
+        ),
+        ProfileRowSpec(
+            title = "深色模式",
+            icon = ProfileIcons.Moon,
+            value = if (readerNight) "已开启" else "关闭",
+            onClick = {
+                ReaderPrefs.setNight(context, !readerNight)
+                toast.show(if (readerNight) "已关闭深色模式" else "深色模式已开启")
+            },
+        ),
+        ProfileRowSpec(
+            title = "阅读行距",
+            icon = ProfileIcons.LineSpacing,
+            value = ReaderPrefs.lineLabel(readerLineScale),
+            onClick = {
+                val order = listOf(1.0f, 1.12f, 1.25f, 1.35f)
+                val idx = order.indexOfFirst { kotlin.math.abs(it - readerLineScale) < 0.03f }.coerceAtLeast(0)
+                val next = order[(idx + 1) % order.size]
+                ReaderPrefs.setLineScale(context, next)
+                toast.show("阅读行距：${ReaderPrefs.lineLabel(next)}")
+            },
+        ),
+    )
+
+    val generalRows = listOf(
+        ProfileRowSpec(
+            title = "我的下载",
+            icon = ProfileIcons.Download,
+            enabled = user != null,
+            onClick = {
+                if (user == null) toast.show("请先登录")
+                else nav.push("我的下载") { DownloadsScreen() }
+            },
+        ),
+        ProfileRowSpec(
+            title = "站点地址",
+            icon = ProfileIcons.Globe,
+            value = ApiClient.currentSiteRoot.removePrefix("https://").removePrefix("http://"),
+            onClick = {
+                siteInput = ApiClient.currentSiteRoot
+                siteDialog = true
+            },
+        ),
+        ProfileRowSpec(
+            title = "专题",
+            icon = ProfileIcons.Folder,
+            onClick = { nav.push("专题") { TopicScreen() } },
+        ),
+        ProfileRowSpec(
+            title = "清理缓存",
+            icon = ProfileIcons.Sparkles,
+            onClick = { toast.show("图片缓存由 Coil 自动管理") },
+        ),
+        ProfileRowSpec(
+            title = "界面主题",
+            icon = ProfileIcons.Palette,
+            onClick = { toast.show("主题跟随系统，无需设置") },
+        ),
+        ProfileRowSpec(
+            title = "关于",
+            icon = ProfileIcons.Info,
+            onClick = { nav.push("关于") { AboutScreen() } },
+        ),
+        ProfileRowSpec(
+            title = "检查更新",
+            icon = ProfileIcons.Refresh,
+            value = if (checkingUpdate) {
+                "检查中…"
+            } else {
+                currentVersionName.takeIf { it.isNotBlank() }?.let { "当前 $it" }.orEmpty()
+            },
+            enabled = !checkingUpdate,
+            onClick = { doCheckUpdate() },
+        ),
+    )
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(McmColors.bg2)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = McmProfile.gutter),
+    ) {
+        Spacer(Modifier.height(McmProfile.settingsTop))
+        ProfileSettingsGroup(title = "账号与安全", rows = accountRows)
+        Spacer(Modifier.height(McmProfile.groupGap))
+        ProfileSettingsGroup(title = "通知与隐私", rows = notifyRows)
+        Spacer(Modifier.height(McmProfile.groupGap))
+        ProfileSettingsGroup(title = "阅读偏好", rows = readingRows)
+        Spacer(Modifier.height(McmProfile.groupGap))
+        ProfileSettingsGroup(title = "通用", rows = generalRows)
+        Spacer(Modifier.height(McmProfile.groupGap))
+
         if (user != null) {
-            Button(
+            ProfileCardButton(
+                text = if (loggingOut) "退出中…" else "退出登录",
                 onClick = { doLogout() },
                 enabled = !loggingOut,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = McmColors.bg,
-                    contentColor = McmColors.brand,
-                    disabledContainerColor = McmColors.bg,
-                    disabledContentColor = McmColors.text4,
-                ),
-                shape = RoundedCornerShape(McmRadius.full),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-            ) {
-                Text(
-                    text = if (loggingOut) "退出中…" else "退出登录",
-                    fontSize = McmFont.f15,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
+            )
         } else {
             ProfilePrimaryButton(
                 text = "去登录",
                 onClick = { nav.push("登录") { LoginScreen() } },
             )
         }
-        Spacer(Modifier.height(McmSpace.s6))
+        Spacer(Modifier.height(McmProfile.bottomPadding))
     }
 
     if (siteDialog) {
         AlertDialog(
             onDismissRequest = { if (!siteSaving) siteDialog = false },
-            title = { Text("站点地址", fontSize = McmFont.f16, fontWeight = FontWeight.SemiBold, color = McmColors.text) },
+            containerColor = McmColors.bg,
+            titleContentColor = McmColors.text,
+            textContentColor = McmColors.text2,
+            shape = RoundedCornerShape(McmProfile.cardRadius),
+            title = {
+                Text(
+                    text = "站点地址",
+                    fontSize = McmFont.title,
+                    lineHeight = McmFont.titleLine,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.text,
+                )
+            },
             text = {
                 Column {
                     Text(
                         text = "填写你的 WordPress 站点地址，App 会从该站点的插件接口读取数据；切换站点会自动退出当前登录。",
-                        fontSize = McmFont.f12,
-                        color = McmColors.text3,
+                        fontSize = McmFont.body,
+                        lineHeight = McmFont.bodyLine,
+                        color = McmColors.text2,
                     )
-                    Spacer(Modifier.height(McmSpace.s3))
+                    Spacer(Modifier.height(McmProfile.groupTitleGap))
                     OutlinedTextField(
                         value = siteInput,
                         onValueChange = { siteInput = it },
                         singleLine = true,
                         enabled = !siteSaving,
-                        placeholder = { Text("https://your-site.com", fontSize = McmFont.f13) },
+                        textStyle = TextStyle(fontSize = McmFont.body, color = McmColors.text),
+                        placeholder = { Text("https://your-site.com", fontSize = McmFont.body) },
+                        colors = profileInputColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(McmSpace.s2))
+                    Spacer(Modifier.height(McmProfile.groupTitleGap))
                     Text(
                         text = "默认：${ApiClient.defaultSiteRoot}",
-                        fontSize = McmFont.f11,
-                        color = McmColors.text4,
+                        fontSize = McmFont.caption,
+                        color = McmColors.text3,
                     )
                 }
             },
             confirmButton = {
                 TextButton(onClick = { saveSite() }, enabled = !siteSaving) {
-                    Text(if (siteSaving) "保存中…" else "保存并切换", color = McmColors.brand)
+                    Text(
+                        text = if (siteSaving) "保存中…" else "保存并切换",
+                        fontSize = McmFont.body,
+                        color = McmColors.brandText,
+                    )
                 }
             },
             dismissButton = {
                 Row {
                     TextButton(onClick = { resetSite() }, enabled = !siteSaving) {
-                        Text("恢复默认", color = McmColors.text3)
+                        Text("恢复默认", fontSize = McmFont.body, color = McmColors.text3)
                     }
                     TextButton(onClick = { if (!siteSaving) siteDialog = false }) {
-                        Text("取消", color = McmColors.text3)
+                        Text("取消", fontSize = McmFont.body, color = McmColors.text3)
                     }
                 }
             },
@@ -529,49 +475,69 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     if (deleteDialog) {
         AlertDialog(
             onDismissRequest = { if (!deleting) deleteDialog = false },
-            title = { Text("注销账号", fontSize = McmFont.f16, fontWeight = FontWeight.SemiBold, color = McmColors.text) },
+            containerColor = McmColors.bg,
+            titleContentColor = McmColors.text,
+            textContentColor = McmColors.text2,
+            shape = RoundedCornerShape(McmProfile.cardRadius),
+            title = {
+                Text(
+                    text = "注销账号",
+                    fontSize = McmFont.title,
+                    lineHeight = McmFont.titleLine,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.text,
+                )
+            },
             text = {
                 Column {
                     Text(
                         text = "注销后将永久删除你的账号以及名下发布的内容（文章、论坛帖、商品、评论、订单等），且不可恢复。管理员账号请在 WordPress 后台处理。",
-                        fontSize = McmFont.f12,
-                        lineHeight = McmFont.f12 * 1.6f,
-                        color = McmColors.text3,
+                        fontSize = McmFont.body,
+                        lineHeight = McmFont.bodyLine,
+                        color = McmColors.text2,
                     )
-                    Spacer(Modifier.height(McmSpace.s3))
+                    Spacer(Modifier.height(McmProfile.groupTitleGap))
                     OutlinedTextField(
                         value = deletePassword,
                         onValueChange = { deletePassword = it; deleteError = null },
                         singleLine = true,
                         enabled = !deleting,
-                        placeholder = { Text("登录密码", fontSize = McmFont.f13) },
+                        textStyle = TextStyle(fontSize = McmFont.body, color = McmColors.text),
+                        placeholder = { Text("登录密码", fontSize = McmFont.body) },
+                        colors = profileInputColors(),
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Spacer(Modifier.height(McmSpace.s2))
+                    Spacer(Modifier.height(McmProfile.groupTitleGap))
                     OutlinedTextField(
                         value = deleteConfirm,
                         onValueChange = { deleteConfirm = it; deleteError = null },
                         singleLine = true,
                         enabled = !deleting,
-                        placeholder = { Text("输入「注销」确认", fontSize = McmFont.f13) },
+                        textStyle = TextStyle(fontSize = McmFont.body, color = McmColors.text),
+                        placeholder = { Text("输入「注销」确认", fontSize = McmFont.body) },
+                        colors = profileInputColors(),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     deleteError?.let { err ->
-                        Spacer(Modifier.height(McmSpace.s2))
-                        Text(err, fontSize = McmFont.f12, color = McmColors.badgeV)
+                        Spacer(Modifier.height(McmProfile.groupTitleGap))
+                        Text(err, fontSize = McmFont.caption, color = McmColors.badgeV)
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { doDeleteAccount() }, enabled = !deleting) {
-                    Text(if (deleting) "注销中…" else "永久注销", color = McmColors.badgeV)
+                    Text(
+                        text = if (deleting) "注销中…" else "永久注销",
+                        fontSize = McmFont.body,
+                        color = McmColors.badgeV,
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { if (!deleting) deleteDialog = false }) {
-                    Text("取消", color = McmColors.text3)
+                    Text("取消", fontSize = McmFont.body, color = McmColors.text3)
                 }
             },
         )

@@ -8241,6 +8241,14 @@ class MCP_Ajax {
 			$target
 		));
 
+		/* 能力位：只描述「当前登录者」$self 能做什么，不是被查看的 $target；
+		   判定口径与 audit_list（posts_audit || manage_options）、plate_admin_data（plate_add）保持一致。
+		   未登录访问他人主页（$self=0）给 null，前端据此不显示管理类入口。 */
+		$caps = $self ? array(
+			'audit'      => (function_exists('zib_bbs_user_can') && zib_bbs_user_can($self, 'posts_audit')) || current_user_can('manage_options'),
+			'plateAdmin' => function_exists('zib_bbs_current_user_can') ? (bool)zib_bbs_current_user_can('plate_add') : true,
+		) : null;
+
 		self::ok(apply_filters('mcp_user_data', array(
 			'logged' => true,
 			'isSelf' => $isSelf,
@@ -8264,6 +8272,8 @@ class MCP_Ajax {
 				$p = mcp_umeta_get($u, 'privacy', true);
 				return is_array($p) ? $p : array();
 			})($target) : new stdClass(),
+			/* 当前登录者的能力位（见上方 $caps 说明）；未登录时为 null */
+			'caps'   => $caps,
 		), $target));
 	}
 

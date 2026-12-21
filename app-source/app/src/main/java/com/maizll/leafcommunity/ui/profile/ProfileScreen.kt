@@ -35,10 +35,10 @@ import kotlinx.coroutines.launch
  *
  * 顶栏由 McmApp 提供；本文件只负责内容区与各入口的路由映射，视觉全部在 ProfileXhs.kt：
  * 整页 LazyVerticalStaggeredGrid(2)，banner / 头像 / 昵称 / 数据 / 按钮在头部整行 item 里随列表滚走，
- * 下方是 8 个功能轻图标、作品/私密/收藏/赞过 Tab 与双列笔记瀑布流（复用 McmNoteCard）。
+ * 下方是 10 个功能入口（5 列×2 行）、作品/私密/收藏/赞过 Tab 与双列笔记瀑布流（复用 McmNoteCard）。
  *
  * 登录态 / 资料统一读 Session.state；登录页、钱包、设置均在本包内，经 overlay 压栈。
- * 原有的 8 个功能入口（钱包/订单/购物车/地址/草稿/打赏/签到/设置）与笔记「加载更多」逻辑保持不变。
+ * 原有的 10 个功能入口（会员/收益/钱包/订单/购物车/地址/草稿/打赏/签到/设置）与笔记「加载更多」逻辑保持不变。
  */
 @Composable
 fun ProfileScreen(modifier: Modifier = Modifier) {

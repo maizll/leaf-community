@@ -3444,9 +3444,6 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-ps b { font-size: 15px; font-weight: 700; color: var(--mcm-text, #16181c); line-height: 1.2; }
 .mcm-app .mcm-ps i { font-size: 11px; font-style: normal; color: var(--mcm-text-4, #8d939b); }
 
-/* 沉浸式的卡片是负边距浮出的，下面的功能行要留出空间 */
-.mcm-app .mcm-ph-immersive + .mcm-profile-tools { padding-top: 34px; }
-
 /* ---------- 居中式：渐变底 + 头像居中 ---------- */
 .mcm-app .mcm-ph-centered { padding: 0 0 4px; }
 .mcm-app .mcm-ph-centered .mcm-ph-bg {
@@ -3499,32 +3496,175 @@ button.mcm-icon-btn, button.mcm-tab-item {
 .mcm-app .mcm-ph-compact .mcm-ps b { font-size: 14px; }
 .mcm-app .mcm-ph-compact .mcm-ps i { font-size: 12px; }
 
-/* ---------- 功能行（四个图标按钮） ---------- */
-/* 8 个入口排一行会挤成一团，改成横向滑动：
-   一屏正好显示 5 个，右边缘露出半个图标提示还能滑，符合「还有更多」的直觉 */
-.mcm-app .mcm-profile-tools {
+/* 头部统计（获赞/关注/粉丝）与 LV 徽章现在可点（进用户列表 / 等级页），
+   只加手型，不动任何视觉参数。 */
+.mcm-app .mcm-profile-head .mcm-ps,
+.mcm-app .mcm-profile-head .mcm-lv { cursor: pointer; }
+
+/* ---------- 昵称行：昵称可截断 + 已佩戴勋章 + LV ----------
+   出处：design-mockups/profile-redesign/polish-1/polish.css（四套模板共用） */
+.mcm-app .mcm-ph-name { flex-wrap: nowrap; }
+/* 昵称文本包一层 .mcm-ph-nm：长昵称吃掉剩余空间后省略号截断，
+   勋章和 LV 徽章 flex:none 不被挤走、不换行 */
+.mcm-app .mcm-ph-name .mcm-ph-nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mcm-app .mcm-ph-name .mcm-lv,
+.mcm-app .mcm-ph-name .mcm-medal-badge { flex: none; }
+.mcm-app .mcm-ph-name .mcm-medal-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.mcm-app .mcm-ph-name .mcm-medal-badge img {
+  display: block;
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+/* 主题只给了勋章名、图标为空时的兜底（get_user.medal.icon 可能是空串） */
+.mcm-app .mcm-ph-name .mcm-medal-fb {
   display: flex;
-  gap: 2px;
-  padding: 12px var(--mcm-gutter, 14px) 10px;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--mcm-r-full);
+  background: var(--mcm-bg-2);
+  color: var(--mcm-accent-orange);
+}
+.mcm-app .mcm-ph-name .mcm-medal-fb svg { width: 14px; height: 14px; }
+
+/* ---------- 功能行（8 个入口 · 单行横向可滑 · 吸附 · 右缘渐隐） ----------
+   规格来自设计稿 design-mockups/profile-redesign/mockup.html：
+   首屏正好 5 格等宽，第 6 格在右缘露出 26px 并被 28px 渐隐遮罩压淡，
+   停下时吸附到整格；滑到最右时尾部留白 = 露出宽度，最后一格完整可见。
+   选择器写成 .mcm-profile-tools.mcm-profile-tools（多一个同名 class）：
+   它和 .mcm-app .mcm-ph-immersive + .mcm-profile-tools 的特异性其实相同（都是 3 个 class），
+   真正让它生效的是「源码靠后」——那条老规则已经删掉；沉浸式另外由下面
+   .mcm-ph-immersive + .mcm-profile-tools.mcm-profile-tools（4 个 class）单独把上边距补回 34px，
+   四套头部模板下表现一致。 */
+.mcm-app .mcm-profile-tools.mcm-profile-tools {
+  --pt-gutter: 16px;            /* 左起边距，与头部左右边距一致 */
+  --pt-gap: 8px;                /* 格间距 */
+  --pt-peek: 26px;              /* 第 6 格在右缘露出的宽度 */
+  --pt-fade: 28px;              /* 右缘渐隐宽度 */
+  --pt-tile: 44px;              /* 图标底板边长 */
+  --pt-icon: 22px;              /* 图标边长 */
+
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--pt-gap);
+  margin: 0;
+  padding: 12px 0 4px;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;         /* 停下时吸附到整格 */
+  scroll-padding-left: var(--pt-gutter);
+  background: var(--mcm-bg);
+  /* 右缘渐隐：内容从遮罩下滚过去，静止画面里没有生硬的切口 */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--pt-fade)), transparent 100%);
+          mask-image: linear-gradient(to right, #000 calc(100% - var(--pt-fade)), transparent 100%);
 }
-.mcm-app .mcm-profile-tools::-webkit-scrollbar { display: none; }
-.mcm-app .mcm-profile-tools .mcm-ptool {
-  flex: 0 0 19%;
-  min-width: 60px;
+.mcm-app .mcm-profile-tools.mcm-profile-tools::-webkit-scrollbar { display: none; }
+/* 尾部留白 = 露出宽度（它前面还有一个格间距）：保证滑到最右时正好停在整格上，最后一格完整可见 */
+.mcm-app .mcm-profile-tools.mcm-profile-tools::after {
+  content: '';
+  flex: 0 0 var(--pt-peek);
 }
-.mcm-app .mcm-ptool {
-  display: flex; flex-direction: column; align-items: center; gap: 5px;
-  background: none; border: 0; padding: 6px 2px;
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool {
+  /* 首屏正好 5 格等宽：5 格 + 5 个间距 + 露出宽度 = 屏幕宽 - 左起边距 */
+  flex: 0 0 calc((100% - var(--pt-gutter) - 5 * var(--pt-gap) - var(--pt-peek)) / 5);
+  min-width: 0;
+  height: 66px;                          /* 44 底板 + 6 + 16 文字；点按区域高 66 ≥ 44 */
+  padding: 0;
+  gap: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  scroll-snap-align: start;
+  background: none; border: 0;
   font-family: inherit; cursor: pointer;
-  color: var(--mcm-text-2, #4b5563);
-  border-radius: var(--mcm-r-md, 12px);
+  border-radius: var(--mcm-r-md);
+  color: var(--mcm-text-2);
 }
-.mcm-app .mcm-ptool:active { background: var(--mcm-bg-2, #f5f6f8); }
-.mcm-app .mcm-ptool i { font-size: 11px; font-style: normal; color: var(--mcm-text-4, #8d939b); }
-.mcm-app .mcm-ptool svg { width: 20px; height: 20px; }
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool:first-child { margin-left: var(--pt-gutter); }
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool-ic {
+  width: var(--pt-tile);
+  height: var(--pt-tile);
+  border-radius: var(--mcm-r-md);
+  background: var(--mcm-bg-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool svg {
+  width: var(--pt-icon);
+  height: var(--pt-icon);
+}
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool i {
+  font-size: var(--mcm-f-12);
+  line-height: 16px;
+  font-style: normal;
+  color: var(--mcm-text-3);
+  white-space: nowrap;
+}
+/* 后台关掉入口文字（profileEntryLabels=false）时，格子里只剩图标底板这一个子元素，
+   66px 的格子里没有文字占位，图标会顶在上方 —— 用 :only-child 把上下外边距交给
+   flex 自动分配，让图标在格子里垂直居中。带文字时有两个子元素，这条规则不生效。 */
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool-ic:only-child {
+  margin-top: auto;
+  margin-bottom: auto;
+}
+/* ---------- 图标行：签到状态角标（只加角标，不动格子规格） ----------
+   状态由 JS 写在 .mcm-ptool[data-checkin="todo|done"] 上；后端关掉签到 / 游客 / 请求失败时不写该属性。 */
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool[data-checkin] .mcm-ptool-ic {
+  position: relative;
+}
+/* 未签到：底板右上角 7px 品牌色圆点，外圈 1.5px 底板色（像从底板里挖出来的「待办」点） */
+.mcm-app .mcm-ptool[data-checkin="todo"] .mcm-ptool-ic::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mcm-brand-vivid);
+  box-shadow: 0 0 0 1.5px var(--mcm-bg-2);
+}
+/* 已签到：14px 品牌色圆底 + 白色对勾；同时文字换成「已签到」 */
+.mcm-app .mcm-ptool[data-checkin="done"] .mcm-ptool-ic::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--mcm-brand) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.4 4.4L19 7.6'/%3E%3C/svg%3E") center / 10px 10px no-repeat;
+  box-shadow: 0 0 0 1.5px var(--mcm-bg-2);
+}
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool:active .mcm-ptool-ic { background: var(--mcm-bg-3); }
+.mcm-app .mcm-profile-tools.mcm-profile-tools .mcm-ptool:focus-visible {
+  outline: 2px solid var(--mcm-brand);
+  outline-offset: 2px;
+}
+/* 沉浸式例外（只加上边距，格宽/格高/间距/吸附/渐隐全部沿用上面的规格）：
+   它的浮层卡片有 22px 负外边距（.mcm-ph-card margin-bottom:-22px），会压到头部外面，
+   功能行必须留出这段距离，否则第一排图标会被卡片盖住。 */
+.mcm-app .mcm-ph-immersive + .mcm-profile-tools.mcm-profile-tools { padding-top: 34px; }
 
 /* ---------- 布局切换弹窗 ---------- */
 .mcm-app .mcm-tpl-row {
@@ -3653,19 +3793,16 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: #fff; color: #111; border: 1px solid #e5e7ea;
 }
 
-/* 小红书式下，四个功能图标收得更轻，不抢主视觉 */
-.mcm-app .mcm-ph-xhs + .mcm-profile-tools {
-  padding: 10px 16px 4px;
-}
-.mcm-app .mcm-ph-xhs + .mcm-profile-tools .mcm-ptool svg { width: 18px; height: 18px; }
-.mcm-app .mcm-ph-xhs + .mcm-profile-tools .mcm-ptool i { font-size: 10.5px; }
+/* 小红书式下不再单独压小功能行：图标行规格已统一（见上方 .mcm-profile-tools），
+   旧的三条覆盖规则已删除，否则 xhs 模板会回到 18px 图标 / 10.5px 文字的老样子。 */
 
 /* ---------- 背景图：各模板的呈现方式 ---------- */
 
-/* 顶部横幅（xhs / compact 共用）：128px 高，头像压在下边缘 */
+/* 顶部横幅（xhs / compact 共用）：随屏宽变化，390 屏约 200px，头像压在下边缘。
+   compact 走下面的 .mcm-compact-banner 固定 84px，不受影响。 */
 .mcm-app .mcm-xhs-banner {
   margin: 0 -16px;                       /* 抵消 .mcm-ph-xhs 的左右内边距，铺满整宽 */
-  height: 128px;
+  height: clamp(170px, 51vw, 220px);
   background-size: cover;
   background-position: center;
   background-color: #e6e9ee;
@@ -3794,8 +3931,46 @@ button.mcm-icon-btn, button.mcm-tab-item {
 
 .mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-banner {
   margin-top: calc(-1 * var(--mcm-safe-top, 0px));
-  height: calc(128px + var(--mcm-safe-top, 0px));
+  height: calc(clamp(170px, 51vw, 220px) + var(--mcm-safe-top, 0px));
   background-origin: border-box;
+}
+/* 矮屏（≤700px 高，典型如 360×640）：横幅按屏宽 51vw 会占到近 1/3 屏，
+   头部 + 功能行 + Tab 之后，作品第一排只剩几十像素，被底栏切掉。
+   390×844（844 > 700）不命中这条规则，横幅仍是 51vw ≈ 199px、头部原样。
+   作用范围分两类：
+     · 本块里带 .mcm-ph-xhs 的 9 条（横幅 / 头像 / 间距 / 按钮高 / 矮屏隐藏简介）只作用于 xhs 模板，
+       compact 的 .mcm-compact-banner 固定 84px 不受影响；
+     · 最后 4 条（图标行上下 padding、Tab 的 margin / padding、瀑布流 padding-top）
+       没有 xhs 限定，四套模板都会生效。 */
+@media (max-height: 700px) {
+  /* ③ 矮屏方案 A（design-mockups/profile-redesign/polish-1/polish.css）：头部等比收紧。
+     360×640 下：横幅 96→70、头像 74→60、按钮 32→30，间距各收 2–4px；
+     图标行格子（61.6×66）、字号、内容都不动，只收上下内边距。 */
+  .mcm-app .mcm-ph-xhs .mcm-xhs-banner { height: clamp(64px, 11vh, 84px); }
+  .mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-banner {
+    height: calc(clamp(64px, 11vh, 84px) + var(--mcm-safe-top, 0px));
+  }
+  .mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-top { margin-top: -22px; }
+  .mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-avatar .mcm-profile-avatar,
+  .mcm-app .mcm-ph-xhs.has-bg .mcm-xhs-avatar .mcm-avatar-fallback {
+    width: 60px;
+    height: 60px;
+  }
+  .mcm-app .mcm-ph-xhs .mcm-xhs-name { margin-top: 9px; }
+  .mcm-app .mcm-ph-xhs .mcm-xhs-uid { margin-top: 4px; }
+  .mcm-app .mcm-ph-xhs .mcm-xhs-stats { margin-top: 9px; }
+  .mcm-app .mcm-ph-xhs .mcm-xhs-btns { margin-top: 11px; }
+  .mcm-app .mcm-ph-xhs .mcm-xhs-btn { height: 30px; }
+  /* 以下 4 条没有 xhs 限定，四套模板都生效：图标行与 Tab 的上下留白各收 2–4px（格子 61.6×66 不动） */
+  .mcm-app .mcm-profile-tools.mcm-profile-tools { padding-top: 10px; padding-bottom: 2px; }
+  .mcm-app .mcm-profile-tabs { margin-top: 8px; }
+  .mcm-app .mcm-profile-tab { padding: 10px 0; }
+  .mcm-app .mcm-waterfall { padding-top: 8px; }
+  /* 矮屏方案 B（design-mockups/profile-redesign/polish-2，用户选定）：隐藏 xhs 模板的简介。
+     360×640 有简介时头部多出 20–40px，第一排作品会被底栏切掉 19.5 / 39.5px；
+     简介只有 xhs 模板渲染（其它模板 DOM 里没有 .mcm-xhs-bio），这里只作用于 xhs 矮屏。
+     390×844 不命中本媒体查询，简介照常显示。基础 .mcm-xhs-bio 规则不动。 */
+  .mcm-app .mcm-ph-xhs .mcm-xhs-bio { display: none; }
 }
 .mcm-app .mcm-ph-compact.has-bg .mcm-compact-banner {
   margin-top: calc(-1 * var(--mcm-safe-top, 0px));

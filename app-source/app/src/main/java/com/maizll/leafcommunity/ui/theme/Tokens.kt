@@ -35,6 +35,26 @@ object McmColors {
     var brandSoft by mutableStateOf(DefaultBrandSoft)     // 浅底：选中态底色、标签底
         private set
 
+    /** 品牌浅底（夜间自适应）：浅色用 brandSoft，夜间用品牌色 22% 叠加，避免夜间出现亮粉色块。 */
+    val brandSoftSurface: Color get() = if (dark) brand.copy(alpha = 0.22f) else brandSoft
+
+    /** 品牌色作为文字时的可读色：浅色 brandPress / 夜间 brandVivid，均 ≥ 4.5:1。 */
+    val brandText: Color get() = if (dark) brandVivid else brandPress
+
+    /** 品牌主按钮底色：配 [onBrand] 白字，浅色与夜间对比度均 ≥ 4.5:1。 */
+    val brandAction: Color get() = brandPress
+
+    /** 品牌主按钮上的文字色：固定白色，不随夜间模式变成深色。 */
+    val onBrand: Color = Color(0xFFFFFFFF)
+
+    /** 封面兜底渐变（无封面图 / 图片加载失败）；夜间切到低亮度品牌色。 */
+    val coverStart: Color get() = if (dark) Color(0xFF6E2233) else Color(0xFFFF5A73)
+    val coverMid: Color get() = if (dark) Color(0xFF4A1B28) else Color(0xFFFF93A4)
+    val coverEnd: Color get() = if (dark) Color(0xFF1E1418) else Color(0xFFFFD9DF)
+
+    /** 封面底部压暗层。 */
+    val coverScrim: Color = Color(0x1F000000)
+
     val accentBlue = Color(0xFF3D7EFF)     // --mcm-accent-blue
     val accentGreen = Color(0xFF35D05E)    // --mcm-accent-green
     val accentOrange = Color(0xFFFF9C2E)   // --mcm-accent-orange
@@ -132,6 +152,13 @@ object McmFont {
     val f18 = 18.sp
     val f20 = 20.sp
     val f22 = 22.sp
+
+    // ── 语义文字层级：「我的」/「设置」页只保留三级（主标题 / 正文 / 次要说明）──
+    val title = 18.sp      // 昵称、数据数字
+    val body = 14.sp       // 正文、按钮、Tab、设置行标题
+    val caption = 12.sp    // 次要说明、分组标题、数值、图标标签
+    val titleLine = 24.sp  // 主标题行高
+    val bodyLine = 20.sp   // 正文行高
 }
 
 /** 固定尺寸 */
@@ -148,4 +175,69 @@ object McmSize {
     val addBtn = 44.dp                     // 底栏中间「+」红色按钮
     val tabIcon = 24.dp                    // 底栏图标（小红书 24dp）
     val topBarBack = 22.dp                 // 顶栏返回箭头
+}
+
+/**
+ * 「我的」/「设置」页 v2 布局令牌。
+ *
+ * 设计稿：design-mockups/ProfileV2.html / SettingsV2.html。
+ * 图上的每个数值都对应这里的同名常量，代码只引用这里的常量，不再散落硬编码。
+ */
+object McmProfile {
+    // 页面栅格
+    val gutter = 16.dp
+    val blockGap = 20.dp                 // 头部 / 功能入口 / Tab 之间的块间距
+    val noteGap = 12.dp                  // 双列笔记列距、行距
+    val touchMin = 48.dp                 // 最小触控目标
+
+    // 头部
+    val coverHeight = 156.dp
+    val avatar = 76.dp
+    val avatarRing = 3.dp
+    val avatarOverlap = 32.dp            // 头像上压封面的高度
+    val nameTop = 10.dp
+    val bioTop = 8.dp
+    val statsTop = 12.dp
+    val statsHeight = 48.dp
+    val buttonTop = 12.dp
+    val buttonHeight = 48.dp
+    val buttonGap = 12.dp
+    val buttonRadius = 24.dp
+
+    // 功能入口网格
+    val toolColsMax = 5
+    val toolIcon = 24.dp
+    val toolIconLabelGap = 6.dp
+    val toolGap = 8.dp
+    val toolCellHeight = 60.dp
+
+    // 内容 Tab
+    val tabHeight = 48.dp
+    val tabIndicatorWidth = 20.dp
+    val tabIndicatorHeight = 2.dp
+    val tabDividerHeight = 1.dp
+
+    // 设置页
+    val settingsTop = 16.dp
+    val rowHeight = 56.dp
+    val rowIconBox = 24.dp
+    val rowIcon = 20.dp
+    val rowIconGap = 12.dp
+    val rowValueGap = 4.dp
+    val arrow = 16.dp
+    val dividerInset = 52.dp             // 16 行内边距 + 24 图标盒 + 12 间距
+    val dividerHeight = 1.dp
+    val sectionTitleInset = 4.dp
+    val rowPadV = 8.dp
+    val groupTitleGap = 8.dp
+    val groupGap = 24.dp
+    val cardRadius = 16.dp
+    val badgeHeight = 18.dp
+    val badgePadH = 6.dp
+    val medalSize = 18.dp
+    val logoutHeight = 48.dp
+    val bottomPadding = 24.dp
+
+    /** 线性图标描边宽度（24 viewBox，所有入口图标与设置行图标共用）。 */
+    const val iconStroke = 1.8f
 }
