@@ -467,11 +467,6 @@ document.addEventListener('click',function(e){
 					'desc' => '关闭后原生 App 底部「消息」tab 不显示未读数字',
 					'default' => 1, 'sanitize' => 'absint',
 				),
-				array(
-					'id' => 'message_tab_badges_on', 'type' => 'switcher', 'title' => '消息页分类角标',
-					'desc' => '关闭后原生 App 消息页顶部分类入口不显示未读数字',
-					'default' => 1, 'sanitize' => 'absint',
-				)
 			),
 		));
 		CSF::createSection(self::KEY, array(
@@ -579,15 +574,6 @@ document.addEventListener('click',function(e){
 						array('id' => 'settings', 'type' => 'switcher', 'title' => '设置', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
 					),
 					'default'  => array('wallet' => 1, 'orders' => 1, 'cart' => 1, 'address' => 1, 'drafts' => 1, 'rewards' => 1, 'checkin' => 1, 'settings' => 1),
-				),
-				array(
-					'id'       => 'profile_entry_cols',
-					'type'     => 'radio',
-					'title'    => '「我的」页功能入口每行个数',
-					'desc'     => '超出自动换行',
-					'options'  => array(3 => '3 个/行', 4 => '4 个/行', 5 => '5 个/行'),
-					'default'  => 4,
-					'sanitize' => function ($v) { $v = (int)$v; return in_array($v, array(3, 4, 5), true) ? $v : 4; },
 				),
 				array(
 					'id'       => 'profile_entry_labels',
@@ -725,23 +711,6 @@ document.addEventListener('click',function(e){
 						return $out;
 					},
 				),
-				array(
-					'id'       => 'message_tab_order',
-					'type'     => 'sortable',
-					'title'    => '消息页分类入口顺序（DIY）',
-					'desc'     => '拖动排序；关闭开关即隐藏该入口（与上方「消息页分类入口」开关同时生效）',
-					'fields'   => array(
-						array('id' => 'comment', 'type' => 'switcher', 'title' => '评论回复', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
-						array('id' => 'praise', 'type' => 'switcher', 'title' => '点赞', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
-						array('id' => 'follow', 'type' => 'switcher', 'title' => '关注', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
-						array('id' => 'favorite', 'type' => 'switcher', 'title' => '收藏', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
-						array('id' => 'order', 'type' => 'switcher', 'title' => '订单/售后', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
-						array('id' => 'finance', 'type' => 'switcher', 'title' => '资产/会员', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
-						array('id' => 'notice', 'type' => 'switcher', 'title' => '系统/审核', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
-						array('id' => 'private', 'type' => 'switcher', 'title' => '私信', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
-					),
-					'default'  => array('comment' => 1, 'praise' => 1, 'follow' => 1, 'favorite' => 1, 'order' => 1, 'finance' => 1, 'notice' => 1, 'private' => 1),
-				)
 			),
 		));
 		CSF::createSection(self::KEY, array(

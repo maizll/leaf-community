@@ -1,13 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.13",
+    "version": "3.92.14",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "在线更新下载可靠性优化：同一源失败先退避重试（1s/3s，最多 2 次）再切换下载源；下载状态/源/重试与待安装文件持久化，重启可续；更新弹窗与设置页显示下载进度、失败原因与重试；下载完成用 PackageManager 校验包名与版本（App 5.0.191-native）"
+    "changelog": "插件 3.92.14：后台按系统/消息/论坛/素材/账号/用户/内容/商城 8 个业务域拆分模块，新增 123 个标准 REST 接口（旧接口全部保留，App 与网页端无需改动）；搜索筛选顺序支持「视频」；清理后台无效开关与过期配置；修复列表缓存可能串用（我的收藏/点赞/帖子、关注流）。"
   },
   "apk": {
-    "versionCode": 317,
-    "versionName": "5.0.191-native",
+    "versionCode": 318,
+    "versionName": "5.0.192-native",
+    "md5": "268ef5daa159e473341257fc0aad73ee",
+    "size": 3641413,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "在线更新下载可靠性优化：失败退避重试并自动换源，下载状态持久化可重启续传，弹窗与设置页展示进度/失败原因/重试，安装包统一校验包名与 versionCode（5.0.191-native / versionCode 317）"
+    "changelog": "App 5.0.192-native（versionCode 318）：统一按钮按压反馈、加载骨架、状态页、页面切换与下拉刷新等交互体验，首页、视频、消息、我的、设置、搜索、阅读、作者、商城、发布、论坛页面接入；三处播放器统一（全屏进度同步、缓冲/失败重试、音频焦点与后台暂停）。"
   }
 }

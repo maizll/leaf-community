@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.92.13
+ * Version: 3.92.14
  * Author: YG
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -20,12 +20,13 @@
  *   includes/class-mcp-frontend.php    仅 ?mcp_app=1 的 H5 独立入口（不注入任何前台页面）
  *   includes/class-mcp-update.php      在线更新：版本源比对 + 一键升级 + APK 检查
  *   includes/class-mcp-icons.php       SVG 图标库
+ *   includes/rest/class-mcp-rest.php   REST 薄层（wp-json/mcp/v1/*，复用 admin-ajax handler）
  *   assets/app/                        App 前端 SPA（随插件升级自动发布到 /app/）
  */
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.92.13');
+define('MCP_VER', '3.92.14');
 define('MCP_FILE', __FILE__);                    // WordPress 更新机制需要插件主文件路径
 define('MCP_BASENAME', plugin_basename(__FILE__)); // 形如 mobile-community-panel/mobile-community-panel.php
 define('MCP_DIR', plugin_dir_path(__FILE__));
@@ -78,8 +79,10 @@ function mcp_bootstrap() {
 	require_once MCP_DIR . 'includes/class-mcp-admin.php';
 	require_once MCP_DIR . 'includes/class-mcp-ajax.php';
 	require_once MCP_DIR . 'includes/class-mcp-frontend.php';
+	require_once MCP_DIR . 'includes/rest/class-mcp-rest.php';
 	MCP_Ajax::init();
 	MCP_Frontend::init();
+	MCP_Rest::init();
 }
 
 /* ---------------------------------------------------------------------------
@@ -172,7 +175,6 @@ function mcp_defaults() {
 		'cover_ratio'         => 'auto',   // 笔记封面比例（auto/1x1/4x3/16x9）
 		'search_default_filter' => 'all',   // 搜索默认筛选 tab
 		'bottom_badge_on'     => 1,   // 底部导航消息角标开关
-		'message_tab_badges_on'=> 1,   // 消息页分类角的未读角标开关
 		'message_tabs'       => array('posts'=>1,'like'=>1,'system'=>1,'private'=>1),   // 消息页分类入口
 		'search_filters'     => array('all'=>1,'article'=>1,'goods'=>1),   // 搜索页筛选 tab
 		'banner_options'     => array('autoplay'=>1,'dots'=>1,'ratio'=>'2.2'),   // 轮播设置
@@ -192,29 +194,18 @@ function mcp_defaults() {
 		'text_comment_placeholder' => '说点什么…',   // 评论输入框占位文案
 		'feat_publish'        => 1,
 		'pub_post'            => 1,   // 开放文章
-		'profile_tpl'         => 'immersive',   // 「我的」页默认布局
 		'pub_forum'           => 0,   // 开放论坛帖
 		'pub_shop'            => 0,   // 开放商品
-		'rate_post'           => 3,
-		'min_lv_publish'      => 0,
 		'audit_post'          => 'auto',
-		'upload_max_mb'       => 5,
 		'feat_comment'        => 1,
 		'feat_like'           => 1,
 		'feat_fav'            => 1,
 		'feat_follow'         => 1,
 		'feat_dm'             => 1,
 		'feat_search'         => 1,
-		'rate_comment'        => 20,
-		'rate_dm'             => 30,
 		'audit_comment'       => 0,
-		'min_lv_comment'      => 0,
-		'word_filter'         => '',
-		'word_filter_action'  => 'pending',
 		'maintain_on'         => 0,
 		'maintain_text'       => '系统维护中，请稍后再来',
-		'cache_ttl'           => 300,
-		'update_url'          => '',
 	);
 }
 

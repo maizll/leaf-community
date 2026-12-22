@@ -6369,10 +6369,8 @@
       var v = localStorage.getItem('mcm_profile_tpl');
       if (v && /^(xhs|immersive|centered|compact)$/.test(v)) return v;
     } catch (e) { }
-    /* 必须走 window.MCM_BOOT_CFG：这是注入到 window 上的全局对象，
-       直接写 MCM_BOOT_CFG 在严格模式下会 ReferenceError，把整个「我的」页打断。 */
-    var bc = window.MCM_BOOT_CFG || {};
-    var d = bc.profileTpl || 'xhs';
+    /* profile_tpl 配置项已删除（无下发字段）：模板选择只看 localStorage 或默认 xhs */
+    var d = 'xhs';
     return /^(xhs|immersive|centered|compact)$/.test(d) ? d : 'xhs';
   }
   function setProfileTpl(k) {
