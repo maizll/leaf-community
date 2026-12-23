@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.18",
+    "version": "3.92.19",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.18：全站页面按统一模板（列表 / 详情 / 表单 / 网格）完成 UI 规范化——卡片圆角与描边、标题与辅助字号、48dp 触控热区、底部唯一主按钮统一；修复「已登录但首页关注流显示未登录」——关注流改为读取与子比同源的 follow-user 关注名单；空态文案统一为「更新」口径。"
+    "changelog": "插件 3.92.19：修复消息页看不到消息——消息分类查询改用正确的已读字段并匹配纯用户 ID 收件人（文章评论 / 点赞喜欢 / 私信消息 / 系统通知列表恢复），私聊会话与聊天记录补全收到的消息、不再混入发给别人的私信。"
   },
   "apk": {
-    "versionCode": 322,
-    "versionName": "5.0.196-native",
-    "md5": "aec8dc503c01d99832d1d5a1554e58ef",
-    "size": 3674181,
+    "versionCode": 323,
+    "versionName": "5.0.197-native",
+    "md5": "764a482f3d08395ba5263ec495c58c90",
+    "size": 3657797,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.196-native（versionCode 322）：全站页面 UI 模板化收尾（模板 A 列表 / B 详情 / C 表单 / D 网格，统一卡片、字号、48dp 热区与主按钮）；修复首页「关注」频道已登录仍显示未登录文案的问题——空态按登录态区分并新增「去登录 / 去发现」按钮，登录态变化自动刷新关注流；「笔记」文案统一为「更新」。"
+    "changelog": "App 5.0.197-native（versionCode 323）：修复「消息页看不见消息」——消息首页在分类白卡下直接显示当前分类的消息列表（含下拉刷新 / 左滑已读 / 触底加载 / 四态），点分类改为原地切换并高亮选中，私信分类不重复显示最近会话；配合后端消息查询修复，各分类列表与私聊会话恢复正常。"
   }
 }

@@ -64,12 +64,14 @@ trait MCP_Ajax_Message {
 		$like = str_replace('_', '\\_', $table);
 		if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $like)) !== $table) return array();
 
+		/* receive_user 存的是纯用户 ID（Zib_Private::add 传整数），不能只 LIKE '"uid"' 匹配 */
 		$rows = $wpdb->get_results($wpdb->prepare(
 			"SELECT id, send_user, receive_user, content, create_time
 			 FROM {$table}
-			 WHERE type = 'private' AND (send_user = %d OR receive_user LIKE %s)
+			 WHERE type = 'private' AND (send_user = %d OR receive_user = %d OR receive_user LIKE %s)
 			 ORDER BY create_time DESC, id DESC
 			 LIMIT 200",
+			$uid,
 			$uid,
 			'%"' . $uid . '"%'
 		));
@@ -221,10 +223,15 @@ trait MCP_Ajax_Message {
 			$types = self::msg_cat_types($cat);
 			if (!$types) return array();
 			$ph = implode(',', array_fill(0, count($types), '%s'));
-			$params = array_merge($types, array($uid, '%"' . $uid . '"%'));
+			/* 表里没有 no_readed_user 列（已读字段是 readed_user）；receive_user 为纯 ID / all / vip 等
+			   （与 zibmsg_get_receive_user_args 一致），只 LIKE '"uid"' 会漏掉全部收到的消息 */
+			$receivers = function_exists('zibmsg_get_receive_user_args') ? zibmsg_get_receive_user_args($uid) : array($uid, 'all');
+			$receivers = array_values(array_unique(array_map('strval', (array)$receivers)));
+			$rph = implode(',', array_fill(0, count($receivers), '%s'));
+			$params = array_merge($types, $receivers, array($uid, '%"' . $uid . '"%'));
 			$rows = $wpdb->get_results($wpdb->prepare(
-				"SELECT id, type, title, content, create_time, send_user, receive_user, no_readed_user FROM {$table}
-				  WHERE type IN ({$ph}) AND (send_user = %d OR receive_user LIKE %s)
+				"SELECT id, type, title, content, create_time, send_user, receive_user, readed_user FROM {$table}
+				  WHERE type IN ({$ph}) AND (receive_user IN ({$rph}) OR send_user = %d OR receive_user LIKE %s)
 				  ORDER BY create_time DESC, id DESC LIMIT 30",
 				...$params
 			));
@@ -353,18 +360,22 @@ trait MCP_Ajax_Message {
 			self::ok(array('items' => array()));
 		}
 		$rows = $wpdb->get_results($wpdb->prepare(
-			"SELECT id, send_user, content, create_time, readed_user FROM {$table}
-			  WHERE type = 'private' AND (send_user = %d OR receive_user LIKE %s)
+			"SELECT id, send_user, receive_user, content, create_time, readed_user FROM {$table}
+			  WHERE type = 'private' AND (send_user = %d OR receive_user = %d OR receive_user LIKE %s)
 			  ORDER BY create_time ASC, id ASC LIMIT 200",
-			$uid, '%"' . $uid . '"%'
+			$uid, $uid, '%"' . $uid . '"%'
 		));
 		$items = array();
 		foreach ((array)$rows as $r) {
 			$sender = intval($r->send_user);
 			$is_me = ($sender === $uid);
 			$peer_id = $is_me ? $peer : $sender;
-			// 只保留双方之间的会话
-			if (!$is_me && $peer_id !== $peer) continue;
+			// 只保留双方之间的会话：我发出的消息还要确认收件人是对方，不能把发给别人的也混进来
+			if ($is_me) {
+				if (self::extract_receive_uid($r->receive_user, $uid) !== $peer) continue;
+			} elseif ($peer_id !== $peer) {
+				continue;
+			}
 			$readed = (string)$r->readed_user;
 			$items[] = array(
 				'id'      => intval($r->id),
