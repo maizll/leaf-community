@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.15",
+    "version": "3.92.16",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.15：短剧详情页改版——顶部栏显示剧名、竖版视频区铺满减少黑边、右侧头像/关注/点赞/收藏/弹幕开关由 ViewModel 驱动，视频下方新增作者行与剧集卡片；普通短剧最后一集提示文案同步修正。"
+    "changelog": "插件 3.92.16：全站页面顶栏统一紧凑（单行顶栏 48dp、首页主 Tab+分类条 76dp、消息分类 Tab 48dp，搜索/发布/视频频道/专题/论坛同步收紧）；新增全局正文限宽容器——手机竖屏贴合屏幕并保留 16dp 页边距，平板/折叠屏横屏正文最多 840dp 居中显示；顶栏、底部导航、视频播放器与全屏弹窗保持全宽。"
   },
   "apk": {
-    "versionCode": 319,
-    "versionName": "5.0.193-native",
-    "md5": "b6e1c6cec1c9a4baad0d6f0c63a6ec73",
-    "size": 3641413,
+    "versionCode": 320,
+    "versionName": "5.0.194-native",
+    "md5": "2218bc01d8d54f7d6ee4f78aa4f6e3c2",
+    "size": 3657797,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.193-native（versionCode 319）：短剧详情页改版（顶部栏显示剧名、竖版播放区铺满、头像进入作者主页并新增独立关注按钮、点赞/收藏/关注/弹幕开关状态化、视频下方作者行/剧集卡片/评论输入区重排，适配浅色与深色主题）；普通短视频最后一集提示由「已看最后」改为「已是最后一集」。"
+    "changelog": "App 5.0.194-native（versionCode 320）：全站顶栏压缩（首页 44+32、消息分类 Tab 48dp、共享顶栏 48dp，搜索/发布/视频频道/专题/论坛同步收紧），页面正文统一套 840dp 最大宽度的居中容器——手机端贴合屏幕并保留 16dp 边距，平板/折叠屏横屏居中留白；顶栏、底部导航、视频播放器与全屏弹窗不受限。"
   }
 }
