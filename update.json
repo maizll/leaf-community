@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.19",
+    "version": "3.92.20",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.19：修复消息页看不到消息——消息分类查询改用正确的已读字段并匹配纯用户 ID 收件人（文章评论 / 点赞喜欢 / 私信消息 / 系统通知列表恢复），私聊会话与聊天记录补全收到的消息、不再混入发给别人的私信。"
+    "changelog": "插件 3.92.20：论坛页升级为 S2+S3 混合结构（热门版块横滑、最新帖子 + 筛选、双列瀑布帖子卡，版块 2 列卡，版块页信息卡 + 关注）；新增「首页显示论坛入口」开关（底栏启用论坛 Tab 时首页入口自动隐藏）；论坛列表样式「双列瀑布（默认）」文案与预览图同步。"
   },
   "apk": {
-    "versionCode": 323,
-    "versionName": "5.0.197-native",
-    "md5": "764a482f3d08395ba5263ec495c58c90",
-    "size": 3657797,
+    "versionCode": 324,
+    "versionName": "5.0.198-native",
+    "md5": "1a76b57c1afe95f56158b8adcc0ee99c",
+    "size": 3674181,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.197-native（versionCode 323）：修复「消息页看不见消息」——消息首页在分类白卡下直接显示当前分类的消息列表（含下拉刷新 / 左滑已读 / 触底加载 / 四态），点分类改为原地切换并高亮选中，私信分类不重复显示最近会话；配合后端消息查询修复，各分类列表与私聊会话恢复正常。"
+    "changelog": "App 5.0.198-native（versionCode 324）：论坛页 S2+S3 混合重构——论坛首页新增热门版块横滑、最新帖子 + 筛选弹层、双列瀑布帖（有封面/无封面两种卡）；版块栏目快捷白卡 + 2 列版块卡；版块页信息卡 + 品牌红关注胶囊；首页主 Tab 行最左恢复「论坛」胶囊入口并接入 homeForumEntry 开关（底栏启用论坛时自动隐藏）。"
   }
 }

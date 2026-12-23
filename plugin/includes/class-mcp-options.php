@@ -172,7 +172,7 @@ document.addEventListener('click',function(e){
 		$tabs = array(
 			'外观' => '外观预设、字号/间距/卡片风格、品牌与主体信息、底部导航、笔记卡片字段、文案',
 			'首页' => '首页列表样式（瀑布流/动态九宫格，带演示图）、列数、封面比例、频道与模块顺序、轮播图、公告条',
-			'论坛' => '论坛列表样式（卡片/动态九宫格/单列图文流，带演示图）、论坛页区块、帖子详情页区块与评论排序',
+			'论坛' => '论坛列表样式（双列瀑布/动态九宫格/单列图文流，带演示图）、论坛页区块、帖子详情页区块与评论排序',
 			'商城' => '商城列表列数与商品卡片字段、商品详情页区块、商城轮播、分类入口、排序栏',
 			'用户' => '「我的」页入口与头部、个人主页/作者页区块与作品数据源、消息页、搜索页',
 			'发布' => '发布页字段与默认发布类型/分类',
@@ -426,7 +426,7 @@ document.addEventListener('click',function(e){
 					'id'       => 'bottom_tabs',
 					'type'     => 'sortable',
 					'title'    => '底部导航 DIY（拖拽排序 + 开关显示）',
-					'desc'     => '拖动调整顺序；关闭开关即隐藏该 Tab（至少保留两个；首页/商城/消息/我的 默认开，论坛默认关）',
+					'desc'     => '拖动调整顺序；关闭开关即隐藏该 Tab（至少保留两个；首页/商城/消息/我的 默认开，论坛默认关：论坛从首页「论坛」入口进入；打开后首页入口自动隐藏，避免重复）',
 					'fields'   => array(
 						array('id' => 'home', 'type' => 'switcher', 'title' => '首页', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
 						array('id' => 'shop', 'type' => 'switcher', 'title' => '商城', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
@@ -842,14 +842,14 @@ document.addEventListener('click',function(e){
 					'id'       => 'forum_style',
 					'type'     => 'radio',
 					'title'    => '论坛列表样式（DIY）',
-					'desc'     => '小红书卡片列表（默认）、QQ空间式动态九宫格（头像/文字/最多9张图）或单列图文流（大图+标题+摘要）',
-					'options'  => array('card' => '卡片列表', 'moment' => '动态九宫格（QQ空间式）', 'feed' => '单列图文流'),
+					'desc'     => '双列瀑布（默认：有封面帖=封面+标题 2 行+作者/评论，无封面帖=文字卡标题+摘要+作者行）、QQ空间式动态九宫格（头像/文字/最多9张图）或单列图文流（大图+标题+摘要）',
+					'options'  => array('card' => '双列瀑布（默认）', 'moment' => '动态九宫格（QQ空间式）', 'feed' => '单列图文流'),
 					'default'  => 'card',
 					'sanitize' => function ($v) { return in_array($v, array('card', 'moment', 'feed'), true) ? $v : 'card'; },
 				),
 				array(
 					'type' => 'content',
-					'content' => '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><figure style="margin:0;flex:1 1 170px;min-width:170px;max-width:230px"><img src="' . esc_url(MCP_URL . 'assets/admin/preview/forum-card.png') . '" alt="卡片列表（默认）" style="display:block;width:100%;border:1px solid #e2e5ea;border-radius:8px" /><figcaption style="margin-top:6px;font-size:12px;line-height:1.55;color:#4a4f58"><b style="color:#16181c">卡片列表（默认）</b><br>封面为主的小红书卡片：封面角标是版块，标题下跟话题，底部显示作者、点赞、评论。</figcaption></figure><figure style="margin:0;flex:1 1 170px;min-width:170px;max-width:230px"><img src="' . esc_url(MCP_URL . 'assets/admin/preview/forum-moment.png') . '" alt="动态九宫格（QQ空间式）" style="display:block;width:100%;border:1px solid #e2e5ea;border-radius:8px" /><figcaption style="margin-top:6px;font-size:12px;line-height:1.55;color:#4a4f58"><b style="color:#16181c">动态九宫格（QQ空间式）</b><br>头像 + 昵称 + 时间 + 文字 + 最多 9 张图，像刷动态；适合短内容与图片分享。</figcaption></figure><figure style="margin:0;flex:1 1 170px;min-width:170px;max-width:230px"><img src="' . esc_url(MCP_URL . 'assets/admin/preview/forum-feed.png') . '" alt="单列图文流" style="display:block;width:100%;border:1px solid #e2e5ea;border-radius:8px" /><figcaption style="margin-top:6px;font-size:12px;line-height:1.55;color:#4a4f58"><b style="color:#16181c">单列图文流</b><br>整行宽卡片：标题 + 摘要 + 16:9 大图；无图不留空，多图显示「共 N 图」。</figcaption></figure></div><p style="margin:10px 0 0;font-size:12px;line-height:1.6;color:#6e747c">三种样式只影响论坛列表（含论坛首页与版块页），不影响帖子详情页；改完点页面底部「保存设置」后重新进入 App 生效。</p>',
+					'content' => '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><figure style="margin:0;flex:1 1 170px;min-width:170px;max-width:230px"><img src="' . esc_url(MCP_URL . 'assets/admin/preview/forum-card.png') . '" alt="双列瀑布（默认）" style="display:block;width:100%;border:1px solid #e2e5ea;border-radius:8px" /><figcaption style="margin-top:6px;font-size:12px;line-height:1.55;color:#4a4f58"><b style="color:#16181c">双列瀑布（默认）</b><br>双列错落瀑布：有封面帖=封面+精华角标+标题 2 行+作者/评论；无封面帖=文字卡（标题+摘要）+作者行。</figcaption></figure><figure style="margin:0;flex:1 1 170px;min-width:170px;max-width:230px"><img src="' . esc_url(MCP_URL . 'assets/admin/preview/forum-moment.png') . '" alt="动态九宫格（QQ空间式）" style="display:block;width:100%;border:1px solid #e2e5ea;border-radius:8px" /><figcaption style="margin-top:6px;font-size:12px;line-height:1.55;color:#4a4f58"><b style="color:#16181c">动态九宫格（QQ空间式）</b><br>头像 + 昵称 + 时间 + 文字 + 最多 9 张图，像刷动态；适合短内容与图片分享。</figcaption></figure><figure style="margin:0;flex:1 1 170px;min-width:170px;max-width:230px"><img src="' . esc_url(MCP_URL . 'assets/admin/preview/forum-feed.png') . '" alt="单列图文流" style="display:block;width:100%;border:1px solid #e2e5ea;border-radius:8px" /><figcaption style="margin-top:6px;font-size:12px;line-height:1.55;color:#4a4f58"><b style="color:#16181c">单列图文流</b><br>整行宽卡片：标题 + 摘要 + 16:9 大图；无图不留空，多图显示「共 N 图」。</figcaption></figure></div><p style="margin:10px 0 0;font-size:12px;line-height:1.6;color:#6e747c">三种样式只影响论坛列表（含论坛首页与版块页），不影响帖子详情页；改完点页面底部「保存设置」后重新进入 App 生效。</p>',
 				)
 			),
 		));
@@ -1029,6 +1029,16 @@ document.addEventListener('click',function(e){
 						array('id' => 'banner', 'type' => 'switcher', 'title' => '轮播图', 'default' => 1, 'text_on' => '显示', 'text_off' => '隐藏'),
 					),
 					'default'  => array('notice' => 1, 'channels' => 1, 'banner' => 1),
+				),
+				array(
+					'id'       => 'home_forum_entry',
+					'type'     => 'switcher',
+					'title'    => '首页显示「论坛」入口',
+					'desc'     => '在首页顶部主 Tab 行最左侧显示「论坛」入口（点开进入论坛页）；底栏已启用「论坛」Tab 时首页入口自动隐藏，避免两处重复',
+					'default'  => 1,
+					'text_on'  => '显示',
+					'text_off' => '隐藏',
+					'sanitize' => 'absint',
 				),
 				array(
 					/* 首页顶部频道条：5 个 switcher 嵌套在 fieldset 里，
