@@ -345,8 +345,10 @@ class MCP_Ajax {
 		$maxP = isset($_REQUEST['max_price']) && $_REQUEST['max_price'] !== '' && is_numeric($_REQUEST['max_price']) ? (float)$_REQUEST['max_price'] : null;
 		$inStock = !empty($_REQUEST['in_stock']);
 		if ($type === 'shop') {
-			if ($minP !== null && ($price === null || $price < $minP)) return null;
-			if ($maxP !== null && ($price === null || $price > $maxP)) return null;
+			/* 商城未标价（price=null）按 0 元比较：免费商品应落在 ¥0–N 区间，不能因无价格被筛掉 */
+			$cmpPrice = ($price === null) ? 0.0 : (float)$price;
+			if ($minP !== null && $cmpPrice < $minP) return null;
+			if ($maxP !== null && $cmpPrice > $maxP) return null;
 			if ($inStock && ($stockNum === null || $stockNum <= 0)) return null;
 		}
 

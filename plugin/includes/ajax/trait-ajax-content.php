@@ -176,6 +176,11 @@ trait MCP_Ajax_Content {
 				break;
 			case 'shop':
 				$args['post_type'] = 'shop_product';
+				/* 商城分类筛选：tax=shop_cat term_id（H5/App 商城分类 Tab 传的 tax 要真正落进查询，仅 type=shop 生效） */
+				if ($tax && taxonomy_exists('shop_cat')) {
+					$args['tax_query'] = isset($args['tax_query']) && is_array($args['tax_query']) ? $args['tax_query'] : array();
+					$args['tax_query'][] = array('taxonomy' => 'shop_cat', 'field' => 'term_id', 'terms' => $tax);
+				}
 				// 价格区间/库存筛选：子比价格在 product_config.start_price（meta 层无法比较序列化，价格筛选在 PHP 层做；库存字段 product_config.stock_all 同理）
 				break;
 			case 'forum':
