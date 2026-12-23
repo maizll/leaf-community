@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.22",
+    "version": "3.92.23",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.22：全站切换为商城风格视觉规范（浅灰底 + 白卡 12 圆角细描边、品牌红短横选中态、品牌红价格/主按钮）；底部 Tab 页（商城/消息/我的）去掉大标题行，操作按钮移入内容区；论坛页左右贴边铺满（帖子卡与版块网格贴边，标题行 12dp）。"
+    "changelog": "插件 3.92.23：修复设计图与真机观感不一致的配置落差——新增「App 品牌色」选项（默认设计稿品牌红 #FF2442）与「跟随子比主题主色」开关，App 默认不再回落到子比主题粉色；卡片样式默认统一为细描边（border）并迁移已保存的 flat；商城等 sortable 模块缺键时按默认开启补齐（如 shopModules 自动补上 nav/sort，显式关闭的不覆盖）；消息分类 Tab 改为按后台 8 个分类开关动态生成（仍以旧 5 组兼容 App）；get_circles 配置缓存版本升级。"
   },
   "apk": {
-    "versionCode": 326,
-    "versionName": "5.0.200-native",
-    "md5": "a1a144a9f7b52a44c3cc6125d14884fd",
+    "versionCode": 327,
+    "versionName": "5.0.201-native",
+    "md5": "11720cbb3e2ab96184a24597d43716ac",
     "size": 3706945,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.200-native（versionCode 326）：全站采用商城风格——页面浅灰底、白卡细描边、品牌红选中态与价格/主按钮；商城/消息/我的去掉顶部大标题行，内容铺满（购物车、全部已读、设置移入页面内）；论坛页帖子卡与版块网格左右贴边铺满；首页、视频、论坛、商城等主 Tab 页与全站其余页面统一为新风格。"
+    "changelog": "App 5.0.201-native（versionCode 327）：配合插件配置修复——App 品牌色默认设计稿品牌红、卡片默认细描边、商城模块缺键补默认；截图测试改用线上真实配置 fixture 渲染（live-* 截图），并拆分 ShopContent 供真实页面与截图共用；卡片 flat 统一收敛为 border。"
   }
 }

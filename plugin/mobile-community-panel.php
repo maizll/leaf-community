@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.92.22
+ * Version: 3.92.23
  * Author: YG
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -26,7 +26,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.92.22');
+define('MCP_VER', '3.92.23');
 define('MCP_FILE', __FILE__);                    // WordPress 更新机制需要插件主文件路径
 define('MCP_BASENAME', plugin_basename(__FILE__)); // 形如 mobile-community-panel/mobile-community-panel.php
 define('MCP_DIR', plugin_dir_path(__FILE__));
@@ -80,6 +80,7 @@ function mcp_bootstrap() {
 	require_once MCP_DIR . 'includes/class-mcp-ajax.php';
 	require_once MCP_DIR . 'includes/class-mcp-frontend.php';
 	require_once MCP_DIR . 'includes/rest/class-mcp-rest.php';
+	MCP_Options::migrate_card_style_border();   // App 卡片风格 flat → border 一次性迁移（任一请求都会执行，带版本标记）
 	MCP_Ajax::init();
 	MCP_Frontend::init();
 	MCP_Rest::init();
@@ -162,6 +163,10 @@ function mcp_defaults() {
 		'home_page_tabs'     => array('all'=>1,'post'=>1,'pay'=>1,'shop'=>1,'forum'=>1),
 		'home_channels'      => array(),   // 首页频道 DIY（repeater 行：on/name/type/cat_id/sort），空则用 home_page_tabs
 		'shop_sorts'         => array('all'=>1,'date'=>1,'views'=>1,'sales_volume'=>1,'favorite_count'=>1,'score'=>1),   // 商城排序栏显示项
+		'shop_modules'       => array('search'=>1,'banner'=>1,'nav'=>1,'sort'=>1),   // 商城页模块（搜索条/轮播图/金刚区/排序栏）
+		'home_modules'       => array('notice'=>1,'channels'=>1,'banner'=>1),   // 首页模块（公告条/频道条/轮播图）
+		'app_brand_color'    => '#FF2442',   // App 品牌色（不跟随时使用）
+		'app_follow_theme_brand' => 0,   // App 品牌色是否跟随子比主题主色（默认关）
 		'profile_entries'    => array('wallet'=>1,'orders'=>1,'cart'=>1,'address'=>1,'drafts'=>1,'rewards'=>1,'checkin'=>1,'settings'=>1),   // 我的页入口显示项
 		'reader_blocks'      => array('author'=>1,'meta'=>1,'tags'=>1,'comments'=>1),   // 帖子详情页区块
 		'shop_card_fields'   => array('sales'=>1,'category'=>1,'badge'=>1),   // 商品卡片字段

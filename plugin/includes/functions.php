@@ -139,8 +139,8 @@ if (!function_exists('mcp_umeta_delete')) {
  */
 function mcp_app_presets() {
 	return array(
-		'default'  => array('label' => '默认（小红书）', 'fontScale' => 100, 'density' => 'normal', 'cardStyle' => 'flat'),
-		'compact'  => array('label' => '紧凑高效',       'fontScale' => 90,  'density' => 'compact', 'cardStyle' => 'flat'),
+		'default'  => array('label' => '默认（小红书）', 'fontScale' => 100, 'density' => 'normal', 'cardStyle' => 'border'),
+		'compact'  => array('label' => '紧凑高效',       'fontScale' => 90,  'density' => 'compact', 'cardStyle' => 'border'),
 		'large'    => array('label' => '大字号舒适',     'fontScale' => 110, 'density' => 'loose',   'cardStyle' => 'shadow'),
 		'bordered' => array('label' => '描边卡片',       'fontScale' => 100, 'density' => 'normal',  'cardStyle' => 'border'),
 	);
@@ -161,11 +161,11 @@ function mcp_app_tokens($o = null) {
 	} else {
 		$fs = (int)($o['app_font_scale'] ?? 100);
 		$dn = (string)($o['app_density'] ?? 'normal');
-		$cs = (string)($o['app_card_style'] ?? 'flat');
+		$cs = (string)($o['app_card_style'] ?? 'border');
 		$token = array(
 			'fontScale' => in_array($fs, array(90, 100, 110, 120), true) ? $fs : 100,
 			'density'   => in_array($dn, array('compact', 'normal', 'loose'), true) ? $dn : 'normal',
-			'cardStyle' => in_array($cs, array('flat', 'border', 'shadow'), true) ? $cs : 'flat',
+			'cardStyle' => in_array($cs, array('flat', 'border', 'shadow'), true) ? $cs : 'border',
 		);
 	}
 	if (!empty($o['app_token_json']) && is_string($o['app_token_json'])) {
@@ -199,6 +199,36 @@ function mcp_sortable_enabled($value, $allow, $fallback = null) {
 				$out[] = $k;
 			}
 		}
+	}
+	if (!$out) return is_array($fallback) ? $fallback : $allow;
+	return $out;
+}
+
+/**
+ * sortable 配置的「缺键按默认开启」版本（用于字段后来新增过子项、旧站点保存值里没有该键的场景）。
+ *
+ * 与 mcp_sortable_enabled 的区别：后者只认已保存的 key，缺键等同关闭；本函数把
+ * 「$allow 中存在、但保存值里完全没出现的 key」视为默认开启并追加到末尾；
+ * 显式保存为 0（!empty($v) 为假）的 key 仍视为关闭、不会被补回。
+ * 注意：仅用于「缺键默认开启」语义正确的字段（如 shop_modules / home_modules / 作者页区块 / 顺序表）；
+ * bottom_tabs（forum 默认关）等必须继续用 mcp_sortable_enabled。
+ */
+function mcp_sortable_enabled_fill($value, $allow, $fallback = null) {
+	$out = array();
+	$seen = array();
+	if (is_array($value) && $value) {
+		foreach ($value as $k => $v) {
+			if (is_int($k)) {
+				// 兼容旧格式：数组项是 key 字符串（视为开启）
+				if (is_string($v) && in_array($v, $allow, true) && !in_array($v, $out, true)) { $out[] = $v; $seen[$v] = 1; }
+			} else {
+				$seen[$k] = 1; // 保存值里出现过该键：视为管理员明确表态
+				if (!empty($v) && in_array($k, $allow, true) && !in_array($k, $out, true)) $out[] = $k;
+			}
+		}
+	}
+	foreach ($allow as $k) {
+		if (!isset($seen[$k]) && !in_array($k, $out, true)) $out[] = $k;
 	}
 	if (!$out) return is_array($fallback) ? $fallback : $allow;
 	return $out;

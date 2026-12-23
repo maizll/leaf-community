@@ -271,14 +271,14 @@ document.addEventListener('click',function(e){
 					'id'       => 'app_card_style',
 					'type'     => 'radio',
 					'title'    => 'App 卡片风格',
-					'desc'     => '无边框（默认）/ 细描边 / 轻投影',
-					'options'  => array('flat' => '无边框', 'border' => '细描边', 'shadow' => '轻投影'),
-					'default'  => 'flat',
-					'sanitize' => function ($v) { return in_array($v, array('flat', 'border', 'shadow'), true) ? $v : 'flat'; },
+					'desc'     => '细描边（默认）/ 无边框 / 轻投影',
+					'options'  => array('flat' => '无边框', 'border' => '细描边（默认）', 'shadow' => '轻投影'),
+					'default'  => 'border',
+					'sanitize' => function ($v) { return in_array($v, array('flat', 'border', 'shadow'), true) ? $v : 'border'; },
 				),
 				array(
 					'type' => 'content',
-					'content' => '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><figure style="margin:0;flex:1 1 170px;min-width:170px;max-width:230px"><img src="' . esc_url(MCP_URL . 'assets/admin/preview/card-style.png') . '" alt="三种卡片风格" style="display:block;width:100%;border:1px solid #e2e5ea;border-radius:8px" /><figcaption style="margin-top:6px;font-size:12px;line-height:1.55;color:#4a4f58"><b style="color:#16181c">三种卡片风格</b><br>无边框（默认）更轻盈 / 细描边边界清晰 / 轻投影有悬浮感。</figcaption></figure></div><p style="margin:10px 0 0;font-size:12px;line-height:1.6;color:#6e747c">卡片风格全局生效（首页、论坛、商城、作者页的卡片都会跟着变）。</p>',
+					'content' => '<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start"><figure style="margin:0;flex:1 1 170px;min-width:170px;max-width:230px"><img src="' . esc_url(MCP_URL . 'assets/admin/preview/card-style.png') . '" alt="三种卡片风格" style="display:block;width:100%;border:1px solid #e2e5ea;border-radius:8px" /><figcaption style="margin-top:6px;font-size:12px;line-height:1.55;color:#4a4f58"><b style="color:#16181c">三种卡片风格</b><br>细描边（默认）边界清晰 / 无边框更轻盈 / 轻投影有悬浮感。</figcaption></figure></div><p style="margin:10px 0 0;font-size:12px;line-height:1.6;color:#6e747c">卡片风格全局生效（首页、论坛、商城、作者页的卡片都会跟着变）。</p>',
 				)
 			),
 		));
@@ -297,6 +297,28 @@ document.addEventListener('click',function(e){
 					'id' => 'brand_name', 'type' => 'text', 'title' => 'App 品牌名',
 					'desc' => '留空则使用 WordPress 站点名（登录页、分享文案等处使用）',
 					'default' => '', 'sanitize' => 'sanitize_text_field',
+				),
+				array(
+					'id'       => 'app_brand_color',
+					'type'     => 'text',
+					'title'    => 'App 品牌色',
+					'desc'     => 'App 内 Tab 短横、选中态、价格、主按钮、角标等强调色（#RRGGBB，默认 #FF2442）。关闭下方「跟随子比主题主色」时使用本颜色；非法值回落 #FF2442',
+					'default'  => '#FF2442',
+					'sanitize' => function ($v) {
+						$v = trim((string)$v);
+						if ($v !== '' && $v[0] !== '#') $v = '#' . $v;
+						return preg_match('/^#[0-9a-fA-F]{6}$/', $v) ? strtoupper($v) : '#FF2442';
+					},
+				),
+				array(
+					'id'       => 'app_follow_theme_brand',
+					'type'     => 'switcher',
+					'title'    => 'App 品牌色跟随子比主题主色',
+					'desc'     => '关闭（默认）用上方「App 品牌色」；开启则取子比主题的「主题主色」（theme_skin_custom），主题色无效时回落 App 品牌色',
+					'default'  => 0,
+					'text_on'  => '跟随',
+					'text_off' => '不跟随',
+					'sanitize' => 'absint',
 				),
 				array(
 					'id' => 'org_name', 'type' => 'text', 'title' => '产品名',
@@ -1518,6 +1540,23 @@ document.addEventListener('click',function(e){
 
 		if ($changed) update_option(self::KEY, $o);
 		update_option('mcp_message_tabs_migrated_v2', 1);
+	}
+
+	/**
+	 * 迁移：App 卡片风格默认值从 flat 改为 border（一次性，带版本标记）。
+	 * 只把已保存的 flat 改为 border，shadow 不动，不碰其它设置；app_preset 预设值本身在 mcp_app_presets() 已改。
+	 */
+	public static function migrate_card_style_border() {
+		if (get_option('mcp_card_style_migrated_border_v1')) return;
+		$o = get_option(self::KEY, array());
+		if (!is_array($o)) $o = array();
+		$changed = false;
+		if (isset($o['app_card_style']) && $o['app_card_style'] === 'flat') {
+			$o['app_card_style'] = 'border';
+			$changed = true;
+		}
+		if ($changed) update_option(self::KEY, $o);
+		update_option('mcp_card_style_migrated_border_v1', 1);
 	}
 
 	/** 迁移：把旧散装 option 归入 mcp_options（升级后自动执行一次） */

@@ -18,7 +18,8 @@ trait MCP_Ajax_System {
 		   原先只缓存游客，导致登录用户每次都要重查全部分类+版块+商城分类，
 		   实测线上要 5 秒 —— 移动端等不到就报「网络异常」。
 		   个性化字段（isLogin / cartNonce / postUrl）在命中缓存后单独补上。 */
-		$ck = 'mcp_circles_cfg_v2';
+		/* v3：品牌色改由 app_brand_color 下发、shopModules 缺键补齐、messageTabs 动态生成——升 key 让升级后立即取新 payload，不命中旧 v2 缓存 */
+		$ck = 'mcp_circles_cfg_v3';
 		if (!empty($o['cache_on'])) {
 			$hit = get_transient($ck);
 			/* 旧缓存可能仍是收口前的结构（带 gap/lazy/profileTpl、mods 含 7 个键）：
@@ -385,14 +386,14 @@ trait MCP_Ajax_System {
 				foreach (array('wallet','orders','cart','address','drafts','rewards','checkin','settings') as $k) {
 					if (!array_key_exists($k, $cfg) || !empty($cfg[$k])) $out[] = $k;
 				}
-				$mcp = function_exists('mcp_sortable_enabled') ? mcp_sortable_enabled($o['profile_entry_order'] ?? null, array('wallet','orders','cart','address','drafts','rewards','checkin','settings'), array('wallet','orders','cart','address','drafts','rewards','checkin','settings')) : array('wallet','orders','cart','address','drafts','rewards','checkin','settings');
+				$mcp = function_exists('mcp_sortable_enabled_fill') ? mcp_sortable_enabled_fill($o['profile_entry_order'] ?? null, array('wallet','orders','cart','address','drafts','rewards','checkin','settings'), array('wallet','orders','cart','address','drafts','rewards','checkin','settings')) : array('wallet','orders','cart','address','drafts','rewards','checkin','settings');
 				$out = array_values(array_intersect($mcp, $out));
 				return $out;
 			})(),
 			/* 「我的」页入口 DIY：顺序 / 每行个数 / 是否显示文字 */
 			'profileEntryOrder' => (function () use ($o) {
 				$allow = array('wallet','orders','cart','address','drafts','rewards','checkin','settings');
-				$order = function_exists('mcp_sortable_enabled') ? mcp_sortable_enabled($o['profile_entry_order'] ?? null, $allow, $allow) : $allow;
+				$order = function_exists('mcp_sortable_enabled_fill') ? mcp_sortable_enabled_fill($o['profile_entry_order'] ?? null, $allow, $allow) : $allow;
 				$out = array();
 				foreach ($order as $k) { if (in_array($k, $allow, true) && !in_array($k, $out, true)) $out[] = $k; }
 				return $out;
@@ -418,7 +419,9 @@ trait MCP_Ajax_System {
 			/* 商城页模块顺序 DIY：搜索条 / 轮播图 / 金刚区 / 排序栏 */
 			'shopModules' => (function () use ($o) {
 				$allow = array('search', 'banner', 'nav', 'sort');
-				$order = function_exists('mcp_sortable_enabled') ? mcp_sortable_enabled($o['shop_modules'] ?? null, $allow, $allow) : $allow;
+				/* 旧站点保存的 shop_modules 可能只有 search/banner（当时还没有 nav/sort 字段）：
+				   缺键补默认开启（不覆盖显式 0），避免真机商城丢掉金刚区与排序/筛选行 */
+				$order = function_exists('mcp_sortable_enabled_fill') ? mcp_sortable_enabled_fill($o['shop_modules'] ?? null, $allow, $allow) : $allow;
 				$out = array();
 				foreach ($order as $k) { if (in_array($k, $allow, true) && !in_array($k, $out, true)) $out[] = $k; }
 				return $out ? $out : $allow;
@@ -453,8 +456,19 @@ trait MCP_Ajax_System {
 				}
 				return $out;
 			})(),
-			/* 消息页分类入口 DIY */
-			'messageTabs' => array('news','posts','like','private','system'),
+			/* 消息页分类入口 DIY：按后台「message_tabs」8 个新分类开关动态生成。
+			   App 端目前只识别旧 5 个 key（news/posts/like/private/system），所以这里按旧分类口径
+			   把 8 个开关分组映射回旧 key，保持 App 兼容；待 App 支持 8 类后再改为直接下发新 key。 */
+			'messageTabs' => (function () use ($o) {
+				$cfg = isset($o['message_tabs']) && is_array($o['message_tabs']) ? $o['message_tabs'] : array();
+				$on = function ($k) use ($cfg) { return !array_key_exists($k, $cfg) || !empty($cfg[$k]); };
+				$out = array('news');
+				if ($on('comment') || $on('favorite')) $out[] = 'posts';
+				if ($on('praise') || $on('follow')) $out[] = 'like';
+				if ($on('private')) $out[] = 'private';
+				if ($on('order') || $on('finance') || $on('notice')) $out[] = 'system';
+				return $out;
+			})(),
 			/* 搜索页筛选 DIY */
 			'searchFilters' => (function () use ($o) {
 				$out = array();
@@ -462,7 +476,7 @@ trait MCP_Ajax_System {
 				foreach (array('all','article','video','goods') as $k) {
 					if (!array_key_exists($k, $cfg) || !empty($cfg[$k])) $out[] = $k;
 				}
-				$mcp = function_exists('mcp_sortable_enabled') ? mcp_sortable_enabled($o['search_filter_order'] ?? null, array('all','article','video','goods'), array('all','article','video','goods')) : array('all','article','video','goods');
+				$mcp = function_exists('mcp_sortable_enabled_fill') ? mcp_sortable_enabled_fill($o['search_filter_order'] ?? null, array('all','article','video','goods'), array('all','article','video','goods')) : array('all','article','video','goods');
 				$out = array_values(array_intersect($mcp, $out));
 				// 旧站点未保存 video 筛选：默认补上（不隐藏）
 				if ((!array_key_exists('video', $cfg) || !empty($cfg['video'])) && !in_array('video', $out, true)) $out[] = 'video';
@@ -472,7 +486,7 @@ trait MCP_Ajax_System {
 			/* 搜索筛选顺序 DIY */
 			'searchFilterOrder' => (function () use ($o) {
 				$allow = array('all', 'article', 'video', 'goods');
-				$order = function_exists('mcp_sortable_enabled') ? mcp_sortable_enabled($o['search_filter_order'] ?? null, $allow, $allow) : $allow;
+				$order = function_exists('mcp_sortable_enabled_fill') ? mcp_sortable_enabled_fill($o['search_filter_order'] ?? null, $allow, $allow) : $allow;
 				$out = array();
 				foreach ($order as $k) { if (in_array($k, $allow, true) && !in_array($k, $out, true)) $out[] = $k; }
 				return $out ? $out : $allow;
@@ -518,7 +532,7 @@ trait MCP_Ajax_System {
 				foreach (array('works','private','fav','liked') as $k) {
 					if (!array_key_exists($k, $cfg) || !empty($cfg[$k])) $out[] = $k;
 				}
-				$mcp = function_exists('mcp_sortable_enabled') ? mcp_sortable_enabled($o['profile_tab_order'] ?? null, array('works','private','fav','liked'), array('works','private','fav','liked')) : array('works','private','fav','liked');
+				$mcp = function_exists('mcp_sortable_enabled_fill') ? mcp_sortable_enabled_fill($o['profile_tab_order'] ?? null, array('works','private','fav','liked'), array('works','private','fav','liked')) : array('works','private','fav','liked');
 				$out = array_values(array_intersect($mcp, $out));
 				return $out;
 			})(),
@@ -526,7 +540,7 @@ trait MCP_Ajax_System {
 			/* 个人主页内容 Tab 顺序 DIY */
 			'profileTabOrder' => (function () use ($o) {
 				$allow = array('works', 'private', 'fav', 'liked');
-				$order = function_exists('mcp_sortable_enabled') ? mcp_sortable_enabled($o['profile_tab_order'] ?? null, $allow, $allow) : $allow;
+				$order = function_exists('mcp_sortable_enabled_fill') ? mcp_sortable_enabled_fill($o['profile_tab_order'] ?? null, $allow, $allow) : $allow;
 				$out = array();
 				foreach ($order as $k) { if (in_array($k, $allow, true) && !in_array($k, $out, true)) $out[] = $k; }
 				return $out ? $out : $allow;
@@ -535,6 +549,9 @@ trait MCP_Ajax_System {
 			/* 作者主页区块顺序 DIY（sortable 保存顺序；旧版 fieldset 键值对兼容） */
 			'authorBlocks' => (function () use ($o) {
 				$allow = array('banner','bio','stats','follow','works');
+				if (function_exists('mcp_sortable_enabled_fill')) {
+					return array_values(array_unique(mcp_sortable_enabled_fill($o['author_blocks'] ?? null, $allow, $allow)));
+				}
 				$cfg   = isset($o['author_blocks']) && is_array($o['author_blocks']) ? $o['author_blocks'] : array();
 				if (!$cfg) return $allow;
 				$out = array();
@@ -776,14 +793,16 @@ trait MCP_Ajax_System {
 	 */
 	public static function boot_config($o = null) {
 		if (!is_array($o)) $o = mcp_get_opt();
-		/* 从子比主题取配色与圆角，与 MCP_Frontend::theme_vars_css() 的口径一致 */
-		$themeBrand = '#f04494';
-		if (function_exists('_pz')) {
+		/* App 品牌色：默认用插件「App 品牌色」选项（默认 #FF2442，设计稿品牌红）；
+		   「跟随子比主题主色」开启且主题色有效时才取 theme_skin_custom；不再默认回落子比粉色 #f04494 */
+		$brandOpt = ltrim((string)($o['app_brand_color'] ?? ''), '#');
+		$themeBrand = preg_match('/^[0-9a-fA-F]{6}$/', $brandOpt) ? '#' . strtoupper($brandOpt) : '#FF2442';
+		if (!empty($o['app_follow_theme_brand']) && function_exists('_pz')) {
 			$c = ltrim((string)_pz('theme_skin_custom'), '#');
-			if (preg_match('/^[0-9a-fA-F]{6}$/', $c)) $themeBrand = '#' . $c;
+			if (preg_match('/^[0-9a-fA-F]{6}$/', $c)) $themeBrand = '#' . strtoupper($c);
 		}
 		$themeRadius = function_exists('_pz') ? (int)_pz('theme_main_radius', 8) : 8;
-		$appTokens   = function_exists('mcp_app_tokens') ? mcp_app_tokens($o) : array('fontScale' => 100, 'density' => 'normal', 'cardStyle' => 'flat');
+		$appTokens   = function_exists('mcp_app_tokens') ? mcp_app_tokens($o) : array('fontScale' => 100, 'density' => 'normal', 'cardStyle' => 'border');
 		return array(
 			'channels' => self::channels_payload($o),
 			'per_page' => intval($o['per_page'] ?? 10),
@@ -971,7 +990,7 @@ trait MCP_Ajax_System {
 	/** 首页模块顺序 DIY：公告条 / 频道条 / 轮播图，按后台 sortable 顺序返回（未配置用默认顺序） */
 	private static function home_modules_payload(array $o) {
 		$allow = array('notice', 'channels', 'banner');
-		$order = function_exists('mcp_sortable_enabled') ? mcp_sortable_enabled($o['home_modules'] ?? null, $allow, array('notice', 'channels', 'banner')) : $allow;
+		$order = function_exists('mcp_sortable_enabled_fill') ? mcp_sortable_enabled_fill($o['home_modules'] ?? null, $allow, array('notice', 'channels', 'banner')) : $allow;
 		$out = array();
 		foreach ($order as $k) {
 			if (in_array($k, $allow, true) && !in_array($k, $out, true)) $out[] = $k;

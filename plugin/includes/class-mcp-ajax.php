@@ -888,6 +888,7 @@ class MCP_Ajax {
 	public static function flush_circles_cache() {
 		delete_transient('mcp_circles_cfg');
 		delete_transient('mcp_circles_cfg_v2');
+		delete_transient('mcp_circles_cfg_v3');
 	}
 
 	/** option 变更时自动清缓存（CSF 面板保存也走这里） */
