@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.16",
+    "version": "3.92.17",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.16：全站页面顶栏统一紧凑（单行顶栏 48dp、首页主 Tab+分类条 76dp、消息分类 Tab 48dp，搜索/发布/视频频道/专题/论坛同步收紧）；新增全局正文限宽容器——手机竖屏贴合屏幕并保留 16dp 页边距，平板/折叠屏横屏正文最多 840dp 居中显示；顶栏、底部导航、视频播放器与全屏弹窗保持全宽。"
+    "changelog": "插件 3.92.17：核心 4 页启用 S2+S3 混合新骨架——首页新增「今日精选」16:9 大卡（取首条并自动从瀑布剔除）与「为你推荐」标题；视频频道新增「热门视频」横滑条与筛选胶囊、去掉重复的分类条；消息页改为未读汇总条 + 消息分类白卡 + 最近会话白卡；「我的」页去掉大封面，改为信息卡 + 4 列功能宫格 + 内容 Tab + 双列瀑布。后台「我的页头部区块」移除已失效的背景横幅开关。"
   },
   "apk": {
-    "versionCode": 320,
-    "versionName": "5.0.194-native",
-    "md5": "2218bc01d8d54f7d6ee4f78aa4f6e3c2",
-    "size": 3657797,
+    "versionCode": 321,
+    "versionName": "5.0.195-native",
+    "md5": "79f841bc1558d0e2f74a7f73b9098ce9",
+    "size": 3657793,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.194-native（versionCode 320）：全站顶栏压缩（首页 44+32、消息分类 Tab 48dp、共享顶栏 48dp，搜索/发布/视频频道/专题/论坛同步收紧），页面正文统一套 840dp 最大宽度的居中容器——手机端贴合屏幕并保留 16dp 边距，平板/折叠屏横屏居中留白；顶栏、底部导航、视频播放器与全屏弹窗不受限。"
+    "changelog": "App 5.0.195-native（versionCode 321）：核心 4 页 S2+S3 混合新骨架——首页今日精选大卡 + 为你推荐 + 双列瀑布；视频频道热门视频横滑条 + 筛选弹层；消息页未读汇总条 + 消息分类白卡（5 行）+ 最近会话白卡，保留未读直达与只看未读；我的页去封面 → 信息卡 + 4 列宫格 + 内容 Tab + 双列瀑布。"
   }
 }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.92.16
+ * Version: 3.92.17
  * Author: YG
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -26,7 +26,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.92.16');
+define('MCP_VER', '3.92.17');
 define('MCP_FILE', __FILE__);                    // WordPress 更新机制需要插件主文件路径
 define('MCP_BASENAME', plugin_basename(__FILE__)); // 形如 mobile-community-panel/mobile-community-panel.php
 define('MCP_DIR', plugin_dir_path(__FILE__));
@@ -186,7 +186,7 @@ function mcp_defaults() {
 		'comment_default_sort'=> 'new',   // 评论区默认排序（new/hot）
 		'author_blocks'      => array('banner'=>1,'bio'=>1,'stats'=>1,'follow'=>1,'works'=>1),   // 作者主页区块
 		'search_sections'    => array('history'=>1,'hot'=>1),   // 搜索页落地内容
-		'profile_header_blocks' => array('banner'=>1,'bio'=>1,'stats'=>1,'buttons'=>1),   // 我的页头部区块
+		'profile_header_blocks' => array('bio'=>1,'stats'=>1,'buttons'=>1),   // 我的页头部区块
 		// ---- v3.0 CSF 新增字段默认值（缺失会导致 mcp_get_opt 返回 null → 功能被误判关闭）----
 		'empty_text_home'     => '还没有内容',
 		'empty_text_msg'      => '暂无私聊消息',

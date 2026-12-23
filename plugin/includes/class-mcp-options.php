@@ -631,9 +631,8 @@ document.addEventListener('click',function(e){
 					'type'     => 'fieldset',
 					'title'    => '「我的」页头部区块（DIY）',
 					'desc'     => '控制原生「我的」页个人资料头部显示哪些区块',
-					'default'  => array('banner'=>1,'bio'=>1,'stats'=>1,'buttons'=>1),
+					'default'  => array('bio'=>1,'stats'=>1,'buttons'=>1),
 					'fields'   => array(
-						array('id'=>'banner','type'=>'switcher','title'=>'背景横幅','default'=>1,'text_on'=>'显示','text_off'=>'隐藏'),
 						array('id'=>'bio','type'=>'switcher','title'=>'简介','default'=>1,'text_on'=>'显示','text_off'=>'隐藏'),
 						array('id'=>'stats','type'=>'switcher','title'=>'关注/粉丝/获赞','default'=>1,'text_on'=>'显示','text_off'=>'隐藏'),
 						array('id'=>'buttons','type'=>'switcher','title'=>'编辑资料/分享主页按钮','default'=>1,'text_on'=>'显示','text_off'=>'隐藏'),
@@ -641,7 +640,7 @@ document.addEventListener('click',function(e){
 					'sanitize' => function ($v) {
 						$in = is_array($v) ? $v : array();
 						$out = array();
-						foreach (array('banner','bio','stats','buttons') as $k) {
+						foreach (array('bio','stats','buttons') as $k) {
 							$out[$k] = !empty($in[$k]) ? 1 : 0;
 						}
 						return $out;

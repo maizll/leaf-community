@@ -559,7 +559,7 @@ trait MCP_Ajax_System {
 			'profileHeaderBlocks' => (function () use ($o) {
 				$out = array();
 				$cfg = isset($o['profile_header_blocks']) && is_array($o['profile_header_blocks']) ? $o['profile_header_blocks'] : array();
-				foreach (array('banner','bio','stats','buttons') as $k) {
+				foreach (array('bio','stats','buttons') as $k) {
 					if (!array_key_exists($k, $cfg) || !empty($cfg[$k])) $out[] = $k;
 				}
 				return $out;
