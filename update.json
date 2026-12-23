@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.14",
+    "version": "3.92.15",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.14：后台按系统/消息/论坛/素材/账号/用户/内容/商城 8 个业务域拆分模块，新增 123 个标准 REST 接口（旧接口全部保留，App 与网页端无需改动）；搜索筛选顺序支持「视频」；清理后台无效开关与过期配置；修复列表缓存可能串用（我的收藏/点赞/帖子、关注流）。"
+    "changelog": "插件 3.92.15：短剧详情页改版——顶部栏显示剧名、竖版视频区铺满减少黑边、右侧头像/关注/点赞/收藏/弹幕开关由 ViewModel 驱动，视频下方新增作者行与剧集卡片；普通短剧最后一集提示文案同步修正。"
   },
   "apk": {
-    "versionCode": 318,
-    "versionName": "5.0.192-native",
-    "md5": "268ef5daa159e473341257fc0aad73ee",
+    "versionCode": 319,
+    "versionName": "5.0.193-native",
+    "md5": "b6e1c6cec1c9a4baad0d6f0c63a6ec73",
     "size": 3641413,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.192-native（versionCode 318）：统一按钮按压反馈、加载骨架、状态页、页面切换与下拉刷新等交互体验，首页、视频、消息、我的、设置、搜索、阅读、作者、商城、发布、论坛页面接入；三处播放器统一（全屏进度同步、缓冲/失败重试、音频焦点与后台暂停）。"
+    "changelog": "App 5.0.193-native（versionCode 319）：短剧详情页改版（顶部栏显示剧名、竖版播放区铺满、头像进入作者主页并新增独立关注按钮、点赞/收藏/关注/弹幕开关状态化、视频下方作者行/剧集卡片/评论输入区重排，适配浅色与深色主题）；普通短视频最后一集提示由「已看最后」改为「已是最后一集」。"
   }
 }
