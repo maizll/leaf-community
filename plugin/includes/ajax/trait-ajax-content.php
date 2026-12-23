@@ -193,15 +193,18 @@ trait MCP_Ajax_Content {
 				$args['post_type'] = 'post';
 				if ($tax && taxonomy_exists('category')) $args['category__in'] = array($tax); // 文章分类
 		}
-		// App「关注」流：tax=follow 时按已关注作者过滤；子比关注函数存在则用之，否则诚实返回空（避免与推荐雷同）
+		// App「关注」流：tax=follow 时按已关注作者过滤。
+		// 关注名单与子比同源（usermeta follow-user，见 follow_user()）；zibll 无 zib_get_user_follow_user_ids，故直接读 usermeta 兜底
 		if ($rawTax === 'follow') {
 			if (!is_user_logged_in()) { self::ok(array(), false, 0); return; }
-			$followIds = array();
+			$uid = get_current_user_id();
 			if (function_exists('zib_get_user_follow_user_ids')) {
-				$followIds = (array) zib_get_user_follow_user_ids(get_current_user_id());
+				$followIds = (array) zib_get_user_follow_user_ids($uid);
+			} else {
+				$followIds = (array) mcp_umeta_get($uid, 'follow-user', true);
 			}
-			$followIds = apply_filters('mcp_follow_user_ids', $followIds, get_current_user_id());
-			$followIds = array_values(array_filter(array_map('intval', $followIds)));
+			$followIds = apply_filters('mcp_follow_user_ids', $followIds, $uid);
+			$followIds = array_values(array_unique(array_filter(array_map('intval', $followIds))));
 			if (!$followIds) { self::ok(array(), false, 0); return; }
 			$args['author__in'] = $followIds;
 		} elseif (strpos($rawTax, 'user:') === 0) {

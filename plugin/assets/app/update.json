@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.17",
+    "version": "3.92.18",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.17：核心 4 页启用 S2+S3 混合新骨架——首页新增「今日精选」16:9 大卡（取首条并自动从瀑布剔除）与「为你推荐」标题；视频频道新增「热门视频」横滑条与筛选胶囊、去掉重复的分类条；消息页改为未读汇总条 + 消息分类白卡 + 最近会话白卡；「我的」页去掉大封面，改为信息卡 + 4 列功能宫格 + 内容 Tab + 双列瀑布。后台「我的页头部区块」移除已失效的背景横幅开关。"
+    "changelog": "插件 3.92.18：全站页面按统一模板（列表 / 详情 / 表单 / 网格）完成 UI 规范化——卡片圆角与描边、标题与辅助字号、48dp 触控热区、底部唯一主按钮统一；修复「已登录但首页关注流显示未登录」——关注流改为读取与子比同源的 follow-user 关注名单；空态文案统一为「更新」口径。"
   },
   "apk": {
-    "versionCode": 321,
-    "versionName": "5.0.195-native",
-    "md5": "79f841bc1558d0e2f74a7f73b9098ce9",
-    "size": 3657793,
+    "versionCode": 322,
+    "versionName": "5.0.196-native",
+    "md5": "aec8dc503c01d99832d1d5a1554e58ef",
+    "size": 3674181,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.195-native（versionCode 321）：核心 4 页 S2+S3 混合新骨架——首页今日精选大卡 + 为你推荐 + 双列瀑布；视频频道热门视频横滑条 + 筛选弹层；消息页未读汇总条 + 消息分类白卡（5 行）+ 最近会话白卡，保留未读直达与只看未读；我的页去封面 → 信息卡 + 4 列宫格 + 内容 Tab + 双列瀑布。"
+    "changelog": "App 5.0.196-native（versionCode 322）：全站页面 UI 模板化收尾（模板 A 列表 / B 详情 / C 表单 / D 网格，统一卡片、字号、48dp 热区与主按钮）；修复首页「关注」频道已登录仍显示未登录文案的问题——空态按登录态区分并新增「去登录 / 去发现」按钮，登录态变化自动刷新关注流；「笔记」文案统一为「更新」。"
   }
 }
