@@ -12,12 +12,20 @@
        2) 本行的 #FF2442 只是「后台没下发时」的兜底（后台缺值 / JS 未跑到）。
      本行不再声明就地硬色去遮蔽后台色 —— 那正是上一轮 H5 全站显示珊瑚红的根因。 */
   --mcm-brand: #FF2442;
-  /* 派生色一律由 --mcm-brand 现算，不再写死色值：
-     后台改一次品牌色，soft/press/vivid 跟着一起变。
-     浅底比例 12% 与 0.5.2 设计稿口径一致。 */
-  --mcm-brand-soft: color-mix(in srgb, var(--mcm-brand) 12%, #fff);   /* 选中胶囊/气泡 */
-  --mcm-brand-press: color-mix(in srgb, var(--mcm-brand) 88%, #000); /* 按下态（更深） */
-  --mcm-brand-vivid: color-mix(in srgb, var(--mcm-brand) 92%, #000); /* 高饱和红（背景/描边） */
+  /* 派生色：口径以原生 App 为准（mobile-community-app-native/.../ui/theme/Tokens.kt:122-124），
+     两端必须完全一致，否则同一品牌色下 App 与 H5 的选中胶囊/按下态/亮一档会明显不同色。
+       soft  = 品牌 10% + 白 90%  → 浅底（选中胶囊/气泡）
+       press = 品牌 86% + 黑 14%  → 按下态（更深）
+       vivid = 品牌 90% + 白 10%  → 亮一档（比品牌色**浅**，对应 App 的 lerp(base, White, 0.10)）
+     ⚠ 下面三行是**静态字面色值**，不是 color-mix：
+       color-mix() 要到 Chrome/WebView 111（2023-03）才支持，而 App minSdk=24（Android 7），
+       老 WebView 上自定义属性一旦被写成无法解析的值就整条失效 → 变量无值 → 引用它的
+       background/color/border-color 声明整条作废（背景掉成 transparent、文字掉成继承色）。
+       所以基础规则必须给静态兜底，支持 color-mix 的浏览器再由下面的 @supports 块覆盖成派生式。
+     静态值 = 默认品牌色 #FF2442 下的结果：#FFE9EC / #DB1F39 / #FF3A55。 */
+  --mcm-brand-soft: #FFE9EC;   /* 选中胶囊/气泡 */
+  --mcm-brand-press: #DB1F39;  /* 按下态（更深） */
+  --mcm-brand-vivid: #FF3A55;  /* 亮一档（比品牌色浅） */
   --mcm-accent-blue: #3d7eff;
   --mcm-accent-green: #35d05e;
   --mcm-accent-orange: #ff9c2e;
@@ -65,15 +73,16 @@
   --mcm-avatar: 38px;
 }
 
-/* 派生色兜底：不支持 color-mix 的老 WebView 走静态值（不跟随品牌色，可接受）；
-   支持的浏览器走下面 @supports 块的派生式。 */
+/* 派生色派生式：只在**支持 color-mix 的浏览器**生效（老 WebView 走上面基础规则的静态兜底）。
+   比例与原生 App Tokens.kt:122-124 完全一致：soft 10% 白 / press 86% 黑 / vivid 90% 白。
+   JS 侧 mixHex()（js/mcm.js）用同一套算法算出实色 hex 写 inline style，两套算法必须一致。 */
 @supports (color: color-mix(in srgb, red 10%, #fff)) {
   .mcm-app {
-    --mcm-brand-soft: color-mix(in srgb, var(--mcm-brand) 12%, #fff);
-    --mcm-brand-press: color-mix(in srgb, var(--mcm-brand) 88%, #000);
-    --mcm-brand-vivid: color-mix(in srgb, var(--mcm-brand) 92%, #000);
+    --mcm-brand-soft: color-mix(in srgb, var(--mcm-brand) 10%, #fff);
+    --mcm-brand-press: color-mix(in srgb, var(--mcm-brand) 86%, #000);
+    --mcm-brand-vivid: color-mix(in srgb, var(--mcm-brand) 90%, #fff);
   }
-  /* 底栏渐变跟随品牌色 */
+  /* 底栏渐变跟随品牌色（老 WebView 用上面 .mcm-tabbar 的静态渐变） */
   .mcm-app .mcm-tabbar {
     background: linear-gradient(90deg, #fff 0%,
       var(--mcm-brand-soft) 25%,
@@ -99,9 +108,9 @@
 .mcm-app .mcm-badge-v { background: #e8342a; border-radius: var(--mcm-r-xs); }
 .mcm-app .mcm-badge-official { background: var(--mcm-accent-blue); border-radius: var(--mcm-r-xs); }
 
-/* 底栏渐变：原来硬写品牌粉（#fdeaf1/#fce3ee），后台改品牌色后这里不会跟着变。
-   静态值只作老 WebView 兜底；支持 color-mix 的浏览器走 @supports 块的派生式。 */
-.mcm-app .mcm-tabbar { background: linear-gradient(90deg, #fff 0%, #fdeaf1 25%, #fce3ee 50%, #fdeaf1 75%, #fff 100%); }
+/* 底栏渐变：静态值（老 WebView 兜底，对应默认品牌色下的 soft/20% 派生）；
+   支持 color-mix 的浏览器由上面的 @supports 块覆盖成跟随品牌色的版本。 */
+.mcm-app .mcm-tabbar { background: linear-gradient(90deg, #fff 0%, #FFE9EC 25%, #FFD3D9 50%, #FFE9EC 75%, #fff 100%); }
 .mcm-app .mcm-tab-item { color: var(--mcm-text-3); }
 .mcm-app .mcm-tab-item.active { color: var(--mcm-text); }
 .mcm-app .mcm-tab-item.active .mcm-tab-label { background: #fff; border-radius: var(--mcm-r-full); box-shadow: var(--mcm-sh-pill); }

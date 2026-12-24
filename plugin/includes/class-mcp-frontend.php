@@ -3,6 +3,39 @@
 if (!defined('ABSPATH')) exit;
 
 class MCP_Frontend {
+	/**
+	 * 本请求内 MCP_Ajax::boot_config() 的实际调用次数（可测）。
+	 * v3.92.29：修复同一请求内 boot_config 被调两次（:169 首屏配置 + :97 品牌色）。
+	 * 现在首屏配置算好后由 theme_vars_css($bootCfg) 复用 → 全请求只算一次 → 计数应为 1。
+	 *
+	 * 计数语义：**仅本进程/本请求**有效（PHP 每请求新进程，计数随请求重置）。
+	 * 不要把 boot_config() 的结果跨请求缓存 —— account_capabilities 与当前登录用户有关，
+	 * 跨请求复用会把 A 用户的能力对象串给 B 用户；同请求内缓存则安全（用户不会中途变）。
+	 */
+	public static $boot_cfg_calls = 0;
+
+	/**
+	 * 取 boot 配置（统一入口 + 调用计数）。
+	 *
+	 * 这里刻意**不做 static 缓存**：boot_config() 的输入不只来自插件选项 ——
+	 * brand 还取决于子比主题的 theme_skin_custom（_pz），而 _pz 不在 mcp_get_opt() 里，
+	 * 按选项指纹做键会漏掉主题色变化 → 缓存到过期配置（后台改主题色后 H5 仍显示旧色）。
+	 * 请求内重复计算的问题改由「调用方复用已算好的 $bootCfg」解决（app_shell 即如此），
+	 * 既拿到一次计算的收益，又不引入过期缓存。
+	 *
+	 * @return array 空数组表示不可用。
+	 */
+	public static function boot_cfg($opt = null) {
+		if (!class_exists('MCP_Ajax') || !method_exists('MCP_Ajax', 'boot_config')) return array();
+		try {
+			self::$boot_cfg_calls++;
+			$cfg = MCP_Ajax::boot_config($opt === null ? mcp_get_opt() : $opt);
+		} catch (Exception $e) {
+			return array();
+		}
+		return is_array($cfg) ? $cfg : array();
+	}
+
 	public static function init() {
 		/* 已移除对前台页面的全局注入（wp_enqueue_scripts / wp_footer）。
 		   旧行为会在每个移动端页面注入 mcp-panel.css/js + 浮动 Tab 栏 + 发布按钮，
@@ -90,13 +123,19 @@ class MCP_Frontend {
 	 * 现在直接取 MCP_Ajax::boot_config()['theme']['brand']（get_circles 用的就是它，见
 	 * includes/ajax/trait-ajax-system.php:353 → :799），不再另写一套判定：
 	 *  follow=1 且主题色有效 → 主题色；否则 → app_brand_color；都没配 → #FF2442。
+	 *
+	 * @param array|null $cfg 已算好的 boot 配置（app_shell 已算过一次）。
+	 *   传 null 时才自行调用 MCP_Ajax::boot_config()。
+	 *
+	 * 性能（v3.92.29 修复）：boot_config() 内含 channels_payload / shop_nav_payload /
+	 *   shop_slides_payload / mcp_app_tokens / account_capabilities，无任何缓存，
+	 *   同一请求内算两次 = 这些 payload 全部重复计算一遍（account_capabilities 还要再读一次
+	 *   当前用户权限）。改为把 app_shell() 已算好的 $bootCfg 传进来，全请求只算一次。
 	 */
-	public static function effective_brand_color() {
-		if (!class_exists('MCP_Ajax') || !method_exists('MCP_Ajax', 'boot_config')) return '';
-		try {
-			$cfg = MCP_Ajax::boot_config(mcp_get_opt());
-		} catch (Exception $e) {
-			return '';
+	public static function effective_brand_color($cfg = null) {
+		if ($cfg === null) {
+			$cfg = self::boot_cfg();
+			if (!$cfg) return '';
 		}
 		$b = (string)(($cfg['theme']['brand'] ?? ''));
 		return preg_match('/^#[0-9a-fA-F]{6}$/', $b) ? strtoupper($b) : '';
@@ -106,12 +145,14 @@ class MCP_Frontend {
 	 * 从子比主题读取外观变量，转换成 App 的 --mcm-* 变量。
 	 * 与子比 inc/functions/zib-head.php 的 --theme-color / --main-radius 同源，
 	 * 保证 App 与网站视觉一致，插件不再单独维护配色。
+	 *
+	 * @param array|null $cfg 已算好的 boot 配置（app_shell 已算过一次）；为 null 时自行取。
 	 */
-	public static function theme_vars_css() {
+	public static function theme_vars_css($cfg = null) {
 		$css = '';
 		/* 主色：与 get_circles 的 theme.brand 同源（有效品牌色），不再回退子比硬编码粉色。
 		   保持「改了子比主题颜色，App 跟着变」的能力：跟随开关打开时 boot_config 返回主题色。 */
-		$color = self::effective_brand_color();
+		$color = self::effective_brand_color($cfg);
 		if ($color === '') $color = '#FF2442';   // 兜底与原生 App 一致（不再是 f04494）
 		$css .= '--mcm-brand:' . $color . ';';
 		/* press / soft / vivid 三个派生档一律由 CSS 用 color-mix() 从 --mcm-brand 派生，
@@ -163,12 +204,7 @@ class MCP_Frontend {
 		/* 首屏配置直接内联进 HTML：省掉一次 get_circles 请求（线上要 3-5 秒）。
 		   前端启动时若发现 window.MCM_BOOT_CFG 有值，就不再等接口即可渲染底栏与首屏。 */
 		/* 首屏配置由 MCP_Ajax::boot_config() 统一生成，与 get_circles 接口共用同一份实现 */
-		$bootCfg = '';
-		if (class_exists('MCP_Ajax')) {
-			try {
-				$bootCfg = MCP_Ajax::boot_config(mcp_get_opt());
-			} catch (Exception $e) { $bootCfg = ''; }
-		}
+		$bootCfg = self::boot_cfg();
 		$inject = '<script>window.MCM_NONCE=' . json_encode(wp_create_nonce('mcp_write')) . ';';
 		if ($bootCfg) $inject .= 'window.MCM_BOOT_CFG=' . wp_json_encode($bootCfg) . ';';
 		$inject .= '</script>';
@@ -193,8 +229,10 @@ class MCP_Frontend {
 			exit;
 		}
 
-		/* 外观跟随子比主题：主色/圆角/深色模式直接读主题配置，插件不另存一套 */
-		$themeCss = self::theme_vars_css();
+		/* 外观跟随子比主题：主色/圆角/深色模式直接读主题配置，插件不另存一套。
+		   传入已算好的 $bootCfg：品牌色与首屏配置同源，且避免同请求内重复计算
+		   boot_config()（v3.92.29 性能修复）。 */
+		$themeCss = self::theme_vars_css($bootCfg);
 		if ($themeCss !== '') {
 			$html = str_replace('</head>', '<style id="mcm-theme-vars">' . $themeCss . '</style></head>', $html);
 		}

@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.92.28",
+    "version": "3.92.29",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.28：品牌色令牌层归一，全站只剩 --mcm-brand 一个变量——后台 theme.brand 改了 H5 五页跟着变；同时修复 PHP 注入层品牌色来源缺陷（原先另写一套判定：读子比 theme_skin_custom、为空回退硬编码 #f04494，导致后台「App 品牌色」与「跟随子比主题主色」对 H5 完全无效，与原生 App 两套口径）——现在与 get_circles 的 theme.brand 同源，注入层只注入 --mcm-brand 一个变量，press/soft/vivid 派生档交由 CSS color-mix 负责；H5 商城页补齐搜索条 / 筛选行（价格区间 + 只看有货）/ 购物车入口三块，并按 0.6 商城风格对齐商品卡与排序栏。本版无 App 代码改动，APK 资产与 v3.92.27 字节一致（versionCode 331 / 5.0.205-native）。"
+    "changelog": "插件 3.92.29：H5 品牌色令牌层修复 —— 派生色（soft/press/vivid）在基础规则里改为静态字面色值兜底、@supports 块内才覆盖成 color-mix 派生式，修掉老 WebView（color-mix 需 Chrome/WebView 111，而 App minSdk=24）上派生色整体掉色、引用它的 background/color/border-color 声明整条作废的问题；派生色比例同步对齐原生 App Tokens.kt:122-124（soft=品牌10%+白90%、press=品牌86%+黑14%、vivid=品牌90%+白10%，vivid 由「变深」纠正回「变浅」），CSS 与 JS mixHex 两套算法一致。PHP 侧：修复同一请求内 boot_config() 被调两次（首屏配置与品牌色注入各算一次，重复计算 channels/shop_nav/shop_slides/app_tokens/account_capabilities），改为复用已算好的配置。本版无 App 代码改动，APK 资产与上一版字节一致（versionCode 331 / 5.0.205-native）。"
   },
   "apk": {
     "versionCode": 331,

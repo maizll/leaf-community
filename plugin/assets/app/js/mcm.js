@@ -342,9 +342,15 @@
       }
       return;
     }
-    var soft = mixHex(brand, '#ffffff', 12) || mixHex('#FF2442', '#ffffff', 12);
-    var press = mixHex(brand, '#000000', 88) || brand;
-    var vivid = mixHex(brand, '#000000', 92) || brand;
+    /* 派生色：口径以原生 App 为准（AppConfig/Tokens.kt:122-124），两端必须完全一致：
+         soft  = 品牌 10% + 白 90%  → #FFE9EC（默认品牌色下）
+         press = 品牌 86% + 黑 14%  → #DB1F39
+         vivid = 品牌 90% + 白 10%  → #FF3A55（亮一档，比品牌色**浅**）
+       CSS 侧 css/mcm-tokens.css 用同比例的 color-mix()，两套算法必须一致；
+       这里在 JS 里算成实色 hex，是为老 WebView（无 color-mix）与 canvas 场景兜底。 */
+    var soft = mixHex(brand, '#ffffff', 10) || mixHex('#FF2442', '#ffffff', 10);
+    var press = mixHex(brand, '#000000', 86) || brand;
+    var vivid = mixHex(brand, '#ffffff', 90) || brand;
     el.style.setProperty('--mcm-brand', brand);
     el.style.setProperty('--mcm-brand-soft', soft);
     el.style.setProperty('--mcm-brand-press', press);
