@@ -24,7 +24,7 @@ trait MCP_Ajax_System {
 			$hit = get_transient($ck);
 			/* 旧缓存可能仍是收口前的结构（带 gap/lazy/profileTpl、mods 含 7 个键）：
 			   缓存键升到 v2，升级后不再命中旧结构。结构校验只检查当前确实下发的字段。 */
-			if (is_array($hit) && isset($hit['theme'], $hit['theme']['fontScale'], $hit['mods'], $hit['org'], $hit['account'], $hit['per_page'], $hit['channels'], $hit['homeTabsOn'], $hit['shopSorts'], $hit['profileEntries'], $hit['profileEntryOrder'], $hit['profileEntryLabels'], $hit['readerBlocks'], $hit['publishDefaultType'], $hit['publishDefaultCat'], $hit['homeColumns'], $hit['homeStyle'], $hit['coverRatio'], $hit['bottomBadgeOn'], $hit['shopCardFields'], $hit['shopModules'], $hit['shopDetailBlocks'], $hit['shopColumns'], $hit['shopCardRatio'], $hit['publishFields'], $hit['messageTabs'], $hit['searchFilters'], $hit['searchFilterOrder'], $hit['searchDefaultFilter'], $hit['bannerAutoplay'], $hit['bannerDots'], $hit['bannerRatio'], $hit['forumBlocks'], $hit['forumStyle'], $hit['noteCardFields'], $hit['readerActions'], $hit['postRewards'], $hit['commentImages'], $hit['profileTabs'], $hit['profileTabOrder'], $hit['profileDefaultTab'], $hit['commentDefaultSort'], $hit['authorBlocks'], $hit['searchHistory'], $hit['searchHot'], $hit['emptyTextHome'], $hit['medalsEnabled'], $hit['emptyTextMsg'], $hit['textSearchPlaceholder'], $hit['textCommentPlaceholder'], $hit['profileHeaderBlocks'], $hit['lostPassUrl'], $hit['oauth'], $hit['bottomTabs'], $hit['bottomTabText'], $hit['homeForumEntry'], $hit['homeModules'])) {
+			if (is_array($hit) && isset($hit['theme'], $hit['theme']['fontScale'], $hit['mods'], $hit['org'], $hit['account'], $hit['per_page'], $hit['channels'], $hit['homeTabsOn'], $hit['shopSorts'], $hit['profileEntries'], $hit['profileEntryOrder'], $hit['profileEntryLabels'], $hit['readerBlocks'], $hit['publishDefaultType'], $hit['publishDefaultCat'], $hit['homeColumns'], $hit['homeStyle'], $hit['coverRatio'], $hit['bottomBadgeOn'], $hit['shopCardFields'], $hit['shopModules'], $hit['shopModulesRaw'], $hit['shopDetailBlocks'], $hit['shopColumns'], $hit['shopCardRatio'], $hit['publishFields'], $hit['messageTabs'], $hit['searchFilters'], $hit['searchFilterOrder'], $hit['searchDefaultFilter'], $hit['bannerAutoplay'], $hit['bannerDots'], $hit['bannerRatio'], $hit['forumBlocks'], $hit['forumStyle'], $hit['noteCardFields'], $hit['readerActions'], $hit['postRewards'], $hit['commentImages'], $hit['profileTabs'], $hit['profileTabOrder'], $hit['profileDefaultTab'], $hit['commentDefaultSort'], $hit['authorBlocks'], $hit['searchHistory'], $hit['searchHot'], $hit['emptyTextHome'], $hit['medalsEnabled'], $hit['emptyTextMsg'], $hit['textSearchPlaceholder'], $hit['textCommentPlaceholder'], $hit['profileHeaderBlocks'], $hit['lostPassUrl'], $hit['oauth'], $hit['bottomTabs'], $hit['bottomTabText'], $hit['homeForumEntry'], $hit['homeModules'])) {
 				self::$cache_hit = true;
 				// 覆盖实时字段，保证登录态与 nonce 正确
 				$hit['isLogin']   = is_user_logged_in();
@@ -426,6 +426,11 @@ trait MCP_Ajax_System {
 				foreach ($order as $k) { if (in_array($k, $allow, true) && !in_array($k, $out, true)) $out[] = $k; }
 				return $out ? $out : $allow;
 			})(),
+			/* 商城模块开关的「原始值」：保留后台实际保存的键值（只含 search/banner/nav/sort 且只含真实存在的键）。
+			   shopModules 是补齐后的「启用列表」，丢掉了「键缺失」与「显式关闭」的区别；
+			   H5 网页版商城页要按与原生 App 同一套 key 判断，就靠这个字段：
+			   键缺失 = 从未表态 = 默认开启；值为 0/'0'/false = 显式关闭 = 不渲染。 */
+			'shopModulesRaw' => function_exists('mcp_shop_modules_raw') ? mcp_shop_modules_raw($o['shop_modules'] ?? null) : array(),
 			/* 商品卡片字段 DIY */
 			'shopCardFields' => (function () use ($o) {
 				$out = array();

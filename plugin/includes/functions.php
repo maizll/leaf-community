@@ -240,6 +240,25 @@ function mcp_sortable_enabled_fill($value, $allow, $fallback = null) {
 }
 
 /**
+ * 商城模块开关的「原始键值」：只保留 search / banner / nav / sort 中后台真实存在的键。
+ *
+ * 为什么需要它：下发给客户端的 shopModules 是补齐后的「启用列表」（mcp_sortable_enabled_fill），
+ * 丢掉了「键缺失」与「显式关闭」的区别。原生 App 读列表即可（插件已把缺键补成开启），
+ * 但网页版 H5 要按与 App 同一套 key 判断，就得知道后台到底存了什么：
+ *   · 键缺失     = 从未表态 = 默认开启（渲染）；
+ *   · 0/'0'/false = 显式关闭 = 不渲染；
+ *   · 空串        = 老版本遗留的未表态空值 = 默认开启（渲染）。
+ * 纯函数，便于回归测试。
+ */
+function mcp_shop_modules_raw($shop_modules) {
+	$allow = array('search', 'banner', 'nav', 'sort');
+	$cfg = is_array($shop_modules) ? $shop_modules : array();
+	$raw = array();
+	foreach ($allow as $k) { if (array_key_exists($k, $cfg)) $raw[$k] = $cfg[$k]; }
+	return $raw;
+}
+
+/**
  * 判断一个后台开关值是不是「硬关闭」：0 / '0' / false 视为关闭；
  * 空串（'' / 纯空白）视为「从未表态」（老版本 CSF sortable 遗留空值），不是关闭。
  */

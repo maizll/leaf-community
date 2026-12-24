@@ -2240,8 +2240,29 @@
     }).join('') + '</div>';
   }
 
+  /* 商城模块开关（与原生 App 同一份配置、同一套 key：search / banner / nav / sort）
+     判定口径与插件侧 mcp_sortable_enabled_fill + mcp_option_is_hard_off 一致：
+       · 拿不到原始值（旧插件 / 旧缓存未下发 shopModulesRaw）→ 默认开启，绝不让网页版商城少东西；
+       · 键缺失 = 后台从未表态 = 默认开启；
+       · 值为 0 / '0' / false = 管理员显式关闭 = 不渲染；
+       · 空串 = 老版本遗留的未表态空值 = 默认开启。
+     shopModules（补齐后的启用列表）只作兜底：拿不到 raw 时按列表判断，列表里没有则不渲染。 */
+  function mcmShopModuleEnabled(key) {
+    var raw = circleData && circleData.shopModulesRaw;
+    if (raw && typeof raw === 'object') {
+      if (!Object.prototype.hasOwnProperty.call(raw, key)) return true;
+      var v = raw[key];
+      if (v === false || v === 0 || v === '0') return false;
+      return true;
+    }
+    var mods = circleData && circleData.shopModules;
+    if (Array.isArray(mods)) return mods.indexOf(key) !== -1;
+    return true;
+  }
+
   /* 商城金刚区（快捷入口）：每项带真实动作，后台可配置 */
   function shopCatsHtml() {
+    if (!mcmShopModuleEnabled('nav')) return '';
     var items = (circleData && circleData.shopNav && circleData.shopNav.length) ? circleData.shopNav : [
       { icon: 'fire',  name: '热卖榜',   action: 'filter_hot' },
       { icon: 'star',  name: '新品',     action: 'filter_new' },
@@ -3221,13 +3242,16 @@
         '</div>';
     }
 
-    var sortBar = '<div class="mcm-shop-sort" id="mcmShopSort">' +
-      [['', '综合'], ['date', '最新'], ['views', '最热'], ['favorite_count', '收藏'], ['score', '评分'], ['sales_volume', '销量']]
-        .map(function (it) {
-          var on = (String(shopSort || '') === String(it[0])) ? ' on' : '';
-          return '<button type="button" class="mcm-shop-sort-btn' + on + '" data-sort="' + it[0] + '">' + it[1] + '</button>';
-        }).join('') +
-      '</div>';
+    /* 排序栏：与原生 App 同一套开关（shopModules 的 sort 键）——后台显式关闭才不渲染 */
+    var sortBar = mcmShopModuleEnabled('sort')
+      ? '<div class="mcm-shop-sort" id="mcmShopSort">' +
+        [['', '综合'], ['date', '最新'], ['views', '最热'], ['favorite_count', '收藏'], ['score', '评分'], ['sales_volume', '销量']]
+          .map(function (it) {
+            var on = (String(shopSort || '') === String(it[0])) ? ' on' : '';
+            return '<button type="button" class="mcm-shop-sort-btn' + on + '" data-sort="' + it[0] + '">' + it[1] + '</button>';
+          }).join('') +
+        '</div>'
+      : '';
     el.innerHTML = bannerHtml + sortBar + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
     destroyCtrl('shop');
 
@@ -3276,8 +3300,9 @@
       });
     }
 
-    /* 排序切换 */
-    qs('#mcmShopSort', el).addEventListener('click', function (ev) {
+    /* 排序切换（后台显式关闭 sort 模块时排序栏不渲染，这里要容错） */
+    var sortBox = qs('#mcmShopSort', el);
+    if (sortBox) sortBox.addEventListener('click', function (ev) {
       var b = ev.target.closest('.mcm-shop-sort-btn');
       if (!b) return;
       shopSort = b.getAttribute('data-sort') || '';
