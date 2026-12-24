@@ -2260,19 +2260,93 @@
     return true;
   }
 
-  /* 商城金刚区（快捷入口）：每项带真实动作，后台可配置 */
-  function shopCatsHtml() {
-    if (!mcmShopModuleEnabled('nav')) return '';
-    var items = (circleData && circleData.shopNav && circleData.shopNav.length) ? circleData.shopNav : [
+  /* 商城排序项表（与原生 App 的 SHOP_SORTS 同表同序）：
+     ''=综合 / date=最新 / views=最热 / sales_volume=销量 / favorite_count=收藏 / score=评分 */
+  var SHOP_SORT_TABLE = [
+    ['', '综合'], ['date', '最新'], ['views', '最热'],
+    ['sales_volume', '销量'], ['favorite_count', '收藏'], ['score', '评分']
+  ];
+  /* 后台排序全关或字段缺失时的回落（与 App 的 DEFAULT_SHOP_SORTS 一致） */
+  var SHOP_SORT_DEFAULT = ['', 'date', 'views', 'sales_volume', 'favorite_count', 'score'];
+
+  /* 排序项来源：插件只下发后台开启的排序 key（顺序固定，见 trait-ajax-system.php 的 shopSorts）；
+     字段缺失或为空 → 回落默认六项（与 App 端 AppConfig 解析 shopSorts 的口径一致）。 */
+  function shopSortKeys() {
+    var keys = circleData && circleData.shopSorts;
+    if (Array.isArray(keys) && keys.length) {
+      return keys.map(function (k) { return String(k); });
+    }
+    return SHOP_SORT_DEFAULT.slice();
+  }
+
+  /* 金刚区入口（后台可配）：插件下发 circleData.shopNav。
+     【口径】与原生 App 端一致（cfg.shopNav.isNotEmpty() 才渲染）：
+       · 字段不存在（旧插件没有这个键）→ 兜底内置五项；
+       · 字段存在但是空数组（后台清空且插件未回填）→ 不渲染金刚区。 */
+  function shopCatsItems() {
+    var items = circleData && circleData.shopNav;
+    if (Array.isArray(items)) return items;
+    return [
       { icon: 'fire',  name: '热卖榜',   action: 'filter_hot' },
       { icon: 'star',  name: '新品',     action: 'filter_new' },
       { icon: 'shop',  name: '全部商品', action: 'filter_all' },
       { icon: 'inbox', name: '我的订单', action: 'go_orders' },
       { icon: 'heart', name: '我的收藏', action: 'go_fav' }
     ];
+  }
+
+  /* 金刚区覆盖的排序项：热卖→销量 / 新品→最新 / 全部→综合
+     【口径】与原生 App 端 ShopScreen.kt 同一条判定式：
+       只有「金刚区确实渲染」（nav 模块开启 且 插件下发的条目非空）时才去重；
+       金刚区关掉（或压根没有条目）时保留这些排序项，
+       否则「综合/最新/销量」在界面上完全没有入口。
+     注意：这里用插件下发的原始条目 circleData.shopNav 判断，不看本地兜底五项 ——
+     兜底只影响金刚区渲染，不影响去重，保证两边判定一致。 */
+  function shopNavCoveredSorts() {
+    if (!mcmShopModuleEnabled('nav')) return [];
+    var raw = circleData && circleData.shopNav;
+    if (!Array.isArray(raw) || !raw.length) return [];
+    var out = [];
+    raw.forEach(function (it) {
+      var act = (it && it.action) || '';
+      if (act === 'filter_hot') out.push('sales_volume');
+      else if (act === 'filter_new') out.push('date');
+      else if (act === 'filter_all' || act === '') out.push('');
+    });
+    return out;
+  }
+
+  /* 实际渲染的排序项：按后台 key 顺序取表，剔除未知 key 与被金刚区覆盖的项 */
+  function shopSortOptions() {
+    var covered = shopNavCoveredSorts();
+    var out = [];
+    shopSortKeys().forEach(function (k) {
+      for (var i = 0; i < SHOP_SORT_TABLE.length; i++) {
+        if (SHOP_SORT_TABLE[i][0] !== k) continue;
+        if (covered.indexOf(k) === -1) out.push(SHOP_SORT_TABLE[i]);
+        return;
+      }
+    });
+    return out;
+  }
+
+  /* 金刚区选中态：与 App 端 navSelected() 同口径（按当前排序值判定，不按 action 名拼串） */
+  function shopNavSelected(action) {
+    var s = String(shopSort || '');
+    if (action === 'filter_hot') return s === 'sales_volume';
+    if (action === 'filter_new') return s === 'date';
+    if (action === 'filter_all' || !action) return s === '';
+    return false;
+  }
+
+  /* 商城金刚区（快捷入口）：每项带真实动作，后台可配置 */
+  function shopCatsHtml() {
+    if (!mcmShopModuleEnabled('nav')) return '';
+    var items = shopCatsItems();
+    if (!items.length) return '';
     return '<div class="mcm-shop-nav">' + items.map(function (it) {
-      var on = (it.action === 'filter_' + (shopSort || 'all')) ? ' on' : '';
-      return '<button type="button" class="mcm-shop-nav-item' + on + '" data-action="' + esc(it.action || 'filter_all') + '" data-url="' + esc(it.url || '') + '">' +
+      var on = shopNavSelected(it.action) ? ' on' : '';
+      return '<button type="button" class="mcm-shop-nav-item' + on + '" aria-pressed="' + (on ? 'true' : 'false') + '" data-action="' + esc(it.action || 'filter_all') + '" data-url="' + esc(it.url || '') + '">' +
         '<span class="mcm-shop-nav-icon">' + MCM_ICON.resolve(it.icon || 'grid', 22) + '</span>' +
         '<span class="mcm-shop-nav-label">' + esc(it.name || '') + '</span>' +
       '</button>';
@@ -3056,13 +3130,30 @@
     try { video.play(); } catch (err) { }
   }, true);
 
+  /* 重绘金刚区（排序变化后同步选中态） */
+  function refreshShopNav() {
+    var el = qs('#mcmPageShop');
+    if (!el) return;
+    var nav = qs('.mcm-shop-nav', el);
+    if (nav) nav.outerHTML = shopCatsHtml();
+  }
+
+  /* 同步排序栏选中态：当前 sort 不在栏内（如由金刚区「热卖榜/新品」触发）时不误高亮第一项，
+     与原生 App 端 ShopSortBar 的 selectedIndex=-1 口径一致。 */
+  function syncShopSortState() {
+    qsa('.mcm-shop-sort-btn').forEach(function (x) {
+      if (String(x.getAttribute('data-sort') || '') === String(shopSort || '')) x.classList.add('on');
+      else x.classList.remove('on');
+    });
+  }
+
   /* 刷新商城列表（保持当前分类，只换排序） */
   function refreshShop() {
     var el = qs('#mcmPageShop');
     if (!el) return;
     /* 重渲染金刚区高亮态 */
-    var nav = qs('.mcm-shop-nav', el);
-    if (nav) nav.outerHTML = shopCatsHtml();
+    refreshShopNav();
+    syncShopSortState();
     if (shopCtrl) shopCtrl.reload();
   }
 
@@ -3222,11 +3313,12 @@
         }).join('');
     }
 
-    /* 商城页结构：分类 Tab（顶栏）+ 轮播 + 排序栏 + 商品网格。
-       轮播数据来自插件后台或主题幻灯片小工具（shopSlides）；没有数据就不渲染轮播区。 */
+    /* 商城页结构：分类 Tab（顶栏）+ 轮播 + 金刚区 + 排序栏 + 商品网格。
+       轮播数据来自插件后台或主题幻灯片小工具（shopSlides）；没有数据、或后台把轮播开关
+       （shopBannerOn）关掉，就不渲染轮播区 —— 与原生 App 的 shopBannerOn && slides.isNotEmpty() 同口径。 */
     var slides = ((circleData && circleData.shopSlides) || []).filter(function (x) { return x && x.img; });
     var bannerHtml = '';
-    if (slides.length) {
+    if (slides.length && circleData.shopBannerOn !== false) {
       bannerHtml =
         '<div class="mcm-shop-banner" id="mcmShopBanner"><div class="mcm-shop-banner-track">' +
           slides.map(function (sl) {
@@ -3242,17 +3334,22 @@
         '</div>';
     }
 
-    /* 排序栏：与原生 App 同一套开关（shopModules 的 sort 键）——后台显式关闭才不渲染 */
-    var sortBar = mcmShopModuleEnabled('sort')
+    /* 排序栏：与原生 App 同一套开关（shopModules 的 sort 键）——后台显式关闭才不渲染；
+       排序项读后台配置 shopSorts，并剔除被金刚区覆盖的 3 项（口径与 App 端一致）。 */
+    var sorts = shopSortOptions();
+    var sortBar = (mcmShopModuleEnabled('sort') && sorts.length)
       ? '<div class="mcm-shop-sort" id="mcmShopSort">' +
-        [['', '综合'], ['date', '最新'], ['views', '最热'], ['favorite_count', '收藏'], ['score', '评分'], ['sales_volume', '销量']]
+        sorts
           .map(function (it) {
             var on = (String(shopSort || '') === String(it[0])) ? ' on' : '';
             return '<button type="button" class="mcm-shop-sort-btn' + on + '" data-sort="' + it[0] + '">' + it[1] + '</button>';
           }).join('') +
         '</div>'
       : '';
-    el.innerHTML = bannerHtml + sortBar + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+    /* 金刚区：位置在轮播之后、排序栏之前（与原生 App 的模块顺序一致）；
+       开关走 shopModules 的 nav 键，数据源为插件下发的 circleData.shopNav。 */
+    var navHtml = shopCatsHtml();
+    el.innerHTML = bannerHtml + navHtml + sortBar + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
     destroyCtrl('shop');
 
     /* 轮播：自动播放 + 手势 + 点击跳转 + 裂图兜底 */
@@ -3308,6 +3405,8 @@
       shopSort = b.getAttribute('data-sort') || '';
       qsa('.mcm-shop-sort-btn', el).forEach(function (x) { x.classList.remove('on'); });
       b.classList.add('on');
+      /* 排序变化 → 金刚区选中态同步（选中「销量」时金刚区「热卖榜」要跟着亮） */
+      refreshShopNav();
       if (shopCtrl) shopCtrl.reload();
     });
 

@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.26",
+    "version": "3.92.27",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.26：网页版（H5）商城页与原生 App 对齐「商城模块开关」口径——新增 shopModulesRaw 下发后台原始键值，H5 排序栏按开关渲染，键缺失=默认开启、显式关闭才不渲染；网页版商城不会再与 App 出现一边有一边无的情况。"
+    "changelog": "插件 3.92.27：网页版（H5）商城页与原生 App 全面对齐——排序表与回落、金刚区数据源与选中态、排序读取 shopSorts 并剔除金刚区已覆盖项、轮播读取 shopBannerOn、渲染顺序统一为 轮播 → 金刚区 → 排序栏 → 商品网格、选中态双向同步；金刚区改为 5 列白卡 12 圆角 + 1px 描边 + 品牌红选中态、48dp 热区；同时修复 covered 口径 bug——只有金刚区确实渲染（nav 开且条目非空）时才做 covered 去重，nav 关闭时排序栏保留全部六项，App 与网页版口径完全一致。"
   },
   "apk": {
-    "versionCode": 330,
-    "versionName": "5.0.204-native",
-    "md5": "87861a43b03be74de39b63b2d3d32cc1",
+    "versionCode": 331,
+    "versionName": "5.0.205-native",
+    "md5": "d9723ca039c12811dc2381dbaa5e7cb5",
     "size": 3706945,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.204-native（versionCode 330）：内置网页版资源同步到与插件 3.92.26 一致——H5 商城页排序栏按商城模块开关渲染，商城模块口径与原生 App 统一。"
+    "changelog": "App 5.0.205-native（versionCode 331）：商城页与网页版统一排序与金刚区口径——新增 shopSortsOf 可测函数，navRendered = nav 模块开且 shopNav 非空时才做 covered 去重；nav 关闭时排序栏保留综合/最新/最热/销量/收藏/评分六项，不再丢失入口。"
   }
 }

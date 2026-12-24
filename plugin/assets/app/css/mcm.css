@@ -3091,6 +3091,36 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: var(--mcm-brand-soft, #ffd6de);
 }
 
+/* ---------- 商城金刚区（快捷入口 · 对齐原生 App：5 列网格、最多 2 行） ---------- */
+.mcm-app .mcm-shop-nav {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 8px var(--mcm-gutter, 13px) 0;
+  padding: 10px 4px 12px;
+  background: var(--mcm-bg);
+  border: 1px solid var(--mcm-line-2);
+  border-radius: var(--mcm-r-md);
+}
+.mcm-app .mcm-shop-nav-item {
+  display: flex; flex-direction: column; align-items: center;
+  min-height: 48px; padding: 4px 2px 6px;
+  background: none; border: 0; font-family: inherit; cursor: pointer;
+}
+.mcm-app .mcm-shop-nav-icon {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: var(--mcm-r-full);
+  background: var(--mcm-bg-2); color: var(--mcm-text-2);
+}
+.mcm-app .mcm-shop-nav-item.on .mcm-shop-nav-icon { background: var(--mcm-brand); color: #fff; }
+.mcm-app .mcm-shop-nav-item:active .mcm-shop-nav-icon { opacity: .85; }
+.mcm-app .mcm-shop-nav-label {
+  margin-top: 5px; max-width: 100%;
+  font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-2, #4a4f58);
+  line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mcm-app .mcm-shop-nav-item.on .mcm-shop-nav-label { color: var(--mcm-brand); font-weight: 600; }
+
 /* ---------- 论坛帖子卡（参考葫芦侠信息密度 · 麦麦品牌配色） ----------
    标题两行 →「楼主说」摘要 → 一排配图（最多 3 张，第 3 张带「N图」角标）
    → 底部：头像 + 昵称 + 时间 ／ 浏览 + 回复 */
