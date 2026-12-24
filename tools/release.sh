@@ -35,7 +35,7 @@ REPO_DIR="$ROOT/leaf-community-repo"
 MIRROR_DIR="$REPO_DIR/plugin"
 
 # 内置 APK 是「在线更新脱离 GitHub」的关键资产：必须在包内且内容完全一致
-EXPECT_APK_MD5="87861a43b03be74de39b63b2d3d32cc1"
+EXPECT_APK_MD5="d9723ca039c12811dc2381dbaa5e7cb5"
 EXPECT_APK_SIZE=3706945
 
 # 体积合理区间的经验值（仅告警，不中止）
@@ -51,7 +51,7 @@ UPDATES=(
   "$ROOT/mobile-community/update.json"
 )
 
-# 发布提交的精确文件清单（相对 $REPO_DIR；与 docs/release/v3.92.26-publish-checklist.md 第 1 节 A 类一致）。
+# 发布提交的精确文件清单（相对 $REPO_DIR；与 docs/release/v3.92.27-publish-checklist.md 第 1 节 A 类一致）。
 # 禁止 git add -A：仓库里有历史遗留空文件 `"`、未跟踪的 README/ROADMAP/THIRD-PARTY-NOTICES、
 # tools/ 与历代版本 zip/APK，add -A 会把它们一并带入发布提交。
 # 后续发版若新增插件文件，必须把路径补进这里；其余改动不会进入发布提交。
@@ -77,6 +77,8 @@ RELEASE_FILES=(
   plugin/assets/app/index.html
   plugin/assets/app/js/mcm.js
   plugin/assets/app/js/mcm.min.js
+  plugin/assets/app/css/mcm.css
+  plugin/assets/app/css/mcm.min.css
   plugin/assets/app/update.json
   plugin/assets/app/maizll-leaf-community.apk
   plugin/assets/admin/preview/forum-card.png
