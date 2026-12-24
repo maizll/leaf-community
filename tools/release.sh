@@ -42,6 +42,10 @@ EXPECT_APK_SIZE=3706945
 SIZE_MIN_KB=900
 SIZE_MAX_KB=1200
 
+# zip 归档时间戳（固定值 → 同一份源码打出的 zip md5 可复现）
+# 取 2000-01-01 是 zip 格式的通用下界（DOS 时间从 1980 起，2000 足够安全且无歧义）。
+ZIP_MTIME="2000-01-01 00:00:00 UTC"
+
 # 垃圾文件规则：这些文件不进仓库、不进发版清单，阶段 1 的正向自检也会跳过它们。
 # 规则必须与「RELEASE_FILES 不含它们」保持一致，否则自检会永远报缺失而中止发版。
 JUNK_FILE_RE='(\.DS_Store$)|(\.orig$)|(\.rej$)|(\.bak$)|(~$)|(\.swp$)|(\.swo$)|(^|/)\.gitkeep$|(^|/)Thumbs\.db$|(^|/)__MACOSX/|(^|/)\.#'
@@ -496,20 +500,35 @@ phase1() {
 # ============================================================================
 phase2() {
   step "阶段 2/5 · 打包 + 包内自检"
-  ZIP="$ROOT/mobile-community-panel-v$MCP_VER.zip"
 
-  if [ -f "$ZIP" ]; then
-    rm -f "$ZIP" || die "无法删除同版本旧包：$ZIP"
-    info "已删除同版本旧包（幂等重打）：$(basename "$ZIP")"
-  fi
+  # ---- 打包一律落在临时目录（$WORK），dry-run 不写任何仓库/根目录路径 ----
+  # 旧行为：ZIP 直接写在 $ROOT，再 cp 进 $REPO_DIR。结果是 dry-run 也会覆盖仓库里
+  # 已跟踪的 mobile-community-panel.zip（zip 内嵌 mtime → 重打即 md5 漂移），
+  # 每跑一次 dry-run 就留一次脏工作区（git status 出现 " M mobile-community-panel.zip"）。
+  # 现在：ZIP 只存在于临时目录，只有 --publish 才落地到 $ROOT / $REPO_DIR；
+  #       脚本退出时 trap cleanup 删除 $WORK，临时包随之消失。
+  local build="$WORK/build" stage="$WORK/stage"
+  mkdir -p "$build" || die "无法创建打包目录：$build"
+  ZIP="$build/mobile-community-panel-v$MCP_VER.zip"
+  rm -f "$ZIP" || die "无法清理旧临时包：$ZIP"
 
-  info "打包命令：cd $ROOT && zip -qr $(basename "$ZIP") mobile-community-panel -x \"*.DS_Store\""
-  ( cd "$ROOT" && zip -qr "$ZIP" mobile-community-panel -x "*.DS_Store" ) \
+  # ---- 归档时间戳固定 → 同一份源码打出的 zip md5 可复现 ----
+  # 已知行为（修复前）：zip 记录源文件 mtime，源码 checkout/改动后 mtime 变，
+  #   重打出的 zip 字节必不同 → md5 漂移，"dry-run 的 md5" 与 "发布的 md5" 对不上。
+  # 现在：先把插件目录复制到暂存区并统一 touch 成固定时刻，再 zip -X（不写 uid/gid
+  #   与扩展时间戳附加字段），使归档内容只取决于文件内容与名字，与 mtime 无关。
+  rm -rf "$stage" && mkdir -p "$stage" || die "无法创建暂存目录：$stage"
+  cp -a "$PANEL_DIR" "$stage/" || die "复制插件目录到暂存区失败：$PANEL_DIR"
+  find "$stage" -exec touch -h -d "$ZIP_MTIME" {} + \
+    || die "统一归档时间戳失败（$ZIP_MTIME）"
+
+  info "打包命令：cd <暂存区> && zip -qrX <临时包> mobile-community-panel -x \"*.DS_Store\"（归档时间戳固定为 $ZIP_MTIME，md5 可复现）"
+  ( cd "$stage" && zip -qrX "$ZIP" mobile-community-panel -x "*.DS_Store" ) \
     || die "打包失败（zip 返回非 0），请检查磁盘空间与权限"
   [ -s "$ZIP" ] || die "打包后 zip 为空：$ZIP"
   ZIP_SIZE=$(stat -c '%s' "$ZIP")
   ZIP_MD5=$(md5sum "$ZIP" | awk '{print $1}')
-  ok "已打包 $(basename "$ZIP")（$(human_kb "$ZIP_SIZE") KB，md5 ${ZIP_MD5:0:12}…）"
+  ok "已打包 $(basename "$ZIP")（$(human_kb "$ZIP_SIZE") KB，md5 ${ZIP_MD5:0:12}…，临时目录：$build）"
 
   # ---- 包内自检：解压到临时目录 ----
   local pkg="$WORK/pkg" pdir php_n=0 lint_fail=0 f out
@@ -596,13 +615,21 @@ phase2() {
     die "阶段 2 包内自检有 ${#FAIL_LIST[@]} 项不通过，未进入门禁"
   fi
 
-  # ---- 发版资产落地（两个名字，幂等覆盖）----
-  cp -f "$ZIP" "$REPO_DIR/mobile-community-panel.zip" \
-    || die "复制失败：leaf-community-repo/mobile-community-panel.zip"
-  cp -f "$ZIP" "$REPO_DIR/mobile-community-panel-v$MCP_VER.zip" \
-    || die "复制失败：leaf-community-repo/mobile-community-panel-v$MCP_VER.zip"
-  ok "已落地发版资产：mobile-community-panel.zip、mobile-community-panel-v$MCP_VER.zip（md5 与主包一致）"
-  say "     注：按仓库约定 zip 不进 git（.gitignore），靠 gh release 上传。"
+  # ---- 发版资产落地（只在 --publish 时写；dry-run 一律不碰仓库/根目录）----
+  if [ "$PUBLISH" -eq 1 ]; then
+    # 根目录留一份「主包」：verify_artifacts.sh 默认按版本号找 $APP/mobile-community-panel-v<VER>.zip
+    cp -f "$ZIP" "$ROOT/mobile-community-panel-v$MCP_VER.zip" \
+      || die "复制失败：$ROOT/mobile-community-panel-v$MCP_VER.zip"
+    cp -f "$ZIP" "$REPO_DIR/mobile-community-panel.zip" \
+      || die "复制失败：leaf-community-repo/mobile-community-panel.zip"
+    cp -f "$ZIP" "$REPO_DIR/mobile-community-panel-v$MCP_VER.zip" \
+      || die "复制失败：leaf-community-repo/mobile-community-panel-v$MCP_VER.zip"
+    ok "已落地发版资产：mobile-community-panel.zip、mobile-community-panel-v$MCP_VER.zip（md5 与主包一致）"
+    say "     注：按仓库约定 zip 不进 git（.gitignore），靠 gh release 上传。"
+  else
+    ok "dry-run：打包结果只在临时目录，未写入仓库或根目录（工作区保持干净）"
+    say "     临时包：$ZIP（脚本退出时自动删除）；发布时同一份源码会得到同样的 md5"
+  fi
 }
 
 # ============================================================================
@@ -626,7 +653,7 @@ rig_preflight() {
 }
 
 run_regress() { ( cd "$ROOT/test-rig" && node ./regress.js ); }
-run_verify()  { ( cd "$ROOT" && bash verify_artifacts.sh ); }
+run_verify()  { ( cd "$ROOT" && PLUGIN_ZIP="$ZIP" bash verify_artifacts.sh ); }
 run_php()     { ( cd "$ROOT" && php "$@" ); }
 
 gate() { # gate <标签> <命令...>
@@ -652,8 +679,8 @@ gate() { # gate <标签> <命令...>
 
 phase3() {
   step "阶段 3/5 · 全量门禁"
-  say "  说明：verify_artifacts.sh 会自行选择「版本匹配」的包（阶段 2 刚打的那个），"
-  say "        所以顺序固定为：先打包，再跑门禁。"
+  say "  说明：verify_artifacts.sh 通过环境变量 PLUGIN_ZIP 验阶段 2 刚打出来的那个临时包，"
+  say "        所以顺序固定为：先打包，再跑门禁；dry-run 也不会因此写入仓库路径。"
 
   gate "verify_artifacts.sh（成品验收）" run_verify || die "门禁失败：$GATE_FAILED —— 未进入阶段 4"
   rig_preflight || die "门禁失败：test-rig 未就绪 —— 未进入阶段 4"
