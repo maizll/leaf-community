@@ -42,6 +42,10 @@ EXPECT_APK_SIZE=3706945
 SIZE_MIN_KB=900
 SIZE_MAX_KB=1200
 
+# 垃圾文件规则：这些文件不进仓库、不进发版清单，阶段 1 的正向自检也会跳过它们。
+# 规则必须与「RELEASE_FILES 不含它们」保持一致，否则自检会永远报缺失而中止发版。
+JUNK_FILE_RE='(\.DS_Store$)|(\.orig$)|(\.rej$)|(\.bak$)|(~$)|(\.swp$)|(\.swo$)|(^|/)\.gitkeep$|(^|/)Thumbs\.db$|(^|/)__MACOSX/|(^|/)\.#'
+
 # 五个 update.json：插件源码 / 仓库镜像 / 仓库根 / App 内置 www / 前端源目录
 UPDATES=(
   "$ROOT/mobile-community-panel/assets/app/update.json"
@@ -56,32 +60,69 @@ UPDATES=(
 # tools/ 与历代版本 zip/APK，add -A 会把它们一并带入发布提交。
 # 后续发版若新增插件文件，必须把路径补进这里；其余改动不会进入发布提交。
 RELEASE_FILES=(
+# 覆盖 mobile-community-panel/ 下全部 56 个文件（不含垃圾文件，见 JUNK_FILE_RE）。
+# 少一条 = 该文件的改动不会进入发布提交（镜像目录只是工作副本，不会自动带过去）——
+# v3.92.27 之前只有 23 条 plugin/ 条目，mcm.css / mcm.min.css 就是这么差点漏掉的。
+# 新增插件文件必须同时做两件事：① 同步到仓库镜像 plugin/；② 补进本清单（阶段 1 ⑤ 正向自检会拦截）。
   maizll-leaf-community.apk
   mobile-community-panel.zip
   update.json
+  plugin/BUYER-GUIDE.md
+  plugin/README.md
   plugin/mobile-community-panel.php
-  plugin/includes/class-mcp-ajax.php
-  plugin/includes/class-mcp-options.php
-  plugin/includes/class-mcp-update.php
-  plugin/includes/functions.php
-  plugin/includes/ajax/trait-ajax-system.php
-  plugin/includes/ajax/trait-ajax-message.php
-  plugin/includes/ajax/trait-ajax-forum.php
   plugin/includes/ajax/trait-ajax-asset.php
   plugin/includes/ajax/trait-ajax-auth.php
-  plugin/includes/ajax/trait-ajax-user.php
   plugin/includes/ajax/trait-ajax-content.php
+  plugin/includes/ajax/trait-ajax-forum.php
+  plugin/includes/ajax/trait-ajax-message.php
   plugin/includes/ajax/trait-ajax-shop.php
-  plugin/includes/rest/class-mcp-rest.php
+  plugin/includes/ajax/trait-ajax-system.php
+  plugin/includes/ajax/trait-ajax-user.php
+  plugin/includes/class-mcp-admin.php
+  plugin/includes/class-mcp-ajax.php
+  plugin/includes/class-mcp-content.php
+  plugin/includes/class-mcp-frontend.php
+  plugin/includes/class-mcp-icons.php
+  plugin/includes/class-mcp-options.php
+  plugin/includes/class-mcp-security.php
+  plugin/includes/class-mcp-update.php
+  plugin/includes/class-mcp-wp-update.php
+  plugin/includes/class-zibpay-lite.php
+  plugin/includes/functions.php
   plugin/includes/rest/class-mcp-rest-bridge.php
-  plugin/assets/app/index.html
-  plugin/assets/app/js/mcm.js
-  plugin/assets/app/js/mcm.min.js
+  plugin/includes/rest/class-mcp-rest.php
+  plugin/assets/admin/preview/card-style.png
+  plugin/assets/admin/preview/forum-card.png
+  plugin/assets/admin/preview/forum-feed.png
+  plugin/assets/admin/preview/forum-moment.png
+  plugin/assets/admin/preview/home-columns-1.png
+  plugin/assets/admin/preview/home-columns-2.png
+  plugin/assets/admin/preview/home-moment.png
+  plugin/assets/admin/preview/home-waterfall.png
+  plugin/assets/admin/preview/mod-attachment.png
+  plugin/assets/admin/preview/mod-blacklist.png
+  plugin/assets/admin/preview/mod-drafts.png
+  plugin/assets/admin/preview/mod-poster.png
+  plugin/assets/admin/preview/mod-report.png
+  plugin/assets/admin/preview/mod-score.png
+  plugin/assets/admin/preview/mod-toc.png
+  plugin/assets/admin/preview/shop-columns-1.png
+  plugin/assets/admin/preview/shop-columns-2.png
+  plugin/assets/app/build.sh
+  plugin/assets/app/css/mcm-tokens.css
+  plugin/assets/app/css/mcm-tokens.min.css
   plugin/assets/app/css/mcm.css
   plugin/assets/app/css/mcm.min.css
-  plugin/assets/app/update.json
+  plugin/assets/app/index.html
+  plugin/assets/app/index.template.html
+  plugin/assets/app/js/mcm-icons.js
+  plugin/assets/app/js/mcm.js
+  plugin/assets/app/js/mcm.min.js
   plugin/assets/app/maizll-leaf-community.apk
-  plugin/assets/admin/preview/forum-card.png
+  plugin/assets/app/ord.js
+  plugin/assets/app/update.json
+  plugin/assets/css/mcp-panel.css
+  plugin/assets/js/mcp-panel.js
 )
 
 # 需要按顺序全过的门禁（命令以函数形式给出，便于带工作目录）
@@ -345,7 +386,39 @@ check_mirror() {
   return 0
 }
 
-# ⑥ 未提交改动：只告警，不中止
+# ⑥ 仓库 plugin/ 的实际文件必须全部在 RELEASE_FILES 内（正向自检）
+# 反向检查（清单内文件必须存在）在阶段 4 的 release_add_files 里；
+# 这里补的是正向：镜像里多出来的文件若没进清单，它的改动永远进不了发布提交。
+check_release_files_coverage() {
+  local list="$WORK/release_files_plugin.txt"
+  local actual="$WORK/mirror_plugin_files.txt"
+  local f miss=0 n
+  if [ ! -d "$MIRROR_DIR" ]; then
+    bad "仓库镜像目录不存在：${MIRROR_DIR#$ROOT/}（无法做发版清单覆盖自检）"
+    return
+  fi
+  printf '%s\n' "${RELEASE_FILES[@]}" | grep '^plugin/' | sort > "$list"
+  ( cd "$MIRROR_DIR" && find . -type f -print | sed 's|^\./||' \
+      | grep -vE "$JUNK_FILE_RE" | sed 's|^|plugin/|' | sort ) > "$actual"
+  n=$(wc -l < "$actual" | tr -d ' ')
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    if ! grep -qxF "$f" "$list"; then
+      bad "插件文件未进发版清单：$f（该文件的改动不会进入发布提交，请补进 RELEASE_FILES）"
+      miss=$((miss + 1))
+    fi
+  done < "$actual"
+  if [ "$miss" -eq 0 ]; then
+    ok "插件文件全覆盖：$n 个 plugin/ 文件全部在 RELEASE_FILES 内"
+  else
+    info "未进清单的文件（$miss 项）："
+    while IFS= read -r f; do
+      grep -qxF "$f" "$list" || printf '       %s\n' "$f"
+    done < "$actual"
+  fi
+}
+
+# ⑦ 未提交改动：只告警，不中止
 check_git_dirty() {
   local dir="$1" label="$2" out n sus
   if [ ! -d "$dir/.git" ]; then
@@ -397,7 +470,10 @@ phase1() {
   say "⑤ 仓库镜像与插件一致性"
   check_mirror
   say ""
-  say "⑥ 未提交改动（仅告警）"
+  say "⑥ 发版清单覆盖（镜像 plugin/ 文件必须全在 RELEASE_FILES 内）"
+  check_release_files_coverage
+  say ""
+  say "⑦ 未提交改动（仅告警）"
   check_git_dirty "$ROOT" "工作区"
   check_git_dirty "$REPO_DIR" "leaf-community-repo"
 
