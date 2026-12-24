@@ -522,8 +522,14 @@ phase2() {
   find "$stage" -exec touch -h -d "$ZIP_MTIME" {} + \
     || die "统一归档时间戳失败（$ZIP_MTIME）"
 
-  info "打包命令：cd <暂存区> && zip -qrX <临时包> mobile-community-panel -x \"*.DS_Store\"（归档时间戳固定为 $ZIP_MTIME，md5 可复现）"
-  ( cd "$stage" && zip -qrX "$ZIP" mobile-community-panel -x "*.DS_Store" ) \
+  info "打包命令：cd <暂存区> && zip -qX -@ <临时包> <排序后的条目清单>（归档时间戳固定为 $ZIP_MTIME，条目顺序按路径排序，md5 可复现）"
+  # 条目顺序固定：先目录（带尾斜杠）、后文件，各自按 LC_ALL=C 排序 —— 与文件系统读取顺序无关，
+  # 同一份源码在不同机器上打出的 zip md5 一致（v3.92.28 拍板）。
+  ( cd "$stage" \
+    && { find mobile-community-panel -type d -print | LC_ALL=C sort | sed 's#$#/#'; \
+         find mobile-community-panel -type f -print | LC_ALL=C sort; } \
+       | grep -v '\.DS_Store$' > "$build/.ziplist" \
+    && zip -qX -@ "$ZIP" < "$build/.ziplist" ) \
     || die "打包失败（zip 返回非 0），请检查磁盘空间与权限"
   [ -s "$ZIP" ] || die "打包后 zip 为空：$ZIP"
   ZIP_SIZE=$(stat -c '%s' "$ZIP")
@@ -694,6 +700,7 @@ phase3() {
   gate "tools/test-payment-methods.php（支付矩阵）" run_php tools/test-payment-methods.php || die "门禁失败：$GATE_FAILED —— 未进入阶段 4"
   gate "tools/test-ban-contract.php（封禁申诉契约）" run_php tools/test-ban-contract.php || die "门禁失败：$GATE_FAILED —— 未进入阶段 4"
   gate "tools/test-message-tabs.php（消息分类配置迁移）" run_php tools/test-message-tabs.php || die "门禁失败：$GATE_FAILED —— 未进入阶段 4"
+  gate "tools/test-brand-color-source.php（品牌色来源口径）" run_php tools/test-brand-color-source.php || die "门禁失败：$GATE_FAILED —— 未进入阶段 4"
   gate "tools/test-ajax-hooks.php（AJAX 登录态钩子审计）" run_php tools/test-ajax-hooks.php || die "门禁失败：$GATE_FAILED —— 未进入阶段 4"
   gate "tools/test-bindings.php（邮箱/手机号绑定契约）" run_php tools/test-bindings.php || die "门禁失败：$GATE_FAILED —— 未进入阶段 4"
   gate "tools/test-account-capabilities.php（账号能力对象/登录开关）" run_php tools/test-account-capabilities.php || die "门禁失败：$GATE_FAILED —— 未进入阶段 4"
