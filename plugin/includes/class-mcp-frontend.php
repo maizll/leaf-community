@@ -76,23 +76,46 @@ class MCP_Frontend {
 	 *  私聊/我的等登录态接口直接可用；旧版 nopriv nonce 闸门已移除（只读接口公开访问，
 	 *  nonce 对无会话的 App 本地壳没有意义，写入类操作仍走子比自身 nonce）。 */
 	/**
+	 * 有效品牌色（唯一来源，与原生 App / get_circles 完全同源）。
+	 *
+	 * 口径说明（v3.92.28 修复）：
+	 *  旧实现在这里另写了一套判定 —— 读子比 theme_skin_custom，为空回退硬编码 f04494，
+	 *  并同时注入 --mcm-brand 与 --mcm-brand-press。结果是同一份配置出现三层品牌色来源：
+	 *    ① assets/app/css/mcm-tokens.css 的 .mcm-app{--mcm-brand:#e35d6a}
+	 *    ② 本方法注入的 .mcm-app{--mcm-brand:#f04494 或主题色}
+	 *    ③ assets/app/js/mcm.js 的 applyBrandVars()（写到 .mcm-app 元素 inline，优先级最高）
+	 *  后台「App 品牌色」app_brand_color（缺省 #FF2442）与「跟随子比主题主色」
+	 *  app_follow_theme_brand 对本层完全无效 → H5 与原生 App 走两套解释。
+	 *
+	 * 现在直接取 MCP_Ajax::boot_config()['theme']['brand']（get_circles 用的就是它，见
+	 * includes/ajax/trait-ajax-system.php:353 → :799），不再另写一套判定：
+	 *  follow=1 且主题色有效 → 主题色；否则 → app_brand_color；都没配 → #FF2442。
+	 */
+	public static function effective_brand_color() {
+		if (!class_exists('MCP_Ajax') || !method_exists('MCP_Ajax', 'boot_config')) return '';
+		try {
+			$cfg = MCP_Ajax::boot_config(mcp_get_opt());
+		} catch (Exception $e) {
+			return '';
+		}
+		$b = (string)(($cfg['theme']['brand'] ?? ''));
+		return preg_match('/^#[0-9a-fA-F]{6}$/', $b) ? strtoupper($b) : '';
+	}
+
+	/**
 	 * 从子比主题读取外观变量，转换成 App 的 --mcm-* 变量。
 	 * 与子比 inc/functions/zib-head.php 的 --theme-color / --main-radius 同源，
 	 * 保证 App 与网站视觉一致，插件不再单独维护配色。
 	 */
 	public static function theme_vars_css() {
 		$css = '';
-		// 主色：优先自定义皮肤，其次默认
-		$color = '';
-		if (function_exists('_pz')) {
-			$custom = (string)_pz('theme_skin_custom');
-			if ($custom) $color = ltrim($custom, '#');
-		}
-		if (!$color) $color = 'f04494';   // 子比默认色
-		if (preg_match('/^[0-9a-fA-F]{6}$/', $color)) {
-			$css .= '--mcm-brand:#' . $color . ';';
-			$css .= '--mcm-brand-press:#' . $color . ';';
-		}
+		/* 主色：与 get_circles 的 theme.brand 同源（有效品牌色），不再回退子比硬编码粉色。
+		   保持「改了子比主题颜色，App 跟着变」的能力：跟随开关打开时 boot_config 返回主题色。 */
+		$color = self::effective_brand_color();
+		if ($color === '') $color = '#FF2442';   // 兜底与原生 App 一致（不再是 f04494）
+		$css .= '--mcm-brand:' . $color . ';';
+		/* press / soft / vivid 三个派生档一律由 CSS 用 color-mix() 从 --mcm-brand 派生，
+		   本层不再注入，避免第三层遮蔽再次出现（前端 css/mcm-tokens.css 已按此实现）。 */
 		// 圆角
 		$radius = function_exists('_pz') ? (int)_pz('theme_main_radius', 8) : 8;
 		if ($radius > 0) {

@@ -302,6 +302,56 @@
   }
 
   /* ================= 数据缓存（localStorage，SWR：先画缓存秒开，再静默刷新覆盖） ================= */
+  /* 品牌色混色：把后台 hex 与纯白/纯黑按比例混出派生色，产出实色 hex。
+     为什么不在 CSS 里直接 color-mix()：老 WebView 不支持 color-mix，
+     自定义属性一旦被写成无效值就整条失效（背景/文字会掉色）。
+     JS 侧算成实色，所有浏览器都跟随后台改色；CSS 里的 color-mix 派生式
+     保留为「JS 没跑到」时的第二层。 */
+  function mixHex(hex, base, pct) {
+    var h = String(hex || '').trim().replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    var b = String(base || '').replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(b)) return null;
+    var p = pct / 100, out = '#';
+    for (var i = 0; i < 3; i++) {
+      var c = parseInt(h.substr(i * 2, 2), 16);
+      var t = parseInt(b.substr(i * 2, 2), 16);
+      var v = Math.round(c * p + t * (1 - p));
+      out += ('0' + v.toString(16)).slice(-2);
+    }
+    return out;
+  }
+  /* 把品牌色 + 派生色写到 .mcm-app 元素自身的 inline style。
+     为什么必须写在元素上（而不是 <html>）：
+       令牌层 css/mcm-tokens.css 与 PHP 注入
+       (mobile-community-panel/includes/class-mcp-frontend.php:93-107 产出
+        .mcm-app{--mcm-brand:#…;--mcm-brand-press:#…})
+       都在 .mcm-app 选择器上就地声明，同特异性且更靠近元素 ——
+       写在 <html> 上会被它们盖掉（实测：读到的还是子比色 #f04494，不是后台色）。
+       inline style 优先级高于任何样式表规则，能同时压过这两层。 */
+  function applyBrandVars(brand) {
+    var el = document.getElementById('mcmApp') || document.querySelector('.mcm-app');
+    if (!el) {
+      /* SPA 外壳还没进 DOM（脚本在 <head>，.mcm-app 在 body）：先记下，DOM 就绪后补写 */
+      window.MCM_BRAND_PENDING = brand;
+      if (!window.MCM_BRAND_PENDING_BOUND) {
+        window.MCM_BRAND_PENDING_BOUND = 1;
+        document.addEventListener('DOMContentLoaded', function () {
+          if (window.MCM_BRAND_PENDING) applyBrandVars(window.MCM_BRAND_PENDING);
+        });
+      }
+      return;
+    }
+    var soft = mixHex(brand, '#ffffff', 12) || mixHex('#FF2442', '#ffffff', 12);
+    var press = mixHex(brand, '#000000', 88) || brand;
+    var vivid = mixHex(brand, '#000000', 92) || brand;
+    el.style.setProperty('--mcm-brand', brand);
+    el.style.setProperty('--mcm-brand-soft', soft);
+    el.style.setProperty('--mcm-brand-press', press);
+    el.style.setProperty('--mcm-brand-vivid', vivid);
+    /* 供 canvas 海报等拿不到 CSS 变量的地方取当前品牌色 */
+    window.MCM_BRAND_COLOR = brand;
+  }
   /**
    * 应用后台「外观」配置为 CSS 变量。
    * 所有颜色/圆角/密度都从变量来，客户换视觉不用改代码 —— 这是 DIY 与商业授权的基础。
@@ -309,7 +359,13 @@
   function applyTheme(t) {
     if (!t) return;
     var root = document.documentElement;
-    if (t.brand) root.style.setProperty('--mcm-brand', t.brand);
+    /* 品牌色全站只有一个变量：--mcm-brand。
+       真相源 = 后台「App 品牌色」theme.brand（默认 #FF2442，
+       PHP 侧 mobile-community-panel/includes/ajax/trait-ajax-system.php:803-806）。
+       后台改成什么色，H5 全站（含商城三块、排序栏短横、底栏渐变）跟着变。
+       上一轮那个「商城新 UI 专用品牌色变量」本轮收掉：
+       它只为商城新 UI 单独开一套品牌红，导致同一屏出现两种红，已删除。 */
+    applyBrandVars(t.brand || '#FF2442');
     if (typeof t.radius === 'number') {
       root.style.setProperty('--mcm-r-md', t.radius + 'px');
       root.style.setProperty('--mcm-r-lg', (t.radius + 4) + 'px');
@@ -3299,6 +3355,147 @@
   var shopCtrl = null;
   var shopCatId = 0;
   var shopSort = '';   // ''=全部 | hot=热卖 | new=新品
+  /* ================= 商城页新增块：搜索条 / 筛选 / 购物车（0.5.2） =================
+     与原生 App 对齐的三块（H5 此前完全没有）：
+       · 搜索条行：内容区第一行，左搜索条 + 右购物车（48 热区，带件数角标）
+       · 筛选行：金刚区下方，左标题（跟随当前分类）+ 右「筛选」胶囊（32），点开底部弹层
+       · 购物车入口：与搜索条同行右侧，角标取 get_cart 的 count（≥1 才显示）
+     数据与接口 100% 现成：搜索复用站内搜索弹层 + get_list 的 s；
+     筛选用 get_list 已支持的 min_price / max_price / in_stock；角标用 get_cart 的 count。
+     不新增后端接口、不改 PHP。 */
+  /* 商城筛选条件：价格区间 + 只看有货。
+     分类不在这里做 —— H5 分类唯一入口是顶部分类 Tab，筛选弹层刻意不放分类 chip
+     （与原生 App 的产品口径差异，见 0.5.2.1 / 0.5.2.3），避免两套选中口径打架。 */
+  var shopFilter = { price: '', min: '', max: '', stock: false };
+  /* 价格区间选项：与原生 App 的 SHOP_PRICE_RANGES（ShopScreen.kt:1016-1022）逐项一致 */
+  var SHOP_PRICE_RANGES = [
+    { label: '不限', min: '', max: '' },
+    { label: '¥0–50', min: '0', max: '50' },
+    { label: '¥50–100', min: '50', max: '100' },
+    { label: '¥100–200', min: '100', max: '200' },
+    { label: '¥200 以上', min: '200', max: '' }
+  ];
+  /* 已生效筛选数：价格区间 1 + 只看有货 1（分类走顶栏 Tab，不计入）。
+     与 App 的 shopFilterCount（ShopScreen.kt:1207-1210）口径一致，只去掉分类项。 */
+  function shopFilterCount(f) {
+    f = f || shopFilter;
+    return ((f.min || f.max) ? 1 : 0) + (f.stock ? 1 : 0);
+  }
+  /* 购物车 / 筛选图标：图标库里没有这两个语义图标，按图标库规范（24×24 视窗 / 1.8 描边 /
+     currentColor / 圆头圆角）就地内联，与设计稿 shop-h5/h5-shop.html 的图形一致。 */
+  function mcmIconCart(size) {
+    return '<svg class="mcm-ic" viewBox="0 0 24 24" width="' + (size || 22) + '" height="' + (size || 22) +
+      '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 2-1.5L21 8H6"/>' +
+      '<circle cx="10" cy="20" r="1.2"/><circle cx="18" cy="20" r="1.2"/></svg>';
+  }
+  function mcmIconFilter(size) {
+    return '<svg class="mcm-ic" viewBox="0 0 24 24" width="' + (size || 13) + '" height="' + (size || 13) +
+      '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M4 6h16M7 12h10M10 18h4"/></svg>';
+  }
+  /* 当前分类名（筛选行标题跟随分类切换） */
+  function shopCatName() {
+    if (!shopCatId) return '全部商品';
+    var groups = (circleData && circleData.circleGroups) ? circleData.circleGroups : null;
+    var cats = groups ? (groups.shop || []) : [];
+    for (var i = 0; i < cats.length; i++) {
+      if (String(cats[i].tax) === String(shopCatId)) return cats[i].name || '全部商品';
+    }
+    return '全部商品';
+  }
+  /* 购物车角标：件数取 get_cart 的 count（≥1 才显示）；登录态以 get_cart 返回的 logged 为准
+     —— userData 只有打开过「我的」页才有值，不能拿它当登录态来源（否则老用户看不到角标）。 */
+  function refreshShopCartBadge() {
+    var badge = qs('#mcmShopCartBadge');
+    if (!badge) return;
+    api(ACTIONS.getCart, {}).then(function (res) {
+      var d = (res && res.data) || {};
+      if (!d.logged) { badge.hidden = true; badge.textContent = ''; return; }
+      var n = Number(d.count || 0);
+      badge.textContent = n > 99 ? '99+' : String(n);
+      badge.hidden = !(n >= 1);
+    }).catch(function () { badge.hidden = true; badge.textContent = ''; });
+  }
+  /* 筛选底部弹层：H5 原先只有居中 modal（.mcm-login-modal），没有底部 sheet，这里新增一个。 */
+  function openShopFilterSheet() {
+    var old = qs('#mcmShopFilterSheet');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var draft = { price: shopFilter.price, min: shopFilter.min, max: shopFilter.max, stock: shopFilter.stock };
+    var m = document.createElement('div');
+    m.className = 'mcm-sheet-mask'; m.id = 'mcmShopFilterSheet';
+    var chipHtml = SHOP_PRICE_RANGES.map(function (r) {
+      return '<button type="button" class="mcm-sheet-chip' + (draft.price === r.label ? ' on' : '') +
+        '" data-price="' + esc(r.label) + '">' + esc(r.label) + '</button>';
+    }).join('');
+    m.innerHTML =
+      '<div class="mcm-sheet" role="dialog" aria-label="筛选">' +
+        '<div class="mcm-sheet-handle"></div>' +
+        '<div class="mcm-sheet-title">筛选</div>' +
+        '<div class="mcm-sheet-sub">价格区间</div>' +
+        '<div class="mcm-sheet-chips" id="mcmShopPriceChips">' + chipHtml + '</div>' +
+        '<div class="mcm-sheet-switchrow">' +
+          '<span class="mcm-sheet-switch-label">只看有货</span>' +
+          '<button type="button" class="mcm-sheet-switch' + (draft.stock ? ' on' : '') +
+            '" id="mcmShopStockSwitch" role="switch" aria-checked="' + (draft.stock ? 'true' : 'false') + '"><i></i></button>' +
+        '</div>' +
+        '<div class="mcm-sheet-actions">' +
+          '<button type="button" class="mcm-sheet-reset" id="mcmShopFilterReset">重置</button>' +
+          '<button type="button" class="mcm-sheet-done" id="mcmShopFilterDone">完成（' + shopFilterCount(draft) + '）</button>' +
+        '</div>' +
+      '</div>';
+    mountOverlay(m, m.id);
+
+    var doneBtn = qs('#mcmShopFilterDone', m);
+    var paintChips = function () {
+      qsa('[data-price]', m).forEach(function (b) {
+        b.classList.toggle('on', b.getAttribute('data-price') === draft.price);
+      });
+    };
+    qsa('[data-price]', m).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var label = b.getAttribute('data-price');
+        var hit = null;
+        for (var i = 0; i < SHOP_PRICE_RANGES.length; i++) {
+          if (SHOP_PRICE_RANGES[i].label === label) hit = SHOP_PRICE_RANGES[i];
+        }
+        if (!hit) return;
+        draft.price = hit.label; draft.min = hit.min; draft.max = hit.max;
+        paintChips();
+        doneBtn.textContent = '完成（' + shopFilterCount(draft) + '）';
+      });
+    });
+    var sw = qs('#mcmShopStockSwitch', m);
+    sw.addEventListener('click', function () {
+      draft.stock = !draft.stock;
+      sw.classList.toggle('on', draft.stock);
+      sw.setAttribute('aria-checked', draft.stock ? 'true' : 'false');
+      doneBtn.textContent = '完成（' + shopFilterCount(draft) + '）';
+    });
+    qs('#mcmShopFilterReset', m).addEventListener('click', function () {
+      draft.price = ''; draft.min = ''; draft.max = ''; draft.stock = false;
+      sw.classList.remove('on'); sw.setAttribute('aria-checked', 'false');
+      paintChips();
+      doneBtn.textContent = '完成（' + shopFilterCount(draft) + '）';
+    });
+    doneBtn.addEventListener('click', function () {
+      shopFilter.price = draft.price; shopFilter.min = draft.min;
+      shopFilter.max = draft.max; shopFilter.stock = draft.stock;
+      m.remove();
+      refreshShopFilterChip();
+      if (shopCtrl) shopCtrl.reload();
+    });
+    m.addEventListener('click', function (e) { if (e.target === m) m.remove(); });
+  }
+  /* 筛选胶囊文案与选中态：有条件时「筛选 · N」+ 品牌红 */
+  function refreshShopFilterChip() {
+    var chip = qs('#mcmShopFilterChip');
+    if (!chip) return;
+    var n = shopFilterCount();
+    var label = chip.querySelector('.mcm-shop-filter-chip-text');
+    if (label) label.textContent = n ? ('筛选 · ' + n) : '筛选';
+    chip.classList.toggle('on', n > 0);
+  }
   function initShop() {
     var el = qs('#mcmPageShop');
     var groups = (circleData && circleData.circleGroups) ? circleData.circleGroups : null;
@@ -3313,9 +3510,40 @@
         }).join('');
     }
 
-    /* 商城页结构：分类 Tab（顶栏）+ 轮播 + 金刚区 + 排序栏 + 商品网格。
+    /* 商城页结构：分类 Tab（顶栏）+ 搜索条行 + 轮播 + 金刚区 + 筛选行 + 排序栏 + 商品网格。
+       搜索条行放内容区第一行（0.6 商城风格：原顶栏的购物车动作并入内容区）；
+       筛选行放金刚区下方、排序栏上方。
        轮播数据来自插件后台或主题幻灯片小工具（shopSlides）；没有数据、或后台把轮播开关
        （shopBannerOn）关掉，就不渲染轮播区 —— 与原生 App 的 shopBannerOn && slides.isNotEmpty() 同口径。 */
+
+    /* 搜索条行：左搜索条 + 右购物车（48 热区 + 件数角标）。
+       搜索条走后台 shopModules 的 search 键（与原生 App 同口径）；关掉时这一行只留购物车
+       —— 与 App 的 search 关闭分支（ShopScreen.kt:226-249）一致。 */
+    var showSearch = mcmShopModuleEnabled('search');
+    var searchRow = '<div class="mcm-shop-searchrow" id="mcmShopSearchRow">' +
+      (showSearch
+        ? '<button type="button" class="mcm-shop-searchbar" id="mcmShopSearchBtn">' +
+            MCM_ICON.search(16) +
+            '<span class="mcm-shop-search-ph">搜索商品</span>' +
+            '<span class="mcm-shop-search-go">搜索</span>' +
+          '</button>'
+        : '<span class="mcm-shop-searchrow-gap"></span>') +
+      '<button type="button" class="mcm-shop-cart" id="mcmShopCartBtn" aria-label="购物车">' +
+        mcmIconCart(22) +
+        '<span class="mcm-shop-cart-badge" id="mcmShopCartBadge" hidden></span>' +
+      '</button>' +
+    '</div>';
+
+    /* 筛选行：左标题（跟随当前分类名）+ 右「筛选」胶囊（32 高）。
+       有生效条件时文案变「筛选 · N」并转品牌红（与 App 的 shopFilterCount 同口径）。 */
+    var fcount = shopFilterCount();
+    var filterRow = '<div class="mcm-shop-filterrow" id="mcmShopFilterRow">' +
+      '<span class="mcm-shop-filter-title" id="mcmShopFilterTitle">' + esc(shopCatName()) + '</span>' +
+      '<button type="button" class="mcm-shop-filter-chip' + (fcount ? ' on' : '') + '" id="mcmShopFilterChip">' +
+        mcmIconFilter(13) +
+        '<span class="mcm-shop-filter-chip-text">' + (fcount ? ('筛选 · ' + fcount) : '筛选') + '</span>' +
+      '</button>' +
+    '</div>';
     var slides = ((circleData && circleData.shopSlides) || []).filter(function (x) { return x && x.img; });
     var bannerHtml = '';
     if (slides.length && circleData.shopBannerOn !== false) {
@@ -3349,8 +3577,29 @@
     /* 金刚区：位置在轮播之后、排序栏之前（与原生 App 的模块顺序一致）；
        开关走 shopModules 的 nav 键，数据源为插件下发的 circleData.shopNav。 */
     var navHtml = shopCatsHtml();
-    el.innerHTML = bannerHtml + navHtml + sortBar + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
+    el.innerHTML = searchRow + bannerHtml + navHtml + filterRow + sortBar + '<div class="mcm-list-host"></div><div class="mcm-list-foot"></div>';
     destroyCtrl('shop');
+
+    /* 搜索条：打开已存在的站内搜索弹层，并按商城范围出结果（type=shop）。
+       弹层与结果页都是现成能力，这里只是带一个 scope 进去，不新做搜索页。 */
+    var searchBtn = qs('#mcmShopSearchBtn', el);
+    if (searchBtn) searchBtn.addEventListener('click', function () { openSearchModal('shop'); });
+    /* 购物车入口：进已存在的购物车页（不重写购物车页）。
+       购物车页用 isLogged() 判登录，而 userData 只有打开过「我的」页才有值；
+       这里先取一次用户信息补上登录态，避免「已登录却弹登录框」的假入口。 */
+    var cartBtn = qs('#mcmShopCartBtn', el);
+    if (cartBtn) cartBtn.addEventListener('click', function () {
+      if (isLogged()) { openCartPage(); return; }
+      api(ACTIONS.user, {}).then(function (res) {
+        if (res && res.code === 200 && res.data) userData = res.data;
+        if (isLogged()) openCartPage(); else openLoginModal();
+      }).catch(function () { openLoginModal(); });
+    });
+    /* 筛选胶囊：打开底部弹层 */
+    var filterBtn = qs('#mcmShopFilterChip', el);
+    if (filterBtn) filterBtn.addEventListener('click', function () { openShopFilterSheet(); });
+    /* 购物车角标：每次进商城页都重新拉一次 */
+    refreshShopCartBadge();
 
     /* 轮播：自动播放 + 手势 + 点击跳转 + 裂图兜底 */
     if (slides.length > 1) {
@@ -3414,11 +3663,25 @@
       return ListController(el, {
         emptyText: '商城暂无商品',
         /* 按「分类 + 排序」缓存：切回看过的组合直接出内容 */
-        cacheKey: function () { return 'shop:' + (shopCatId || 0) + ':' + (shopSort || 'all'); },
+        cacheKey: function () {
+          /* 缓存按「分类 + 排序」分组：换了筛选条件必须换 key，否则会命中旧条件的列表。
+             无筛选时保持原 key（'shop:分类:排序'），启动预取（prefetchChannels）还能命中。 */
+          var k = 'shop:' + (shopCatId || 0) + ':' + (shopSort || 'all');
+          if (shopFilter.min || shopFilter.max || shopFilter.stock) {
+            k += ':' + (shopFilter.min || '') + '-' + (shopFilter.max || '') + '-' + (shopFilter.stock ? '1' : '0');
+          }
+          return k;
+        },
         request: function (page) {
           /* 【API】get_list type=shop：子比商城商品 */
           /* 排序直接传子比的 key：date / views / favorite_count / score / sales_volume */
-          return api(ACTIONS.list, { page: page, per_page: 10, type: 'shop', tax: shopCatId || '', sort: shopSort || '' });
+          /* 价格区间 / 只看有货：插件 get_list 已支持 min_price / max_price / in_stock
+             （trait-ajax-content.php:35、:56-58），PHP 层过滤见 class-mcp-ajax.php:344-354 */
+          var req = { page: page, per_page: 10, type: 'shop', tax: shopCatId || '', sort: shopSort || '' };
+          if (shopFilter.min) req.min_price = shopFilter.min;
+          if (shopFilter.max) req.max_price = shopFilter.max;
+          if (shopFilter.stock) req.in_stock = 1;
+          return api(ACTIONS.list, req);
         },
         render: function (rows) {
           /* 统一走 shopGridHtml（之前这里内联了旧模板，导致商品卡增强不生效） */
@@ -3437,6 +3700,9 @@
         shopCatId = parseInt(t.getAttribute('data-tax'), 10) || 0;
         qsa('#mcmShopTabs .mcm-tabnav-item').forEach(function (x) { x.classList.remove('active'); });
         t.classList.add('active');
+        /* 筛选行标题跟随当前分类（分类唯一入口是顶栏 Tab） */
+        var ft = qs('#mcmShopFilterTitle', el);
+        if (ft) ft.textContent = shopCatName();
         if (shopCtrl) shopCtrl.reload();
       });
     }
@@ -4082,8 +4348,10 @@
           ctx.drawImage(coverImg, (W - dw) / 2, (coverH - dh) / 2, dw, dh);
         } else {
           var g = ctx.createLinearGradient(0, 0, W, coverH);
-          g.addColorStop(0, '#ff7a8a');
-          g.addColorStop(1, '#ff2442');
+          /* 渐变跟随当前品牌色（原来硬写 #ff7a8a/#ff2442，后台改色后海报还是旧红） */
+          var pbrand = window.MCM_BRAND_COLOR || '#FF2442';
+          g.addColorStop(0, mixHex(pbrand, '#ffffff', 60) || '#ff7a8a');
+          g.addColorStop(1, String(pbrand).toLowerCase());
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, W, coverH);
           ctx.fillStyle = 'rgba(255,255,255,.9)';
@@ -6182,18 +6450,20 @@
 
   /* ================= 页面：原生搜索结果 ================= */
   var searchCtrl = null;
-  function openSearchResults(kw) {
+  function openSearchResults(kw, scope) {
     var el = qs('#mcmPageSearch');
-    qs('#mcmSearchTitle').textContent = '「' + kw + '」的搜索结果';
+    /* scope='shop'：从商城页搜索条进来，只出商品结果（get_list 的 type=shop 已支持） */
+    var isShop = (scope === 'shop');
+    qs('#mcmSearchTitle').textContent = isShop ? ('「' + kw + '」的商品') : ('「' + kw + '」的搜索结果');
     qsa('.mcm-list-host, .mcm-list-foot', el).forEach(function (n) { n.remove(); });
     el.innerHTML = '';
     searchCtrl = mountCtrl('search', function () { return ListController(el, {
-      emptyText: '没有找到相关内容',
+      emptyText: isShop ? '没有找到相关商品' : '没有找到相关内容',
       request: function (page) {
-        /* 【API】get_list：s=关键词 原生搜索（文章+商城） */
-        return api(ACTIONS.list, { page: page, per_page: 10, type: 'all', tax: '', s: kw });
+        /* 【API】get_list：s=关键词 原生搜索（文章+商城）；商城范围只查商品 */
+        return api(ACTIONS.list, { page: page, per_page: 10, type: isShop ? 'shop' : 'all', tax: '', s: kw });
       },
-      render: function (items) { return waterfallHtml(items); },
+      render: function (items) { return isShop ? shopGridHtml(items) : waterfallHtml(items); },
       onOpen: function (item) { openReader(item.id); }
     }); });
     showPage('search');
@@ -8475,7 +8745,7 @@
     qs('#mcmContent').scrollTop = 0;
     /* 频道页按需初始化（首次进入才建控制器，避免启动时并发请求） */
     if (name === 'forum' && !forumCtrl) initForum();
-    if (name === 'shop' && !shopCtrl) initShop();
+    if (name === 'shop') { if (!shopCtrl) initShop(); else refreshShopCartBadge(); }
     /* 写入历史栈：Android 返回键走 popstate 逐级回退（聊天→消息、板块→圈子、其余→首页） */
     if (!noPush) { try { history.pushState({ page: name }, '', location.href); } catch (e) { } }
   }
@@ -8548,7 +8818,7 @@
     try { localStorage.removeItem(SEARCH_HIST_KEY); } catch (e) { }
   }
 
-  function openSearchModal() {
+  function openSearchModal(scope) {
     if (qs('#mcmSearchModal')) return;
     var m = document.createElement('div');
     m.className = 'mcm-modal-mask'; m.id = 'mcmSearchModal';
@@ -8569,7 +8839,7 @@
 
     m.innerHTML = '<div class="mcm-login-modal mcm-search-modal">' +
       '<div class="mcm-sr-bar">' +
-        '<input class="mcm-sr-input" id="mcmSearchKw" placeholder="搜索站内内容" autocomplete="off">' +
+        '<input class="mcm-sr-input" id="mcmSearchKw" placeholder="' + (scope === 'shop' ? '搜索商品' : '搜索站内内容') + '" autocomplete="off">' +
         '<button class="mcm-sr-go" id="mcmSearchGo">搜索</button>' +
       '</div>' +
       '<div id="mcmSrBody"></div>' +
@@ -8607,7 +8877,7 @@
       if (!kw) return;
       pushSearchHistory(kw);
       m.remove();
-      openSearchResults(kw);
+      openSearchResults(kw, scope);
     };
 
     qs('#mcmSearchCancel').addEventListener('click', function () { m.remove(); });

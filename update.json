@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.92.27",
+    "version": "3.92.28",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.27：网页版（H5）商城页与原生 App 全面对齐——排序表与回落、金刚区数据源与选中态、排序读取 shopSorts 并剔除金刚区已覆盖项、轮播读取 shopBannerOn、渲染顺序统一为 轮播 → 金刚区 → 排序栏 → 商品网格、选中态双向同步；金刚区改为 5 列白卡 12 圆角 + 1px 描边 + 品牌红选中态、48dp 热区；同时修复 covered 口径 bug——只有金刚区确实渲染（nav 开且条目非空）时才做 covered 去重，nav 关闭时排序栏保留全部六项，App 与网页版口径完全一致。"
+    "changelog": "插件 3.92.28：品牌色令牌层归一，全站只剩 --mcm-brand 一个变量——后台 theme.brand 改了 H5 五页跟着变；同时修复 PHP 注入层品牌色来源缺陷（原先另写一套判定：读子比 theme_skin_custom、为空回退硬编码 #f04494，导致后台「App 品牌色」与「跟随子比主题主色」对 H5 完全无效，与原生 App 两套口径）——现在与 get_circles 的 theme.brand 同源，注入层只注入 --mcm-brand 一个变量，press/soft/vivid 派生档交由 CSS color-mix 负责；H5 商城页补齐搜索条 / 筛选行（价格区间 + 只看有货）/ 购物车入口三块，并按 0.6 商城风格对齐商品卡与排序栏。本版无 App 代码改动，APK 资产与 v3.92.27 字节一致（versionCode 331 / 5.0.205-native）。"
   },
   "apk": {
     "versionCode": 331,

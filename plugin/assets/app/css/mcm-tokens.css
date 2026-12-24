@@ -5,10 +5,19 @@
    ============================================================ */
 .mcm-app {
   /* ── 色板 ── */
-  --mcm-brand: #e35d6a;            /* 柔化珊瑚红（降低饱和度，减少「艳」感） */
-  --mcm-brand-vivid: #ef5f70;      /* 高饱和品牌红（仅用于背景/描边，不作小字） */
-  --mcm-brand-press: #d24f5d;
-  --mcm-brand-soft: #fdeef1;       /* 选中胶囊/气泡 */
+  /* 品牌色只有一个真相源：--mcm-brand。
+     取值优先级：
+       1) 后台「App 品牌色」= boot cfg theme.brand（默认 #FF2442），
+          由 js/mcm.js applyTheme() 以 inline style 写在 .mcm-app 元素自身上；
+       2) 本行的 #FF2442 只是「后台没下发时」的兜底（后台缺值 / JS 未跑到）。
+     本行不再声明就地硬色去遮蔽后台色 —— 那正是上一轮 H5 全站显示珊瑚红的根因。 */
+  --mcm-brand: #FF2442;
+  /* 派生色一律由 --mcm-brand 现算，不再写死色值：
+     后台改一次品牌色，soft/press/vivid 跟着一起变。
+     浅底比例 12% 与 0.5.2 设计稿口径一致。 */
+  --mcm-brand-soft: color-mix(in srgb, var(--mcm-brand) 12%, #fff);   /* 选中胶囊/气泡 */
+  --mcm-brand-press: color-mix(in srgb, var(--mcm-brand) 88%, #000); /* 按下态（更深） */
+  --mcm-brand-vivid: color-mix(in srgb, var(--mcm-brand) 92%, #000); /* 高饱和红（背景/描边） */
   --mcm-accent-blue: #3d7eff;
   --mcm-accent-green: #35d05e;
   --mcm-accent-orange: #ff9c2e;
@@ -56,6 +65,23 @@
   --mcm-avatar: 38px;
 }
 
+/* 派生色兜底：不支持 color-mix 的老 WebView 走静态值（不跟随品牌色，可接受）；
+   支持的浏览器走下面 @supports 块的派生式。 */
+@supports (color: color-mix(in srgb, red 10%, #fff)) {
+  .mcm-app {
+    --mcm-brand-soft: color-mix(in srgb, var(--mcm-brand) 12%, #fff);
+    --mcm-brand-press: color-mix(in srgb, var(--mcm-brand) 88%, #000);
+    --mcm-brand-vivid: color-mix(in srgb, var(--mcm-brand) 92%, #000);
+  }
+  /* 底栏渐变跟随品牌色 */
+  .mcm-app .mcm-tabbar {
+    background: linear-gradient(90deg, #fff 0%,
+      var(--mcm-brand-soft) 25%,
+      color-mix(in srgb, var(--mcm-brand) 20%, #fff) 50%,
+      var(--mcm-brand-soft) 75%, #fff 100%);
+  }
+}
+
 /* ---------- 令牌化后的基础组件（覆盖旧硬编码） ---------- */
 .mcm-app .mcm-header { height: var(--mcm-header-h); }
 .mcm-app .mcm-icon-btn { width: var(--mcm-icon-btn); height: var(--mcm-icon-btn); color: var(--mcm-text); }
@@ -73,6 +99,8 @@
 .mcm-app .mcm-badge-v { background: #e8342a; border-radius: var(--mcm-r-xs); }
 .mcm-app .mcm-badge-official { background: var(--mcm-accent-blue); border-radius: var(--mcm-r-xs); }
 
+/* 底栏渐变：原来硬写品牌粉（#fdeaf1/#fce3ee），后台改品牌色后这里不会跟着变。
+   静态值只作老 WebView 兜底；支持 color-mix 的浏览器走 @supports 块的派生式。 */
 .mcm-app .mcm-tabbar { background: linear-gradient(90deg, #fff 0%, #fdeaf1 25%, #fce3ee 50%, #fdeaf1 75%, #fff 100%); }
 .mcm-app .mcm-tab-item { color: var(--mcm-text-3); }
 .mcm-app .mcm-tab-item.active { color: var(--mcm-text); }

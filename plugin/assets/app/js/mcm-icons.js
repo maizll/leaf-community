@@ -98,13 +98,13 @@ window.MCM_ICON = (function () {
     return wrap('<path d="M4 7h16l-1.4 11.2a2 2 0 0 1-2 1.8H7.4a2 2 0 0 1-2-1.8L4 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>', s);
   };
   P.arrow = function (s) {
-    return wrap('<path d="M9 5l7 7-7 7"/>');
+    return wrap('<path d="M9 5l7 7-7 7"/>', s);
   };
   P.search = function (s) {
-    return wrap('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>');
+    return wrap('<circle cx="11" cy="11" r="7"/><path d="M16.5 16.5L21 21"/>', s);
   };
   P.calendar = function (s) {
-    return wrap('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17"/><path d="M8 3v4M16 3v4"/><path d="M8 13h2M14 13h2M8 17h2M14 17h2"/>');
+    return wrap('<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17"/><path d="M8 3v4M16 3v4"/><path d="M8 13h2M14 13h2M8 17h2M14 17h2"/>', s);
   };
   P.fire = function (s) {
     return wrap('<path d="M12 3c3 4 4.5 6 4.5 8.5a4.5 4.5 0 0 1-9 0C7.5 9 9 7 12 3z"/><path d="M12 20a2.5 2.5 0 0 1-2.5-2.5c0-1.5 1-2.5 2.5-3.5 1.5 1 2.5 2 2.5 3.5A2.5 2.5 0 0 1 12 20z"/>', s);
