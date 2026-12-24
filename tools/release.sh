@@ -352,6 +352,59 @@ check_junk_css() {
   info "合计 $(human_kb "$total") KB 会被打进包，白占体积"
 }
 
+# ⑤b 产物 zip 与仓库 plugin/ 逐条目逐字节比对（堵「资源被偷改 / 文件没进包」）
+# 背景：handler 方法体指纹只覆盖 8 个 admin-ajax trait 文件（registry 共 127 个 action），
+#   assets/ 下的 css/js 与前端渲染类方法都不在指纹保护范围内 —— 前端把
+#   mcm-tokens.css 的颜色口径改坏、或某个资源没打进包，指纹一个都发现不了。
+# 这里直接比字节：
+#   正向  zip 里有、仓库 plugin/ 下没有 → 凭空多出的资源
+#   反向  仓库 plugin/ 下有、zip 里没有 → 没进包（用户装上却少功能）
+#   逐条  两边都有但内容不同         → 资源被偷改
+# 映射：zip 顶层目录是 mobile-community-panel/，仓库侧对应 plugin/。
+check_zip_bytes_vs_mirror() {
+  local zip="$1"
+  if [ ! -d "$MIRROR_DIR" ]; then
+    bad "仓库镜像目录不存在：${MIRROR_DIR#$ROOT/}（无法做产物逐字节比对）"
+    return
+  fi
+  local zl="$WORK/ziplist.txt" ml="$WORK/mirror_list.txt"
+  unzip -Z1 "$zip" | grep -v '/$' | LC_ALL=C sort > "$zl" || { bad "无法枚举 zip 条目"; return; }
+  ( cd "$MIRROR_DIR" && find . -type f -print | sed 's|^\./||' | grep -vE "$JUNK_FILE_RE" | LC_ALL=C sort ) > "$ml"
+
+  local e rel za ma diffs=0 extra=0 missing=0
+  # 正向 + 逐条
+  while IFS= read -r e; do
+    [ -z "$e" ] && continue
+    rel="${e#mobile-community-panel/}"
+    if [ ! -f "$MIRROR_DIR/$rel" ]; then
+      bad "zip 内条目在仓库 plugin/ 下不存在（凭空多出的资源）：$e"
+      extra=$((extra + 1))
+      continue
+    fi
+    za=$(unzip -p "$zip" "$e" | md5sum | awk '{print $1}')
+    ma=$(md5sum "$MIRROR_DIR/$rel" | awk '{print $1}')
+    if [ "$za" != "$ma" ]; then
+      bad "zip 内条目与仓库 plugin/ 内容不一致（资源被偷改）：$rel（zip ${za:0:8}… ≠ 仓库 ${ma:0:8}…）"
+      diffs=$((diffs + 1))
+    fi
+  done < "$zl"
+
+  # 反向：仓库有、zip 没有
+  while IFS= read -r rel; do
+    [ -z "$rel" ] && continue
+    if ! grep -qxF "mobile-community-panel/$rel" "$zl"; then
+      bad "仓库 plugin/ 有、zip 里没有（文件没进包）：plugin/$rel"
+      missing=$((missing + 1))
+    fi
+  done < "$ml"
+
+  if [ "$extra" -eq 0 ] && [ "$missing" -eq 0 ] && [ "$diffs" -eq 0 ]; then
+    ok "产物 zip 与仓库 plugin/ 逐字节一致（$(wc -l < "$zl" | tr -d ' ') 个条目，无多余/缺失/内容差异）"
+  else
+    info "差异汇总：多余 $extra 项、缺失 $missing 项、内容不同 $diffs 项（发版已中止）"
+  fi
+}
+
 # ⑤ 仓库镜像 leaf-community-repo/plugin/ 与 mobile-community-panel/ 逐文件 md5 一致
 check_mirror() {
   local fa="$WORK/mirror_panel.txt" fb="$WORK/mirror_repo.txt"
@@ -535,6 +588,17 @@ phase2() {
   ZIP_SIZE=$(stat -c '%s' "$ZIP")
   ZIP_MD5=$(md5sum "$ZIP" | awk '{print $1}')
   ok "已打包 $(basename "$ZIP")（$(human_kb "$ZIP_SIZE") KB，md5 ${ZIP_MD5:0:12}…，临时目录：$build）"
+
+  # ---- 产物逐字节比对（堵「资源被偷改 / 文件没进包」）----
+  # 背景：handler 方法体指纹只覆盖 8 个 admin-ajax trait 文件（registry 共 127 个 action），
+  #   assets/ 下的 css/js 完全不在指纹保护范围内 —— 前端把 mcm-tokens.css 的颜色口径改坏、
+  #   或者某个资源没被打进包，指纹一个都发现不了。
+  # 这里直接比「zip 内每个条目」与「仓库 plugin/ 下对应文件」的字节：
+  #   正向：zip 里有、仓库里没有 → 凭空多出来的资源；
+  #   反向：仓库里有、zip 里没有 → 没进包（用户装了却少功能）；
+  #   逐条：两边都有但内容不同 → 资源被偷改。
+  # 注意：zip 顶层目录名是 mobile-community-panel/，仓库侧对应 plugin/，映射时要换前缀。
+  check_zip_bytes_vs_mirror "$ZIP"
 
   # ---- 包内自检：解压到临时目录 ----
   local pkg="$WORK/pkg" pdir php_n=0 lint_fail=0 f out
