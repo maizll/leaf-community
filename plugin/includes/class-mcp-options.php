@@ -1559,6 +1559,39 @@ document.addEventListener('click',function(e){
 		update_option('mcp_card_style_migrated_border_v1', 1);
 	}
 
+	/**
+	 * 迁移：商城页模块「金刚区(nav) / 排序栏(sort)」旧站点遗留关闭（一次性，带版本标记）。
+	 *
+	 * 背景：网页版商城页无条件渲染金刚区与排序栏（assets/app/js/mcm.js:2243 / 3224），
+	 * 原生 App 按 shop_modules 开关显示；线上站点 nav 与 sort 两个键同时是关闭状态，
+	 * 导致真机商城比网页少金刚区与排序/筛选行。
+	 *
+	 * 触发条件全部由 mcp_shop_modules_legacy_nav_sort_fix() 判定（见 includes/functions.php）：
+	 * nav 与 sort 同时硬关闭 + search/banner 仍开启 + 站点配置了金刚区内容与排序项。
+	 * 只改 shop_modules 的 nav/sort 两个键，其它设置不动；
+	 * 回滚：删除 option mcp_shop_modules_nav_sort_migrated_v1 并把 shop_modules 的 nav/sort 改回 0。
+	 */
+	public static function migrate_shop_modules_legacy_nav_sort() {
+		if (get_option('mcp_shop_modules_nav_sort_migrated_v1')) return;
+		$o = get_option(self::KEY, array());
+		if (!is_array($o)) $o = array();
+		$res = function_exists('mcp_shop_modules_legacy_nav_sort_fix')
+			? mcp_shop_modules_legacy_nav_sort_fix(
+				isset($o['shop_modules']) ? $o['shop_modules'] : null,
+				isset($o['shop_nav']) ? $o['shop_nav'] : null,
+				isset($o['shop_sorts']) ? $o['shop_sorts'] : null
+			)
+			: array('changed' => false, 'modules' => array());
+		if (!empty($res['changed'])) {
+			$o['shop_modules'] = $res['modules'];
+			update_option(self::KEY, $o);
+		}
+		/* 清 get_circles 配置缓存：升级后立刻用新逻辑重算 payload（transient 本身 10 分钟过期，
+		   这里主动清掉，避免升级后 10 分钟内仍下发旧值）。 */
+		if (class_exists('MCP_Ajax')) MCP_Ajax::flush_circles_cache();
+		update_option('mcp_shop_modules_nav_sort_migrated_v1', 1);
+	}
+
 	/** 迁移：把旧散装 option 归入 mcp_options（升级后自动执行一次） */
 	public static function migrate() {
 		$done = get_option('mcp_migrated_v3');

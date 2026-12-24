@@ -1,15 +1,15 @@
 {
   "plugin": {
-    "version": "3.92.24",
+    "version": "3.92.25",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.24：配合新版 App 发布（本轮插件无功能改动）——保留 3.92.23 的配置修复：App 品牌色默认 #FF2442、卡片样式默认 border（旧 flat 自动迁移）、商城等 sortable 模块缺键补默认、messageTabs 动态生成、get_circles 缓存升级。"
+    "changelog": "插件 3.92.25：修复原生 App 商城页缺「金刚区 / 排序栏」——后台保存值里的空串被误判为管理员已表态而未补齐；现在空串按缺键补默认开启，并对 nav 与 sort 同时被硬关闭的旧站点做一次性自动迁移（带版本标记，可回滚，管理员显式关闭的不补回）。"
   },
   "apk": {
-    "versionCode": 328,
-    "versionName": "5.0.202-native",
-    "md5": "ca637862ed6d8ad0d2a12ba5310bbe5d",
+    "versionCode": 329,
+    "versionName": "5.0.203-native",
+    "md5": "258f6cb2e7abdc839ff36a02fc2dce2a",
     "size": 3706945,
     "url": "https://github.com/maizll/leaf-community/releases/latest/download/maizll-leaf-community.apk",
-    "changelog": "App 5.0.202-native（versionCode 328）：修复论坛顶部栏目条标签显示成「…」——栏目条在 5 个及以上栏目时改为可横滑（M3 官方 ScrollableTabRow，按内容宽度、文字不省略、选中项自动滚入视野），默认等分行为不变；线上论坛 9 个栏目完整显示。"
+    "changelog": "App 5.0.203-native（versionCode 329）：论坛栏目条指示条改为精确 2.dp（自绘 Box，规避 M3 1.3.2 PrimaryIndicator 测量约束少 1dp）；横滑与等分两分支分隔线统一为 M3 官方一致行为；9 个栏目的横滑条两端加渐隐提示，可发现性更好。"
   }
 }

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: 移动端社区面板
  * Description: 轻 App 风格移动端面板，适配子比主题（Zibll）。底部固定 Tab + 中间悬浮发布按钮，桌面端自动隐藏。AJAX 接口复用子比原生权限/付费/VIP 判断，不修改子比文件、不新建任何表。
- * Version: 3.92.24
+ * Version: 3.92.25
  * Author: YG
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -26,7 +26,7 @@
 
 if (!defined('ABSPATH')) exit;
 
-define('MCP_VER', '3.92.24');
+define('MCP_VER', '3.92.25');
 define('MCP_FILE', __FILE__);                    // WordPress 更新机制需要插件主文件路径
 define('MCP_BASENAME', plugin_basename(__FILE__)); // 形如 mobile-community-panel/mobile-community-panel.php
 define('MCP_DIR', plugin_dir_path(__FILE__));
@@ -81,6 +81,7 @@ function mcp_bootstrap() {
 	require_once MCP_DIR . 'includes/class-mcp-frontend.php';
 	require_once MCP_DIR . 'includes/rest/class-mcp-rest.php';
 	MCP_Options::migrate_card_style_border();   // App 卡片风格 flat → border 一次性迁移（任一请求都会执行，带版本标记）
+	MCP_Options::migrate_shop_modules_legacy_nav_sort(); // 商城页模块 金刚区/排序栏 遗留关闭一次性迁移（带版本标记）
 	MCP_Ajax::init();
 	MCP_Frontend::init();
 	MCP_Rest::init();

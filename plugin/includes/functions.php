@@ -210,6 +210,8 @@ function mcp_sortable_enabled($value, $allow, $fallback = null) {
  * 与 mcp_sortable_enabled 的区别：后者只认已保存的 key，缺键等同关闭；本函数把
  * 「$allow 中存在、但保存值里完全没出现的 key」视为默认开启并追加到末尾；
  * 显式保存为 0（!empty($v) 为假）的 key 仍视为关闭、不会被补回。
+ * 空串（'' / 纯空白）也算「从未表态」：老版本 CSF sortable 的 default 数组缺该键时，
+ * 开关会渲染成 value="" 并被原样存回，属于遗留空值而不是管理员的选择，按缺键补默认开启。
  * 注意：仅用于「缺键默认开启」语义正确的字段（如 shop_modules / home_modules / 作者页区块 / 顺序表）；
  * bottom_tabs（forum 默认关）等必须继续用 mcp_sortable_enabled。
  */
@@ -222,6 +224,9 @@ function mcp_sortable_enabled_fill($value, $allow, $fallback = null) {
 				// 兼容旧格式：数组项是 key 字符串（视为开启）
 				if (is_string($v) && in_array($v, $allow, true) && !in_array($v, $out, true)) { $out[] = $v; $seen[$v] = 1; }
 			} else {
+				/* 空串 = 保存过但从未表态（老版本 sortable 缺该键默认值时存出来的空值）：
+				   不算管理员关闭，按缺键处理（下面统一补默认开启）。 */
+				if (is_string($v) && trim($v) === '') continue;
 				$seen[$k] = 1; // 保存值里出现过该键：视为管理员明确表态
 				if (!empty($v) && in_array($k, $allow, true) && !in_array($k, $out, true)) $out[] = $k;
 			}
@@ -231,6 +236,58 @@ function mcp_sortable_enabled_fill($value, $allow, $fallback = null) {
 		if (!isset($seen[$k]) && !in_array($k, $out, true)) $out[] = $k;
 	}
 	if (!$out) return is_array($fallback) ? $fallback : $allow;
+	return $out;
+}
+
+/**
+ * 判断一个后台开关值是不是「硬关闭」：0 / '0' / false 视为关闭；
+ * 空串（'' / 纯空白）视为「从未表态」（老版本 CSF sortable 遗留空值），不是关闭。
+ */
+function mcp_option_is_hard_off($v) {
+	if (false === $v) return true;
+	if (is_string($v)) {
+		$t = trim($v);
+		if ('' === $t) return false;   // 空串 = 未表态
+		return '0' === $t;
+	}
+	return 0 === (int) $v && 0.0 === (float) $v;
+}
+
+/**
+ * 商城页模块「金刚区(nav) / 排序栏(sort)」旧站点遗留关闭的一次性修复判定（纯函数，便于回归测试）。
+ *
+ * 背景：网页版商城页无条件渲染金刚区与排序栏（assets/app/js/mcm.js:2243 / 3224），
+ * 而原生 App 按 shop_modules 开关显示 —— 线上站点 nav 与 sort 同时是关闭状态，
+ * 导致真机商城比网页少金刚区与排序/筛选行。
+ *
+ * 判定（全部满足才判定为「遗留」并给出修复值）：
+ *   1) shop_modules 是数组，且 nav 与 sort 两个键都存在、都是硬关闭（0 / '0' / false）；
+ *   2) search 与 banner 仍为开启（说明不是整体关掉商城模块）；
+ *   3) shop_nav 有条目、shop_sorts 至少启用一项（站点确实配置了这两个模块的内容）；
+ *   4) 两个键必须同时关闭（单点关闭视为管理员有意为之，不动）。
+ * 返回 array('changed' => bool, 'modules' => array)：modules 为修复后的 shop_modules。
+ */
+function mcp_shop_modules_legacy_nav_sort_fix($shop_modules, $shop_nav = null, $shop_sorts = null) {
+	$orig = is_array($shop_modules) ? $shop_modules : array();
+	$out = array('changed' => false, 'modules' => $orig);
+	if (!is_array($shop_modules) || !$orig) return $out;
+	foreach (array('nav', 'sort') as $k) {
+		if (!array_key_exists($k, $orig)) return $out;      // 缺键场景由 mcp_sortable_enabled_fill 负责
+		if (!mcp_option_is_hard_off($orig[$k])) return $out; // 空串=未表态 / 已开启 → 不动
+	}
+	foreach (array('search', 'banner') as $k) {
+		if (!array_key_exists($k, $orig) || empty($orig[$k])) return $out;
+	}
+	if (is_array($shop_nav) && !$shop_nav) return $out;           // 站点没有金刚区内容 → 可能是管理员有意关闭
+	if (is_array($shop_sorts)) {
+		$on = false;
+		foreach ($shop_sorts as $v) { if (!empty($v)) { $on = true; break; } }
+		if (!$on) return $out;                                      // 站点没有启用任何排序项 → 不动
+	}
+	$out['modules'] = $orig;
+	$out['modules']['nav']  = 1;
+	$out['modules']['sort'] = 1;
+	$out['changed'] = true;
 	return $out;
 }
 
