@@ -16,3 +16,6 @@ app-source/keystore/
 app-source/.kotlin/
 *.jks
 *.keystore
+
+# 发版脚本互斥锁（若 release.sh 被复制进本仓库，避免误提交）
+.release.lock
