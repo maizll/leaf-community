@@ -1,8 +1,8 @@
 {
   "plugin": {
-    "version": "3.92.29",
+    "version": "3.92.30",
     "zip_url": "https://github.com/maizll/leaf-community/releases/latest/download/mobile-community-panel.zip",
-    "changelog": "插件 3.92.29：H5 品牌色令牌层修复 —— 派生色（soft/press/vivid）在基础规则里改为静态字面色值兜底、@supports 块内才覆盖成 color-mix 派生式，修掉老 WebView（color-mix 需 Chrome/WebView 111，而 App minSdk=24）上派生色整体掉色、引用它的 background/color/border-color 声明整条作废的问题；派生色比例同步对齐原生 App Tokens.kt:122-124（soft=品牌10%+白90%、press=品牌86%+黑14%、vivid=品牌90%+白10%，vivid 由「变深」纠正回「变浅」），CSS 与 JS mixHex 两套算法一致。PHP 侧：修复同一请求内 boot_config() 被调两次（首屏配置与品牌色注入各算一次，重复计算 channels/shop_nav/shop_slides/app_tokens/account_capabilities），改为复用已算好的配置。本版无 App 代码改动，APK 资产与上一版字节一致（versionCode 331 / 5.0.205-native）。"
+    "changelog": "插件 3.92.30：H5 品牌色令牌层补齐第六、七档并与原生 App 口径统一 —— 第六档「浅底专用更深一档」--mcm-brand-text-on-soft 的起点改为与第五档同源（70% 品牌 + 30% #7D0610），基准底加入品牌 12% 底（品牌 12% + 白 88%），修掉自定义色下第六档反而比第五档更浅的语义倒挂、以及品牌 chip 底上不达标的问题（默认色静态 #C2182E）；@supports 段拆为独立平级块并删除与定稿公式不同源的 color-mix(brand 50%,#850C1A) 派生式，自定义色一律由 JS inline 写。新增第七档「白字承载档」--mcm-brand-on-white（默认色 #C01B32，渐变深端 #A5172B；自定义色以按压档向黑逐档取最浅满足白字 ≥4.5 的一档），H5 全部 40 条「品牌底 + 白字」规则改用该档，默认色下白字对比度由 3.7614 提升到 6.0973。mixHex 取整口径修正，消除 1-0.9 浮点边界误差，跨端与原生 App 仅存取整 ±1 差异。本版另将原生 App 源码正式纳入 git（app-source/ 与构建树 diff 零差异）。本版无 App 代码改动，APK 资产与上一版字节一致（versionCode 331 / 5.0.205-native）。"
   },
   "apk": {
     "versionCode": 331,

@@ -26,6 +26,42 @@
   --mcm-brand-soft: #FFE9EC;   /* 选中胶囊/气泡 */
   --mcm-brand-press: #DB1F39;  /* 按下态（更深） */
   --mcm-brand-vivid: #FF3A55;  /* 亮一档（比品牌色浅） */
+  /* 品牌色「作文字」时的可读色：默认 #D81B33（= 原生 App McmColors.brandText，
+     Tokens.kt:29 DefaultBrandText；App 端自定义色还跑 ensureContrast 兜到 4.5:1，
+     Tokens.kt:142-149）。H5 之前没有这一档，凡「品牌红当文字」都直接用 --mcm-brand，
+     而 #FF2442 在白底只有 3.76:1、在浅粉底只有 3.25:1 —— WCAG AA 不达标。
+     ⚠ 同样先给静态字面值（老 WebView 不支持 color-mix，属性写成派生式就整条失效），
+       支持 color-mix 的浏览器再由下面的 @supports 块覆盖成跟随品牌色的版本。
+     静态值 = 默认品牌色 #FF2442 下的结果：#D81B33。
+     ⚠ 品牌红仍只作填充/描边/图标用；实心红底配白字的地方（角标/主按钮/金刚圆）不归本档。 */
+  --mcm-brand-text: #D81B33;   /* 品牌红作文字（价格/选中字/链接字…） */
+  /* 第六档：品牌红「作浅底上的文字」时的可读色 --mcm-brand-text-on-soft。
+     什么时候用：文字压在**品牌浅底**（--mcm-brand-soft，默认品牌色下 = #FFE9EC）
+     或比它更暗的浅底上时用这一档，而不是 brand-text。
+     为什么必须多一档：brand-text #D81B33 在 #FFE9EC 上只有 4.39:1（<4.5，AA 不达标），
+     在 #f5f6f8 上 4.71:1 勉强够、在 #fff 上 5.09:1 够 —— 只有品牌浅底这一种底不够，
+     而「浅底 + 品牌字」是全站最常见的选中态（价格胶囊/选中 chip/版块标/等级标…）。
+     本档默认 #C2182E：在 #FFE9EC 上 5.23:1、在 #f5f6f8 上 5.61:1、在 #fff 上 6.06:1，三底全过。
+     ⚠ 基础规则**只给静态字面值**：老 WebView 不支持 color-mix，属性写成派生式就整条失效；
+       自定义品牌色下本档的值来自 JS 的逐档对比度校正（js/mcm.js brandTextOnSoftFor()），
+       CSS 的 color-mix 表达不了「取最暗底 + 逐档向黑压到 4.5:1」，所以本档在 @supports 段
+       只给**默认品牌色下的近似值**（起步值 70%+#7D0610，再固定 90% 向黑），
+       自定义色一律以 JS inline 为准（详见下面第二个 @supports 块内的说明）。 */
+  --mcm-brand-text-on-soft: #C2182E;   /* 品牌浅底上的品牌字（选中胶囊/浅底 chip/版块标…） */
+  /* 第七档：品牌色「承载白字」时的底色 --mcm-brand-on-white（默认 #C01B32）。
+     什么时候用：**白字压在品牌底上**时用这一档，而不是 --mcm-brand。
+     为什么必须多一档：默认品牌色 #FF2442 上压纯白只有 3.76:1（<4.5，AA 不达标），
+     而「白字压品牌底」是全站最常见的实心按钮 / 角标 / 气泡 / 主按钮样式。
+     本档默认 #C01B32：纯白在其上 6.10:1；渐变深端 #A5172B（纯白 7.66:1）。
+     与原生 App 契约常量 DefaultBrandOnWhite = 0xFFC01B32（Tokens.kt:39-43）逐字一致，
+     渐变深端与 App brandOnWhiteDeep（Tokens.kt:123-126）逐字一致。
+     ⚠ 基础规则**只给静态字面值**：老 WebView 不支持 color-mix，属性写成派生式就整条失效；
+       自定义品牌色下本档的值来自 JS 的逐档对比度校正（js/mcm.js brandOnWhiteFor() →
+       ensureWhiteOnBrand()，与 App Tokens.kt:278-293 同式同序），
+       CSS 的 color-mix 表达不了「取最浅满足白字 ≥4.5 的一档」，所以 @supports 段只给
+       **默认品牌色下的精确值**（推导见下面第三个 @supports 块内的说明）。 */
+  --mcm-brand-on-white: #C01B32;   /* 承载白字的品牌底（实心按钮/角标/气泡/主按钮…） */
+  --mcm-brand-on-white-deep: #A5172B;  /* 承载档的渐变深端（再压深 14% 黑） */
   --mcm-accent-blue: #3d7eff;
   --mcm-accent-green: #35d05e;
   --mcm-accent-orange: #ff9c2e;
@@ -81,6 +117,22 @@
     --mcm-brand-soft: color-mix(in srgb, var(--mcm-brand) 10%, #fff);
     --mcm-brand-press: color-mix(in srgb, var(--mcm-brand) 86%, #000);
     --mcm-brand-vivid: color-mix(in srgb, var(--mcm-brand) 90%, #fff);
+    /* 品牌文字色：品牌 70% + #7D0610 30% —— 这一组的常量是反解出来的：
+       让默认品牌色 #FF2442 经该式恰好得到 App 的 brandText #D81B33
+       （0.7*255+0.3*125=216=D8，0.7*36+0.3*6=27=1B，0.7*66+0.3*16=51=33）。
+       ── 口径（F3，二选一取「b」）：本行的派生式**只保证默认品牌色下的精确值**；
+          自定义品牌色以 JS inline 为准（只有 JS 有 ensureContrast 那一步离散校正，
+          CSS 侧做不到逐档搜索）。理由与取舍：
+            · CSS 能写的对比度保证只能是一条固定公式，无法复刻 JS 的「逐档向黑压到 4.5:1」，
+              任何额外压深都会让默认色的结果不再等于 #D81B33 —— 而 #D81B33 是与原生 App
+              Tokens.kt:29 对齐的契约值，不能动。
+            · 实际生效的一定是 JS inline（applyBrandVars 写在 .mcm-app 的 inline style 上，
+              优先级高于本条 @supports 声明），所以线上不会出现两套值打架。
+          即：本行 = JS brandTextFor() 的**起步值**（ensureContrast 之前），
+              JS 会再按「最不利浅底 #FFE9EC」压深后写进 inline style。
+       自定义色下若 JS 未执行（脚本异常），会退化到本行的近似值 —— 此时对比度由品牌色深浅决定，
+       属已知的降级路径，不是正常路径。 */
+    --mcm-brand-text: color-mix(in srgb, var(--mcm-brand) 70%, #7D0610);
   }
   /* 底栏渐变跟随品牌色（老 WebView 用上面 .mcm-tabbar 的静态渐变） */
   .mcm-app .mcm-tabbar {
@@ -88,6 +140,49 @@
       var(--mcm-brand-soft) 25%,
       color-mix(in srgb, var(--mcm-brand) 20%, #fff) 50%,
       var(--mcm-brand-soft) 75%, #fff 100%);
+  }
+}
+
+/* 第六档（品牌浅底上的品牌字）单独一个 @supports 块：
+   ── 为什么单独：它的值是「起步值 + 向黑压深」，而 CSS 的 color-mix 只能写死一个比例，
+      写不出 JS 的「逐档搜索到 4.5:1」（ensureContrast，Tokens.kt:142-149）。
+      起步值 = 品牌 70% + #7D0610 30%（与第五档 brandTextFor() 同一个起步值，
+      js/mcm.js brandTextOnSoftFor()），压深用固定 90%（≈ 向黑压 10%）：
+        默认品牌色 #FF2442 → 起步 #D81B33 → 90% = (194.4, 24.3, 45.9) → 取整 #C2182E，
+        与 App 常量 DefaultBrandTextOnSoft = 0xFFC2182E（Tokens.kt:37）、
+        CSS 静态兜底 #C2182E、JS 默认分支 #C2182E 四处逐字相等。
+      口径（F3，写死在此）：
+        · 本行只保证**默认品牌色**下的精确值；自定义品牌色一律以 JS inline 为准
+          （applyBrandVars 写在 .mcm-app 的 inline style 上，优先级高于本条声明），
+          因为只有 JS 才有 ensureContrast 的离散逐档校正（CSS 写不出「取最暗底 + 逐档压深」）。
+        · 本行是 JS brandTextOnSoftFor() 的**近似值**（起步值 + 固定压深 10%），
+          与 JS 的逐档结果在自定义色下可能差一档；线上以 JS inline 为准，不存在两套值打架。
+        · 若浏览器只支持 color-mix 但不支持嵌套 color-mix，本块整体不生效 →
+          本档退回上面基础规则的静态字面值 #C2182E（老 WebView 同此路径），不会出现无值。
+      自定义色下若 JS 未执行（脚本异常），会退化到本行的近似值 —— 属已知的降级路径。 */
+@supports (color: color-mix(in srgb, color-mix(in srgb, red 70%, blue) 90%, #000)) {
+  .mcm-app {
+    --mcm-brand-text-on-soft: color-mix(in srgb, color-mix(in srgb, var(--mcm-brand) 70%, #7D0610) 90%, #000);
+  }
+}
+
+/* 第七档（品牌色承载白字时的底色）单独一个 @supports 块：
+   ── 口径：这一档的**默认值是契约常量**（与原生 App DefaultBrandOnWhite = 0xFFC01B32 逐字相同），
+      所以 CSS 派生式必须让默认品牌色 #FF2442 经它恰好得到 #C01B32。
+      推导链（两步 sRGB 通道插值，与 App mixSrgb 同口径）：
+        ① press  = 品牌 86% + 黑 14%   → 255*.86=219.3→219 / 36*.86=30.96→31 / 66*.86=56.76→57 = #DB1F39
+        ② 承载档 = press 87.5% + 黑 12.5% → 219*.875=191.625→192 / 31*.875=27.125→27 / 57*.875=49.875→50 = #C01B32
+        ③ 渐变深端 = 承载档 86% + 黑 14% → 192*.86=165.12→165 / 27*.86=23.22→23 / 50*.86=43 = #A5172B
+      与 App 逐字相等：Tokens.kt:39-43 DefaultBrandOnWhite、Tokens.kt:123-126 brandOnWhiteDeep。
+      ── 自定义品牌色：这里只能给**近似值**（固定两步压深），CSS 写不出 App/H5 JS 的
+         「以 brandPress 为起点逐档向黑、取**最浅**满足白字（含 85% 半透明合成）≥4.5 的一档」
+         （ensureWhiteOnBrand，Tokens.kt:278-293 / js/mcm.js）。
+         实际生效的一定是 JS inline（applyBrandVars 写在 .mcm-app 的 inline style 上，
+         优先级高于本条声明），线上不存在两套值打架；若 JS 未执行则退化到本行的近似值。 */
+@supports (color: color-mix(in srgb, color-mix(in srgb, red 86%, black) 87.5%, black)) {
+  .mcm-app {
+    --mcm-brand-on-white: color-mix(in srgb, color-mix(in srgb, var(--mcm-brand) 86%, #000) 87.5%, #000);
+    --mcm-brand-on-white-deep: color-mix(in srgb, var(--mcm-brand-on-white) 86%, #000);
   }
 }
 
@@ -116,8 +211,8 @@
 .mcm-app .mcm-tab-item.active .mcm-tab-label { background: #fff; border-radius: var(--mcm-r-full); box-shadow: var(--mcm-sh-pill); }
 .mcm-app .mcm-tab-add { background: var(--mcm-text); box-shadow: var(--mcm-sh-2); }
 
-.mcm-app .mcm-btn-primary { background: var(--mcm-brand); color: #fff; border-radius: var(--mcm-r-full); }
-.mcm-app .mcm-btn-primary:active { background: var(--mcm-brand-press); }
+.mcm-app .mcm-btn-primary { background: var(--mcm-brand-on-white); color: #fff; border-radius: var(--mcm-r-full); }
+.mcm-app .mcm-btn-primary:active { background: var(--mcm-brand-on-white-deep); }
 .mcm-app .mcm-btn-ghost { background: var(--mcm-bg-3); color: var(--mcm-text-2); border-radius: var(--mcm-r-md); }
 
 .mcm-app .mcm-input { background: var(--mcm-bg-3); border-radius: var(--mcm-r-full); color: var(--mcm-text); }
@@ -134,7 +229,7 @@
 .mcm-app .mcm-chat-preview { color: var(--mcm-text-3); }
 .mcm-app .mcm-chat-time { color: var(--mcm-text-4); }
 
-.mcm-app .mcm-bubble.me { background: var(--mcm-brand); color: #fff; }
+.mcm-app .mcm-bubble.me { background: var(--mcm-brand-on-white); color: #fff; }
 .mcm-app .mcm-bubble.them { background: var(--mcm-bg-3); color: var(--mcm-text); }
 .mcm-app .mcm-bubble-meta { color: var(--mcm-text-4); }
 
@@ -146,8 +241,8 @@
 
 .mcm-app .mcm-empty { color: var(--mcm-text-4); }
 .mcm-app .mcm-load-state { color: var(--mcm-text-4); }
-.mcm-app .mcm-retry-btn { border-color: var(--mcm-brand); color: var(--mcm-brand); border-radius: var(--mcm-r-full); }
-.mcm-app .mcm-login-btn { background: var(--mcm-brand); border-radius: var(--mcm-r-full); }
+.mcm-app .mcm-retry-btn { border-color: var(--mcm-brand); color: var(--mcm-brand-text); border-radius: var(--mcm-r-full); }
+.mcm-app .mcm-login-btn { background: var(--mcm-brand-on-white); border-radius: var(--mcm-r-full); }
 .mcm-app .mcm-toast { background: rgba(16, 24, 40, .92); border-radius: var(--mcm-r-full); }
 
 /* ============================================================

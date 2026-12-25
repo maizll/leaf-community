@@ -312,14 +312,158 @@
     if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
     var b = String(base || '').replace('#', '');
     if (!/^[0-9a-fA-F]{6}$/.test(b)) return null;
-    var p = pct / 100, out = '#';
+    /* 两个比例分开算，不要用 (1 - p)：
+       1 - 0.9 在 IEEE754 下 = 0.09999999999999998，
+       于是 255 * (1 - 0.9) = 25.499999999999993 → Math.round = 25，
+       而原生 App 的 mixSrgb() 用 Float32 算得 25.5 → 取整 26，两端差 1（Δ=1）。
+       改成 (100 - pct) / 100 后 JS 与 App 的 30 个派生色逐字全等（Δ=0）。 */
+    var p = pct / 100, q = (100 - pct) / 100, out = '#';
     for (var i = 0; i < 3; i++) {
       var c = parseInt(h.substr(i * 2, 2), 16);
       var t = parseInt(b.substr(i * 2, 2), 16);
-      var v = Math.round(c * p + t * (1 - p));
+      var v = Math.round(c * p + t * q);
       out += ('0' + v.toString(16)).slice(-2);
     }
     return out;
+  }
+  /* WCAG 相对亮度与对比度（口径与原生 App Tokens.kt:132-141 一致：
+     阈值 0.03928 / 2.4 次幂 / 0.2126-0.7152-0.0722 权重）。 */
+  function relLum(hex) {
+    var h = String(hex || '').trim().replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    var c = [0, 1, 2].map(function (i) {
+      var v = parseInt(h.substr(i * 2, 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrastRatio(a, b) {
+    var la = relLum(a), lb = relLum(b);
+    if (la === null || lb === null) return null;
+    var hi = Math.max(la, lb), lo = Math.min(la, lb);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  /* 等效 App ensureContrast（Tokens.kt:142-149）：对比度不足 4.5 就一档一档向黑压。
+     基准底色 = 实际会承载品牌文字的**最不利浅底**，不是纯白、也不是 #F5F6F7：
+       相对亮度：#FFE9EC(品牌浅底) 0.856 < #F5F6F7 0.920 < #fff 1.0
+       深色文字的对比度 = (L底+0.05)/(L字+0.05) → 底越暗对比度越低，
+       所以拿 #F5F6F7 当基准会漏判：「对 #F5F6F7 达标」推不出「对品牌浅底达标」。
+     承载品牌文字的浅底清单（css/mcm.css 中 background 为 var(--mcm-brand-soft) 的规则）：
+       .mcm-chip-price / .mcm-pub-cat.on / .mcm-editor-bar button.on / .mcm-forum-plate /
+       .mcm-thread-quote-tag / .mcm-thread-plate / .mcm-addr-def / .mcm-ucard-lv /
+       .mcm-as-type.on / .mcm-rp-reason.on / .mcm-sr-chip:active / .mcm-spec-opt.is-on /
+       .mcm-charge-btn-line —— 底色都是 --mcm-brand-soft（默认品牌色下 = #FFE9EC，最暗）。
+     取「当前品牌色派生的 brand-soft」与 #FFE9EC 中更暗的一个作为基准：
+       默认品牌色下两者都是 #FFE9EC；
+       自定义浅品牌色下 brand-soft 更亮 → 基准仍是 #FFE9EC；
+       自定义深品牌色下 brand-soft 更暗 → 基准取更暗的那个，保证不会漏判。
+      注：上面这 13 处「品牌浅底 + 品牌字」现已改用第六档 --mcm-brand-text-on-soft
+        （浅底专用档），本基准底继续服务第五档 brand-text 的其余使用点（白底/中性浅底）。 */
+  function ensureContrast(fg, bg) {
+    var c = contrastRatio(fg, bg);
+    if (c === null) return fg;
+    if (c >= 4.5) return fg;
+    for (var i = 1; i <= 24; i++) {
+      /* lerp(fg, Black, i/24)：mixHex 的 pct 是「第一个参数的占比」，
+         所以这里传 (100 - i/24)% 的 fg，其余给黑 —— 与 App lerp(fg, Color.Black, i/24f) 同向。 */
+      var out = mixHex(fg, '#000000', 100 - i / 24 * 100);
+      if (!out) continue;
+      var r = contrastRatio(out, bg);
+      if (r !== null && r >= 4.5) return out;
+    }
+    return '#000000';
+  }
+  /* 基准底色：品牌浅底 --mcm-brand-soft 的静态值 #FFE9EC 与「当前品牌色派生浅底」取更暗者 */
+  function brandTextBaseBg(brand) {
+    var soft = mixHex(brand, '#ffffff', 10);
+    if (!soft) return '#FFE9EC';
+    return (relLum(soft) < relLum('#FFE9EC')) ? soft : '#FFE9EC';
+  }
+  /* 品牌色「作文字」时的可读色（App McmColors.brandText：Tokens.kt:29 默认值 + :142-149 校正）。
+     默认品牌色 #FF2442 → #D81B33（App 固定值，且与 CSS 静态兜底逐字一致）；
+     自定义色 → 先按 CSS @supports 同式起步（品牌 70% + #7D0610 30%），
+     再 ensureContrast 压到对「最不利浅底」≥4.5:1。 */
+  function brandTextFor(brand) {
+    if (String(brand || '').trim().toUpperCase() === '#FF2442') return '#D81B33';
+    var base = mixHex(brand, '#7D0610', 70);
+    if (!base) return '#D81B33';
+    return ensureContrast(base, brandTextBaseBg(brand));
+  }
+  /* 第六档：品牌浅底上的品牌字（--mcm-brand-text-on-soft），默认 #C2182E。
+     为什么必须比 brand-text 深一档：#D81B33 在品牌浅底 #FFE9EC 上只有 4.39:1（AA 不达标），
+     而「浅底 + 品牌字」是全站最常见的选中态（价格胶囊 / 选中 chip / 版块标 / 等级标…）。
+     默认品牌色 #FF2442 → #C2182E（与 CSS 静态兜底逐字一致）；
+     自定义色 → 起步色与第五档同式（品牌 70% + #7D0610 30%），
+     再 ensureContrast 压到对「最不利浅底」≥4.5:1。
+     为什么起步色与第五档同式：定稿口径要求第六档不比第五档更浅 ——
+       旧口径（品牌 50% + #850C1A 50%）起步色比第五档浅，自定义色下第六档可能反而更亮，
+       违反 base3 ≤ base2 ⇒ text6 亮度 ≤ text5 的不变式。
+       改为与第五档同一起点后，两档只在「基准底」上分叉：base3 更暗 ⇒ ensureContrast 压得
+       不比第五档浅 ⇒ text6 亮度 ≤ text5 恒成立（相等的场景：两档落在同一档校正结果）。
+     基准底比 brandTextBaseBg 更保守一档：浅底品牌字不止压在 brand-soft（#FFE9EC）上，
+     还压在「品牌 12% + 白」的 chip 底（#FFE5E8）上 —— 后者更暗（L 0.8312 < 0.8559），
+     底越暗对比度越低，所以取更暗的那个当基准，避免自定义色下漏判。 */
+  function brandTextOnSoftBaseBg(brand) {
+    var base = '#FFE9EC';
+    var cands = [mixHex(brand, '#ffffff', 10), mixHex(brand, '#ffffff', 12)];
+    for (var i = 0; i < cands.length; i++) {
+      var c = cands[i];
+      if (c && relLum(c) !== null && relLum(c) < relLum(base)) base = c;
+    }
+    return base;
+  }
+  function brandTextOnSoftFor(brand) {
+    if (String(brand || '').trim().toUpperCase() === '#FF2442') return '#C2182E';
+    /* 起步色与第五档 brandTextFor() 同式：品牌 70% + #7D0610 30%（定稿口径） */
+    var base = mixHex(brand, '#7D0610', 70);
+    if (!base) return '#C2182E';
+    return ensureContrast(base, brandTextOnSoftBaseBg(brand));
+  }
+  /* 第七档：品牌色「承载白字」时的底色（--mcm-brand-on-white），默认 #C01B32。
+     什么时候用：**白字压在品牌底上**（实心主按钮 / 角标 / 自己的气泡 / 商城底栏主按钮…）时用这一档，
+     而不是 --mcm-brand —— 默认品牌色 #FF2442 上压纯白只有 3.76:1（<4.5，AA 不达标）。
+     算法与原生 App ensureWhiteOnBrand()（Tokens.kt:278-293）**同式同序**：
+       起点 = brandPress（品牌 86% + 黑 14%），再向黑逐档 mixSrgb(base, Black, i/24)（i = 0..24），
+       取**最浅**（第一个）满足「白字压在它上面 ≥4.5:1」的一档。
+     「白字」的判定口径与 App 一致：白字可能是半透明的（85% / 90%），按**合成后的实际呈现色**算 ——
+       on = 底色 ×(1-alpha) + 白 ×alpha，对比度 = contrast(on, 底色)。
+     默认品牌色走契约常量 #C01B32（与 App DefaultBrandOnWhite、Tokens.kt:39-43 逐字相同），
+     不走公式（公式在默认色下会解出 brandPress 本身，与两端契约冲突）。 */
+  function blendWhiteOn(bg, alpha) {
+    var h = String(bg || '').trim().replace('#', '');
+    if (!/^[0-9a-fA-F]{6}$/.test(h)) return null;
+    var out = '#';
+    for (var i = 0; i < 3; i++) {
+      var c = parseInt(h.substr(i * 2, 2), 16) / 255;
+      /* 先合成再取整到 8bit：与 App Color(...) 的量化口径一致（App 的 Color 内部就取整到字节） */
+      var v = Math.round((c * (1 - alpha) + alpha) * 255);
+      out += ('0' + v.toString(16)).slice(-2);
+    }
+    return out;
+  }
+  function ensureWhiteOnBrand(base, alpha) {
+    alpha = (alpha === undefined || alpha === null) ? 0.85 : alpha;
+    for (var i = 0; i <= 24; i++) {
+      /* lerp(base, Black, i/24)：mixHex 的 pct 是「第一个参数的占比」，
+         所以这里传 (100 - i/24)% 的 base、其余给黑 —— 与 App mixSrgb(base, Color.Black, i/24f) 同向。 */
+      var v = mixHex(base, '#000000', 100 - i / 24 * 100);
+      if (!v) continue;
+      var on = blendWhiteOn(v, alpha);
+      var r = contrastRatio(on, v);
+      if (r !== null && r >= 4.5) return v;
+    }
+    return '#000000';
+  }
+  function brandOnWhiteFor(brand) {
+    if (String(brand || '').trim().toUpperCase() === '#FF2442') return '#C01B32';
+    var press = mixHex(brand, '#000000', 86);
+    if (!press) return '#C01B32';
+    return ensureWhiteOnBrand(press);
+  }
+  /* 承载档的渐变深端：在承载档基础上再压深 14% 黑（App brandOnWhiteDeep，Tokens.kt:123-126）。
+     默认色下 = #C01B32 压 14% 黑 = #A5172B，与 App 逐字相同。 */
+  function brandOnWhiteDeepFor(onWhite) {
+    return mixHex(onWhite || '#C01B32', '#000000', 86) || '#A5172B';
   }
   /* 把品牌色 + 派生色写到 .mcm-app 元素自身的 inline style。
      为什么必须写在元素上（而不是 <html>）：
@@ -351,12 +495,35 @@
     var soft = mixHex(brand, '#ffffff', 10) || mixHex('#FF2442', '#ffffff', 10);
     var press = mixHex(brand, '#000000', 86) || brand;
     var vivid = mixHex(brand, '#ffffff', 90) || brand;
+    /* 品牌文字色：App 的第五档 brandText（Tokens.kt:29）。默认品牌色下 = #D81B33，
+       与 CSS 令牌层静态兜底（css/mcm-tokens.css 的 --mcm-brand-text: #D81B33）逐字一致；
+       自定义色下按 ensureContrast 压到对最不利浅底 ≥4.5:1。
+       CSS @supports 里的 color-mix 用同一式子（品牌 70% + #7D0610 30%），
+       JS inline 会压过它 —— 两套算法必须一致，否则同一品牌色下 CSS 与 JS 出的文字色会差一档。 */
+    var brandText = brandTextFor(brand);
+    /* 第六档：品牌浅底上的品牌字（默认 #C2182E）。
+       浅底（品牌浅底 / 12% 白 chip 底）上的品牌字必须用这一档，brand-text 在 #FFE9EC 上只有 4.39:1。
+       同样要写进 .mcm-app 的 inline style：只写在 CSS 令牌层会被 PHP 注入层 /
+       tokens.css 的 .mcm-app 规则盖掉（v3.92.29 踩过的 inline 遮蔽坑）。 */
+    var brandTextOnSoft = brandTextOnSoftFor(brand);
+    /* 第七档：品牌色「承载白字」时的底色（默认 #C01B32）。
+       白字压品牌底在默认品牌色下只有 3.76:1（<4.5），这一档把它提到 6.10:1；
+       自定义色下由 ensureWhiteOnBrand() 从 brandPress 逐档向黑取「最浅满足白字 ≥4.5 的一档」。
+       同样写进 .mcm-app 的 inline style（优先级高于 PHP 注入层 / tokens.css 的 .mcm-app 规则）。 */
+    var brandOnWhite = brandOnWhiteFor(brand);
+    var brandOnWhiteDeep = brandOnWhiteDeepFor(brandOnWhite);
     el.style.setProperty('--mcm-brand', brand);
     el.style.setProperty('--mcm-brand-soft', soft);
     el.style.setProperty('--mcm-brand-press', press);
     el.style.setProperty('--mcm-brand-vivid', vivid);
+    el.style.setProperty('--mcm-brand-text', brandText);
+    el.style.setProperty('--mcm-brand-text-on-soft', brandTextOnSoft);
+    el.style.setProperty('--mcm-brand-on-white', brandOnWhite);
+    el.style.setProperty('--mcm-brand-on-white-deep', brandOnWhiteDeep);
     /* 供 canvas 海报等拿不到 CSS 变量的地方取当前品牌色 */
     window.MCM_BRAND_COLOR = brand;
+    window.MCM_BRAND_ON_WHITE = brandOnWhite;
+    window.MCM_BRAND_ON_WHITE_DEEP = brandOnWhiteDeep;
   }
   /**
    * 应用后台「外观」配置为 CSS 变量。
@@ -4355,9 +4522,11 @@
         } else {
           var g = ctx.createLinearGradient(0, 0, W, coverH);
           /* 渐变跟随当前品牌色（原来硬写 #ff7a8a/#ff2442，后台改色后海报还是旧红） */
-          var pbrand = window.MCM_BRAND_COLOR || '#FF2442';
-          g.addColorStop(0, mixHex(pbrand, '#ffffff', 60) || '#ff7a8a');
-          g.addColorStop(1, String(pbrand).toLowerCase());
+          /* 渐变两端改用「承载白字档」：原来的「品牌 60% + 白 40% → 品牌」是**亮→红**渐变，
+             而站点名是 90% 半透明白字，压在亮端上只有 1.2:1（完全读不出来）。
+             改成 承载档深端 → 承载档（#A5172B → #C01B32）后白字 ≥6:1，渐变仍跟随品牌色。 */
+          g.addColorStop(0, window.MCM_BRAND_ON_WHITE_DEEP || '#A5172B');
+          g.addColorStop(1, window.MCM_BRAND_ON_WHITE || '#C01B32');
           ctx.fillStyle = g;
           ctx.fillRect(0, 0, W, coverH);
           ctx.fillStyle = 'rgba(255,255,255,.9)';
