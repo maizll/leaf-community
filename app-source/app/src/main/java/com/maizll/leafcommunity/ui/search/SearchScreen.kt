@@ -1,7 +1,8 @@
 package com.maizll.leafcommunity.ui.search
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -55,10 +56,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maizll.leafcommunity.data.AppConfig
 import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmNoteCard
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateLoading
+import com.maizll.leafcommunity.ui.common.McmStateView
+import com.maizll.leafcommunity.ui.common.McmTabCard
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.nav.McmTopBar
 import com.maizll.leafcommunity.ui.reader.ReaderScreen
@@ -130,58 +135,113 @@ object SearchScreen {
             }
         }
 
-        Column(
-            modifier = modifier
-                .fillMaxSize()
-                .background(McmColors.bg),
-        ) {
-            if (inlineTopBar) {
-                McmTopBar(title = TITLE, onBack = { nav.back() })
-            }
-
-            SearchInputBar(
-                input = input,
-                onInputChange = { input = it },
-                onSubmit = submit,
-            )
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-            ) {
-                when {
-                    !state.searched -> SearchLanding(
-                        state = state,
-                        onPick = { word ->
-                            input = word
-                            keyboard?.hide()
-                            vm.search(word)
-                        },
-                        onClearHistory = {
-                            vm.clearHistory()
-                            toast.show("已清空搜索历史")
-                        },
-                    )
-
-                    state.items.isEmpty() && state.loading -> StateView(StateUi.Loading)
-
-                    state.items.isEmpty() && state.error != null -> StateView(
-                        state = StateUi.Error(state.error.orEmpty()),
-                        onRetry = vm::retry,
-                    )
-
-                    state.items.isEmpty() -> SearchEmptyPage(keyword = state.keyword)
-
-                    else -> SearchResults(
-                        state = state,
-                        onLoadMore = vm::loadMore,
-                        onRetry = vm::retry,
-                    )
+        SearchContent(
+            state = state,
+            input = input,
+            onInputChange = { input = it },
+            onSubmit = submit,
+            onPickWord = { word ->
+                input = word
+                keyboard?.hide()
+                vm.search(word)
+            },
+            onClearHistory = {
+                vm.clearHistory()
+                toast.show("已清空搜索历史")
+            },
+            onRetry = vm::retry,
+            onLoadMore = vm::loadMore,
+            modifier = modifier,
+            topBar = {
+                if (inlineTopBar) {
+                    McmTopBar(title = TITLE, onBack = { nav.back() })
                 }
+            },
+        )
+    }
+}
+
+/**
+ * 搜索页无状态内容（供 [SearchScreen.Open] 与 JVM 截图测试共用）：
+ * 状态/输入/回调全部由参数注入，不依赖 ViewModel/网络；筛选条选中态与滚动仍由内部状态管理。
+ */
+@Composable
+internal fun SearchContent(
+    state: SearchUiState,
+    input: String,
+    onInputChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onPickWord: (String) -> Unit,
+    onClearHistory: () -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    modifier: Modifier = Modifier,
+    topBar: @Composable () -> Unit = {},
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(McmColors.bg2),
+    ) {
+        topBar()
+
+        SearchInputBar(
+            input = input,
+            onInputChange = onInputChange,
+            onSubmit = onSubmit,
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        ) {
+            if (!state.searched) {
+                SearchLanding(
+                    state = state,
+                    onPick = onPickWord,
+                    onClearHistory = onClearHistory,
+                )
+            } else {
+                // 搜索结果四态交给共享 McmStateView（loading / error 可重试 / empty / content）
+                val resultState = searchResultStateOf(
+                    itemsEmpty = state.items.isEmpty(),
+                    loading = state.loading,
+                    error = state.error,
+                )
+                McmStateView(
+                    state = resultState,
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = onRetry,
+                    loading = { McmStateLoading() },
+                    empty = { SearchEmptyPage(keyword = state.keyword) },
+                    content = {
+                        SearchResults(
+                            state = state,
+                            onLoadMore = onLoadMore,
+                            onRetry = onRetry,
+                        )
+                    },
+                )
             }
         }
     }
+}
+
+/**
+ * 搜索结果四态映射（供 [SearchScreen.Open] 与单测共用）：
+ * 空列表 + loading → Loading；空列表 + error → Error；空列表 → Empty；其余 → Content。
+ * 未发起搜索时的落地页（历史/热搜）不在此映射内，由调用方单独渲染。
+ */
+internal fun searchResultStateOf(
+    itemsEmpty: Boolean,
+    loading: Boolean,
+    error: String?,
+): McmState<Unit> = when {
+    itemsEmpty && loading -> McmState.Loading
+    itemsEmpty && error != null -> McmState.Error(error)
+    itemsEmpty -> McmState.Empty
+    else -> McmState.Content(Unit)
 }
 
 // ───────────────────────────── 顶部搜索框 ─────────────────────────────
@@ -196,16 +256,17 @@ private fun SearchInputBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(McmColors.bg)
-            .padding(start = McmSpace.s3, end = McmSpace.s3, top = McmSpace.s2, bottom = McmSpace.s2),
+            .background(McmColors.bg2)
+            .padding(start = McmSpace.s3, end = McmSpace.s3, top = McmSpace.s1, bottom = McmSpace.s1),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(38.dp)
+                .height(36.dp)
                 .clip(RoundedCornerShape(McmRadius.full))
-                .background(McmColors.bg2)
+                .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.full))
                 .padding(start = McmSpace.s3, end = McmSpace.s2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -242,17 +303,20 @@ private fun SearchInputBar(
             )
         }
         Spacer(Modifier.width(2.dp))
-        Text(
-            text = "搜索",
-            fontSize = McmFont.f14,
-            fontWeight = FontWeight.SemiBold,
-            color = McmColors.brand,
-            maxLines = 1,
-            modifier = Modifier
-                .clip(RoundedCornerShape(McmRadius.full))
-                .clickable(onClick = onSubmit)
-                .padding(horizontal = McmSpace.s2, vertical = McmSpace.s2),
-        )
+        McmPressable(
+            onClick = onSubmit,
+            shape = RoundedCornerShape(McmRadius.full),
+            minTouchSize = 36.dp,
+        ) {
+            Text(
+                text = "搜索",
+                fontSize = McmFont.f14,
+                fontWeight = FontWeight.SemiBold,
+                color = McmColors.brand,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s2),
+            )
+        }
     }
 }
 
@@ -268,7 +332,7 @@ private fun SearchLanding(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg)
+            .background(McmColors.bg2)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = McmSpace.s4, vertical = McmSpace.s4),
     ) {
@@ -305,7 +369,7 @@ private fun SearchLanding(
                     modifier = Modifier
                         .size(64.dp)
                         .clip(RoundedCornerShape(McmRadius.full))
-                        .background(McmColors.bg2),
+                        .background(McmColors.bg3),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -351,21 +415,23 @@ private fun SearchChipSection(
         ) {
             Text(
                 text = title,
-                fontSize = McmFont.f15,
-                fontWeight = FontWeight.Bold,
-                color = McmColors.text,
+                fontSize = McmFont.f13,
+                fontWeight = FontWeight.SemiBold,
+                color = McmColors.text3,
             )
             Spacer(Modifier.weight(1f))
             if (actionLabel != null && onAction != null) {
-                Text(
-                    text = actionLabel,
-                    fontSize = McmFont.f12,
-                    color = McmColors.text4,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .clickable(onClick = onAction)
-                        .padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
-                )
+                McmPressable(
+                    onClick = onAction,
+                    shape = RoundedCornerShape(McmRadius.full),
+                ) {
+                    Text(
+                        text = actionLabel,
+                        fontSize = McmFont.f12,
+                        color = McmColors.text4,
+                        modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(McmSpace.s3))
@@ -392,51 +458,57 @@ private fun SearchChip(
     hotHighlight: Boolean,
     onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(McmRadius.full))
-            .background(McmColors.bg2)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = McmSpace.s2),
-        verticalAlignment = Alignment.CenterVertically,
+    McmPressable(
+        onClick = onClick,
+        shape = RoundedCornerShape(McmRadius.full),
+        minTouchSize = 32.dp,
     ) {
-        if (hot) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .background(if (hotHighlight) McmColors.brandSoft else McmColors.bg3)
-                    .padding(horizontal = 4.dp, vertical = 1.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "热",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (hotHighlight) McmColors.brand else McmColors.text3,
-                    maxLines = 1,
-                )
+        Row(
+            modifier = Modifier
+                .heightIn(min = 32.dp)
+                .clip(RoundedCornerShape(McmRadius.full))
+                .background(McmColors.bg3)
+                .padding(horizontal = McmSpace.s3, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (hot) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(McmRadius.xs))
+                        .background(if (hotHighlight) McmColors.brandSoft else McmColors.bg3)
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "热",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (hotHighlight) McmColors.brandTextOnSoft else McmColors.text3,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(5.dp))
             }
-            Spacer(Modifier.width(5.dp))
+            Text(
+                text = word,
+                fontSize = McmFont.caption,
+                color = McmColors.text2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Text(
-            text = word,
-            fontSize = McmFont.f13,
-            color = McmColors.text2,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
 // ───────────────────────────── 搜索结果 ─────────────────────────────
 
-private data class SearchFilter(
+internal data class SearchFilter(
     val key: String,
     val label: String,
     val match: (PostItem) -> Boolean,
 )
 
-private val SEARCH_FILTERS = listOf(
+internal val SEARCH_FILTERS = listOf(
     SearchFilter("all", "全部") { true },
     SearchFilter("article", "文章") { it.type != "shop" && it.type != "shop_product" },
     SearchFilter("video", "视频") { it.video.isNotBlank() },
@@ -494,7 +566,7 @@ private fun SearchResults(
         state = gridState,
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
         contentPadding = PaddingValues(
             start = McmSize.noteGutter,
             end = McmSize.noteGutter,
@@ -552,52 +624,24 @@ private fun SearchResults(
 }
 
 @Composable
-private fun SearchFilterBar(
+internal fun SearchFilterBar(
     filters: List<SearchFilter>,
     selectedKey: String,
     onSelect: (String) -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = McmSpace.s2),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            filters.forEach { filter ->
-                val active = filter.key == selectedKey
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                        .clickable { onSelect(filter.key) }
-                        .padding(horizontal = 12.dp, vertical = McmSpace.s2),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = filter.label,
-                        fontSize = 14.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (active) McmColors.text else McmColors.text4,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(16.dp)
-                            .height(2.dp)
-                            .clip(RoundedCornerShape(McmRadius.full))
-                            .background(if (active) McmColors.brand else McmColors.bg),
-                    )
-                }
-            }
-            Spacer(Modifier.weight(1f))
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = McmSpace.s2)
-                .height(1.dp)
-                .background(McmColors.line),
+    val selected = filters.firstOrNull { it.key == selectedKey } ?: filters.firstOrNull() ?: return
+    // 0.6：二级 Tab 行（44）放白卡（12 圆角 + 1px line2 描边）承载，去掉底部分隔线
+    McmTabCard(modifier = Modifier.fillMaxWidth()) {
+        McmAnimatedTabs(
+            tabs = filters,
+            selected = selected,
+            onSelect = { onSelect(it.key) },
+            label = { it.label },
+            modifier = Modifier.height(44.dp),
+            tabsModifier = Modifier.height(44.dp),
+            tabModifier = { Modifier.height(44.dp) },
+            indicatorColor = McmColors.brand,
+            content = {},
         )
     }
 }
@@ -607,7 +651,7 @@ private fun SearchEmptyPage(keyword: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg)
+            .background(McmColors.bg2)
             .padding(horizontal = McmSpace.s6),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -616,7 +660,7 @@ private fun SearchEmptyPage(keyword: String) {
             modifier = Modifier
                 .size(64.dp)
                 .clip(RoundedCornerShape(McmRadius.full))
-                .background(McmColors.bg2),
+                .background(McmColors.bg3),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -693,7 +737,8 @@ private fun SearchFooter(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = McmSpace.s4),
+            .heightIn(min = 48.dp)
+            .padding(vertical = McmSpace.s2),
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -734,15 +779,17 @@ private fun FooterAction(
     color: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = text,
-        fontSize = McmFont.f12,
-        color = color,
-        modifier = Modifier
-            .clip(RoundedCornerShape(McmRadius.full))
-            .clickable(onClick = onClick)
-            .padding(horizontal = McmSpace.s4, vertical = McmSpace.s2),
-    )
+    McmPressable(
+        onClick = onClick,
+        shape = RoundedCornerShape(McmRadius.full),
+    ) {
+        Text(
+            text = text,
+            fontSize = McmFont.f12,
+            color = color,
+            modifier = Modifier.padding(horizontal = McmSpace.s4, vertical = McmSpace.s2),
+        )
+    }
 }
 
 /** 与首页 / 我的同一套比例派生：按 id 稳定取档，刷新不跳版。 */

@@ -11,6 +11,7 @@ import android.text.style.ClickableSpan
 import android.text.style.URLSpan
 import android.view.View
 import android.widget.TextView
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,9 +19,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -40,17 +48,28 @@ import com.maizll.leafcommunity.ui.theme.McmSpace
  *
  * @param html       后端返回的正文 HTML（可能含站内相对图片地址）
  * @param onLinkClick 链接点击回调；返回 true/无返回由调用方自行跳转，默认 null = 外部浏览器
+ * @param textColor  文本颜色（默认正文 `McmColors.text2`；评论等处可传入各自配色）
+ * @param fontSize   文本字号（默认 15sp；评论等处可传入各自字号）
+ * @param lineHeightMultiplier 行间距倍数（默认 1.55；评论等处可传入各自行高）
+ * @param onImageClick 图片点击回调（参数：全文图片地址列表、当前图片下标）；默认 null = 不可点
  */
 @Composable
 fun HtmlContent(
     html: String,
     modifier: Modifier = Modifier,
     onLinkClick: ((String) -> Unit)? = null,
+    textColor: Color = McmColors.text2,
+    fontSize: TextUnit = 15.sp,
+    lineHeightMultiplier: Float = 1.55f,
+    onImageClick: ((images: List<String>, index: Int) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val segments = remember(html) { splitHtmlByImages(html) }
-    val textColor = McmColors.text2.toArgb()
+    val textColorArgb = textColor.toArgb()
     val linkColor = McmColors.brand.toArgb()
+    val imageUrls = remember(segments) {
+        segments.filterIsInstance<HtmlSegment.Image>().map { it.url }.filter { it.isNotBlank() }
+    }
 
     Column(
         modifier = modifier,
@@ -60,7 +79,9 @@ fun HtmlContent(
             when (seg) {
                 is HtmlSegment.Text -> HtmlParagraph(
                     html = seg.html,
-                    textColor = textColor,
+                    textColor = textColorArgb,
+                    fontSize = fontSize,
+                    lineHeightMultiplier = lineHeightMultiplier,
                     linkColor = linkColor,
                     context = context,
                     onLinkClick = onLinkClick,
@@ -68,10 +89,27 @@ fun HtmlContent(
 
                 is HtmlSegment.Image -> {
                     if (seg.url.isNotBlank()) {
+                        val index = imageUrls.indexOf(seg.url).coerceAtLeast(0)
+                        val desc = seg.alt.ifBlank { "图片" }
                         McmImage(
                             model = seg.url,
-                            contentDescription = seg.alt,
-                            modifier = Modifier.fillMaxWidth(),
+                            // 无障碍描述由外层统一提供：即使图片仍在加载/加载失败，也能被读屏和测试识别
+                            contentDescription = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .semantics {
+                                    contentDescription = desc
+                                    role = Role.Image
+                                }
+                                .then(
+                                    if (onImageClick != null) {
+                                        Modifier.clickable(role = Role.Image) {
+                                            onImageClick(imageUrls, index)
+                                        }
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
                             contentScale = ContentScale.FillWidth,
                             shape = RoundedCornerShape(McmRadius.sm),
                         )
@@ -86,6 +124,8 @@ fun HtmlContent(
 private fun HtmlParagraph(
     html: String,
     textColor: Int,
+    fontSize: TextUnit,
+    lineHeightMultiplier: Float,
     linkColor: Int,
     context: Context,
     onLinkClick: ((String) -> Unit)?,
@@ -93,6 +133,7 @@ private fun HtmlParagraph(
     val spanned = remember(html, linkColor, onLinkClick) {
         buildSpanned(html, linkColor, context, onLinkClick)
     }
+    val sizeSp = fontSize.value
     AndroidView(
         modifier = Modifier.fillMaxWidth(),
         factory = { ctx ->
@@ -106,7 +147,12 @@ private fun HtmlParagraph(
                 setMovementMethod(LinkMovementMethod.getInstance())
             }
         },
-        update = { tv -> tv.text = spanned },
+        update = { tv ->
+            tv.text = spanned
+            tv.setTextColor(textColor)
+            tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sizeSp)
+            tv.setLineSpacing(0f, lineHeightMultiplier)
+        },
     )
 }
 

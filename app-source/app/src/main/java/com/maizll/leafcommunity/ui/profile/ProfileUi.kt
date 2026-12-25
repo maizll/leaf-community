@@ -2,7 +2,6 @@ package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -26,18 +25,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.ui.common.McmIcons
+import com.maizll.leafcommunity.ui.common.McmInlineLoading
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmProfile
@@ -308,10 +310,20 @@ internal object ProfileIcons {
 /** 设置页行定义：标题 + 线性图标 + 右侧值，点击行为由调用方给出。 */
 internal data class ProfileRowSpec(
     val title: String,
-    val icon: ImageVector,
+    val icon: ImageVector? = null,
     val value: String = "",
+    /** 模板 A 副标题：12sp text3，最多两行（开关行 / 说明行用）。 */
+    val subtitle: String = "",
     val enabled: Boolean = true,
+    /** 模板 A：只读信息行不画箭头（如关于页的站点信息行）。 */
+    val showArrow: Boolean = true,
+    /** 行内异步进行中：值文本前显示共享行内 loading（[McmInlineLoading]），值文本本身保留。 */
+    val loading: Boolean = false,
     val onClick: (() -> Unit)? = null,
+    /** 模板 A 危险行（注销 / 退出登录）：标题用品牌可读色 brandText。 */
+    val danger: Boolean = false,
+    /** 模板 A 开关行：非空时右侧渲染 Switch（整行可点切换），值文本不再显示。 */
+    val switch: Boolean? = null,
 )
 
 /** 我的页二级页面输入框统一配色：浅灰底、透明描边，聚焦时仅光标品牌红。 */
@@ -357,7 +369,7 @@ internal fun ProfileLoginHint(
             Icon(
                 imageVector = McmIcons.Me,
                 contentDescription = null,
-                tint = McmColors.brandText,
+                tint = McmColors.brandTextOnSoftSurface,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -441,133 +453,6 @@ internal fun ProfileDivider(insetStart: Dp = McmSpace.s4) {
     )
 }
 
-/**
- * 设置页分组：轻量小号灰字标题 + 8dp + 统一圆角卡片，行与行之间由 1dp 分割线隔开。
- * 分组内所有行共用同一 [ProfileRowSpec] 形状，保证图标、字号、行高一致。
- */
-@Composable
-internal fun ProfileSettingsGroup(
-    title: String,
-    rows: List<ProfileRowSpec>,
-    modifier: Modifier = Modifier,
-) {
-    if (rows.isEmpty()) return
-    Column(modifier = modifier.fillMaxWidth()) {
-        ProfileSectionTitle(title)
-        Spacer(Modifier.height(McmProfile.groupTitleGap))
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .mcmCard(RoundedCornerShape(McmProfile.cardRadius)),
-        ) {
-            rows.forEachIndexed { index, row ->
-                ProfileRow(
-                    title = row.title,
-                    icon = row.icon,
-                    value = row.value,
-                    enabled = row.enabled,
-                    onClick = row.onClick,
-                )
-                if (index < rows.lastIndex) {
-                    ProfileDivider(insetStart = McmProfile.dividerInset)
-                }
-            }
-        }
-    }
-}
-
-/**
- * 列表行：左 24dp 图标盒（20dp 线性图标）+ 标题（body）+ 右侧值（caption）+ 箭头。
- * 最小高度 56dp；[onClick] 为空时整行不可点。
- */
-@Composable
-internal fun ProfileRow(
-    title: String,
-    modifier: Modifier = Modifier,
-    value: String = "",
-    subtitle: String = "",
-    icon: ImageVector? = null,
-    showArrow: Boolean = true,
-    enabled: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = McmProfile.rowHeight)
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-                } else {
-                    Modifier
-                },
-            )
-            .padding(horizontal = McmProfile.gutter, vertical = McmProfile.rowPadV),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Box(
-                modifier = Modifier.size(McmProfile.rowIconBox),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (enabled) McmColors.text3 else McmColors.text4,
-                    modifier = Modifier.size(McmProfile.rowIcon),
-                )
-            }
-            Spacer(Modifier.width(McmProfile.rowIconGap))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = McmFont.body,
-                fontWeight = FontWeight.Medium,
-                color = if (enabled) McmColors.text else McmColors.text4,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    fontSize = McmFont.caption,
-                    color = McmColors.text3,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (value.isNotBlank()) {
-            Spacer(Modifier.width(McmSpace.s2))
-            Text(
-                text = value,
-                modifier = Modifier.widthIn(max = 170.dp),
-                fontSize = McmFont.caption,
-                color = McmColors.text3,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.End,
-            )
-        }
-        if (trailing != null) {
-            Spacer(Modifier.width(McmSpace.s1))
-            trailing()
-        }
-        if (showArrow && trailing == null) {
-            Spacer(Modifier.width(McmProfile.rowValueGap))
-            Icon(
-                imageVector = ProfileIcons.Chevron,
-                contentDescription = null,
-                tint = if (enabled) McmColors.text3 else McmColors.text4,
-                modifier = Modifier.size(McmProfile.arrow),
-            )
-        }
-    }
-}
-
 /** 主按钮：品牌实心胶囊（白字 ≥ 4.5:1），禁用为浅灰底灰字。 */
 @Composable
 internal fun ProfilePrimaryButton(
@@ -618,32 +503,6 @@ internal fun ProfileSecondaryButton(
             .height(McmProfile.buttonHeight),
     ) {
         Text(text, fontSize = McmFont.body, fontWeight = FontWeight.Medium)
-    }
-}
-
-/** 卡片式中性按钮：设置页「退出登录」用（bg 卡片 + 圆角 16dp + 48dp 高，不用品牌色）。 */
-@Composable
-internal fun ProfileCardButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(McmProfile.logoutHeight)
-            .mcmCard(RoundedCornerShape(McmProfile.cardRadius))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            fontSize = McmFont.body,
-            fontWeight = FontWeight.Medium,
-            color = if (enabled) McmColors.text else McmColors.text4,
-            maxLines = 1,
-        )
     }
 }
 

@@ -1,9 +1,7 @@
 package com.maizll.leafcommunity.ui.forum
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,17 +12,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,6 +32,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maizll.leafcommunity.data.api.forum.ForumPlate
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
+import com.maizll.leafcommunity.ui.common.McmTabCard
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
@@ -62,8 +64,12 @@ fun ForumBoardScreen(plate: ForumPlate) {
         factory = boardViewModelFactory(plate.id),
     )
     val state by vm.state.collectAsState()
+    val likes by vm.likes.collectAsState()
     val nav = LocalMcmNavigator.current
     val toast = LocalMcmToast.current
+    LaunchedEffect(vm) {
+        vm.likeEvents.collect { msg -> toast.show(msg) }
+    }
     val sorts = ForumBoardSorts
     val selectedSort = sorts.indexOfFirst { it.first == state.sortKey }.coerceAtLeast(0)
 
@@ -89,11 +95,19 @@ fun ForumBoardScreen(plate: ForumPlate) {
                 }
             },
         )
-        ForumBoardSortBar(
-            sorts = sorts,
-            selectedIndex = selectedSort,
-            onSelect = { index -> sorts.getOrNull(index)?.let { vm.selectSort(it.first) } },
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = McmSpace.s1),
+        ) {
+            McmTabCard {
+                ForumBoardSortBar(
+                    sorts = sorts,
+                    selectedIndex = selectedSort,
+                    onSelect = { index -> sorts.getOrNull(index)?.let { vm.selectSort(it.first) } },
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -110,12 +124,15 @@ fun ForumBoardScreen(plate: ForumPlate) {
                 emptyText = "该板块暂无帖子",
                 showPlateAndTopic = false,
                 modifier = Modifier.fillMaxSize(),
+                likes = likes,
+                onToggleLike = { vm.toggleLike(it) },
+                onDoubleTapLike = { vm.likeOnDoubleTap(it) },
             )
         }
     }
 }
 
-/** 小红书话题页式头部：圆角图标 + 大标题 + 帖数 + 简介 + 品牌红关注胶囊。 */
+/** 版块信息卡（S2）：图标 48 + 名称 18/700 + 帖子数 + 品牌红「关注」胶囊（36 视觉 / 48 热区，本页唯一主按钮）。 */
 @Composable
 private fun ForumBoardHeader(
     plate: ForumPlate,
@@ -123,134 +140,138 @@ private fun ForumBoardHeader(
     following: Boolean,
     onFollowClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(McmRadius.md)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(McmColors.bg)
-            .padding(horizontal = McmSpace.gutter),
+            .background(McmColors.bg2)
+            .padding(horizontal = 12.dp)
+            .padding(top = McmSpace.s3),
     ) {
-        Spacer(Modifier.height(McmSpace.s4))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(McmColors.brandSoft),
-                contentAlignment = Alignment.Center,
-            ) {
-                McmImage(
-                    model = plate.imageUrl,
-                    contentDescription = plate.name,
-                    modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(16.dp),
-                    background = McmColors.brandSoft,
-                    errorPlaceholder = {
-                        Icon(
-                            imageVector = McmIcons.Forum,
-                            contentDescription = null,
-                            tint = McmColors.brand,
-                            modifier = Modifier.size(28.dp),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, shape)
+                .padding(14.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(McmRadius.md))
+                        .background(McmColors.bg2),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    McmImage(
+                        model = plate.imageUrl,
+                        contentDescription = plate.name,
+                        modifier = Modifier.fillMaxSize(),
+                        shape = RoundedCornerShape(McmRadius.md),
+                        background = McmColors.bg2,
+                        errorPlaceholder = {
+                            Icon(
+                                imageVector = McmIcons.Forum,
+                                contentDescription = null,
+                                tint = McmColors.text3,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        },
+                    )
+                }
+                Spacer(Modifier.width(McmSpace.s3))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = plate.name.ifBlank { "版块" },
+                        fontSize = McmFont.f18,
+                        fontWeight = FontWeight.Bold,
+                        color = McmColors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = if (plate.count > 0) "${plate.count} 帖子" else "版块",
+                        fontSize = McmFont.caption,
+                        color = McmColors.text3,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(McmSpace.s2))
+                // 关注胶囊：视觉 36dp / 热区 48dp；已关注为浅灰胶囊
+                McmPressable(
+                    onClick = onFollowClick,
+                    enabled = !following,
+                    shape = RoundedCornerShape(McmRadius.full),
+                    minTouchSize = 48.dp,
+                    scaleOnPress = true,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .height(36.dp)
+                            .clip(RoundedCornerShape(McmRadius.full))
+                            .background(if (followed) McmColors.bg3 else McmColors.brandFill)
+                            .padding(horizontal = McmSpace.s4),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = when {
+                                following -> "处理中…"
+                                followed -> "已关注"
+                                else -> "关注"
+                            },
+                            fontSize = McmFont.f14,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (followed) McmColors.text3 else McmColors.onBrand,
+                            maxLines = 1,
                         )
-                    },
-                )
+                    }
+                }
             }
-            Spacer(Modifier.width(McmSpace.s3))
-            Column(modifier = Modifier.weight(1f)) {
+            if (plate.desc.isNotBlank()) {
+                Spacer(Modifier.height(McmSpace.s3))
                 Text(
-                    text = plate.name.ifBlank { "版块" },
-                    fontSize = McmFont.f20,
-                    fontWeight = FontWeight.Bold,
-                    color = McmColors.text,
-                    maxLines = 1,
+                    text = plate.desc,
+                    fontSize = McmFont.caption,
+                    lineHeight = McmFont.captionLine,
+                    color = McmColors.text2,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = if (plate.count > 0) "${plate.count} 篇帖子" else "版块",
-                    fontSize = McmFont.f12,
-                    color = McmColors.text4,
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.width(McmSpace.s2))
-            val followShape = RoundedCornerShape(McmRadius.full)
-            Box(
-                modifier = Modifier
-                    .clip(followShape)
-                    .background(if (followed) McmColors.bg2 else McmColors.brand)
-                    .clickable(enabled = !following, onClick = onFollowClick)
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = when {
-                        following -> "处理中…"
-                        followed -> "已关注"
-                        else -> "+ 关注"
-                    },
-                    fontSize = McmFont.f13,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (followed) McmColors.text3 else McmColors.bg,
-                    maxLines = 1,
-                )
             }
         }
-        if (plate.desc.isNotBlank()) {
-            Spacer(Modifier.height(McmSpace.s3))
-            Text(
-                text = plate.desc,
-                fontSize = McmFont.f13,
-                lineHeight = McmFont.f13 * 1.55f,
-                color = McmColors.text3,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.height(McmSpace.s4))
+        Spacer(Modifier.height(McmSpace.s2))
     }
 }
 
-/** 话题页式排序栏：轻胶囊，选中品牌红底 + 品牌红字。 */
+/**
+ * 话题页式排序栏：改用共享 [McmAnimatedTabs]（内部 M3 PrimaryTabRow + Tab，16×2 品牌色短横）。
+ * 排序项与旧版一致（最新 / 最多回复 / 最多浏览），选中语义与点击回调 index 不变。
+ */
 @Composable
 private fun ForumBoardSortBar(
     sorts: List<Pair<String, String>>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(McmColors.bg),
-    ) {
-        Row(
+    if (sorts.isEmpty()) return
+    val selected = sorts.getOrElse(selectedIndex) { sorts.first() }
+    // 0.6：外部已由 McmTabCard 承载（白卡 + line2 描边），这里不再叠白底与底部分隔线
+    Column(modifier = Modifier.fillMaxWidth()) {
+        McmAnimatedTabs(
+            tabs = sorts,
+            selected = selected,
+            onSelect = { item -> onSelect(sorts.indexOf(item)) },
+            label = { it.second },
             modifier = Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(start = McmSpace.gutter, end = McmSpace.gutter, top = 2.dp, bottom = McmSpace.s2),
-            horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            sorts.forEachIndexed { index, item ->
-                val active = index == selectedIndex
-                Text(
-                    text = item.second,
-                    fontSize = McmFont.f13,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (active) McmColors.brand else McmColors.text3,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .background(if (active) McmColors.brandSoft else Color.Transparent)
-                        .clickable { onSelect(index) }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(McmColors.line),
+                .height(44.dp),
+            selectedIndex = selectedIndex,
+            indicatorColor = McmColors.brand,
+            tabsModifier = Modifier.height(44.dp),
+            tabModifier = { Modifier.height(44.dp) },
+            content = {},
         )
     }
 }

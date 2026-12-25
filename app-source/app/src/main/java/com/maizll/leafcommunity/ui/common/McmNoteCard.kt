@@ -1,17 +1,9 @@
 package com.maizll.leafcommunity.ui.common
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,15 +17,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,7 +36,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
@@ -85,9 +75,14 @@ import kotlin.math.roundToInt
  *    滚动回来、重组、刷新都不会再跳版；极端的超长图/超宽图夹到 [COVER_RATIO_MIN]..[COVER_RATIO_MAX]；
  *  - 拿不到尺寸（无图、加载失败、尺寸非法）时保持 [imageRatio] 占位。
  *
- * 双击点赞是可选能力：传入 [onLike] 才启用（不传则整卡单击进详情，行为与旧版一致）。
- * [onLike] 返回 true 表示已受理（已登录且请求发出），此时播放中心大心形动画；
- * 返回 false（未登录 / 上一笔还在途）不播放，由调用方负责提示。
+ * 交互由共享组件提供：
+ *  - 整卡单击 / 双击与 ripple 走 [McmDoubleTapBox]（role=Button、onClickLabel=「查看笔记」、LocalIndication 水波纹）；
+ *    双击点赞是可选能力：传入 [onLike] 才启用（不传则整卡单击进详情，行为与旧版一致）。
+ *    [onLike] 返回 true 表示已受理（已登录且请求发出），此时在点击位置播放 280ms 大心形动画 + 轻触觉；
+ *    返回 false（未登录 / 上一笔还在途）不播放，由调用方负责提示。
+ *  - 元信息行右侧的点赞入口走 [McmLikeButton]：心形 15dp / 计数 12sp 等宽数字 / 2dp 间距 / 配色与原实现一致；
+ *    onLike == null 时传 onClick = null 作为纯展示；48dp 热区通过 wrapContentHeight(unbounded) 上下溢出，
+ *    不改变元信息行高度。
  *
  * 图上角标（小红书式，黑底半透明白字，小号）：
  *  - 视频：video 非空时右上角显示播放三角圆角标；
@@ -103,7 +98,6 @@ import kotlin.math.roundToInt
  * @param likeCount  展示的点赞数（由调用方维护，默认 [PostItem.likes]）
  * @param onLike     点赞回调；返回 true 表示受理。同时用于心形按钮单击与卡片双击
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun McmNoteCard(
     item: PostItem,
@@ -140,369 +134,312 @@ fun McmNoteCard(
     }
     var imageFailed by remember(imageKey) { mutableStateOf(false) }
 
-    // ── 双击点赞的中心大心形动画 ──
-    var burstVisible by remember(imageKey) { mutableStateOf(false) }
-    var burstTick by remember(imageKey) { mutableIntStateOf(0) }
-    val burstScale = remember { Animatable(1f) }
-    val burstAlpha = remember { Animatable(0f) }
-    LaunchedEffect(burstTick) {
-        if (burstTick == 0) return@LaunchedEffect
-        burstVisible = true
-        burstScale.snapTo(0.35f)
-        burstAlpha.snapTo(1f)
-        burstScale.animateTo(1.16f, tween(durationMillis = 170, easing = FastOutSlowInEasing))
-        burstScale.animateTo(1f, tween(durationMillis = 90))
-        burstAlpha.animateTo(0f, tween(durationMillis = 240, delayMillis = 40))
-        burstVisible = false
-    }
-
-    // ── 心形被点亮时的小弹跳 ──
-    val heartScale = remember { Animatable(1f) }
-    var firstLikeFrame by remember { mutableStateOf(true) }
-    LaunchedEffect(liked) {
-        if (firstLikeFrame) {
-            firstLikeFrame = false
-            return@LaunchedEffect
-        }
-        heartScale.animateTo(1.34f, tween(durationMillis = 110))
-        heartScale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioMediumBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
-        )
-    }
-
     val interaction = remember { MutableInteractionSource() }
-    // 恢复水波纹：整卡点击必须有可见反馈（此前 indication = null 导致点了没反应）。
+    // 整卡点击 / 双击手势与 ripple 统一交给共享 McmDoubleTapBox：
+    // - 单击 → onClick；双击 → onLike()，返回 true（已受理）才播放 280ms 大心形 + 轻触觉；
+    // - ripple 仍用 LocalIndication，按下/抬起由 McmDoubleTapBox 转成 PressInteraction；
+    // - role / onClickLabel / 点击动作语义与原 combinedClickable 一致。
     val indication = LocalIndication.current
-    val clickModifier = if (onLike != null) {
-        Modifier.combinedClickable(
-            interactionSource = interaction,
-            indication = indication,
-            onClickLabel = "查看笔记",
-            role = Role.Button,
-            onDoubleClick = { if (onLike()) burstTick += 1 },
-            onClick = onClick,
-        )
-    } else {
-        Modifier.clickable(
-            interactionSource = interaction,
-            indication = indication,
-            onClickLabel = "查看笔记",
-            role = Role.Button,
-            onClick = onClick,
-        )
-    }
 
-    // 全局设计令牌 · 卡片风格：flat 原样；border/shadow 时给笔记卡加白底 + 描边/投影
+    // 全局设计令牌 · 卡片风格：0.6 默认 border（白底 + 12 圆角 + 1px line2 描边、无阴影）；
+    // border/shadow 态封面贴卡边（上角随卡 12），去掉旧 4dp 内边距，文字改用 8dp 内边距。
     val cardStyle = McmFx.cardStyle
+    val bordered = cardStyle != "flat"
     val cardShape = RoundedCornerShape(McmRadius.md)
-    Column(
+    val coverShape = if (bordered) {
+        RoundedCornerShape(topStart = McmRadius.md, topEnd = McmRadius.md)
+    } else {
+        RoundedCornerShape(McmRadius.md)
+    }
+    val hPad = if (bordered) McmSpace.s2 else 2.dp
+    McmDoubleTapBox(
         modifier = modifier
             .fillMaxWidth()
             .then(
-                if (cardStyle != "flat") {
+                if (bordered) {
                     var m: Modifier = Modifier
                     if (cardStyle == "shadow") m = m.shadow(3.dp, cardShape)
                     m = m.clip(cardShape).background(McmColors.bg)
                     if (cardStyle == "border") m = m.border(1.dp, McmColors.line2, cardShape)
-                    m.padding(McmSpace.s1)
+                    m
                 } else {
                     Modifier
                 }
-            )
-            .then(clickModifier),
+            ),
+        onTap = onClick,
+        onDoubleTap = onLike?.let { like -> { like() } },
+        interactionSource = interaction,
+        indication = indication,
+        role = Role.Button,
+        onClickLabel = "查看笔记",
     ) {
-        // ── 封面（真实比例 + 8dp 圆角 + 灰色占位）──
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(coverRatio)
-                .clip(RoundedCornerShape(McmRadius.md))
-                .background(McmColors.bg3),
+        Column(
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            if (imageKey != null) {
-                val context = LocalContext.current
-                val density = LocalDensity.current
-                val screenWidthDp = LocalConfiguration.current.screenWidthDp
-                // 方形容器 + FIT/FILL 解码：Coil 会保持原图宽高比缩放，长边 ≤ 该值，
-                // 因此 drawable 的 intrinsic 宽高比就是原图比例，同时把解码内存压在卡片尺寸附近。
-                val envelopePx = remember(screenWidthDp, density.density) {
-                    (screenWidthDp * density.density * COVER_REQUEST_SCALE)
-                        .roundToInt()
-                        .coerceAtLeast(160)
+            // ── 封面（真实比例 + 8dp 圆角 + 灰色占位）──
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(coverRatio)
+                    .clip(coverShape)
+                    .background(McmColors.bg3),
+            ) {
+                if (imageKey != null) {
+                    val context = LocalContext.current
+                    val density = LocalDensity.current
+                    val screenWidthDp = LocalConfiguration.current.screenWidthDp
+                    // 方形容器 + FIT/FILL 解码：Coil 会保持原图宽高比缩放，长边 ≤ 该值，
+                    // 因此 drawable 的 intrinsic 宽高比就是原图比例，同时把解码内存压在卡片尺寸附近。
+                    val envelopePx = remember(screenWidthDp, density.density) {
+                        (screenWidthDp * density.density * COVER_REQUEST_SCALE)
+                            .roundToInt()
+                            .coerceAtLeast(160)
+                    }
+                    val request = remember(imageKey, envelopePx) {
+                        ImageRequest.Builder(context)
+                            .data(imageKey)
+                            .size(CoilSize(envelopePx, envelopePx))
+                            .crossfade(true)
+                            .build()
+                    }
+                    AsyncImage(
+                        model = request,
+                        contentDescription = item.title.ifBlank { "笔记封面" },
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                        onLoading = { imageFailed = false },
+                        onError = { imageFailed = true },
+                        onSuccess = { result ->
+                            imageFailed = false
+                            val d = result.result.drawable
+                            val w = d.intrinsicWidth
+                            val h = d.intrinsicHeight
+                            if (w > 0 && h > 0) {
+                                val real = (w.toFloat() / h.toFloat())
+                                    .coerceIn(COVER_RATIO_MIN, COVER_RATIO_MAX)
+                                NoteRatioCache.put(imageKey, real)
+                                if (forcedRatio == null && abs(real - coverRatio) > 0.002f) coverRatio = real
+                            }
+                        },
+                    )
                 }
-                val request = remember(imageKey, envelopePx) {
-                    ImageRequest.Builder(context)
-                        .data(imageKey)
-                        .size(CoilSize(envelopePx, envelopePx))
-                        .crossfade(true)
-                        .build()
+                if (imageKey == null || imageFailed) {
+                    CoverFailPlaceholder()
                 }
-                AsyncImage(
-                    model = request,
-                    contentDescription = item.title.ifBlank { "笔记封面" },
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                    onLoading = { imageFailed = false },
-                    onError = { imageFailed = true },
-                    onSuccess = { result ->
-                        imageFailed = false
-                        val d = result.result.drawable
-                        val w = d.intrinsicWidth
-                        val h = d.intrinsicHeight
-                        if (w > 0 && h > 0) {
-                            val real = (w.toFloat() / h.toFloat())
-                                .coerceIn(COVER_RATIO_MIN, COVER_RATIO_MAX)
-                            NoteRatioCache.put(imageKey, real)
-                            if (forcedRatio == null && abs(real - coverRatio) > 0.002f) coverRatio = real
-                        }
-                    },
-                )
-            }
-            if (imageKey == null || imageFailed) {
-                CoverFailPlaceholder()
-            }
 
-            // ── 付费 / VIP 角标（保持原有信息，只换成主题色）──
-            val badge = badgeText(item)
-            if (badge.isNotEmpty() && showBadges) {
-                Text(
-                    text = badge,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(McmSpace.s2)
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .background(McmColors.text.copy(alpha = 0.6f))
-                        .padding(horizontal = McmSpace.s1 + 2.dp, vertical = 2.dp),
-                    fontSize = McmFont.f11,
-                    color = McmColors.bg,
-                    maxLines = 1,
-                )
-            }
-
-            // ── 视频 / 多图角标（右上角）──
-            val hasVideo = item.video.isNotBlank()
-            val multiImage = item.imgCount > 1
-            if (showBadges && (hasVideo || multiImage)) {
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(McmSpace.s2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (hasVideo) VideoBadge()
-                    if (multiImage) ImageCountBadge(count = item.imgCount)
+                // ── 付费 / VIP 角标（保持原有信息，只换成主题色）──
+                val badge = badgeText(item)
+                if (badge.isNotEmpty() && showBadges) {
+                    Text(
+                        text = badge,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(McmSpace.s2)
+                            .clip(RoundedCornerShape(McmRadius.full))
+                            .background(McmColors.text.copy(alpha = 0.6f))
+                            .padding(horizontal = McmSpace.s1 + 2.dp, vertical = 2.dp),
+                        fontSize = McmFont.f11,
+                        color = McmColors.bg,
+                        maxLines = 1,
+                    )
                 }
-            }
 
-            // ── 作品流：底部 42dp 压暗渐变 + 白色点赞（文字不再靠描边/阴影）──
-            if (overlayLikes && showLikes) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, McmColors.workScrim),
+                // ── 视频 / 多图角标（右上角）──
+                val hasVideo = item.video.isNotBlank()
+                val multiImage = item.imgCount > 1
+                if (showBadges && (hasVideo || multiImage)) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(McmSpace.s2),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (hasVideo) VideoBadge()
+                        if (multiImage) ImageCountBadge(count = item.imgCount)
+                    }
+                }
+
+                // ── 作品流：底部 42dp 压暗渐变 + 白色点赞（文字不再靠描边/阴影）──
+                if (overlayLikes && showLikes) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, McmColors.workScrim),
+                                ),
                             ),
-                        ),
-                )
+                    )
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(start = McmSpace.s2, bottom = McmSpace.s1 + 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = if (liked) HeartFilled else McmIcons.Like,
+                            contentDescription = if (liked) "已点赞" else "未点赞",
+                            tint = McmColors.onCover,
+                            modifier = Modifier.size(13.dp),
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = likeText(likeCount),
+                            fontSize = McmFont.micro,
+                            fontWeight = FontWeight.SemiBold,
+                            color = McmColors.onCover,
+                            style = McmText.tnum,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+
+            // ── 标题（最多两行；置顶/公告小胶囊放在标题前）──
+            val noteTag = when {
+                item.isTop -> "置顶"
+                item.isNotice -> "公告"
+                else -> null
+            }
+            if (item.title.isNotBlank() || noteTag != null) {
                 Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(start = McmSpace.s2, bottom = McmSpace.s1 + 3.dp),
+                    modifier = Modifier.padding(top = McmSpace.s2, start = hPad, end = hPad),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    if (noteTag != null && showBadges) {
+                        Text(
+                            text = noteTag,
+                            modifier = Modifier
+                                .padding(top = 3.dp, end = 4.dp)
+                                .clip(RoundedCornerShape(McmRadius.full))
+                                .background(if (item.isTop) McmColors.brand else McmColors.accentOrange)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                            fontSize = McmFont.f10,
+                            lineHeight = McmFont.f10 * 1.25f,
+                            fontWeight = FontWeight.SemiBold,
+                            color = McmColors.onCover,
+                            maxLines = 1,
+                        )
+                    }
+                    if (item.title.isNotBlank()) {
+                        Text(
+                            text = item.title,
+                            modifier = Modifier.weight(1f),
+                            fontSize = McmFont.noteTitle,
+                            lineHeight = McmFont.noteTitleLine,
+                            fontWeight = FontWeight.SemiBold,
+                            color = McmColors.text,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            // ── 元信息：我的页作品只留「♡ 数 · 时间」，其余场景保持作者 + 点赞 ──
+            if (metaTime) {
+                Row(
+                    modifier = Modifier.padding(
+                        top = 6.dp,
+                        start = hPad,
+                        end = hPad,
+                        bottom = if (bordered) McmSpace.s2 else 0.dp,
+                    ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
                         imageVector = if (liked) HeartFilled else McmIcons.Like,
                         contentDescription = if (liked) "已点赞" else "未点赞",
-                        tint = McmColors.onCover,
-                        modifier = Modifier.size(13.dp),
+                        tint = if (liked) McmColors.brand else McmColors.text3,
+                        modifier = Modifier.size(14.dp),
                     )
                     Spacer(Modifier.width(3.dp))
                     Text(
                         text = likeText(likeCount),
-                        fontSize = McmFont.micro,
-                        fontWeight = FontWeight.SemiBold,
-                        color = McmColors.onCover,
-                        style = McmText.tnum,
-                        maxLines = 1,
-                    )
-                }
-            }
-
-            // ── 双击点赞的心形迸发 ──
-            if (burstVisible) {
-                Icon(
-                    imageVector = HeartFilled,
-                    contentDescription = null,
-                    tint = McmColors.bg,
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(66.dp)
-                        .graphicsLayer {
-                            scaleX = burstScale.value
-                            scaleY = burstScale.value
-                            alpha = burstAlpha.value
-                        },
-                )
-            }
-        }
-
-        // ── 标题（最多两行；置顶/公告小胶囊放在标题前）──
-        val noteTag = when {
-            item.isTop -> "置顶"
-            item.isNotice -> "公告"
-            else -> null
-        }
-        if (item.title.isNotBlank() || noteTag != null) {
-            Row(
-                modifier = Modifier.padding(top = McmSpace.s2, start = 2.dp, end = 2.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                if (noteTag != null && showBadges) {
-                    Text(
-                        text = noteTag,
-                        modifier = Modifier
-                            .padding(top = 3.dp, end = 4.dp)
-                            .clip(RoundedCornerShape(McmRadius.full))
-                            .background(if (item.isTop) McmColors.brand else McmColors.accentOrange)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                        fontSize = McmFont.f10,
-                        lineHeight = McmFont.f10 * 1.25f,
-                        fontWeight = FontWeight.SemiBold,
-                        color = McmColors.onCover,
-                        maxLines = 1,
-                    )
-                }
-                if (item.title.isNotBlank()) {
-                    Text(
-                        text = item.title,
-                        modifier = Modifier.weight(1f),
-                        fontSize = McmFont.noteTitle,
-                        lineHeight = McmFont.noteTitleLine,
-                        fontWeight = FontWeight.SemiBold,
-                        color = McmColors.text,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-
-        // ── 元信息：我的页作品只留「♡ 数 · 时间」，其余场景保持作者 + 点赞 ──
-        if (metaTime) {
-            Row(
-                modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = if (liked) HeartFilled else McmIcons.Like,
-                    contentDescription = if (liked) "已点赞" else "未点赞",
-                    tint = if (liked) McmColors.brand else McmColors.text3,
-                    modifier = Modifier.size(14.dp),
-                )
-                Spacer(Modifier.width(3.dp))
-                Text(
-                    text = likeText(likeCount),
-                    fontSize = McmFont.caption,
-                    color = McmColors.text3,
-                    style = McmText.tnum,
-                    maxLines = 1,
-                )
-                if (item.time.isNotBlank()) {
-                    Text(
-                        text = " · " + item.time,
                         fontSize = McmFont.caption,
                         color = McmColors.text3,
                         style = McmText.tnum,
                         maxLines = 1,
                     )
+                    if (item.time.isNotBlank()) {
+                        Text(
+                            text = " · " + item.time,
+                            fontSize = McmFont.caption,
+                            color = McmColors.text3,
+                            style = McmText.tnum,
+                            maxLines = 1,
+                        )
+                    }
                 }
-            }
-        } else Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = McmSpace.s2, start = 2.dp, end = 0.dp, bottom = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showAuthor) {
-            McmAvatar(
-                url = item.avatar,
-                name = item.user,
-                size = McmSize.noteAvatar,
-            )
-            Spacer(Modifier.width(McmSpace.s1))
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = item.user.ifBlank { "匿名用户" },
-                    modifier = Modifier.weight(1f, fill = false),
-                    fontSize = McmFont.caption,
-                    color = McmColors.text3,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (item.lvNum > 0 && showLv) {
-                    Spacer(Modifier.width(3.dp))
-                    Text(
-                        text = "LV${item.lvNum}",
-                        fontSize = McmFont.f10,
-                        color = McmColors.text4,
-                        maxLines = 1,
-                        fontWeight = FontWeight.Normal,
-                    )
-                }
-            }
-            Spacer(Modifier.width(McmSpace.s1))
-            }
-            if (showLikes && !overlayLikes) {
-            Row(
+            } else Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.full))
-                    .then(
-                        if (onLike != null) {
-                            Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                // 心形按钮恢复水波纹反馈
-                                indication = LocalIndication.current,
-                                role = Role.Button,
-                                onClickLabel = if (liked) "取消点赞" else "点赞",
-                            ) { onLike() }
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(horizontal = 2.dp, vertical = 4.dp),
+                    .fillMaxWidth()
+                    .padding(
+                        top = McmSpace.s2,
+                        start = hPad,
+                        end = hPad,
+                        bottom = if (bordered) McmSpace.s2 else 2.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = if (liked) HeartFilled else McmIcons.Like,
-                    contentDescription = if (liked) "已点赞" else "未点赞",
-                    tint = if (liked) McmColors.brand else McmColors.text3,
-                    modifier = Modifier
-                        .size(15.dp)
-                        .graphicsLayer {
-                            scaleX = heartScale.value
-                            scaleY = heartScale.value
-                        },
+                if (showAuthor) {
+                McmAvatar(
+                    url = item.avatar,
+                    name = item.user,
+                    size = McmSize.noteAvatar,
                 )
-                Spacer(Modifier.width(2.dp))
-                Text(
-                    text = likeText(likeCount),
-                    fontSize = McmFont.caption,
-                    color = McmColors.text3,
-                    style = McmText.tnum,
-                    maxLines = 1,
-                )
-            }
+                Spacer(Modifier.width(McmSpace.s1))
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = item.user.ifBlank { "匿名用户" },
+                        modifier = Modifier.weight(1f, fill = false),
+                        fontSize = McmFont.caption,
+                        color = McmColors.text3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (item.lvNum > 0 && showLv) {
+                        Spacer(Modifier.width(3.dp))
+                        Text(
+                            text = "LV${item.lvNum}",
+                            fontSize = McmFont.f10,
+                            color = McmColors.text4,
+                            maxLines = 1,
+                            fontWeight = FontWeight.Normal,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(McmSpace.s1))
+                }
+                if (showLikes && !overlayLikes) {
+                // 共享点赞按钮（McmLikeButton）：保留心形 15dp / 计数 12sp 等宽 / 2dp 间距 / 配色不变；
+                // 外层 Box 高 24dp 固定元信息行高度，McmLikeButton 的 48dp 热区用 wrapContentHeight(unbounded)
+                // 向上下各溢出 12dp（不撑高卡片），点击热区仍满足 ≥48dp。
+                // onLike == null（收藏/赞过等只看不点场景）传 onClick = null：纯展示、不带可点语义。
+                Box(
+                    modifier = Modifier.height(24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    McmLikeButton(
+                        liked = liked,
+                        count = likeCount,
+                        onClick = onLike?.let { like -> { like() } },
+                        // 只有可点态才有 48dp 最小热区，需要溢出而不撑高；纯展示态保持行内高度
+                        modifier = if (onLike != null) Modifier.wrapContentHeight(unbounded = true) else Modifier,
+                        iconSize = 15.dp,
+                        iconCountGap = 2.dp,
+                        countTextSize = McmFont.caption,
+                        countColor = McmColors.text3,
+                        formatCount = ::likeText,
+                    )
+                }
+                }
             }
         }
     }

@@ -14,11 +14,9 @@ import android.graphics.BitmapFactory
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +31,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
@@ -70,6 +66,8 @@ import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.api.profile.SignupCaptcha
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -203,22 +201,28 @@ fun LoginScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg)
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(horizontal = McmSpace.s6),
+            .background(McmColors.bg2)
+            .imePadding(),
     ) {
-        Spacer(Modifier.height(McmSpace.s7))
+      Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = McmSpace.gutter),
+      ) {
+        // 顶栏已显示「登录」；页面内只留紧凑品牌块（≤120dp，模板 C 登录/注册要求）
+        Spacer(Modifier.height(McmSpace.s4))
         Text(
-            text = "登录麦麦",
-            fontSize = 28.sp,
+            text = cfg.theme.brandName.ifBlank { "登录" },
+            fontSize = McmFont.f20,
             fontWeight = FontWeight.Bold,
             color = McmColors.text,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(McmSpace.s1))
         Text(
             text = "登录后可发布笔记、评论和私信",
-            fontSize = McmFont.f13,
+            fontSize = McmFont.caption,
             color = McmColors.text3,
         )
         if (!acc.passwordLoginOpen) {
@@ -233,12 +237,15 @@ fun LoginScreen(
                 Text(
                     text = if (acc.closeSign) "站点已关闭注册/登录功能" else "站点已关闭账号密码登录，请使用其他登录方式",
                     fontSize = McmFont.f12,
-                    color = McmColors.brand,
+                    color = McmColors.brandTextOnSoft,
                 )
             }
         }
 
-        Spacer(Modifier.height(McmSpace.s7))
+        Spacer(Modifier.height(McmSpace.s4))
+        ProfileSectionCard {
+        Text("账号", fontSize = McmFont.caption, color = McmColors.text3)
+        Spacer(Modifier.height(McmSpace.s1))
         OutlinedTextField(
             value = log,
             onValueChange = {
@@ -251,7 +258,7 @@ fun LoginScreen(
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = McmFont.f15, color = McmColors.text),
             placeholder = { Text("用户名 / 邮箱", fontSize = McmFont.f15, color = McmColors.text4) },
-            shape = RoundedCornerShape(McmRadius.full),
+            shape = RoundedCornerShape(McmRadius.md),
             colors = profileInputColors(),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Email,
@@ -260,6 +267,8 @@ fun LoginScreen(
         )
 
         Spacer(Modifier.height(McmSpace.s3))
+        Text("密码", fontSize = McmFont.caption, color = McmColors.text3)
+        Spacer(Modifier.height(McmSpace.s1))
         OutlinedTextField(
             value = pwd,
             onValueChange = {
@@ -271,19 +280,23 @@ fun LoginScreen(
             enabled = !loading && acc.passwordLoginOpen,
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(fontSize = McmFont.f15, color = McmColors.text),
-            placeholder = { Text("密码", fontSize = McmFont.f15, color = McmColors.text4) },
+            placeholder = { Text("请输入密码", fontSize = McmFont.f15, color = McmColors.text4) },
             visualTransformation = if (pwdVisible) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
-                Text(
-                    text = if (pwdVisible) "隐藏" else "显示",
-                    fontSize = McmFont.f12,
-                    color = McmColors.text3,
-                    modifier = Modifier
-                        .clickable(enabled = !loading && acc.passwordLoginOpen) { pwdVisible = !pwdVisible }
-                        .padding(McmSpace.s2),
-                )
+                McmPressable(
+                    onClick = { pwdVisible = !pwdVisible },
+                    enabled = !loading && acc.passwordLoginOpen,
+                    shape = RoundedCornerShape(McmRadius.xs),
+                ) {
+                    Text(
+                        text = if (pwdVisible) "隐藏" else "显示",
+                        fontSize = McmFont.f12,
+                        color = McmColors.text3,
+                        modifier = Modifier.padding(McmSpace.s2),
+                    )
+                }
             },
-            shape = RoundedCornerShape(McmRadius.full),
+            shape = RoundedCornerShape(McmRadius.md),
             colors = profileInputColors(),
             keyboardOptions = KeyboardOptions(
                 keyboardType = KeyboardType.Password,
@@ -292,74 +305,74 @@ fun LoginScreen(
             keyboardActions = KeyboardActions(onDone = { submit() }),
         )
 
+        }
         Spacer(Modifier.height(McmSpace.s1))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.sm))
-                    .clickable(enabled = !loading) { remember = !remember },
+            McmPressable(
+                onClick = { remember = !remember },
+                enabled = !loading,
+                shape = RoundedCornerShape(McmRadius.sm),
             ) {
-                Checkbox(
-                    checked = remember,
-                    onCheckedChange = { remember = it },
-                    enabled = !loading,
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = McmColors.brand,
-                        uncheckedColor = McmColors.text4,
-                        checkmarkColor = McmColors.bg,
-                    ),
-                )
-                Text("记住我", fontSize = McmFont.f12, color = McmColors.text3)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = remember,
+                        onCheckedChange = { remember = it },
+                        enabled = !loading,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = McmColors.brand,
+                            uncheckedColor = McmColors.text4,
+                            checkmarkColor = McmColors.bg,
+                        ),
+                    )
+                    Text("记住我", fontSize = McmFont.f12, color = McmColors.text3)
+                }
             }
             Spacer(Modifier.weight(1f))
-            Text(
-                text = "忘记密码？",
-                fontSize = McmFont.f12,
-                color = McmColors.text3,
-                modifier = Modifier
-                    .clickable(enabled = !loading) {
-                        nav.push("找回密码") { PasswordResetScreen() }
-                    }
-                    .padding(vertical = McmSpace.s2, horizontal = McmSpace.s1),
-            )
+            McmPressable(
+                onClick = { nav.push("找回密码") { PasswordResetScreen() } },
+                enabled = !loading,
+                shape = RoundedCornerShape(McmRadius.xs),
+            ) {
+                Text(
+                    text = "忘记密码？",
+                    fontSize = McmFont.f12,
+                    color = McmColors.text3,
+                    modifier = Modifier.padding(vertical = McmSpace.s2, horizontal = McmSpace.s1),
+                )
+            }
         }
 
         if (error != null) {
             Spacer(Modifier.height(McmSpace.s1))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(McmRadius.sm))
-                    .background(McmColors.brandSoft)
-                    .padding(horizontal = McmSpace.s3, vertical = McmSpace.s2),
-            ) {
-                Text(
-                    text = error.orEmpty(),
-                    fontSize = McmFont.f12,
-                    color = McmColors.brand,
-                )
-            }
+            Text(
+                text = error.orEmpty(),
+                fontSize = McmFont.caption,
+                color = McmColors.brandText,
+            )
         }
 
         if (bannedUserId != null) {
             Spacer(Modifier.height(McmSpace.s2))
-            Text(
-                text = "账号被禁封？提交申诉",
-                fontSize = McmFont.f13,
-                fontWeight = FontWeight.Medium,
-                color = McmColors.brand,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .clickable(enabled = !loading) {
-                        val uid = bannedUserId ?: return@clickable
+            McmPressable(
+                onClick = {
+                    bannedUserId?.let { uid ->
                         nav.push("封禁申诉") { BanAppealScreen(guestUserId = uid) }
                     }
-                    .padding(vertical = McmSpace.s1, horizontal = 2.dp),
-            )
+                },
+                enabled = !loading,
+                shape = RoundedCornerShape(McmRadius.xs),
+            ) {
+                Text(
+                    text = "账号被禁封？提交申诉",
+                    fontSize = McmFont.f13,
+                    fontWeight = FontWeight.Medium,
+                    color = McmColors.brand,
+                    modifier = Modifier.padding(vertical = McmSpace.s1, horizontal = 2.dp),
+                )
+            }
         }
 
         if (acc.signinVerify) {
@@ -397,7 +410,7 @@ fun LoginScreen(
                                 enabled = !loading,
                                 singleLine = true,
                                 placeholder = { Text("图中字符", fontSize = McmFont.f13, color = McmColors.text4) },
-                                shape = RoundedCornerShape(McmRadius.full),
+                                shape = RoundedCornerShape(McmRadius.md),
                                 colors = profileInputColors(),
                             )
                         }
@@ -442,106 +455,89 @@ fun LoginScreen(
             }
         }
 
-        Spacer(Modifier.height(McmSpace.s5))
-        Button(
-            onClick = { submit() },
-            enabled = !loading && acc.passwordLoginOpen && !captchaLoading,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = McmColors.bg,
-                disabledContainerColor = McmColors.bg3,
-                disabledContentColor = McmColors.text4,
-            ),
-            shape = RoundedCornerShape(26.dp),
-            contentPadding = PaddingValues(horizontal = McmSpace.s4),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(50.dp),
+        Spacer(Modifier.height(McmSpace.s4))
+        McmPressable(
+            onClick = { agreed = !agreed },
+            enabled = !loading,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(McmRadius.sm),
         ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    color = McmColors.bg,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(18.dp),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = agreed,
+                    onCheckedChange = { agreed = it },
+                    enabled = !loading,
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = McmColors.brand,
+                        uncheckedColor = McmColors.text4,
+                        checkmarkColor = McmColors.bg,
+                    ),
                 )
-                Spacer(Modifier.size(McmSpace.s2))
-                Text("登录中…", fontSize = McmFont.f16, fontWeight = FontWeight.SemiBold)
-            } else {
-                Text("登录", fontSize = McmFont.f16, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        Spacer(Modifier.height(McmSpace.s2))
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(McmRadius.sm))
-                .clickable(enabled = !loading) { agreed = !agreed },
-        ) {
-            Checkbox(
-                checked = agreed,
-                onCheckedChange = { agreed = it },
-                enabled = !loading,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = McmColors.brand,
-                    uncheckedColor = McmColors.text4,
-                    checkmarkColor = McmColors.bg,
-                ),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = "已阅读并同意以下条款",
-                    fontSize = 11.sp,
-                    lineHeight = 16.sp,
-                    color = McmColors.text3,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                     Text(
-                        text = "《用户协议》",
+                        text = "已阅读并同意以下条款",
                         fontSize = 11.sp,
-                        color = McmColors.brand,
-                        modifier = Modifier.clickable {
-                            val u = cfg.org.agreementUrl.trim()
-                            if (u.isBlank()) toast.show("站点未配置用户协议链接")
-                            else runCatching { uri.openUri(u) }.onFailure { toast.show("无法打开用户协议") }
-                        },
-                    )
-                    Text(
-                        text = "和",
-                        fontSize = 11.sp,
+                        lineHeight = 16.sp,
                         color = McmColors.text3,
                     )
-                    Text(
-                        text = "《隐私政策》",
-                        fontSize = 11.sp,
-                        color = McmColors.brand,
-                        modifier = Modifier.clickable {
-                            val u = cfg.org.privacyUrl.trim()
-                            if (u.isBlank()) toast.show("站点未配置隐私政策链接")
-                            else runCatching { uri.openUri(u) }.onFailure { toast.show("无法打开隐私政策") }
-                        },
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        McmPressable(
+                            onClick = {
+                                val u = cfg.org.agreementUrl.trim()
+                                if (u.isBlank()) toast.show("站点未配置用户协议链接")
+                                else runCatching { uri.openUri(u) }.onFailure { toast.show("无法打开用户协议") }
+                            },
+                            shape = RoundedCornerShape(McmRadius.xs),
+                        ) {
+                            Text(
+                                text = "《用户协议》",
+                                fontSize = 11.sp,
+                                color = McmColors.brand,
+                                modifier = Modifier.padding(horizontal = 1.dp, vertical = 2.dp),
+                            )
+                        }
+                        Text(
+                            text = "和",
+                            fontSize = 11.sp,
+                            color = McmColors.text3,
+                        )
+                        McmPressable(
+                            onClick = {
+                                val u = cfg.org.privacyUrl.trim()
+                                if (u.isBlank()) toast.show("站点未配置隐私政策链接")
+                                else runCatching { uri.openUri(u) }.onFailure { toast.show("无法打开隐私政策") }
+                            },
+                            shape = RoundedCornerShape(McmRadius.xs),
+                        ) {
+                            Text(
+                                text = "《隐私政策》",
+                                fontSize = 11.sp,
+                                color = McmColors.brand,
+                                modifier = Modifier.padding(horizontal = 1.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
                 }
+                Spacer(Modifier.size(McmSpace.s2))
             }
-            Spacer(Modifier.size(McmSpace.s2))
         }
 
         if (acc.nopassLoginOpen) {
             Spacer(Modifier.height(McmSpace.s3))
-            Text(
-                text = "免密登录",
-                fontSize = McmFont.f13,
-                fontWeight = FontWeight.Medium,
-                color = McmColors.brand,
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .clickable(enabled = !loading) {
-                        nav.push("免密登录") { PasswordlessLoginScreen() }
-                    }
-                    .padding(vertical = McmSpace.s1, horizontal = McmSpace.s2),
-            )
+            McmPressable(
+                onClick = { nav.push("免密登录") { PasswordlessLoginScreen() } },
+                enabled = !loading,
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                shape = RoundedCornerShape(McmRadius.xs),
+            ) {
+                Text(
+                    text = "免密登录",
+                    fontSize = McmFont.f13,
+                    fontWeight = FontWeight.Medium,
+                    color = McmColors.brand,
+                    modifier = Modifier.padding(vertical = McmSpace.s1, horizontal = McmSpace.s2),
+                )
+            }
         }
 
         val legacyOauth = cfg.account.oauth.isEmpty()
@@ -603,18 +599,19 @@ fun LoginScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("还没有账号？", fontSize = McmFont.f13, color = McmColors.text3)
-                Text(
-                    text = if (acc.inviteRequired) "立即注册（需邀请码）" else "立即注册",
-                    fontSize = McmFont.f13,
-                    fontWeight = FontWeight.Medium,
-                    color = McmColors.brand,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.xs))
-                        .clickable(enabled = !loading) {
-                            nav.push("注册") { RegisterScreen() }
-                        }
-                        .padding(horizontal = 4.dp, vertical = McmSpace.s1),
-                )
+                McmPressable(
+                    onClick = { nav.push("注册") { RegisterScreen() } },
+                    enabled = !loading,
+                    shape = RoundedCornerShape(McmRadius.xs),
+                ) {
+                    Text(
+                        text = if (acc.inviteRequired) "立即注册（需邀请码）" else "立即注册",
+                        fontSize = McmFont.f13,
+                        fontWeight = FontWeight.Medium,
+                        color = McmColors.brand,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = McmSpace.s1),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(McmSpace.s2))
@@ -626,6 +623,30 @@ fun LoginScreen(
             Text("暂不登录，先逛逛", fontSize = McmFont.f13, color = McmColors.text3)
         }
         Spacer(Modifier.height(McmSpace.s6))
+      }
+      // 模板 C：底部固定 48dp 唯一主按钮（协议勾选 / 第三方 / 忘记密码 / 免密 / 注册 均为次操作）
+      Column(modifier = Modifier.fillMaxWidth().background(McmColors.bg)) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(McmColors.line))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
+            contentAlignment = Alignment.Center,
+        ) {
+            McmLoadingButton(
+                text = "登录",
+                loading = loading,
+                loadingText = "登录中…",
+                onClick = { submit() },
+                enabled = !loading && acc.passwordLoginOpen && !captchaLoading,
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            )
+        }
+      }
     }
 }
 
@@ -686,31 +707,34 @@ private fun ThirdPartyButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier
-            .clip(RoundedCornerShape(McmRadius.sm))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = McmSpace.s1),
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(McmRadius.sm),
     ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(McmColors.bg2)
-                .border(1.dp, McmColors.line, CircleShape),
-            contentAlignment = Alignment.Center,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = McmSpace.s1),
         ) {
-            Text(
-                text = glyph,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (enabled) tint else McmColors.text4,
-                textAlign = TextAlign.Center,
-            )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(McmColors.bg2)
+                    .border(1.dp, McmColors.line, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = glyph,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled) tint else McmColors.text4,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(label, fontSize = 11.sp, color = McmColors.text4)
         }
-        Spacer(Modifier.height(6.dp))
-        Text(label, fontSize = 11.sp, color = McmColors.text4)
     }
 }
 

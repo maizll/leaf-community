@@ -1,6 +1,10 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
+import com.maizll.leafcommunity.ui.theme.McmText
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,8 +35,9 @@ import androidx.compose.ui.unit.sp
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.api.profile.WalletInfo
 import com.maizll.leafcommunity.data.api.profile.WalletRecord
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -41,7 +46,7 @@ import com.maizll.leafcommunity.ui.theme.McmSpace
 import kotlinx.coroutines.CancellationException
 import java.util.Locale
 
-private sealed interface WalletUi {
+internal sealed interface WalletUi {
     data object Loading : WalletUi
     data class Error(val message: String) : WalletUi
     data class Loaded(val wallet: WalletInfo) : WalletUi
@@ -76,20 +81,25 @@ fun WalletScreen(modifier: Modifier = Modifier) {
             .fillMaxSize()
             .background(McmColors.bg2),
     ) {
-        when (val state = ui) {
-            is WalletUi.Loading -> StateView(StateUi.Loading)
-            is WalletUi.Error -> StateView(StateUi.Error(state.message), onRetry = { reloadKey++ })
-            is WalletUi.Loaded -> WalletContent(
-                wallet = state.wallet,
-                onLogin = { nav.push("登录") { LoginScreen() } },
-                onCharge = { nav.push("充值") { ChargeScreen() } },
-            )
-        }
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时钱包内容
+        McmStateView(
+            state = walletStateOf(ui),
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { reloadKey++ },
+            loading = { WalletSkeleton() },
+            content = { wallet ->
+                WalletContent(
+                    wallet = wallet,
+                    onLogin = { nav.push("登录") { LoginScreen() } },
+                    onCharge = { nav.push("充值") { ChargeScreen() } },
+                )
+            },
+        )
     }
 }
 
 @Composable
-private fun WalletContent(
+internal fun WalletContent(
     wallet: WalletInfo,
     onLogin: () -> Unit,
     onCharge: () -> Unit,
@@ -124,7 +134,7 @@ private fun WalletContent(
                 Spacer(Modifier.height(McmSpace.s4))
                 ProfilePrimaryButton(text = "充值", onClick = onCharge)
                 Spacer(Modifier.height(McmSpace.s5))
-                ProfileSectionTitle("收支明细")
+                WalletSectionTitle("收支明细")
                 Spacer(Modifier.height(McmSpace.s2))
                 if (wallet.records.isEmpty()) {
                     ProfileCard {
@@ -146,30 +156,31 @@ private fun WalletContent(
                 }
                 if (wallet.pointsTasks.isNotEmpty()) {
                     Spacer(Modifier.height(McmSpace.s4))
-                    ProfileSectionTitle("积分任务")
+                    WalletSectionTitle("积分任务")
                     Spacer(Modifier.height(McmSpace.s2))
-                    ProfileCard {
-                        Column(Modifier.fillMaxWidth().padding(McmSpace.s4)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("今日免费积分", fontSize = McmFont.f13, color = McmColors.text2, modifier = Modifier.weight(1f))
-                                Text("${wallet.todayFreePoints}" + if (wallet.freePointsMax > 0) " / ${wallet.freePointsMax}" else "", fontSize = McmFont.f13, fontWeight = FontWeight.SemiBold, color = McmColors.brand)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            wallet.pointsTasks.forEach { t ->
-                                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(t.title, fontSize = McmFont.f13, fontWeight = FontWeight.Medium, color = McmColors.text)
-                                        if (t.desc.isNotBlank()) Text(t.desc, fontSize = McmFont.f11, color = McmColors.text4, maxLines = 2)
-                                    }
-                                    Text("+${t.points} 积分", fontSize = McmFont.f12, fontWeight = FontWeight.SemiBold, color = McmColors.brand)
-                                }
-                            }
+                    ProfileListCard {
+                        // 模板 A 行：今日免费积分（标题 + trailing 数值）
+                        WalletListRow(
+                            title = "今日免费积分",
+                            subtitle = null,
+                            trailing = "${wallet.todayFreePoints}" +
+                                if (wallet.freePointsMax > 0) " / ${wallet.freePointsMax}" else "",
+                            boldTrailing = true,
+                        )
+                        wallet.pointsTasks.forEach { t ->
+                            ProfileDivider()
+                            WalletListRow(
+                                title = t.title,
+                                subtitle = t.desc.takeIf { it.isNotBlank() },
+                                trailing = "+${t.points} 积分",
+                                boldTrailing = true,
+                            )
                         }
                     }
                 }
                 if (wallet.pointRecords.isNotEmpty()) {
                     Spacer(Modifier.height(McmSpace.s5))
-                    ProfileSectionTitle("积分明细")
+                    WalletSectionTitle("积分明细")
                     Spacer(Modifier.height(McmSpace.s2))
                     ProfileListCard {
                         wallet.pointRecords.forEachIndexed { index, record ->
@@ -206,7 +217,7 @@ private fun BalanceCard(wallet: WalletInfo) {
                 text = "积分 ${wallet.points}",
                 fontSize = McmFont.f12,
                 fontWeight = FontWeight.Medium,
-                color = McmColors.brand,
+                color = McmColors.brandTextOnSoft,
             )
         }
     }
@@ -249,7 +260,7 @@ private fun WalletHint(
                 androidx.compose.material3.Icon(
                     imageVector = ProfileIcons.Wallet,
                     contentDescription = null,
-                    tint = McmColors.brand,
+                    tint = McmColors.brandTextOnSoft,
                     modifier = Modifier.width(24.dp).height(24.dp),
                 )
             }
@@ -293,23 +304,39 @@ private fun RecordRow(record: WalletRecord) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 52.dp)
             .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
                 text = record.type.ifBlank { "余额变动" },
-                fontSize = McmFont.f14,
-                fontWeight = FontWeight.Medium,
+                fontSize = McmFont.noteTitle,
+                lineHeight = McmFont.noteTitleLine,
+                fontWeight = FontWeight.SemiBold,
                 color = McmColors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             if (record.desc.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(record.desc, fontSize = McmFont.f12, color = McmColors.text3)
+                Text(
+                    text = record.desc,
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
             if (record.time.isNotBlank()) {
                 Spacer(Modifier.height(2.dp))
-                Text(record.time, fontSize = McmFont.f11, color = McmColors.text4)
+                Text(
+                    text = record.time,
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
+                    style = McmText.tnum,
+                    maxLines = 1,
+                )
             }
         }
         Spacer(Modifier.width(McmSpace.s3))
@@ -317,8 +344,9 @@ private fun RecordRow(record: WalletRecord) {
         val sign = if (v > 0) "+" else ""
         Text(
             text = sign + formatMoney(v),
-            fontSize = McmFont.f15,
+            fontSize = McmFont.noteTitle,
             fontWeight = FontWeight.SemiBold,
+            style = McmText.tnum,
             color = when {
                 v > 0 -> McmColors.accentGreen
                 v < 0 -> McmColors.text
@@ -328,9 +356,142 @@ private fun RecordRow(record: WalletRecord) {
     }
 }
 
+/** 模板 A 通用的「标题 + 副标题 + trailing 数值」行（积分任务用）。 */
+@Composable
+private fun WalletListRow(
+    title: String,
+    subtitle: String?,
+    trailing: String,
+    boldTrailing: Boolean = false,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = McmFont.noteTitle,
+                lineHeight = McmFont.noteTitleLine,
+                fontWeight = FontWeight.SemiBold,
+                color = McmColors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Spacer(Modifier.width(McmSpace.s3))
+        Text(
+            text = trailing,
+            fontSize = McmFont.caption,
+            fontWeight = if (boldTrailing) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (boldTrailing) McmColors.brandText else McmColors.text3,
+            style = McmText.tnum,
+            maxLines = 1,
+        )
+    }
+}
+
+/** 模板 A 分组标题：13sp/600 text3。 */
+@Composable
+private fun WalletSectionTitle(text: String) {
+    Text(
+        text = text,
+        fontSize = McmFont.f13,
+        fontWeight = FontWeight.SemiBold,
+        color = McmColors.text3,
+        maxLines = 1,
+        modifier = Modifier.padding(start = 4.dp),
+    )
+}
+
 /** 对齐 H5 money()：整数不带小数，有小数时去掉末尾 0（128.50 → 128.5）。 */
 private fun formatMoney(value: Double): String {
     val text = String.format(Locale.US, "%.2f", value)
     val trimmed = text.trimEnd('0').trimEnd('.')
     return if (trimmed.isEmpty() || trimmed == "-") "0" else trimmed
+}
+
+/** 钱包页状态映射（供 [WalletScreen] 与单测共用）：Loading / Error / Loaded(wallet)。 */
+internal fun walletStateOf(ui: WalletUi): McmState<WalletInfo> = when (ui) {
+    is WalletUi.Loading -> McmState.Loading
+    is WalletUi.Error -> McmState.Error(ui.message)
+    is WalletUi.Loaded -> McmState.Content(ui.wallet)
+}
+
+/** 钱包页首屏骨架：余额卡 + 充值按钮 + 3 行明细卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun WalletSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .padding(McmSpace.s4),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            McmSkeleton(
+                Modifier.width(96.dp).height(12.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            McmSkeleton(
+                Modifier.width(140.dp).height(30.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            McmSkeleton(
+                Modifier.width(72.dp).height(24.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+            )
+        }
+        McmSkeleton(
+            Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(McmRadius.full),
+        )
+        repeat(3) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg)
+                    .padding(McmSpace.s4),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(McmSpace.s1),
+                ) {
+                    McmSkeleton(
+                        Modifier.fillMaxWidth(0.6f).height(14.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                    McmSkeleton(
+                        Modifier.fillMaxWidth(0.4f).height(12.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
+                McmSkeleton(
+                    Modifier.width(56.dp).height(15.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+            }
+        }
+    }
 }

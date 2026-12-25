@@ -9,6 +9,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
+import com.maizll.leafcommunity.ui.theme.McmText
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -40,9 +44,11 @@ import com.maizll.leafcommunity.data.api.profile.EarningsInfo
 import com.maizll.leafcommunity.data.api.profile.WithdrawInfo
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
-import androidx.compose.foundation.clickable
+import com.maizll.leafcommunity.ui.common.EmptyState
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -85,15 +91,15 @@ fun EarningsScreen(modifier: Modifier = Modifier) {
     }
 
     Box(modifier = modifier.fillMaxSize().background(McmColors.bg2)) {
-        when {
-            loading && info == null -> StateView(StateUi.Loading)
-            info == null -> StateView(StateUi.Error(error ?: "加载失败"), onRetry = { reloadKey++ })
-            else -> {
-                val e = info!!
-                if (!e.income.enabled && !e.rebate.enabled) {
-                    StateView(StateUi.Empty("站点未开启创作分成或推广中心"))
-                } else {
-                    Column(
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty / content 时收益与提现内容
+        McmStateView(
+            state = earningsStateOf(loading = loading, info = info, error = error),
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { reloadKey++ },
+            loading = { EarningsSkeleton() },
+            empty = { EmptyState("站点未开启创作分成或推广中心") },
+        ) { e ->
+            Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(rememberScrollState())
@@ -134,23 +140,31 @@ fun EarningsScreen(modifier: Modifier = Modifier) {
                             if (e.rebateLink.isNotBlank()) {
                                 Spacer(Modifier.height(8.dp))
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(McmColors.bg2).padding(12.dp),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(McmRadius.md)).background(McmColors.bg2).padding(12.dp),
                                 ) {
                                     Text("我的推广链接", fontSize = McmFont.f12, color = McmColors.text3)
                                     Spacer(Modifier.height(4.dp))
                                     Text(e.rebateLink, fontSize = McmFont.f11, color = McmColors.text2, maxLines = 2)
                                     Spacer(Modifier.height(6.dp))
-                                    Text(
-                                        text = "复制链接",
-                                        fontSize = McmFont.f12,
-                                        color = McmColors.brand,
-                                        modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(McmColors.brandSoft).clickable {
+                                    McmPressable(
+                                        onClick = {
                                             val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                             runCatching { cm?.setPrimaryClip(ClipData.newPlainText("推广链接", e.rebateLink)) }
                                                 .onSuccess { toast.show("推广链接已复制") }
                                                 .onFailure { toast.show("复制失败") }
-                                        }.padding(horizontal = 10.dp, vertical = 4.dp),
-                                    )
+                                        },
+                                        shape = RoundedCornerShape(McmRadius.full),
+                                    ) {
+                                        Text(
+                                            text = "复制链接",
+                                            fontSize = McmFont.f12,
+                                            color = McmColors.brandTextOnSoft,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(McmRadius.full))
+                                                .background(McmColors.brandSoft)
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
                             }
                             if (e.rebateOrders.isNotEmpty()) {
@@ -168,10 +182,8 @@ fun EarningsScreen(modifier: Modifier = Modifier) {
                             Spacer(Modifier.height(McmSpace.s2))
                             Text("刷新失败：${error.orEmpty()}", fontSize = McmFont.f11, color = McmColors.text4)
                         }
-                        Spacer(Modifier.height(McmSpace.s6))
-                    }
+                    Spacer(Modifier.height(McmSpace.s6))
                 }
-            }
         }
     }
 }
@@ -183,14 +195,14 @@ private fun MetricCard(
     primaryValue: String,
     rows: List<Pair<String, String>>,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(McmColors.bg)
-            .padding(McmSpace.s4),
-    ) {
-        Text(title, fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold, color = McmColors.text)
+    ProfileSectionCard {
+        Text(
+            text = title,
+            fontSize = McmFont.noteTitle,
+            lineHeight = McmFont.noteTitleLine,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.text,
+        )
         Spacer(Modifier.height(McmSpace.s3))
         Text(primaryLabel, fontSize = McmFont.f12, color = McmColors.text3)
         Spacer(Modifier.height(2.dp))
@@ -200,8 +212,8 @@ private fun MetricCard(
             Row(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
             ) {
-                Text(k, fontSize = McmFont.f13, color = McmColors.text3, modifier = Modifier.weight(1f))
-                Text(v, fontSize = McmFont.f13, color = McmColors.text2)
+                Text(k, fontSize = McmFont.caption, color = McmColors.text3, modifier = Modifier.weight(1f))
+                Text(v, fontSize = McmFont.caption, color = McmColors.text2, style = McmText.tnum)
             }
         }
     }
@@ -210,53 +222,25 @@ private fun MetricCard(
 
 @Composable
 private fun OrderListCard(title: String, orders: List<EarningOrder>, emptyText: String) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(McmColors.bg)
-            .padding(McmSpace.s4),
-    ) {
-        Text(title, fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold, color = McmColors.text)
-        Spacer(Modifier.height(McmSpace.s2))
-        if (orders.isEmpty()) {
-            Text(emptyText, fontSize = McmFont.f13, color = McmColors.text4)
+    // 模板 A：分组标题 13/600 + 白卡行（标题 15/600 + 副标题 12 text3 + trailing 金额）
+    SettingsGroup(
+        title = title,
+        rows = if (orders.isEmpty()) {
+            listOf(ProfileRowSpec(title = emptyText, showArrow = false))
         } else {
-            orders.forEachIndexed { index, o ->
-                if (index > 0) Spacer(Modifier.height(1.dp))
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = o.title.ifBlank { "订单" },
-                            fontSize = McmFont.f13,
-                            color = McmColors.text,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = "￥${"%.2f".format(o.amount)}",
-                            fontSize = McmFont.f13,
-                            fontWeight = FontWeight.Medium,
-                            color = McmColors.brand,
-                        )
-                    }
-                    Spacer(Modifier.height(3.dp))
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = listOf(o.time, o.orderNum).filter { it.isNotBlank() }.joinToString(" · "),
-                            fontSize = McmFont.f11,
-                            color = McmColors.text4,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(o.statusText.ifBlank { o.status.toString() }, fontSize = McmFont.f11, color = McmColors.text3)
-                    }
-                }
+            orders.map { o ->
+                ProfileRowSpec(
+                    title = o.title.ifBlank { "订单" },
+                    subtitle = listOf(o.time, o.orderNum, o.statusText.ifBlank { o.status.toString() })
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · "),
+                    value = "￥${"%.2f".format(o.amount)}",
+                    showArrow = false,
+                )
             }
-        }
-    }
+        },
+    )
 }
-
 
 @Composable
 private fun WithdrawCard(w: WithdrawInfo, onDone: () -> Unit = {}) {
@@ -296,14 +280,14 @@ private fun WithdrawCard(w: WithdrawInfo, onDone: () -> Unit = {}) {
             }
         }
     }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(McmColors.bg)
-            .padding(McmSpace.s4),
-    ) {
-        Text("提现", fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold, color = McmColors.text)
+    ProfileSectionCard {
+        Text(
+            text = "提现",
+            fontSize = McmFont.noteTitle,
+            lineHeight = McmFont.noteTitleLine,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.text,
+        )
         Spacer(Modifier.height(McmSpace.s2))
         Text("可提现金额", fontSize = McmFont.f12, color = McmColors.text3)
         Spacer(Modifier.height(2.dp))
@@ -332,37 +316,48 @@ private fun WithdrawCard(w: WithdrawInfo, onDone: () -> Unit = {}) {
             Text(w.textDetails, fontSize = McmFont.f11, color = McmColors.text4)
         }
         Spacer(Modifier.height(McmSpace.s3))
-        Text(
-            text = when {
-                !w.collectionOk -> "请先完成收款设置"
-                w.pendingPrice > 0 -> "提现处理中"
-                w.available <= 0 -> "暂无可提现金额"
-                else -> "申请提现"
+        val canApply = w.collectionOk && w.pendingPrice <= 0 && w.available > 0
+        McmPressable(
+            onClick = {
+                amount = "%.2f".format(w.available)
+                message = ""
+                showApply = true
             },
-            fontSize = McmFont.f13,
-            fontWeight = FontWeight.Medium,
-            color = if (w.collectionOk && w.pendingPrice <= 0 && w.available > 0) McmColors.brand else McmColors.text4,
-            modifier = Modifier
-                .clip(RoundedCornerShape(McmRadius.full))
-                .background(if (w.collectionOk && w.pendingPrice <= 0 && w.available > 0) McmColors.brandSoft else McmColors.bg2)
-                .clickable(enabled = w.collectionOk && w.pendingPrice <= 0 && w.available > 0) {
-                    amount = "%.2f".format(w.available)
-                    message = ""
-                    showApply = true
-                }
-                .padding(horizontal = 14.dp, vertical = 7.dp),
-        )
+            enabled = canApply,
+            shape = RoundedCornerShape(McmRadius.full),
+            disabledAlpha = 1f,
+        ) {
+            Text(
+                text = when {
+                    !w.collectionOk -> "请先完成收款设置"
+                    w.pendingPrice > 0 -> "提现处理中"
+                    w.available <= 0 -> "暂无可提现金额"
+                    else -> "申请提现"
+                },
+                fontSize = McmFont.f13,
+                fontWeight = FontWeight.Medium,
+                color = if (canApply) McmColors.brandTextOnSoft else McmColors.text4,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(McmRadius.full))
+                    .background(if (canApply) McmColors.brandSoft else McmColors.bg2)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+            )
+        }
         Spacer(Modifier.height(6.dp))
-        Text(
-            text = if (w.collectionOk) "修改收款设置" else "设置收款码",
-            fontSize = McmFont.f12,
-            color = McmColors.brand,
-            modifier = Modifier
-                .clip(RoundedCornerShape(McmRadius.full))
-                .background(McmColors.bg2)
-                .clickable { showCollection = true }
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-        )
+        McmPressable(
+            onClick = { showCollection = true },
+            shape = RoundedCornerShape(McmRadius.full),
+        ) {
+            Text(
+                text = if (w.collectionOk) "修改收款设置" else "设置收款码",
+                fontSize = McmFont.f12,
+                color = McmColors.brand,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(McmRadius.full))
+                    .background(McmColors.bg2)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            )
+        }
         if (w.records.isNotEmpty()) {
             Spacer(Modifier.height(McmSpace.s3))
             Text("提现记录", fontSize = McmFont.f13, fontWeight = FontWeight.SemiBold, color = McmColors.text2)
@@ -527,5 +522,52 @@ private fun WithdrawCard(w: WithdrawInfo, onDone: () -> Unit = {}) {
             },
             dismissButton = { TextButton(onClick = { if (!savingCollection) showCollection = false }) { Text("取消") } },
         )
+    }
+}
+
+/**
+ * 创作分成/推广中心四态映射（供 [EarningsScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无数据 → Loading；无数据 → Error(error ?: "加载失败")；两项均未开启 → Empty；否则 → Content(info)。
+ */
+internal fun earningsStateOf(
+    loading: Boolean,
+    info: EarningsInfo?,
+    error: String?,
+): McmState<EarningsInfo> = when {
+    loading && info == null -> McmState.Loading
+    info == null -> McmState.Error(error ?: "加载失败")
+    !info.income.enabled && !info.rebate.enabled -> McmState.Empty
+    else -> McmState.Content(info)
+}
+
+/** 收益页首屏骨架：2 张汇总卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun EarningsSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        repeat(2) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg)
+                    .padding(McmSpace.s4),
+                verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+            ) {
+                McmSkeleton(Modifier.width(96.dp).height(15.dp), shape = RoundedCornerShape(McmRadius.xs))
+                McmSkeleton(Modifier.width(64.dp).height(12.dp), shape = RoundedCornerShape(McmRadius.xs))
+                McmSkeleton(Modifier.width(140.dp).height(24.dp), shape = RoundedCornerShape(McmRadius.xs))
+                repeat(3) {
+                    McmSkeleton(
+                        Modifier.fillMaxWidth().height(12.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
+            }
+        }
     }
 }

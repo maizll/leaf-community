@@ -28,6 +28,13 @@ data class ShopListUiState(
     val page: Int = 0,
     val sort: String = "",
     val total: Int = 0,
+    /** 筛选：商城分类（shop_cat term_id，空串=全部分类）。 */
+    val tax: String = "",
+    /** 筛选：价格区间（元，空串=不限）。 */
+    val minPrice: String = "",
+    val maxPrice: String = "",
+    /** 筛选：只看有货（in_stock=1）。 */
+    val inStock: Boolean = false,
 )
 
 class ShopViewModel : ViewModel() {
@@ -58,6 +65,30 @@ class ShopViewModel : ViewModel() {
         if (_state.value.sort == sort) return
         _state.value = _state.value.copy(
             sort = sort,
+            items = emptyList(),
+            page = 0,
+            hasMore = false,
+            error = null,
+            loaded = false,
+            loading = false,
+            refreshing = false,
+            loadingMore = false,
+        )
+        loadFirstPage()
+    }
+
+    /**
+     * 筛选应用：分类 tax / 价格区间 minPrice~maxPrice / 只看有货 inStock。
+     * 与 setSort 同一写法——清空列表重拉第 1 页；没有任何变化时直接返回。
+     */
+    fun setFilter(tax: String, minPrice: String, maxPrice: String, inStock: Boolean) {
+        val s = _state.value
+        if (s.tax == tax && s.minPrice == minPrice && s.maxPrice == maxPrice && s.inStock == inStock) return
+        _state.value = s.copy(
+            tax = tax,
+            minPrice = minPrice,
+            maxPrice = maxPrice,
+            inStock = inStock,
             items = emptyList(),
             page = 0,
             hasMore = false,
@@ -107,13 +138,27 @@ class ShopViewModel : ViewModel() {
 
     private fun launchFetch(page: Int, replace: Boolean) {
         val sort = _state.value.sort
+        val tax = _state.value.tax
+        val minPrice = _state.value.minPrice
+        val maxPrice = _state.value.maxPrice
+        val inStock = _state.value.inStock
         // 每次请求实时读插件配置；AppConfig 解析失败时保持默认值 10
         val perPage = AppConfig.state.value.perPage
         inFlight = viewModelScope.launch {
             try {
-                val res = ShopApi.getList(page = page, sort = sort, perPage = perPage)
+                val res = ShopApi.getList(
+                    page = page,
+                    sort = sort,
+                    perPage = perPage,
+                    tax = tax,
+                    minPrice = minPrice,
+                    maxPrice = maxPrice,
+                    inStock = inStock,
+                )
                 val cur = _state.value
-                if (cur.sort != sort) return@launch
+                val stale = cur.sort != sort || cur.tax != tax ||
+                    cur.minPrice != minPrice || cur.maxPrice != maxPrice || cur.inStock != inStock
+                if (stale) return@launch
                 val merged = (if (replace) res.items else cur.items + res.items).distinctBy { it.id }
                 _state.value = cur.copy(
                     items = merged,
@@ -130,7 +175,9 @@ class ShopViewModel : ViewModel() {
                 throw e
             } catch (e: Exception) {
                 val cur = _state.value
-                if (cur.sort != sort) return@launch
+                val stale = cur.sort != sort || cur.tax != tax ||
+                    cur.minPrice != minPrice || cur.maxPrice != maxPrice || cur.inStock != inStock
+                if (stale) return@launch
                 _state.value = cur.copy(
                     loading = false,
                     refreshing = false,

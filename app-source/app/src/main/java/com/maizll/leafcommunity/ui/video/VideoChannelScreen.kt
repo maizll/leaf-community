@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -23,14 +24,10 @@ import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridS
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,9 +35,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -57,11 +57,17 @@ import com.maizll.leafcommunity.data.CommunityApi
 import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.api.reader.ReaderApi
 import com.maizll.leafcommunity.data.session.Session
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
+import com.maizll.leafcommunity.ui.common.McmTabCard
+import com.maizll.leafcommunity.ui.common.McmContentContainer
 import com.maizll.leafcommunity.ui.common.McmIcons
+import com.maizll.leafcommunity.ui.common.McmBottomSheet
 import com.maizll.leafcommunity.ui.common.McmNoteCard
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.home.HomeSkeleton
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.nav.McmTopBar
@@ -237,6 +243,15 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
     val nav = LocalMcmNavigator.current
     val toast = LocalMcmToast.current
     val gridState = rememberLazyStaggeredGridState()
+    // 「热门视频」横滑条：按现有 sort=views 接口取前 6 条（不改 ViewModel；失败/为空则整块隐藏）
+    var hotItems by remember { mutableStateOf<List<PostItem>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        runCatching { CommunityApi.getList(page = 1, type = "video", perPage = 6, sort = "views") }
+            .getOrNull()
+            ?.data
+            ?.mapNotNull { runCatching { PostItem.fromJson(it) }.getOrNull() }
+            ?.let { hotItems = it }
+    }
 
     LaunchedEffect(vm) {
         vm.likeEvents.collect { toast.show(it) }
@@ -260,10 +275,52 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
         if (nearEnd && state.hasMore && !state.loading && !state.loadingMore && state.error == null) vm.loadMore()
     }
 
+    VideoChannelContent(
+        state = state,
+        likes = likes,
+        gridState = gridState,
+        onSelectCat = vm::selectCat,
+        onSelectSort = vm::selectSort,
+        onRetry = vm::retry,
+        onLoadMore = vm::loadMore,
+        onToggleLike = { vm.toggleNoteLike(it) },
+        hotItems = hotItems,
+        onOpenItem = { item ->
+            // 热门条里的视频可能不在当前排序的首屏列表里：此时只播这一条，不挂分页回调
+            val inList = state.items.any { it.id == item.id }
+            val videos = if (inList) state.items else listOf(item)
+            val idx = videos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+            nav.push("短视频", ownTopBar = true, fullBleed = true) {
+                ShortVideoScreen(items = videos, startIndex = idx, onLoadMore = if (inList) vm::loadMore else null)
+            }
+        },
+    )
+}
+
+/**
+ * 视频频道纯展示层（无 ViewModel / 无网络副作用），供 JVM 截图测试直接注入 mock state。
+ * 生产路径由 [VideoChannelScreen] 传入真实的 state 与回调，布局与行为保持不变。
+ */
+@Composable
+internal fun VideoChannelContent(
+    state: VideoUiState,
+    likes: Map<Long, VideoLikeUi>,
+    onSelectCat: (Long) -> Unit,
+    onSelectSort: (String) -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onToggleLike: (PostItem) -> Boolean,
+    onOpenItem: (PostItem) -> Unit,
+    gridState: LazyStaggeredGridState = rememberLazyStaggeredGridState(),
+    /** 热门横滑条数据（sort=views 前 6 条）；为空时整块不渲染。 */
+    hotItems: List<PostItem> = emptyList(),
+) {
+    val nav = LocalMcmNavigator.current
+    var showFilter by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
         // 顶栏 52dp：返回 + 标题 20/700 + 搜索；改用 M3 TopAppBar（内部由 McmTopBar 封装）
         McmTopBar(
@@ -280,107 +337,166 @@ fun VideoChannelScreen(vm: VideoViewModel = viewModel()) {
             },
         )
 
-        // 分类 chip：M3 FilterChip（视觉高 32、触控热区由最小交互尺寸保证 48）；右缘 26dp 渐隐；左右 16dp
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = McmSpace.s4),
-                horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                VideoTypeChip(label = "全部", selected = state.catId == 0L) { vm.selectCat(0L) }
-                state.cats.forEach { (id, name) ->
-                    VideoTypeChip(label = name, selected = state.catId == id) { vm.selectCat(id) }
-                }
-            }
-            // 右缘渐隐：提示可横向滑动，不遮挡点击
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(26.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(McmColors.bg.copy(alpha = 0f), McmColors.bg),
-                        ),
-                    ),
-            )
-        }
-
-        // 排序：M3 PrimaryTabRow + Tab（自带下划线平移动效），左对齐、M3 文字 Tab 行高 48
-        Box(
+        // 排序：共享 McmAnimatedTabs（内部 M3 PrimaryTabRow + Tab，16×2 短横跨 Tab 平移）。
+        // 行宽 160dp（2 × 80dp）：360dp 窄屏下「最新 / 最热」不再被裁成「最」（旧 120dp 每个 Tab 仅 60dp）。
+        // 列表内容不放进 McmAnimatedTabs 的 AnimatedContent：分页 / 点赞 / 骨架共用同一个 gridState，
+        // 过渡期两份内容并存会让同一个 LazyStaggeredGridState 被两个网格同时挂载。
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = McmSpace.s4),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            VideoSortTabs(sort = state.sort, onSelect = { vm.selectSort(it) })
+            // 0.6：二级 Tab 行放白卡（12 圆角 + line2 描边）
+            McmTabCard(modifier = Modifier.width(SORT_TABS_WIDTH)) {
+                McmAnimatedTabs(
+                    tabs = VIDEO_SORT_TABS.map { it.first },
+                    selected = state.sort,
+                    onSelect = onSelectSort,
+                    label = { key -> VIDEO_SORT_TABS.firstOrNull { it.first == key }?.second ?: key },
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    tabsModifier = Modifier.height(44.dp),
+                    tabModifier = { Modifier.height(44.dp) },
+                    content = {},
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            // 筛选胶囊（28dp 视觉高）：分类筛选走底部弹层，不再占一行 chip
+            McmPressable(
+                onClick = { showFilter = true },
+                modifier = Modifier.height(28.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+                minTouchSize = 28.dp,
+                onClickLabel = "筛选视频分类",
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "筛选",
+                    fontSize = McmFont.caption,
+                    color = McmColors.text2,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(McmRadius.full))
+                        .background(McmColors.bg2)
+                        .padding(horizontal = McmSpace.s3, vertical = 4.dp),
+                )
+            }
         }
 
-        Box(
+        // 四态（loading / empty / error / content）交给共享 McmStateView：状态切换 220ms 淡入 / 180ms 淡出，
+        // 内容数据变化（分页、点赞）不重播过渡（contentKey 按状态类型区分）。
+        val uiState: McmState<Unit> = when {
+            state.loading && state.items.isEmpty() -> McmState.Loading
+            state.error != null && state.items.isEmpty() -> McmState.Error(state.error ?: "加载失败")
+            state.items.isEmpty() -> McmState.Empty
+            else -> McmState.Content(Unit)
+        }
+        // 视频频道正文列表限宽居中（顶栏、分类 chip、排序 Tab 保持全宽；播放器另在全屏 Dialog 内）
+        McmContentContainer(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
         ) {
-            when {
-                // 首屏同构两列瀑布流骨架：16dp 页边距、12dp 列距、16dp 行距、R12 封面
-                state.loading && state.items.isEmpty() -> HomeSkeleton(
-                    columns = 2,
-                    hPadding = McmSpace.s4,
-                    hGap = McmProfile.noteColGap,
-                    vGap = McmProfile.noteRowGap,
-                    coverRadius = McmRadius.md,
-                )
-                state.error != null && state.items.isEmpty() -> StateView(
-                    StateUi.Error(state.error ?: "加载失败"),
-                    onRetry = { vm.retry() },
-                )
-                state.items.isEmpty() -> StateView(
-                    StateUi.Empty("这个类型还没有视频"),
-                    icon = McmIcons.Play,
-                )
-                else -> LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
-                    state = gridState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = McmSpace.s4,
-                        end = McmSpace.s4,
-                        top = 4.dp,
-                        bottom = McmSpace.s6,
-                    ),
-                    horizontalArrangement = Arrangement.spacedBy(McmProfile.noteColGap),
-                    verticalItemSpacing = McmProfile.noteRowGap,
-                ) {
-                    items(state.items, key = { it.id }) { item ->
-                        val like = likes[item.id]
-                        McmNoteCard(
-                            item = item,
-                            imageRatio = videoNoteRatio(item.id),
-                            liked = like?.liked ?: false,
-                            likeCount = like?.count ?: item.likes,
-                            onLike = { vm.toggleNoteLike(item) },
-                            onClick = {
-                                val videos = state.items
-                                val idx = videos.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
-                                nav.push("短视频", ownTopBar = true) {
-                                    ShortVideoScreen(items = videos, startIndex = idx, onLoadMore = vm::loadMore)
-                                }
-                            },
-                        )
+            Box(modifier = Modifier.fillMaxSize()) {
+            McmStateView(
+                state = uiState,
+                modifier = Modifier.fillMaxSize(),
+                onRetry = onRetry,
+                loading = {
+                    // 首屏同构两列瀑布流骨架：16dp 页边距、12dp 列距、16dp 行距、R12 封面
+                    HomeSkeleton(
+                        columns = 2,
+                        hPadding = McmSpace.s4,
+                        hGap = McmProfile.noteColGap,
+                        vGap = McmProfile.noteRowGap,
+                        coverRadius = McmRadius.md,
+                    )
+                },
+                empty = { EmptyState("这个类型还没有视频", icon = McmIcons.Play) },
+                content = {
+                    LazyVerticalStaggeredGrid(
+                        columns = StaggeredGridCells.Fixed(2),
+                        state = gridState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = McmSpace.s4,
+                            end = McmSpace.s4,
+                            top = 4.dp,
+                            bottom = McmSpace.s6,
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(McmProfile.noteColGap),
+                        verticalItemSpacing = McmProfile.noteRowGap,
+                    ) {
+                        // S2「热门视频」横滑条：无数据时整块不渲染（标题也不出现），瀑布直接从顶部开始
+                        if (hotItems.isNotEmpty()) {
+                            item(span = StaggeredGridItemSpan.FullLine, key = "video_hot") {
+                                VideoHotSection(items = hotItems, onClick = onOpenItem)
+                            }
+                        }
+                        items(state.items, key = { it.id }) { item ->
+                            val like = likes[item.id]
+                            McmNoteCard(
+                                item = item,
+                                imageRatio = videoNoteRatio(item.id),
+                                liked = like?.liked ?: false,
+                                likeCount = like?.count ?: item.likes,
+                                onLike = { onToggleLike(item) },
+                                onClick = { onOpenItem(item) },
+                            )
+                        }
+                        item(span = StaggeredGridItemSpan.FullLine, key = "video_footer") {
+                            VideoFooter(
+                                loading = state.loadingMore,
+                                hasMore = state.hasMore,
+                                error = state.error,
+                                onRetry = onLoadMore,
+                            )
+                        }
                     }
-                    item(span = StaggeredGridItemSpan.FullLine, key = "video_footer") {
-                        VideoFooter(
-                            loading = state.loadingMore,
-                            hasMore = state.hasMore,
-                            error = state.error,
-                            onRetry = { vm.loadMore() },
-                        )
+                },
+            )
+            }
+        }
+    }
+    if (showFilter) {
+        McmBottomSheet(onDismissRequest = { showFilter = false }) { hide ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = McmSpace.s4, end = McmSpace.s4, bottom = McmSpace.s6),
+            ) {
+                Text(
+                    text = "筛选",
+                    fontSize = McmFont.f16,
+                    fontWeight = FontWeight.Bold,
+                    color = McmColors.text,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(McmSpace.s3))
+                Text(
+                    text = "分类",
+                    fontSize = McmFont.caption,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.text3,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.height(McmSpace.s2))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    VideoTypeChip(label = "全部", selected = state.catId == 0L) {
+                        onSelectCat(0L)
+                        hide()
+                    }
+                    state.cats.forEach { (id, name) ->
+                        VideoTypeChip(label = name, selected = state.catId == id) {
+                            onSelectCat(id)
+                            hide()
+                        }
                     }
                 }
             }
@@ -403,67 +519,32 @@ private fun VideoTypeChip(label: String, selected: Boolean, onClick: () -> Unit)
             )
         },
         modifier = Modifier.semantics { role = Role.Tab },
-        shape = RoundedCornerShape(McmRadius.sm),
+        shape = RoundedCornerShape(McmRadius.full),
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = Color.Transparent,
-            labelColor = McmColors.text3,
-            selectedContainerColor = McmColors.text,
-            selectedLabelColor = McmColors.bg,
+            containerColor = McmColors.bg3,
+            labelColor = McmColors.text2,
+            selectedContainerColor = McmColors.brandSoft,
+            selectedLabelColor = McmColors.brandTextOnSoft,
         ),
         border = FilterChipDefaults.filterChipBorder(
             enabled = true,
             selected = selected,
-            borderColor = McmColors.line2,
-            selectedBorderColor = Color.Transparent,
+            borderColor = Color.Transparent,
+            selectedBorderColor = McmColors.brand,
             borderWidth = 1.dp,
-            selectedBorderWidth = 0.dp,
+            selectedBorderWidth = 1.dp,
         ),
     )
 }
 
 private val VIDEO_SORT_TABS = listOf("date" to "最新", "views" to "最热")
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun VideoSortTabs(sort: String, onSelect: (String) -> Unit) {
-    val selectedIndex = VIDEO_SORT_TABS.indexOfFirst { it.first == sort }.coerceAtLeast(0)
-    PrimaryTabRow(
-        selectedTabIndex = selectedIndex,
-        modifier = Modifier.width(120.dp),
-        containerColor = McmColors.bg,
-        contentColor = McmColors.text,
-        divider = {},
-        indicator = {
-            TabRowDefaults.PrimaryIndicator(
-                modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
-                width = 16.dp,
-                height = 2.dp,
-                color = McmColors.text,
-                shape = RoundedCornerShape(McmRadius.full),
-            )
-        },
-    ) {
-        VIDEO_SORT_TABS.forEachIndexed { index, (key, label) ->
-            val active = index == selectedIndex
-            // 文字型 Tab 用 M3 自带基线布局（48dp 高，满足 ≥48dp 热区）
-            Tab(
-                selected = active,
-                onClick = { onSelect(key) },
-                selectedContentColor = McmColors.text,
-                unselectedContentColor = McmColors.text3,
-                text = {
-                    Text(
-                        text = label,
-                        fontSize = McmFont.noteTitle,
-                        lineHeight = McmFont.noteTitleLine,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                    )
-                },
-            )
-        }
-    }
-}
+/**
+ * 排序 Tab 行宽度：2 个 Tab × 80dp。
+ * M3 Tab 的文字左右各 16dp 内边距，旧值 120dp（每 Tab 60dp）在 360dp 窄屏会把「最新 / 最热」裁成「最」；
+ * 80dp 在 360dp 窄屏与字体放大 1.15 倍时仍能完整显示。
+ */
+private val SORT_TABS_WIDTH = 160.dp
 
 @Composable
 private fun VideoFooter(loading: Boolean, hasMore: Boolean, error: String?, onRetry: () -> Unit) {

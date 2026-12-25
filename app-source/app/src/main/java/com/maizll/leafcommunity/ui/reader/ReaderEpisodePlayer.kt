@@ -43,14 +43,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.maizll.leafcommunity.data.VideoEpisode
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.ui.common.McmIcons
+import com.maizll.leafcommunity.ui.common.player.McmPlayerController
+import com.maizll.leafcommunity.ui.common.player.rememberMcmPlayerLifecycle
+import com.maizll.leafcommunity.ui.common.player.McmPlayerStatusOverlay
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import kotlinx.coroutines.delay
@@ -67,38 +67,32 @@ fun ReaderEpisodePlayer(episodes: List<VideoEpisode>, fallbackUrl: String = "") 
     var epIndex by remember(list) { mutableIntStateOf(0) }
     val current = list.getOrNull(epIndex) ?: list.first()
     val url = remember(current.url) { absoluteUrl(current.url).trim() }
-    var player by remember { mutableStateOf<ExoPlayer?>(null) }
+    val player = remember { McmPlayerController() }
     var paused by remember { mutableStateOf(false) }
-    var position by remember { mutableStateOf(0L) }
-    var duration by remember { mutableStateOf(0L) }
     var fullscreen by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val position = player.state.positionMs
+    val duration = player.state.durationMs
+    val boundPlayer = player.platformPlayer
+    rememberMcmPlayerLifecycle(player)
 
+    // 播放器生命周期统一交给共享 McmPlayerController（ExoPlayer 创建/释放、进度/缓冲/错误状态与全屏接口）
     DisposableEffect(url) {
         if (url.isBlank()) return@DisposableEffect onDispose { }
-        val p = ExoPlayer.Builder(context).build()
-        p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(url)).build())
-        p.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED && epIndex < list.lastIndex) {
-                    epIndex += 1
-                }
-            }
-        })
-        p.prepare()
-        p.playWhenReady = true
-        player = p
-        onDispose { p.release(); player = null }
+        player.onEnded = { if (epIndex < list.lastIndex) epIndex += 1 }
+        player.attach(context, url, playWhenReady = true)
+        onDispose { player.release() }
     }
-    LaunchedEffect(player) {
-        val p = player ?: return@LaunchedEffect
+    LaunchedEffect(url, player) {
+        if (url.isBlank()) return@LaunchedEffect
         while (true) {
-            position = p.currentPosition.coerceAtLeast(0L)
-            duration = p.duration.coerceAtLeast(0L)
+            player.syncProgress()
             delay(400)
         }
     }
-    LaunchedEffect(paused, player) { player?.playWhenReady = !paused }
+    LaunchedEffect(paused, url, player) {
+        if (url.isNotBlank()) player.setPlayWhenReady(!paused)
+    }
 
     Column(Modifier.fillMaxWidth()) {
         Box(
@@ -113,7 +107,7 @@ fun ReaderEpisodePlayer(episodes: List<VideoEpisode>, fallbackUrl: String = "") 
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                     }
                 },
-                update = { pv -> pv.player = player },
+                update = { pv -> pv.player = boundPlayer },
                 modifier = Modifier.fillMaxSize().pointerInput(Unit) {
                     detectTapGestures(onTap = { paused = !paused })
                 },
@@ -135,6 +129,12 @@ fun ReaderEpisodePlayer(episodes: List<VideoEpisode>, fallbackUrl: String = "") 
                             android.widget.Toast.makeText(context, "开始下载", android.widget.Toast.LENGTH_SHORT).show()
                         }
                     }.padding(horizontal = 9.dp, vertical = 5.dp),
+            )
+            // 统一缓冲/错误提示（共享 McmPlayerStatusOverlay：缓冲转圈 / 失败原因 + 重试）
+            McmPlayerStatusOverlay(
+                state = player.state,
+                onRetry = { player.retry() },
+                modifier = Modifier.align(Alignment.Center),
             )
             // 底部：播放/时间/进度/全屏
             Column(
@@ -169,8 +169,7 @@ fun ReaderEpisodePlayer(episodes: List<VideoEpisode>, fallbackUrl: String = "") 
                             detectTapGestures { off ->
                                 if (duration > 0) {
                                     val frac = (off.x / size.width).coerceIn(0f, 1f)
-                                    player?.seekTo((duration * frac).toLong())
-                                    position = (duration * frac).toLong()
+                                    player.seekTo((duration * frac).toLong())
                                 }
                             }
                         },
@@ -228,20 +227,14 @@ fun ReaderEpisodePlayer(episodes: List<VideoEpisode>, fallbackUrl: String = "") 
         ) {
             var fsIndex by remember { mutableIntStateOf(epIndex) }
             val fsUrl = remember(fsIndex, list) { absoluteUrl((list.getOrNull(fsIndex) ?: list.first()).url).trim() }
-            var fsPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
+            val fsPlayer = remember { McmPlayerController() }
+            val fsBoundPlayer = fsPlayer.platformPlayer
+            rememberMcmPlayerLifecycle(fsPlayer)
             DisposableEffect(fsUrl) {
                 if (fsUrl.isBlank()) return@DisposableEffect onDispose { }
-                val p = ExoPlayer.Builder(context).build()
-                p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(fsUrl)).build())
-                p.addListener(object : Player.Listener {
-                    override fun onPlaybackStateChanged(state: Int) {
-                        if (state == Player.STATE_ENDED && fsIndex < list.lastIndex) fsIndex += 1
-                    }
-                })
-                p.prepare()
-                p.playWhenReady = true
-                fsPlayer = p
-                onDispose { p.release(); fsPlayer = null }
+                fsPlayer.onEnded = { if (fsIndex < list.lastIndex) fsIndex += 1 }
+                fsPlayer.attach(context, fsUrl, playWhenReady = true)
+                onDispose { fsPlayer.release() }
             }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 AndroidView(
@@ -252,7 +245,7 @@ fun ReaderEpisodePlayer(episodes: List<VideoEpisode>, fallbackUrl: String = "") 
                             setShutterBackgroundColor(android.graphics.Color.BLACK)
                         }
                     },
-                    update = { pv -> pv.player = fsPlayer },
+                    update = { pv -> pv.player = fsBoundPlayer },
                     modifier = Modifier.fillMaxSize(),
                 )
                 Text(

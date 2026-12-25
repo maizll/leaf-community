@@ -9,7 +9,6 @@ import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,14 +43,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.data.api.shop.ShopApi
 import com.maizll.leafcommunity.data.api.shop.ShopPayInfo
 import com.maizll.leafcommunity.data.api.shop.ShopPayResult
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -185,12 +189,19 @@ fun ShopNativePayScreen(
             .fillMaxSize()
             .background(McmColors.bg2),
     ) {
-        when {
-            loading && info == null -> StateView(StateUi.Loading)
-            error != null && info == null -> StateView(StateUi.Error(error.orEmpty()), onRetry = { reload++ })
-            info == null -> StateView(StateUi.Empty("订单不存在"))
-            else -> {
-                val d = info!!
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty / content 时支付页
+        val payState = shopNativePayStateOf(
+            loading = loading,
+            info = info,
+            error = error,
+        )
+        McmStateView(
+            state = payState,
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { reload++ },
+            loading = { ShopNativePaySkeleton() },
+            empty = { EmptyState("订单不存在") },
+            content = { d ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -268,35 +279,47 @@ fun ShopNativePayScreen(
                             d.methods.forEach { m ->
                                 val on = method == m.key
                                 val rs = RoundedCornerShape(McmRadius.sm)
-                                Row(
+                                McmPressable(
+                                    onClick = {
+                                        method = m.key
+                                        payResult = null
+                                        qrBitmap = null
+                                    },
+                                    enabled = !busy,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(vertical = 3.dp)
-                                        .clip(rs)
-                                        .background(if (on) McmColors.brandSoft else McmColors.bg2)
-                                        .border(1.dp, if (on) McmColors.brand else McmColors.bg2, rs)
-                                        .clickable(enabled = !busy) { method = m.key; payResult = null; qrBitmap = null }
-                                        .padding(horizontal = McmSpace.s3, vertical = McmSpace.s3),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                        .padding(vertical = 3.dp),
+                                    shape = rs,
+                                    disabledAlpha = 1f,
                                 ) {
-                                    Box(
+                                    Row(
                                         modifier = Modifier
-                                            .size(16.dp)
-                                            .clip(RoundedCornerShape(McmRadius.full))
-                                            .background(if (on) McmColors.brand else McmColors.bg3),
-                                        contentAlignment = Alignment.Center,
+                                            .fillMaxWidth()
+                                            .clip(rs)
+                                            .background(if (on) McmColors.brandSoft else McmColors.bg2)
+                                            .border(1.dp, if (on) McmColors.brand else McmColors.bg2, rs)
+                                            .padding(horizontal = McmSpace.s3, vertical = McmSpace.s3),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        if (on) {
-                                            Box(
-                                                Modifier
-                                                    .size(6.dp)
-                                                    .clip(RoundedCornerShape(McmRadius.full))
-                                                    .background(McmColors.bg),
-                                            )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(16.dp)
+                                                .clip(RoundedCornerShape(McmRadius.full))
+                                                .background(if (on) McmColors.brand else McmColors.bg3),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            if (on) {
+                                                Box(
+                                                    Modifier
+                                                        .size(6.dp)
+                                                        .clip(RoundedCornerShape(McmRadius.full))
+                                                        .background(McmColors.bg),
+                                                )
+                                            }
                                         }
+                                        Spacer(Modifier.width(McmSpace.s2))
+                                        Text(m.name, fontSize = McmFont.f14, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) McmColors.brandTextOnSoft else McmColors.text)
                                     }
-                                    Spacer(Modifier.width(McmSpace.s2))
-                                    Text(m.name, fontSize = McmFont.f14, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) McmColors.brand else McmColors.text)
                                 }
                             }
                         }
@@ -338,9 +361,9 @@ fun ShopNativePayScreen(
                                         launchPaymentApp(context, pr.appUrl, method) { toast.show(it) }
                                     },
                                     shape = RoundedCornerShape(McmRadius.full),
-                                    colors = ButtonDefaults.buttonColors(containerColor = McmColors.brand, contentColor = McmColors.bg),
+                                    colors = ButtonDefaults.buttonColors(containerColor = McmColors.brandFill, contentColor = McmColors.onBrand),
                                     contentPadding = PaddingValues(0.dp),
-                                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                                    modifier = Modifier.fillMaxWidth().height(48.dp),
                                 ) { Text(appPayLabel(method), fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
                             }
                         }
@@ -364,36 +387,34 @@ fun ShopNativePayScreen(
                                         .onFailure { toast.show("无法打开支付链接") }
                                 },
                                 shape = RoundedCornerShape(McmRadius.full),
-                                colors = ButtonDefaults.buttonColors(containerColor = McmColors.brandSoft, contentColor = McmColors.brand),
+                                colors = ButtonDefaults.buttonColors(containerColor = McmColors.brandSoft, contentColor = McmColors.brandTextOnSoft),
                                 contentPadding = PaddingValues(0.dp),
-                                modifier = Modifier.fillMaxWidth().height(42.dp),
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
                             ) { Text("重新打开支付", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
                         }
                     }
 
                     Spacer(Modifier.height(McmSpace.s4))
-                    Button(
+                    McmLoadingButton(
+                        text = if (qrBitmap != null || (payResult?.url?.isNotBlank() == true)) {
+                            "重新生成支付码"
+                        } else {
+                            "立即支付"
+                        },
+                        loading = busy,
+                        loadingText = "正在发起支付…",
                         onClick = pay,
                         enabled = !busy && d.methods.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        containerColor = McmColors.brandFill,
+                        contentColor = McmColors.bg,
                         shape = RoundedCornerShape(McmRadius.full),
-                        colors = ButtonDefaults.buttonColors(containerColor = McmColors.brand, contentColor = McmColors.bg),
-                        contentPadding = PaddingValues(0.dp),
-                        modifier = Modifier.fillMaxWidth().height(46.dp),
-                    ) {
-                        Text(
-                            text = when {
-                                busy -> "正在发起支付…"
-                                qrBitmap != null || (payResult?.url?.isNotBlank() == true) -> "重新生成支付码"
-                                else -> "立即支付"
-                            },
-                            fontSize = McmFont.f15,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                        textStyle = TextStyle(fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold),
+                    )
                     Spacer(Modifier.height(McmSpace.s6))
                 }
-            }
-        }
+            },
+        )
     }
 
     if (paySuccess) {
@@ -460,4 +481,76 @@ private fun appPayLabel(method: String): String = when (method) {
     "alipay" -> "打开支付宝 App 支付"
     "wechat" -> "打开微信 App 支付"
     else -> "打开支付 App"
+}
+
+/**
+ * 原生支付页四态映射（供 [ShopNativePayScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 有支付信息 → Content；无信息且加载中 → Loading；无信息且出错 → Error；其余 → Empty。
+ */
+internal fun shopNativePayStateOf(
+    loading: Boolean,
+    info: ShopPayInfo?,
+    error: String?,
+): McmState<ShopPayInfo> = when {
+    info != null -> McmState.Content(info)
+    loading -> McmState.Loading
+    error != null -> McmState.Error(error)
+    else -> McmState.Empty
+}
+
+/** 原生支付页首屏骨架：订单提交成功卡 + 支付方式卡 + 主按钮，使用共享 [McmSkeleton]。 */
+@Composable
+private fun ShopNativePaySkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s3),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
+                .padding(McmSpace.s3),
+        ) {
+            McmSkeleton(
+                Modifier.width(120.dp).height(18.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            Spacer(Modifier.height(McmSpace.s2))
+            repeat(2) {
+                McmSkeleton(
+                    Modifier.fillMaxWidth().height(13.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                Spacer(Modifier.height(McmSpace.s1))
+            }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
+                .padding(McmSpace.s3),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            McmSkeleton(
+                Modifier.width(96.dp).height(14.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            repeat(3) {
+                McmSkeleton(
+                    Modifier.fillMaxWidth().height(42.dp),
+                    shape = RoundedCornerShape(McmRadius.sm),
+                )
+            }
+        }
+        McmSkeleton(
+            Modifier.fillMaxWidth().height(46.dp),
+            shape = RoundedCornerShape(McmRadius.full),
+        )
+    }
 }

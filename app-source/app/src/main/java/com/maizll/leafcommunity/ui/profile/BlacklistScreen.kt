@@ -1,7 +1,14 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
+import com.maizll.leafcommunity.ui.common.McmPressable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -71,77 +78,118 @@ fun BlacklistScreen(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
         when {
             loading && items.isEmpty() -> StateView(StateUi.Loading)
             error != null && items.isEmpty() -> StateView(StateUi.Error(error.orEmpty()), onRetry = { reload++ })
             items.isEmpty() -> StateView(StateUi.Empty("黑名单是空的"))
-            else -> LazyColumn(modifier = Modifier.fillMaxSize()) {
-                item(key = "hint") {
-                    Text(
-                        text = "被你拉黑的用户不会出现在你的消息与互动中；解除后恢复正常。",
-                        fontSize = McmFont.f12,
-                        color = McmColors.text4,
-                        modifier = Modifier.padding(
-                            start = McmSpace.gutter,
-                            end = McmSpace.gutter,
-                            top = McmSpace.s3,
-                            bottom = McmSpace.s2,
-                        ),
-                    )
-                }
-                items(items, key = { it.id }) { u ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s3),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        McmAvatar(url = u.avatar, name = u.name, size = 42.dp)
-                        Spacer(Modifier.width(McmSpace.s3))
-                        Text(
-                            text = u.name.ifBlank { "用户" },
-                            fontSize = McmFont.f15,
-                            fontWeight = FontWeight.Medium,
-                            color = McmColors.text,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Text(
-                            text = if (busyId == u.id) "处理中…" else "解除",
-                            fontSize = McmFont.f13,
-                            color = McmColors.brand,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(McmRadius.full))
-                                .background(McmColors.brandSoft)
-                                .clickable(enabled = busyId == null) {
-                                    busyId = u.id
-                                    scope.launch {
-                                        try {
-                                            val blocked = ProfileApi.toggleBlacklist(u.id)
-                                            if (!blocked) {
-                                                items = items.filter { it.id != u.id }
-                                                toast.show("已解除")
-                                            } else {
-                                                toast.show("已拉黑")
-                                            }
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } catch (e: Exception) {
-                                            toast.show(e.message?.ifBlank { "操作失败" } ?: "操作失败")
-                                        } finally {
-                                            busyId = null
+            else -> Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(McmSpace.gutter),
+            ) {
+                Text(
+                    text = "被你拉黑的用户不会出现在你的消息与互动中；解除后恢复正常。",
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
+                )
+                Spacer(Modifier.height(McmSpace.s3))
+                SettingsGroupTitle("黑名单")
+                val shape = RoundedCornerShape(McmRadius.md)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(McmColors.bg)
+                        .border(1.dp, McmColors.line2, shape),
+                ) {
+                    items.forEachIndexed { index, u ->
+                        if (index > 0) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 68.dp)
+                                    .height(1.dp)
+                                    .background(McmColors.line),
+                            )
+                        }
+                        BlacklistRow(
+                            u = u,
+                            busy = busyId == u.id,
+                            enabled = busyId == null,
+                            onRemove = {
+                                busyId = u.id
+                                scope.launch {
+                                    try {
+                                        val blocked = ProfileApi.toggleBlacklist(u.id)
+                                        if (!blocked) {
+                                            items = items.filter { it.id != u.id }
+                                            toast.show("已解除")
+                                        } else {
+                                            toast.show("已拉黑")
                                         }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } catch (e: Exception) {
+                                        toast.show(e.message?.ifBlank { "操作失败" } ?: "操作失败")
+                                    } finally {
+                                        busyId = null
                                     }
                                 }
-                                .padding(horizontal = McmSpace.s3, vertical = 5.dp),
+                            },
                         )
                     }
                 }
-                item(key = "bottom") { Spacer(Modifier.padding(bottom = McmSpace.s6)) }
+                Spacer(Modifier.height(McmSpace.s6))
             }
+        }
+    }
+}
+
+/** 黑名单行（模板 A）：头像 40 + 标题 15sp/600 + trailing「解除」文字动作（brandText，≥48dp 热区）。 */
+@Composable
+private fun BlacklistRow(
+    u: UserListItem,
+    busy: Boolean,
+    enabled: Boolean,
+    onRemove: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .padding(horizontal = McmSpace.s4, vertical = McmSpace.s2),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        McmAvatar(url = u.avatar, name = u.name, size = 40.dp)
+        Spacer(Modifier.width(McmSpace.s3))
+        Text(
+            text = u.name.ifBlank { "用户" },
+            fontSize = McmFont.noteTitle,
+            lineHeight = McmFont.noteTitleLine,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        McmPressable(
+            onClick = onRemove,
+            enabled = enabled,
+            shape = RoundedCornerShape(McmRadius.full),
+            minTouchSize = 32.dp,
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = if (busy) "处理中…" else "解除",
+                fontSize = McmFont.caption,
+                fontWeight = FontWeight.SemiBold,
+                color = McmColors.brandText,
+                maxLines = 1,
+                modifier = Modifier.padding(horizontal = McmSpace.s3, vertical = 4.dp),
+            )
         }
     }
 }

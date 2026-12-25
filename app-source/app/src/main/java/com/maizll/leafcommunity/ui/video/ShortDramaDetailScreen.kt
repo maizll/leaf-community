@@ -2,20 +2,17 @@ package com.maizll.leafcommunity.ui.video
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -47,12 +44,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,44 +85,61 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.maizll.leafcommunity.data.ApiClient
 import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.VideoEpisode
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.data.api.reader.ReaderApi
 import com.maizll.leafcommunity.data.api.reader.ReaderComment
+import com.maizll.leafcommunity.ui.common.HtmlContent
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmAvatar
 import com.maizll.leafcommunity.ui.common.McmBottomSheet
-import com.maizll.leafcommunity.ui.common.McmDarkFieldColors
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.player.McmPlayerController
+import com.maizll.leafcommunity.ui.common.player.McmPlayerProgress
+import com.maizll.leafcommunity.ui.common.player.McmPlayerState
+import com.maizll.leafcommunity.ui.common.player.McmPlayerStatusOverlay
+import com.maizll.leafcommunity.ui.common.player.rememberMcmPlayerLifecycle
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
+import com.maizll.leafcommunity.ui.author.AuthorScreen
 import com.maizll.leafcommunity.ui.reader.ReaderScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
+import com.maizll.leafcommunity.ui.theme.McmSize
+import com.maizll.leafcommunity.ui.theme.McmSpace
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-private const val ACTION_FOLLOW_USER = "mobile_community_follow_user"
 
 /**
  * 快手式短剧详情页。
  *
  * 只用于多集短剧（episodes.size > 1），普通短视频仍走 ShortVideoScreen 的竖屏 Pager。
- * 版式：顶栏 → 188dp 弹幕区（真实评论） → 16:9 视频 → 全屏观看 / 下一集
- * → 右侧头像关注/点赞/评论/收藏/分享 → 底部弹幕开关、作者、简介、剧集条、评论输入框。
+ * 版式：顶栏（短剧标题 + 返回 + 更多） → 竖版优先的视频区（弹幕叠层 / 全屏观看 / 右侧头像关注与点赞评论收藏分享）
+ * → 视频下方信息区（作者信息 → 剧集卡片 → 弹幕开关 + 评论输入框）。
+ *
+ * 颜色 / 圆角 / 间距取主题令牌（McmColors / McmRadius / McmSpace），浅色深色自适应；
+ * 点赞 / 收藏 / 关注 / 弹幕开关由 [ShortDramaViewModel] 持有，页面只订阅状态并转发点击。
  */
 @Composable
-fun ShortDramaDetailScreen(item: PostItem) {
+fun ShortDramaDetailScreen(
+    item: PostItem,
+    /** 仅测试/截图使用：跳过 ExoPlayer 创建与网络请求，视频位渲染静态占位。 */
+    preview: Boolean = false,
+    /** 仅测试/截图使用：预览模式下的弹幕/评论数据（不请求 ReaderApi.getComments）。 */
+    previewComments: List<ReaderComment> = emptyList(),
+) {
     val context = LocalContext.current
     val toast = LocalMcmToast.current
     val nav = LocalMcmNavigator.current
@@ -143,39 +159,47 @@ fun ShortDramaDetailScreen(item: PostItem) {
     var showMore by remember(item.id) { mutableStateOf(false) }
     var showComments by remember(item.id) { mutableStateOf(false) }
     var fullscreen by remember(item.id) { mutableStateOf(false) }
-    var danmuEnabled by remember(item.id) { mutableStateOf(true) }
 
     var commentsLoading by remember(item.id) { mutableStateOf(false) }
     var commentsError by remember(item.id) { mutableStateOf<String?>(null) }
-    var comments by remember(item.id) { mutableStateOf<List<ReaderComment>>(emptyList()) }
+    var comments by remember(item.id) {
+        mutableStateOf(if (preview) previewComments else emptyList())
+    }
     var commentCount by remember(item.id) { mutableIntStateOf(item.comments) }
     var commentsRequest by remember(item.id) { mutableIntStateOf(0) }
     var commentText by remember(item.id) { mutableStateOf("") }
     var commentSending by remember(item.id) { mutableStateOf(false) }
 
-    var liked by remember(item.id) { mutableStateOf(false) }
-    var likeCount by remember(item.id) { mutableIntStateOf(item.likes) }
-    var likeBusy by remember(item.id) { mutableStateOf(false) }
-    var faved by remember(item.id) { mutableStateOf(false) }
-    var favCount by remember(item.id) { mutableIntStateOf(0) }
-    var favCountKnown by remember(item.id) { mutableStateOf(false) }
-    var favBusy by remember(item.id) { mutableStateOf(false) }
-    var shareCount by remember(item.id) { mutableIntStateOf(0) }
-    var shareCountKnown by remember(item.id) { mutableStateOf(false) }
-
-    var authorId by remember(item.id) { mutableStateOf(0L) }
-    var following by remember(item.id) { mutableStateOf(false) }
-    var followBusy by remember(item.id) { mutableStateOf(false) }
-    var authorUnavailable by remember(item.id) { mutableStateOf(false) }
-    var authorName by remember(item.id) { mutableStateOf(item.user) }
-    var authorAvatar by remember(item.id) { mutableStateOf(item.avatar) }
+    // 交互状态（点赞 / 收藏 / 关注 / 弹幕开关）统一由 ViewModel 持有，页面只订阅
+    val vm: ShortDramaViewModel = viewModel(key = "short-drama-${item.id}")
+    val ui by vm.state.collectAsState()
+    LaunchedEffect(vm) { vm.events.collect { msg -> toast.show(msg) } }
+    LaunchedEffect(item.id, preview) { vm.bind(item, preview) }
+    val liked = ui.liked
+    val likeCount = ui.likeCount
+    val likeBusy = ui.likeBusy
+    val faved = ui.faved
+    val favCount = ui.favCount
+    val favCountKnown = ui.favCountKnown
+    val favBusy = ui.favBusy
+    val shareCount = ui.shareCount
+    val shareCountKnown = ui.shareCountKnown
+    val following = ui.following
+    val followBusy = ui.followBusy
+    val authorId = ui.authorId
+    val authorUnavailable = ui.authorUnavailable
+    val authorName = ui.authorName
+    val authorAvatar = ui.authorAvatar
 
     var autoNext by remember(item.id) { mutableStateOf(true) }
     var paused by remember(item.id) { mutableStateOf(false) }
     var muted by remember { mutableStateOf(false) }
     var speed by remember { mutableFloatStateOf(1f) }
-    var position by remember(item.id) { mutableStateOf(0L) }
-    var player by remember(item.id) { mutableStateOf<ExoPlayer?>(null) }
+    // 全屏期间统一播放器继续播放（paused 暂置 false），退出时恢复进入前的暂停态（保持原「全屏自动播放、退出按竖屏暂停态」语义）
+    var pausedBeforeFullscreen by remember(item.id) { mutableStateOf(false) }
+    val player = remember { McmPlayerController() }
+    val boundPlayer = player.platformPlayer
+    rememberMcmPlayerLifecycle(player, enabled = !preview)
 
     val prefs = remember { context.applicationContext.getSharedPreferences("mcm_video", Context.MODE_PRIVATE) }
     val key = remember(url) { "pos_" + url.hashCode() }
@@ -187,79 +211,65 @@ fun ShortDramaDetailScreen(item: PostItem) {
     val latestEpIndex by rememberUpdatedState(epIndex)
     val latestEpisodeCount by rememberUpdatedState(episodes.size)
 
+    // 播放器生命周期统一交给共享 McmPlayerController（内联与全屏共用同一控制器/同一 ExoPlayer）
     DisposableEffect(url) {
-        if (url.isBlank()) return@DisposableEffect onDispose { }
+        // 预览/截图（JVM 无 ExoPlayer）或无视频地址时不创建播放器
+        if (preview || url.isBlank()) return@DisposableEffect onDispose { }
         val saved = prefs.getInt(key, 0).toLong()
-        val p = ExoPlayer.Builder(context).build()
-        p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(url)).build())
-        p.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && latestAutoNext && latestEpIndex < latestEpisodeCount - 1) {
-                    epIndex = latestEpIndex + 1
-                }
+        player.onEnded = {
+            if (latestAutoNext && latestEpIndex < latestEpisodeCount - 1) {
+                epIndex = latestEpIndex + 1
             }
-        })
-        p.prepare()
-        if (saved > 1000) p.seekTo(saved)
-        p.playWhenReady = !paused && !fullscreen
-        p.setPlaybackSpeed(speed)
-        p.volume = if (muted) 0f else 1f
-        player = p
+        }
+        player.attach(
+            context = context,
+            url = url,
+            playWhenReady = !paused,
+            startPositionMs = if (saved > 1000) saved else 0L,
+        )
+        player.setSpeed(speed)
+        player.setVolume(if (muted) 0f else 1f)
         onDispose {
-            val pos = p.currentPosition
-            val duration = p.duration
-            if (pos > 1000 && (duration <= 0 || pos < duration - 1500)) {
+            // 释放前先同步一次进度；进度记忆只从 state 读取
+            player.syncProgress()
+            val pos = player.state.positionMs
+            val duration = player.state.durationMs
+            if (McmPlayerProgress.shouldSave(pos, duration)) {
                 prefs.edit().putInt(key, pos.toInt()).apply()
             } else {
                 prefs.edit().remove(key).apply()
             }
-            p.release()
-            player = null
+            player.release()
         }
     }
 
-    LaunchedEffect(player, paused, fullscreen) {
-        val p = player ?: return@LaunchedEffect
-        p.playWhenReady = !paused && !fullscreen
+    LaunchedEffect(url, player) {
+        if (preview || url.isBlank()) return@LaunchedEffect
         while (true) {
-            position = p.currentPosition.coerceAtLeast(0L)
+            player.syncProgress()
             delay(400L)
         }
     }
-    LaunchedEffect(player, muted) { player?.volume = if (muted) 0f else 1f }
-    LaunchedEffect(player, speed) { player?.setPlaybackSpeed(speed) }
+    LaunchedEffect(paused, url, player) {
+        if (!preview && url.isNotBlank()) player.setPlayWhenReady(!paused)
+    }
+    LaunchedEffect(muted, url, player) {
+        if (!preview && url.isNotBlank()) player.setVolume(if (muted) 0f else 1f)
+    }
+    LaunchedEffect(speed, url, player) {
+        if (!preview && url.isNotBlank()) player.setSpeed(speed)
+    }
 
-    LaunchedEffect(item.id) {
-        runCatching { ReaderApi.getPost(item.id) }
-            .onSuccess { post ->
-                authorId = post.authorId
-                following = post.following
-                authorUnavailable = post.authorId <= 0L
-                authorName = post.user.ifBlank { item.user }
-                authorAvatar = post.avatar.ifBlank { item.avatar }
-                if (post.likes > 0) likeCount = post.likes
-                if (post.raw.has("fav") || post.raw.has("favorite")) {
-                    favCount = post.fav.coerceAtLeast(0)
-                    favCountKnown = true
-                }
-                if (post.raw.has("shares") || post.raw.has("share_count") || post.raw.has("shareCount")) {
-                    shareCount = post.raw.optInt(
-                        "shares",
-                        post.raw.optInt("share_count", post.raw.optInt("shareCount", 0)),
-                    ).coerceAtLeast(0)
-                    shareCountKnown = true
-                }
-                if (post.authorId <= 0L) {
-                    toast.show("该短剧暂无可关注的作者")
-                }
-            }
-            .onFailure {
-                authorUnavailable = true
-                toast.show("作者信息获取失败，暂不能关注")
-            }
+    // 退出全屏：回传全屏进度（同一控制器，进度连续），并恢复进入全屏前的竖屏暂停态
+    val closeFullscreen: () -> Unit = {
+        player.exitFullscreen()
+        paused = pausedBeforeFullscreen
+        player.setPlayWhenReady(!pausedBeforeFullscreen)
+        fullscreen = false
     }
 
     LaunchedEffect(item.id, commentsRequest) {
+        if (preview) return@LaunchedEffect
         commentsLoading = true
         commentsError = null
         runCatching { ReaderApi.getComments(item.id, 30, page = 1) }
@@ -291,75 +301,6 @@ fun ShortDramaDetailScreen(item: PostItem) {
                         commentSending = false
                         toast.show(it.message?.ifBlank { "评论发送失败" } ?: "评论发送失败")
                     }
-            }
-        }
-    }
-
-    val toggleFollow: () -> Unit = {
-        if (authorId <= 0L) {
-            toast.show("作者信息未取到，暂不能关注")
-        } else if (!followBusy) {
-            followBusy = true
-            scope.launch {
-                runCatching {
-                    ApiClient.postWrite(
-                        ACTION_FOLLOW_USER,
-                        mapOf("id" to authorId.toString()),
-                    )
-                }.onSuccess { env ->
-                    val obj = env.data.firstOrNull()
-                    val next = obj?.optBoolean("following", !following) ?: !following
-                    following = next
-                    toast.show(if (next) "关注成功" else "已取消关注")
-                }.onFailure {
-                    toast.show(it.message?.ifBlank { "关注操作失败" } ?: "关注操作失败")
-                }
-                followBusy = false
-            }
-        }
-    }
-
-    val toggleLike: () -> Unit = {
-        if (!likeBusy) {
-            likeBusy = true
-            scope.launch {
-                runCatching { ReaderApi.likePost(item.id) }
-                    .onSuccess { result ->
-                        liked = result.liked
-                        likeCount = when {
-                            result.count > 0 -> result.count
-                            result.liked -> likeCount + 1
-                            else -> (likeCount - 1).coerceAtLeast(0)
-                        }
-                        toast.show(if (result.liked) "已点赞" else "已取消点赞")
-                    }
-                    .onFailure {
-                        toast.show(it.message?.ifBlank { "点赞失败" } ?: "点赞失败")
-                    }
-                likeBusy = false
-            }
-        }
-    }
-
-    val toggleFavorite: () -> Unit = {
-        if (!favBusy) {
-            favBusy = true
-            scope.launch {
-                runCatching { ReaderApi.favoritePost(item.id) }
-                    .onSuccess { result ->
-                        faved = result.faved
-                        favCountKnown = true
-                        favCount = when {
-                            result.count > 0 -> result.count
-                            result.faved -> favCount + 1
-                            else -> (favCount - 1).coerceAtLeast(0)
-                        }
-                        toast.show(if (result.faved) "已收藏" else "已取消收藏")
-                    }
-                    .onFailure {
-                        toast.show(it.message?.ifBlank { "收藏失败" } ?: "收藏失败")
-                    }
-                favBusy = false
             }
         }
     }
@@ -403,13 +344,21 @@ fun ShortDramaDetailScreen(item: PostItem) {
         showMore = false
     }
 
-    val descLine = remember(item.id, item.desc, item.title, item.views) {
-        buildList {
-            val intro = item.desc.trim().ifBlank { item.title.trim() }
-            if (intro.isNotBlank()) add(intro)
-            if (item.views > 0) add("播放量${formatCount(item.views)}")
-        }.joinToString(" · ").ifBlank { "短剧" }
+    val openAuthor: () -> Unit = {
+        if (authorId > 0L) {
+            nav.push("作者主页") { AuthorScreen.Open(uid = authorId.toInt()) }
+        } else {
+            toast.show("作者信息未取到，暂不能进入作者主页")
+        }
     }
+    // 作者行第二行：播放量 + 发布时间
+    val authorMeta = remember(item.id, item.views, item.time) {
+        buildList {
+            if (item.views > 0) add("播放量${formatCount(item.views)}")
+            item.time.trim().takeIf { it.isNotBlank() }?.let { add(it) }
+        }.joinToString(" · ").ifBlank { "暂无播放数据" }
+    }
+    val displayAuthor = authorName.ifBlank { item.user.ifBlank { "作者" } }
 
     Box(
         modifier = Modifier
@@ -423,86 +372,105 @@ fun ShortDramaDetailScreen(item: PostItem) {
                 onBack = { nav.back() },
                 onMore = openMore,
             )
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val videoHeight = maxWidth * (9f / 16f)
-                Column(Modifier.fillMaxSize()) {
-                    if (!imeVisible) {
-                        DramaDanmuArea(
-                            comments = comments,
-                            enabled = danmuEnabled,
-                            onOpenEpisodes = openEpisodes,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(DramaDetailTokens.DanmuHeight),
-                        )
+            if (!imeVisible) {
+                // 视频区占满顶栏与底部信息区之间的全部高度；PlayerView 用 FIT 居中，竖版短剧铺满高度、不再出现上下大黑边
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .background(Color.Black),
+                ) {
+                    if (!fullscreen) {
                         DramaVideoBox(
                             item = item,
                             url = url,
-                            player = player,
+                            player = boundPlayer,
+                            playerState = player.state,
+                            onRetry = { player.retry() },
                             paused = paused,
+                            preview = preview,
                             onTogglePause = { paused = !paused },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(DramaDetailTokens.VideoAspectRatio),
+                            modifier = Modifier.fillMaxSize(),
                         )
+                    } else {
+                        // 全屏时内联 PlayerView 退出组合，确保同一时刻只有一个 PlayerView 绑定共享控制器
+                        Box(Modifier.fillMaxSize().background(Color.Black))
                     }
-                    Box(Modifier.fillMaxWidth().weight(1f)) {
-                        if (!imeVisible) {
-                            DramaFullscreenRow(
-                                hasNext = epIndex < episodes.lastIndex,
-                                onFullscreen = { fullscreen = true },
-                                onNext = { if (epIndex < episodes.lastIndex) epIndex += 1 },
-                                modifier = Modifier.align(Alignment.TopCenter),
-                            )
-                        }
-                        DramaBottomInfo(
-                            modifier = Modifier.align(Alignment.BottomStart),
-                            danmuEnabled = danmuEnabled,
-                            onToggleDanmu = { danmuEnabled = !danmuEnabled },
-                            authorName = authorName.ifBlank { "作者" },
-                            authorUnavailable = authorUnavailable,
-                            descLine = descLine,
-                            episodeCount = episodes.size,
-                            onOpenEpisodes = openEpisodes,
-                            commentText = commentText,
-                            onCommentTextChange = { commentText = it },
-                            commentSending = commentSending,
-                            onSendComment = sendComment,
-                        )
-                    }
-                }
-
-                if (!imeVisible) {
+                    // 弹幕叠在视频顶部（关闭或无弹幕时不显示，不单独占上方空白块）
+                    DramaDanmuArea(
+                        comments = comments,
+                        enabled = ui.danmuEnabled,
+                        animated = !preview,
+                        overlay = true,
+                        areaHeight = DramaDetailTokens.DanmuOverlayHeight,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(DramaDetailTokens.DanmuOverlayHeight),
+                    )
+                    DramaFullscreenRow(
+                        hasNext = epIndex < episodes.lastIndex,
+                        onFullscreen = {
+                            pausedBeforeFullscreen = paused
+                            paused = false
+                            player.enterFullscreen()
+                            player.setPlayWhenReady(true)
+                            fullscreen = true
+                        },
+                        onNext = { if (epIndex < episodes.lastIndex) epIndex += 1 },
+                        modifier = Modifier.align(Alignment.BottomStart),
+                    )
                     DramaActionBar(
                         modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(
-                                top = DramaDetailTokens.DanmuHeight + videoHeight - 15.dp,
-                                end = 8.dp,
-                            ),
+                            .align(Alignment.BottomEnd)
+                            .padding(end = 6.dp, bottom = 6.dp),
                         avatar = authorAvatar,
-                        authorName = authorName.ifBlank { "作者" },
+                        authorName = displayAuthor,
                         authorId = authorId,
                         following = following,
                         followBusy = followBusy,
-                        onToggleFollow = toggleFollow,
+                        onToggleFollow = { vm.toggleFollow() },
+                        onAvatarClick = openAuthor,
                         liked = liked,
                         likeCount = likeCount,
                         likeBusy = likeBusy,
-                        onLike = toggleLike,
+                        onLike = { vm.toggleLike(item.id) },
                         commentCount = commentCount,
                         onComment = openComments,
                         faved = faved,
                         favCount = favCount,
                         favCountKnown = favCountKnown,
                         favBusy = favBusy,
-                        onFavorite = toggleFavorite,
+                        onFavorite = { vm.toggleFavorite(item.id) },
                         shareCount = shareCount,
                         shareCountKnown = shareCountKnown,
                         onShare = share,
                     )
                 }
+            } else {
+                // 输入法弹出时让出视频区，评论输入框贴键盘上方
+                Spacer(Modifier.weight(1f))
             }
+            DramaBottomInfo(
+                modifier = Modifier.fillMaxWidth(),
+                danmuEnabled = ui.danmuEnabled,
+                onToggleDanmu = { vm.setDanmu(!ui.danmuEnabled) },
+                authorName = displayAuthor,
+                authorAvatar = authorAvatar,
+                authorMeta = authorMeta,
+                following = following,
+                followBusy = followBusy,
+                followEnabled = authorId > 0L,
+                onToggleFollow = { vm.toggleFollow() },
+                onOpenAuthor = openAuthor,
+                episodeCount = episodes.size,
+                currentEpisode = epIndex + 1,
+                onOpenEpisodes = openEpisodes,
+                commentText = commentText,
+                onCommentTextChange = { commentText = it },
+                commentSending = commentSending,
+                onSendComment = sendComment,
+            )
         }
 
         if (showComments) {
@@ -547,15 +515,9 @@ fun ShortDramaDetailScreen(item: PostItem) {
         if (fullscreen) {
             DramaFullscreenDialog(
                 episodes = episodes,
-                startIndex = epIndex,
-                autoNext = autoNext,
-                speed = speed,
-                muted = muted,
-                startPositionMs = position,
-                onEpisodeChange = { index ->
-                    epIndex = index.coerceIn(0, episodes.lastIndex)
-                },
-                onDismiss = { fullscreen = false },
+                episodeIndex = epIndex,
+                controller = player,
+                onDismiss = closeFullscreen,
             )
         }
     }
@@ -569,9 +531,9 @@ private fun DramaTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
         title = {
             Text(
                 text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = Color.White,
+                fontSize = McmFont.f16,
+                fontWeight = FontWeight.Bold,
+                color = McmColors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -582,8 +544,8 @@ private fun DramaTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
                 Icon(
                     McmIcons.Back,
                     contentDescription = "返回",
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp),
+                    tint = McmColors.text,
+                    modifier = Modifier.size(McmSize.topBarBack),
                 )
             }
         },
@@ -592,7 +554,7 @@ private fun DramaTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
                 Icon(
                     McmIcons.MoreVertical,
                     contentDescription = "更多",
-                    tint = Color.White.copy(alpha = 0.88f),
+                    tint = McmColors.text,
                     modifier = Modifier.size(20.dp),
                 )
             }
@@ -602,9 +564,9 @@ private fun DramaTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
         colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
             containerColor = DramaDetailTokens.Background,
             scrolledContainerColor = DramaDetailTokens.Background,
-            titleContentColor = Color.White,
-            navigationIconContentColor = Color.White,
-            actionIconContentColor = Color.White,
+            titleContentColor = McmColors.text,
+            navigationIconContentColor = McmColors.text,
+            actionIconContentColor = McmColors.text,
         ),
     )
 }
@@ -613,10 +575,13 @@ private fun DramaTopBar(title: String, onBack: () -> Unit, onMore: () -> Unit) {
 private fun DramaVideoBox(
     item: PostItem,
     url: String,
-    player: ExoPlayer?,
+    player: Player?,
+    playerState: McmPlayerState,
+    onRetry: () -> Unit,
     paused: Boolean,
     onTogglePause: () -> Unit,
     modifier: Modifier = Modifier,
+    preview: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -635,7 +600,28 @@ private fun DramaVideoBox(
             )
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.34f)))
         }
-        if (url.isNotBlank()) {
+        if (preview) {
+            // JVM 截图占位：与真实 PlayerView 同为 16:9、fillMaxSize 的画面区域，不创建 ExoPlayer
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = McmIcons.Play,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.82f),
+                        modifier = Modifier.size(40.dp),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "视频画面（JVM 占位）",
+                        color = Color.White.copy(alpha = 0.75f),
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        } else if (url.isNotBlank()) {
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
@@ -668,7 +654,13 @@ private fun DramaVideoBox(
                 modifier = Modifier.align(Alignment.Center),
             )
         }
-        if (paused && url.isNotBlank()) {
+        McmPlayerStatusOverlay(
+            state = playerState,
+            onRetry = onRetry,
+            modifier = Modifier.align(Alignment.Center),
+            preview = preview,
+        )
+        if (paused && url.isNotBlank() && !preview) {
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -695,67 +687,61 @@ private fun DramaFullscreenRow(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(top = 6.dp),
+    Row(
+        modifier = modifier.padding(start = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .heightIn(min = 48.dp)
-                .widthIn(min = 48.dp)
-                .clip(RoundedCornerShape(99.dp))
-                .clickable(onClick = onFullscreen),
-            contentAlignment = Alignment.Center,
+        McmPressable(
+            onClick = onFullscreen,
+            modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp),
+            shape = RoundedCornerShape(McmRadius.full),
         ) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(DramaDetailTokens.Surface)
-                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(99.dp))
-                    .padding(horizontal = 16.dp, vertical = 7.dp),
+                    .clip(RoundedCornerShape(McmRadius.full))
+                    .background(McmColors.coverBadgeScrim)
+                    .border(1.dp, McmColors.onCover.copy(alpha = 0.28f), RoundedCornerShape(McmRadius.full))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
                     McmIcons.Fullscreen,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = McmColors.onCover,
                     modifier = Modifier.size(14.dp),
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
                     text = "全屏观看",
-                    fontSize = 11.sp,
+                    fontSize = McmFont.f11,
                     fontWeight = FontWeight.Medium,
-                    color = Color.White,
+                    color = McmColors.onCover,
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 6.dp)
-                .heightIn(min = 48.dp)
-                .widthIn(min = 48.dp)
-                .clip(RoundedCornerShape(99.dp))
-                .clickable(enabled = hasNext, onClick = onNext),
-            contentAlignment = Alignment.Center,
-        ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(DramaDetailTokens.Surface)
-                    .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(99.dp))
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        // 只有还有下一集时才显示「下一集」；删掉无法理解的「已看最后」文案
+        if (hasNext) {
+            McmPressable(
+                onClick = onNext,
+                modifier = Modifier.widthIn(min = 48.dp).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(McmRadius.full),
             ) {
-                Text(
-                    text = if (hasNext) "下一集 ›" else "已看最后",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = if (hasNext) Color.White else Color.White.copy(alpha = 0.45f),
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(McmRadius.full))
+                        .background(McmColors.coverBadgeScrim)
+                        .border(1.dp, McmColors.onCover.copy(alpha = 0.28f), RoundedCornerShape(McmRadius.full))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "下一集 ›",
+                        fontSize = McmFont.f11,
+                        fontWeight = FontWeight.Medium,
+                        color = McmColors.onCover,
+                    )
+                }
             }
         }
     }
@@ -770,6 +756,7 @@ private fun DramaActionBar(
     following: Boolean,
     followBusy: Boolean,
     onToggleFollow: () -> Unit,
+    onAvatarClick: () -> Unit,
     liked: Boolean,
     likeCount: Int,
     likeBusy: Boolean,
@@ -786,15 +773,19 @@ private fun DramaActionBar(
     onShare: () -> Unit,
 ) {
     Column(
-        modifier = modifier.width(48.dp),
+        modifier = modifier.width(DramaDetailTokens.ActionBarWidth),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(13.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Box(Modifier.width(48.dp).height(48.dp)) {
+        // 头像：点击进入作者主页；去掉右下角「+」角标，避免和关注语义混淆
+        McmPressable(
+            onClick = onAvatarClick,
+            shape = CircleShape,
+            scaleOnPress = true,
+        ) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .size(40.dp)
+                    .size(42.dp)
                     .clip(CircleShape)
                     .background(Color.White)
                     .padding(2.dp),
@@ -803,56 +794,23 @@ private fun DramaActionBar(
                 McmAvatar(
                     url = avatar,
                     name = authorName,
-                    size = 36.dp,
+                    size = 38.dp,
                 )
             }
-            if (authorId > 0L) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = !followBusy, onClick = onToggleFollow)
-                        .semantics {
-                            contentDescription = if (following) "取消关注作者" else "关注作者"
-                            role = Role.Button
-                        },
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Box(Modifier.padding(bottom = 5.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(if (following) Color(0xFF2B2B30) else McmColors.brand),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (following) {
-                                Icon(
-                                    McmIcons.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(10.dp),
-                                )
-                            } else {
-                                Text(
-                                    text = "+",
-                                    color = Color.White,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
-
+        // 关注按钮：未关注 / 已关注 / 关注中（following + followBusy 状态驱动）
+        DramaFollowButton(
+            following = following,
+            busy = followBusy,
+            enabled = authorId > 0L,
+            onClick = onToggleFollow,
+            onVideo = true,
+        )
         DramaActionButton(
             icon = if (liked) McmIcons.LikeFilled else McmIcons.Like,
             label = formatCount(likeCount),
-            contentDescription = "点赞",
-            tint = if (liked) McmColors.brand else Color.White,
+            contentDescription = if (liked) "已点赞" else "点赞",
+            tint = if (liked) McmColors.brand else McmColors.onCover,
             enabled = !likeBusy,
             onClick = onLike,
         )
@@ -862,19 +820,80 @@ private fun DramaActionBar(
             contentDescription = "评论",
             onClick = onComment,
         )
+        // 收藏 = 收藏本条短剧（与剧集模块的「查看剧集列表 / 看全集」分开）
         DramaActionButton(
             icon = if (faved) McmIcons.StarFilled else McmIcons.Star,
             label = if (favCountKnown) formatCount(favCount) else "收藏",
-            contentDescription = "收藏",
-            tint = if (faved) McmColors.brand else Color.White,
+            contentDescription = if (faved) "已收藏" else "收藏",
+            tint = if (faved) McmColors.brand else McmColors.onCover,
             enabled = !favBusy,
             onClick = onFavorite,
         )
+        // 分享只保留右侧栏这一个入口
         DramaActionButton(
             icon = McmIcons.Share,
             label = if (shareCountKnown) formatCount(shareCount) else "分享",
             contentDescription = "分享",
             onClick = onShare,
+        )
+    }
+}
+
+/**
+ * 关注按钮：未关注 → 品牌红底「关注」；已关注 → 浅灰底「已关注」；请求中 → 「关注中…」。
+ * [onVideo] = true 时叠在视频画面上，用半透明黑底 + 白字；否则用主题卡片色（浅色 / 深色自适应）。
+ */
+@Composable
+private fun DramaFollowButton(
+    following: Boolean,
+    busy: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    onVideo: Boolean = false,
+) {
+    val shape = RoundedCornerShape(McmRadius.full)
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled && !busy,
+        modifier = modifier,
+        shape = shape,
+        disabledAlpha = 1f,
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = when {
+                busy -> "关注中…"
+                following -> "已关注"
+                else -> "关注"
+            },
+            color = when {
+                !enabled -> if (onVideo) McmColors.onCover.copy(alpha = 0.55f) else McmColors.text4
+                busy -> if (onVideo) McmColors.onCover.copy(alpha = 0.7f) else McmColors.text3
+                following -> if (onVideo) McmColors.onCover.copy(alpha = 0.9f) else McmColors.text3
+                else -> McmColors.onBrand
+            },
+            fontSize = McmFont.f11,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            modifier = Modifier
+                .clip(shape)
+                .background(
+                    when {
+                        !enabled || following || busy -> if (onVideo) McmColors.coverBadgeScrim else McmColors.bg3
+                        else -> McmColors.brand
+                    },
+                )
+                .border(
+                    width = 1.dp,
+                    color = when {
+                        !(following || busy) -> Color.Transparent
+                        onVideo -> McmColors.onCover.copy(alpha = 0.24f)
+                        else -> McmColors.line2
+                    },
+                    shape = shape,
+                )
+                .padding(horizontal = 8.dp, vertical = 5.dp),
         )
     }
 }
@@ -885,32 +904,37 @@ private fun DramaActionButton(
     label: String,
     contentDescription: String,
     onClick: () -> Unit,
-    tint: Color = Color.White,
+    tint: Color = McmColors.onCover,
     enabled: Boolean = true,
 ) {
-    Column(
-        modifier = Modifier
-            .width(48.dp)
-            .heightIn(min = 48.dp)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.width(48.dp).heightIn(min = 48.dp),
+        shape = RoundedCornerShape(McmRadius.sm),
+        disabledAlpha = 0.5f,
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(DramaDetailTokens.ActionIconSize),
-        )
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color.White,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(
+            modifier = Modifier.padding(vertical = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(DramaDetailTokens.ActionIconSize),
+            )
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = McmColors.onCover,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -920,9 +944,15 @@ private fun DramaBottomInfo(
     danmuEnabled: Boolean,
     onToggleDanmu: () -> Unit,
     authorName: String,
-    authorUnavailable: Boolean,
-    descLine: String,
+    authorAvatar: String,
+    authorMeta: String,
+    following: Boolean,
+    followBusy: Boolean,
+    followEnabled: Boolean,
+    onToggleFollow: () -> Unit,
+    onOpenAuthor: () -> Unit,
     episodeCount: Int,
+    currentEpisode: Int,
     onOpenEpisodes: () -> Unit,
     commentText: String,
     onCommentTextChange: (String) -> Unit,
@@ -931,182 +961,202 @@ private fun DramaBottomInfo(
 ) {
     Column(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 0.dp)
-            .padding(bottom = 8.dp),
+            .background(DramaDetailTokens.Background)
+            .padding(horizontal = McmSpace.s4)
+            .padding(top = McmSpace.s3, bottom = McmSpace.s3),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
     ) {
-        Box(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .widthIn(min = 48.dp)
-                .clickable(onClick = onToggleDanmu)
-                .semantics {
-                    contentDescription = if (danmuEnabled) "关闭弹幕" else "打开弹幕"
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (danmuEnabled) McmColors.brand else Color.Transparent)
-                    .border(
-                        width = 1.dp,
-                        color = if (danmuEnabled) Color.White.copy(alpha = 0.45f) else Color.White.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(6.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "弹",
-                    color = if (danmuEnabled) Color.White else Color.White.copy(alpha = 0.55f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-
+        // ① 作者信息：头像（可点进作者主页）+ 昵称 + 关注按钮 + 播放量 / 发布时间
         Row(
-            modifier = Modifier.fillMaxWidth().padding(end = 54.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "▶ $authorName",
-                color = Color.White,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            if (authorUnavailable) {
+            McmPressable(
+                onClick = onOpenAuthor,
+                shape = CircleShape,
+                scaleOnPress = true,
+            ) {
+                McmAvatar(url = authorAvatar, name = authorName, size = 36.dp)
+            }
+            Spacer(Modifier.width(McmSpace.s2))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = " · 暂不能关注",
-                    color = DramaDetailTokens.SecondaryText,
-                    fontSize = 10.sp,
+                    text = authorName,
+                    color = McmColors.text,
+                    fontSize = McmFont.f14,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = authorMeta,
+                    color = DramaDetailTokens.SecondaryText,
+                    fontSize = McmFont.f11,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
+            Spacer(Modifier.width(McmSpace.s2))
+            DramaFollowButton(
+                following = following,
+                busy = followBusy,
+                enabled = followEnabled,
+                onClick = onToggleFollow,
+            )
         }
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = descLine,
-            color = DramaDetailTokens.DescText,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(end = 54.dp),
-        )
-        Spacer(Modifier.height(8.dp))
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .clickable(onClick = onOpenEpisodes),
-            contentAlignment = Alignment.Center,
+        // ② 剧集信息：独立卡片「精彩片段 · 共 N 集」+「查看剧集列表」
+        McmPressable(
+            onClick = onOpenEpisodes,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(McmRadius.md),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(DramaDetailTokens.SeriesHeight)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(McmRadius.md))
                     .background(DramaDetailTokens.Surface)
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = McmSpace.s3, vertical = McmSpace.s3),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = "精彩片段 · 共${episodeCount}集",
+                        color = McmColors.text,
+                        fontSize = McmFont.f13,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (episodeCount > 1) {
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "当前第${currentEpisode.coerceIn(1, episodeCount)}集",
+                            color = DramaDetailTokens.SecondaryText,
+                            fontSize = McmFont.f11,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                Spacer(Modifier.width(McmSpace.s2))
                 Text(
-                    text = "≡ 精彩片段 · 全${episodeCount}集",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = "查看剧集列表",
+                    color = McmColors.brandTextOnSoftSurface,
+                    fontSize = McmFont.f12,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "看全集",
-                    color = Color.White.copy(alpha = 0.92f),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(McmRadius.full))
+                        .background(McmColors.brandSoftSurface)
+                        .padding(horizontal = McmSpace.s3, vertical = 6.dp),
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
 
+        // ③ 弹幕开关（开启/关闭状态）+ 评论输入框（只保留表情入口，不再重复放分享）
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(DramaDetailTokens.InputHeight)
-                .clip(RoundedCornerShape(22.dp))
-                .background(DramaDetailTokens.Input)
-                .padding(horizontal = 14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            BasicTextField(
-                value = commentText,
-                onValueChange = onCommentTextChange,
-                modifier = Modifier.weight(1f),
-                textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
-                singleLine = true,
-                cursorBrush = SolidColor(McmColors.brand),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSendComment() }),
-                decorationBox = { innerTextField ->
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        if (commentText.isEmpty()) {
-                            Text(
-                                text = "暖评我先来，后面人跟上",
-                                color = DramaDetailTokens.SecondaryText,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                            )
-                        }
-                        innerTextField()
+            val danmuShape = RoundedCornerShape(McmRadius.full)
+            McmPressable(
+                onClick = onToggleDanmu,
+                modifier = Modifier.heightIn(min = 48.dp),
+                shape = danmuShape,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(danmuShape)
+                        .background(if (danmuEnabled) McmColors.brandSoftSurface else McmColors.bg3)
+                        .padding(horizontal = McmSpace.s2, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(RoundedCornerShape(McmRadius.xs))
+                            .background(if (danmuEnabled) McmColors.brand else Color.Transparent)
+                            .border(
+                                width = 1.dp,
+                                color = if (danmuEnabled) Color.Transparent else McmColors.line2,
+                                shape = RoundedCornerShape(McmRadius.xs),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "弹",
+                            color = if (danmuEnabled) McmColors.onBrand else McmColors.text3,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
-                },
-            )
-            if (commentText.isBlank()) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable { onCommentTextChange("@") },
-                    contentAlignment = Alignment.Center,
-                ) {
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        text = "@",
-                        color = DramaDetailTokens.SecondaryText,
-                        fontSize = 15.sp,
+                        text = if (danmuEnabled) "弹幕开启" else "弹幕关闭",
+                        color = if (danmuEnabled) McmColors.brandTextOnSoftSurface else McmColors.text3,
+                        fontSize = McmFont.f11,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable { onCommentTextChange("😊") },
-                    contentAlignment = Alignment.Center,
+            }
+            Spacer(Modifier.width(McmSpace.s2))
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(DramaDetailTokens.InputHeight)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(DramaDetailTokens.Input)
+                    .padding(start = 2.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                McmPressable(
+                    onClick = { onCommentTextChange(commentText + "😊") },
+                    shape = RoundedCornerShape(McmRadius.full),
                 ) {
                     Text(
-                        text = "☺",
-                        color = DramaDetailTokens.SecondaryText,
-                        fontSize = 15.sp,
+                        text = "😊",
+                        fontSize = 18.sp,
                     )
                 }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clickable(enabled = !commentSending, onClick = onSendComment),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = if (commentSending) "发送中" else "发送",
-                        color = if (commentSending) Color.White.copy(alpha = 0.5f) else Color.White,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+                BasicTextField(
+                    value = commentText,
+                    onValueChange = onCommentTextChange,
+                    modifier = Modifier.weight(1f),
+                    textStyle = TextStyle(color = McmColors.text, fontSize = McmFont.f12),
+                    singleLine = true,
+                    cursorBrush = SolidColor(McmColors.brand),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { onSendComment() }),
+                    decorationBox = { innerTextField ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (commentText.isEmpty()) {
+                                Text(
+                                    text = "说点什么…",
+                                    color = McmColors.text3,
+                                    fontSize = McmFont.f12,
+                                    maxLines = 1,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                )
+                if (commentText.isNotBlank()) {
+                    McmPressable(
+                        onClick = onSendComment,
+                        enabled = !commentSending,
+                        shape = RoundedCornerShape(McmRadius.full),
+                    ) {
+                        Text(
+                            text = if (commentSending) "发送中" else "发送",
+                            color = if (commentSending) McmColors.text4 else McmColors.brandText,
+                            fontSize = McmFont.f12,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }
@@ -1116,50 +1166,14 @@ private fun DramaBottomInfo(
 @Composable
 private fun DramaFullscreenDialog(
     episodes: List<VideoEpisode>,
-    startIndex: Int,
-    autoNext: Boolean,
-    speed: Float,
-    muted: Boolean,
-    startPositionMs: Long,
-    onEpisodeChange: (Int) -> Unit,
+    episodeIndex: Int,
+    controller: McmPlayerController,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    var fsIndex by remember { mutableIntStateOf(startIndex.coerceIn(0, episodes.lastIndex)) }
-    val fsEpisode = episodes.getOrNull(fsIndex) ?: episodes.first()
-    val fsUrl = remember(fsEpisode.url) { absoluteUrl(fsEpisode.url).trim() }
-    val initialUrl = remember {
-        absoluteUrl((episodes.getOrNull(startIndex) ?: episodes.first()).url).trim()
-    }
-    var fsPlayer by remember { mutableStateOf<ExoPlayer?>(null) }
-
-    DisposableEffect(fsUrl) {
-        if (fsUrl.isBlank()) return@DisposableEffect onDispose { }
-        val p = ExoPlayer.Builder(context).build()
-        p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(fsUrl)).build())
-        p.addListener(object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && autoNext && fsIndex < episodes.lastIndex) {
-                    val next = fsIndex + 1
-                    fsIndex = next
-                    onEpisodeChange(next)
-                }
-            }
-        })
-        p.setPlaybackSpeed(speed)
-        p.volume = if (muted) 0f else 1f
-        p.prepare()
-        if (fsUrl == initialUrl && startPositionMs > 1000L) p.seekTo(startPositionMs)
-        p.playWhenReady = true
-        fsPlayer = p
-        onDispose { p.release(); fsPlayer = null }
-    }
-
+    val episode = episodes.getOrNull(episodeIndex) ?: episodes.first()
+    val boundPlayer = controller.platformPlayer
     Dialog(
-        onDismissRequest = {
-            onEpisodeChange(fsIndex)
-            onDismiss()
-        },
+        onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false,
@@ -1174,8 +1188,13 @@ private fun DramaFullscreenDialog(
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                     }
                 },
-                update = { pv -> pv.player = fsPlayer },
+                update = { pv -> pv.player = boundPlayer },
                 modifier = Modifier.fillMaxSize(),
+            )
+            McmPlayerStatusOverlay(
+                state = controller.state,
+                onRetry = { controller.retry() },
+                modifier = Modifier.align(Alignment.Center),
             )
             Box(
                 modifier = Modifier
@@ -1185,10 +1204,7 @@ private fun DramaFullscreenDialog(
                     .widthIn(min = 48.dp)
                     .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(99.dp))
-                    .clickable {
-                        onEpisodeChange(fsIndex)
-                        onDismiss()
-                    },
+                    .clickable(onClick = onDismiss),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -1204,7 +1220,7 @@ private fun DramaFullscreenDialog(
             }
             if (episodes.size > 1) {
                 Text(
-                    text = "第 ${fsIndex + 1}/${episodes.size} 集 · ${fsEpisode.title.ifBlank { "第${fsEpisode.index}集" }}",
+                    text = "第 ${episodeIndex + 1}/${episodes.size} 集 · ${episode.title.ifBlank { "第${episode.index}集" }}",
                     color = Color.White,
                     fontSize = 11.sp,
                     maxLines = 1,
@@ -1240,8 +1256,8 @@ private fun DramaCommentsSheet(
     McmBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = DramaDetailTokens.Panel,
-        contentColor = Color.White,
-        dragHandleColor = Color(0xFF555555),
+        contentColor = McmColors.text,
+        dragHandleColor = McmColors.line2,
     ) { hide ->
         Column(
             modifier = Modifier
@@ -1252,7 +1268,7 @@ private fun DramaCommentsSheet(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "评论 $total",
-                    color = Color.White,
+                    color = McmColors.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -1284,8 +1300,8 @@ private fun DramaCommentsSheet(
                         onClick = onRetry,
                         shape = RoundedCornerShape(99.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = DramaDetailTokens.Surface,
-                            contentColor = Color.White,
+                            containerColor = McmColors.bg3,
+                            contentColor = McmColors.text,
                         ),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                     ) {
@@ -1320,9 +1336,9 @@ private fun DramaCommentsSheet(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("说点什么…", fontSize = 12.sp) },
                     singleLine = true,
-                    textStyle = TextStyle(color = Color.White, fontSize = 12.sp),
+                    textStyle = TextStyle(color = McmColors.text, fontSize = 12.sp),
                     shape = RoundedCornerShape(99.dp),
-                    colors = McmDarkFieldColors(),
+                    colors = dramaSheetFieldColors(),
                 )
                 Spacer(Modifier.width(8.dp))
                 Button(
@@ -1331,9 +1347,9 @@ private fun DramaCommentsSheet(
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = McmColors.brand,
-                        contentColor = Color.White,
-                        disabledContainerColor = Color(0xFF2B2B30),
-                        disabledContentColor = Color.White.copy(alpha = 0.4f),
+                        contentColor = McmColors.onBrand,
+                        disabledContainerColor = McmColors.bg3,
+                        disabledContentColor = McmColors.text4,
                     ),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 ) {
@@ -1361,7 +1377,7 @@ private fun CommentRow(comment: ReaderComment) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = comment.user.ifBlank { "用户" },
-                    color = Color.White,
+                    color = McmColors.text,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -1377,10 +1393,12 @@ private fun CommentRow(comment: ReaderComment) {
                 )
             }
             Spacer(Modifier.height(3.dp))
-            Text(
-                text = comment.commentPlainText().ifBlank { comment.content },
-                color = Color(0xFFD6D8DF),
+            HtmlContent(
+                html = comment.content,
+                modifier = Modifier.fillMaxWidth(),
+                textColor = McmColors.text2,
                 fontSize = 12.sp,
+                lineHeightMultiplier = 1.5f,
             )
         }
     }
@@ -1401,12 +1419,12 @@ private fun DramaEpisodesSheet(
     McmBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = DramaDetailTokens.Panel,
-        contentColor = Color.White,
-        dragHandleColor = Color(0xFF555555),
+        contentColor = McmColors.text,
+        dragHandleColor = McmColors.line2,
     ) { hide ->
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("选集", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("选集", color = McmColors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     text = "共 ${episodes.size} 集 · 第 ${epIndex + 1}/${episodes.size} 集",
@@ -1445,19 +1463,19 @@ private fun DramaEpisodesSheet(
                                     contentPadding = PaddingValues(0.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = McmColors.brand,
-                                        contentColor = Color.White,
+                                        contentColor = McmColors.onBrand,
                                     ),
                                 ) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             text = "${ep.index}",
-                                            color = Color.White,
+                                            color = McmColors.onBrand,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                         )
                                         Text(
                                             text = "播放中",
-                                            color = Color.White.copy(alpha = 0.8f),
+                                            color = McmColors.onBrand.copy(alpha = 0.8f),
                                             fontSize = 7.sp,
                                         )
                                     }
@@ -1469,13 +1487,13 @@ private fun DramaEpisodesSheet(
                                     shape = RoundedCornerShape(10.dp),
                                     contentPadding = PaddingValues(0.dp),
                                     colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = DramaDetailTokens.Surface,
-                                        contentColor = Color.White,
+                                        containerColor = McmColors.bg3,
+                                        contentColor = McmColors.text,
                                     ),
                                 ) {
                                     Text(
                                         text = "${ep.index}",
-                                        color = Color.White,
+                                        color = McmColors.text,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
                                     )
@@ -1497,7 +1515,7 @@ private fun DramaEpisodesSheet(
             ) {
                 Text(
                     text = "自动连播下一集",
-                    color = Color(0xFFD6D8DF),
+                    color = McmColors.text2,
                     fontSize = 12.sp,
                     modifier = Modifier.weight(1f),
                 )
@@ -1506,10 +1524,10 @@ private fun DramaEpisodesSheet(
                     onCheckedChange = onAutoNextChange,
                     modifier = Modifier.semantics { contentDescription = "自动连播下一集" },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
+                        checkedThumbColor = McmColors.onBrand,
                         checkedTrackColor = McmColors.brand,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = Color(0xFF3A3D45),
+                        uncheckedThumbColor = McmColors.bg,
+                        uncheckedTrackColor = McmColors.line2,
                         uncheckedBorderColor = Color.Transparent,
                     ),
                 )
@@ -1533,14 +1551,14 @@ private fun DramaMoreSheet(
     McmBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = DramaDetailTokens.Panel,
-        contentColor = Color.White,
-        dragHandleColor = Color(0xFF555555),
+        contentColor = McmColors.text,
+        dragHandleColor = McmColors.line2,
     ) { hide ->
         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = "更多",
-                    color = Color.White,
+                    color = McmColors.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
@@ -1558,7 +1576,7 @@ private fun DramaMoreSheet(
             ) {
                 Text(
                     text = "倍速",
-                    color = Color(0xFFD6D8DF),
+                    color = McmColors.text2,
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f),
                 )
@@ -1570,10 +1588,10 @@ private fun DramaMoreSheet(
                         modifier = Modifier.padding(start = 6.dp),
                         shape = RoundedCornerShape(99.dp),
                         colors = FilterChipDefaults.filterChipColors(
-                            containerColor = DramaDetailTokens.Surface,
-                            labelColor = Color(0xFFC9CCD4),
+                            containerColor = McmColors.bg3,
+                            labelColor = McmColors.text2,
                             selectedContainerColor = McmColors.brand,
-                            selectedLabelColor = Color.White,
+                            selectedLabelColor = McmColors.onBrand,
                         ),
                         border = null,
                     )
@@ -1587,7 +1605,7 @@ private fun DramaMoreSheet(
             ) {
                 Text(
                     text = "声音",
-                    color = Color(0xFFD6D8DF),
+                    color = McmColors.text2,
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f),
                 )
@@ -1596,17 +1614,17 @@ private fun DramaMoreSheet(
                     onCheckedChange = { onToggleMute() },
                     modifier = Modifier.semantics { contentDescription = "声音" },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
+                        checkedThumbColor = McmColors.onBrand,
                         checkedTrackColor = McmColors.brand,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = Color(0xFF3A3D45),
+                        uncheckedThumbColor = McmColors.bg,
+                        uncheckedTrackColor = McmColors.line2,
                         uncheckedBorderColor = Color.Transparent,
                     ),
                 )
             }
             ListItem(
                 headlineContent = {
-                    Text("帖子详情", color = Color(0xFFD6D8DF), fontSize = 13.sp)
+                    Text("帖子详情", color = McmColors.text2, fontSize = 13.sp)
                 },
                 trailingContent = {
                     Text(
@@ -1639,6 +1657,24 @@ private fun DramaMoreSheet(
         }
     }
 }
+
+/** 底部面板里的 M3 输入框配色：跟随主题（浅色白卡 / 深色深卡）。 */
+@Composable
+private fun dramaSheetFieldColors() = OutlinedTextFieldDefaults.colors(
+    focusedTextColor = McmColors.text,
+    unfocusedTextColor = McmColors.text,
+    disabledTextColor = McmColors.text4,
+    cursorColor = McmColors.brand,
+    focusedBorderColor = McmColors.brand,
+    unfocusedBorderColor = McmColors.line2,
+    disabledBorderColor = McmColors.line2,
+    focusedContainerColor = McmColors.bg3,
+    unfocusedContainerColor = McmColors.bg3,
+    disabledContainerColor = McmColors.bg3,
+    focusedPlaceholderColor = McmColors.text3,
+    unfocusedPlaceholderColor = McmColors.text3,
+    disabledPlaceholderColor = McmColors.text4,
+)
 
 private fun formatCount(n: Int): String = when {
     n >= 10000 -> {

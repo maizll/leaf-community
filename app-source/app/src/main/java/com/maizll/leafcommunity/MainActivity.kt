@@ -71,11 +71,11 @@ private fun BrandAwareTheme(content: @Composable () -> Unit) {
         colorScheme = base.copy(
             primary = McmColors.brand,
             primaryContainer = McmColors.brandSoft,
-            onPrimaryContainer = McmColors.brandPress,
+            onPrimaryContainer = McmColors.brandTextOnSoft,
             surfaceTint = McmColors.brand,
             inversePrimary = McmColors.brandVivid,
             errorContainer = McmColors.brandSoft,
-            onErrorContainer = McmColors.brandPress,
+            onErrorContainer = McmColors.brandTextOnSoft,
         ),
         typography = MaterialTheme.typography,
         content = content,

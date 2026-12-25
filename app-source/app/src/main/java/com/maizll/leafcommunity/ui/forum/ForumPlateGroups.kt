@@ -2,7 +2,6 @@ package com.maizll.leafcommunity.ui.forum
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -31,10 +28,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.data.api.forum.ForumPlate
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmPullRefresh
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -45,7 +46,6 @@ import com.maizll.leafcommunity.ui.theme.McmSpace
  * 按版块分类分组 → 组标题 + 数量 → 3 列轻卡片（封面/图标 + 名称 + 帖子数）。
  * 空/错/加载态走公共 StateView（首屏加载为骨架占位），支持下拉刷新。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ForumPlateGroups(
     state: PlateListUiState,
@@ -57,48 +57,40 @@ fun ForumPlateGroups(
     // 与 H5 一致：没有版块的分组不渲染
     val groups = remember(state.groups) { state.groups.filter { it.plates.isNotEmpty() } }
 
-    PullToRefreshBox(
+    val plateUiState = forumPlateListStateOf(
+        loading = state.loading,
+        refreshing = state.refreshing,
+        hasGroups = groups.isNotEmpty(),
+        error = state.error,
+    )
+    McmPullRefresh(
         isRefreshing = state.refreshing,
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize(),
     ) {
-        if (state.loading && groups.isEmpty() && state.error == null) {
-            PlateGridSkeleton()
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = McmSpace.s6),
-            ) {
-                if (groups.isEmpty()) {
-                    item(key = "plates_empty_state") {
-                        Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                            when {
-                                state.error != null -> StateView(
-                                    state = StateUi.Error(state.error),
-                                    onRetry = onRetry,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                                state.refreshing -> StateView(StateUi.Loading)
-                                !state.enabled -> StateView(StateUi.Empty("站点未启用论坛版块"))
-                                else -> StateView(StateUi.Empty("还没有版块"))
-                            }
-                        }
-                    }
-                } else {
+        McmStateView(
+            state = plateUiState,
+            modifier = Modifier.fillMaxSize(),
+            onRetry = onRetry,
+            loading = { PlateGridSkeleton() },
+            empty = {
+                EmptyState(if (!state.enabled) "站点未启用论坛版块" else "还没有版块")
+            },
+            content = {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = McmSpace.s6),
+                ) {
                     groups.forEachIndexed { gi, group ->
                         item(key = "plate_group_${gi}_${group.id}") {
                             PlateGroupHeader(name = group.name, count = group.plates.size)
                         }
-                        group.plates.chunked(3).forEachIndexed { ri, rowPlates ->
+                        group.plates.chunked(2).forEachIndexed { ri, rowPlates ->
                             item(key = "plate_group_${gi}_row_$ri") {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(
-                                            start = McmSpace.gutter,
-                                            end = McmSpace.gutter,
-                                            bottom = McmSpace.s2,
-                                        ),
+                                        .padding(bottom = McmSpace.s2),
                                     horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
                                 ) {
                                     rowPlates.forEachIndexed { ci, plate ->
@@ -109,7 +101,7 @@ fun ForumPlateGroups(
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
-                                    repeat(3 - rowPlates.size) {
+                                    repeat(2 - rowPlates.size) {
                                         Spacer(Modifier.weight(1f))
                                     }
                                 }
@@ -129,79 +121,89 @@ fun ForumPlateGroups(
                         }
                     }
                 }
-            }
-        }
+            },
+        )
     }
+}
+
+/**
+ * 版块网格四态映射（供 [ForumPlateGroups] 与单测共用），顺序与旧分支一致：
+ * 有分组 → Content；加载中且无错误 → Loading；出错 → Error；下拉刷新中 → Loading；否则 → Empty。
+ * （空态文案按 state.enabled 区分「站点未启用论坛版块」/「还没有版块」，由 empty 槽读取。）
+ */
+internal fun forumPlateListStateOf(
+    loading: Boolean,
+    refreshing: Boolean,
+    hasGroups: Boolean,
+    error: String?,
+): McmState<Unit> = when {
+    hasGroups -> McmState.Content(Unit)
+    loading && error == null -> McmState.Loading
+    error != null -> McmState.Error(error)
+    refreshing -> McmState.Loading
+    else -> McmState.Empty
 }
 
 /* ---------------- 骨架占位 ---------------- */
 
 @Composable
 private fun PlateGridSkeleton() {
-    val alpha = forumSkeletonAlpha()
-    val block = McmColors.bg3.copy(alpha = alpha)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = McmSpace.s6),
     ) {
         repeat(2) { groupIndex ->
             item(key = "plate_sk_header_$groupIndex") {
-                Box(
+                McmSkeleton(
                     modifier = Modifier
                         .padding(
-                            start = McmSpace.gutter,
-                            end = McmSpace.gutter,
+                            start = 12.dp,
+                            end = 12.dp,
                             top = if (groupIndex == 0) McmSpace.s4 else McmSpace.s6,
                             bottom = McmSpace.s3,
                         )
                         .width(88.dp)
-                        .height(16.dp)
-                        .clip(RoundedCornerShape(McmRadius.xs))
-                        .background(block),
+                        .height(16.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
                 )
             }
             items(2) { rowIndex ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(
-                            start = McmSpace.gutter,
-                            end = McmSpace.gutter,
-                            bottom = McmSpace.s2,
-                        ),
+                        .padding(bottom = McmSpace.s2),
                     horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
                 ) {
-                    repeat(3) {
-                        Column(
+                    repeat(2) {
+                        Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(McmRadius.md))
                                 .background(McmColors.bg)
-                                .border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
-                                .padding(horizontal = McmSpace.s2, vertical = McmSpace.s3),
+                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                .padding(McmSpace.s3),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(
-                                Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(block),
+                            McmSkeleton(
+                                Modifier.size(40.dp),
+                                shape = RoundedCornerShape(McmRadius.md),
                             )
-                            Spacer(Modifier.height(McmSpace.s2))
-                            Box(
-                                Modifier
-                                    .fillMaxWidth(0.8f)
-                                    .height(12.dp)
-                                    .clip(RoundedCornerShape(McmRadius.xs))
-                                    .background(block),
-                            )
-                            Spacer(Modifier.height(McmSpace.s1))
-                            Box(
-                                Modifier
-                                    .width(30.dp)
-                                    .height(9.dp)
-                                    .clip(RoundedCornerShape(McmRadius.xs))
-                                    .background(block),
-                            )
+                            Spacer(Modifier.width(McmSpace.s3))
+                            Column(modifier = Modifier.weight(1f)) {
+                                McmSkeleton(
+                                    Modifier
+                                        .fillMaxWidth(0.8f)
+                                        .height(13.dp),
+                                    shape = RoundedCornerShape(McmRadius.xs),
+                                )
+                                Spacer(Modifier.height(McmSpace.s1))
+                                McmSkeleton(
+                                    Modifier
+                                        .width(40.dp)
+                                        .height(10.dp),
+                                    shape = RoundedCornerShape(McmRadius.xs),
+                                )
+                            }
                         }
                     }
                 }
@@ -214,44 +216,33 @@ private fun PlateGridSkeleton() {
 
 @Composable
 private fun PlateGroupHeader(name: String, count: Int) {
+    // 模板 A 分组标题：13sp/600 text3，右侧 trailing 数量 12sp text3
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
-                start = McmSpace.gutter,
-                end = McmSpace.gutter,
-                top = McmSpace.s5,
-                bottom = McmSpace.s3,
+                start = 12.dp,
+                end = 12.dp,
+                top = McmSpace.s4,
+                bottom = McmSpace.s2,
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // 品牌红小竖条：给分组标题一个明确的视觉锚点
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(14.dp)
-                .clip(RoundedCornerShape(McmRadius.full))
-                .background(McmColors.brand),
-        )
-        Spacer(Modifier.width(6.dp))
         Text(
             text = name,
-            fontSize = McmFont.f16,
-            fontWeight = FontWeight.Bold,
-            color = McmColors.text,
+            fontSize = McmFont.f13,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.text3,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(McmSpace.s2))
         Text(
-            text = count.toString(),
-            fontSize = McmFont.f11,
-            fontWeight = FontWeight.Medium,
-            color = McmColors.text4,
-            modifier = Modifier
-                .clip(RoundedCornerShape(McmRadius.full))
-                .background(McmColors.bg2)
-                .padding(horizontal = 7.dp, vertical = 1.dp),
+            text = "${count} 个版块",
+            fontSize = McmFont.caption,
+            color = McmColors.text3,
+            maxLines = 1,
         )
     }
 }
@@ -274,52 +265,63 @@ private fun ForumPlateCard(
         else -> McmColors.brand
     }
     val shape = RoundedCornerShape(McmRadius.md)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(McmColors.bg)
-            .border(1.dp, McmColors.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = McmSpace.s2, vertical = McmSpace.s3),
+    McmPressable(
+        onClick = onClick,
+        modifier = modifier,
+        shape = shape,
+        scaleOnPress = true,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(McmColors.bg2),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clip(shape)
+                .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, shape)
+                .padding(McmSpace.s3),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            McmImage(
-                model = plate.imageUrl,
-                contentDescription = plate.name,
-                modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(12.dp),
-                background = McmColors.bg2,
-                errorPlaceholder = {
-                    Icon(
-                        imageVector = McmIcons.Forum,
-                        contentDescription = null,
-                        tint = accent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
-            )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg2),
+                contentAlignment = Alignment.Center,
+            ) {
+                McmImage(
+                    model = plate.imageUrl,
+                    contentDescription = plate.name,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(McmRadius.md),
+                    background = McmColors.bg2,
+                    errorPlaceholder = {
+                        Icon(
+                            imageVector = McmIcons.Forum,
+                            contentDescription = null,
+                            tint = accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                )
+            }
+            Spacer(Modifier.width(McmSpace.s3))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = plate.name.ifBlank { "未命名版块" },
+                    fontSize = McmFont.f14,
+                    lineHeight = McmFont.f14 * 1.4f,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = if (plate.count > 0) "${plate.count} 帖" else "暂无帖子",
+                    fontSize = McmFont.f11,
+                    color = McmColors.text3,
+                    maxLines = 1,
+                )
+            }
         }
-        Spacer(Modifier.height(McmSpace.s2))
-        Text(
-            text = plate.name.ifBlank { "未命名版块" },
-            fontSize = McmFont.f13,
-            fontWeight = FontWeight.SemiBold,
-            color = McmColors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(Modifier.height(1.dp))
-        Text(
-            text = if (plate.count > 0) "${plate.count} 帖" else "暂无帖子",
-            fontSize = McmFont.f11,
-            color = McmColors.text4,
-            maxLines = 1,
-        )
     }
 }

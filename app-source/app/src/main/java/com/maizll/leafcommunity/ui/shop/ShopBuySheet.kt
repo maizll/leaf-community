@@ -1,7 +1,6 @@
 package com.maizll.leafcommunity.ui.shop
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,9 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -34,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,6 +44,10 @@ import com.maizll.leafcommunity.data.api.shop.shopPriceLabel
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmImage
+import com.maizll.leafcommunity.ui.common.McmBottomSheet
+import com.maizll.leafcommunity.ui.theme.McmText
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -78,7 +79,6 @@ fun ShopBuySheet(
     val toast = LocalMcmToast.current
     val scope = rememberCoroutineScope()
     val nav = LocalMcmNavigator.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     val buyMode = initialMode
     val specs = shop.specs
@@ -172,12 +172,7 @@ fun ShopBuySheet(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = { if (!submitting) onDismiss() },
-        sheetState = sheetState,
-        containerColor = McmColors.bg,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-    ) {
+    McmBottomSheet(onDismissRequest = { if (!submitting) onDismiss() }) { hide ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -198,14 +193,15 @@ fun ShopBuySheet(
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = shopPriceLabel(shop.price, shop.unit),
-                        fontSize = McmFont.f20,
-                        fontWeight = FontWeight.Bold,
-                        color = McmColors.brand,
+                        fontSize = McmFont.noteTitle,
+                        fontWeight = FontWeight.SemiBold,
+                        color = McmColors.brandText,
+                        style = McmText.tnum,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = detail.title.ifBlank { "商品" },
-                        fontSize = McmFont.f13,
+                        fontSize = McmFont.noteTitle,
                         color = McmColors.text2,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -218,22 +214,26 @@ fun ShopBuySheet(
                             else -> "库存充足"
                         },
                         fontSize = McmFont.f12,
-                        color = if (soldOut) McmColors.brand else McmColors.text3,
+                        color = if (soldOut) McmColors.brandTextOnSoft else McmColors.text3,
                         modifier = Modifier
                             .clip(RoundedCornerShape(McmRadius.xs))
                             .background(if (soldOut) McmColors.brandSoft else McmColors.bg2)
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                     )
                 }
-                Text(
-                    text = "关闭",
-                    fontSize = McmFont.f13,
-                    color = McmColors.text3,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .clickable(enabled = !submitting) { onDismiss() }
-                        .padding(horizontal = McmSpace.s1, vertical = McmSpace.s1),
-                )
+                McmPressable(
+                    onClick = onDismiss,
+                    enabled = !submitting,
+                    shape = RoundedCornerShape(McmRadius.full),
+                    disabledAlpha = 1f,
+                ) {
+                    Text(
+                        text = "关闭",
+                        fontSize = McmFont.f13,
+                        color = McmColors.text3,
+                        modifier = Modifier.padding(horizontal = McmSpace.s1, vertical = McmSpace.s1),
+                    )
+                }
             }
 
             // 规格
@@ -304,7 +304,14 @@ fun ShopBuySheet(
             }
 
             Spacer(Modifier.height(McmSpace.s4))
-            Button(
+            // SKU 确认按钮改走共享 McmLoadingButton（M3 Button）：提交中禁用并显示进度 +「处理中…」。
+            McmLoadingButton(
+                text = when (buyMode) {
+                    ShopBuyMode.CART -> "加入购物车"
+                    ShopBuyMode.BUY -> "立即购买"
+                },
+                loading = submitting,
+                loadingText = "处理中…",
                 onClick = {
                     when (buyMode) {
                         ShopBuyMode.CART -> addCart()
@@ -312,28 +319,12 @@ fun ShopBuySheet(
                     }
                 },
                 enabled = !submitting && !soldOut && optionKey != null,
-                shape = RoundedCornerShape(McmRadius.full),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = McmColors.brand,
-                    contentColor = McmColors.bg,
-                    disabledContainerColor = McmColors.bg3,
-                    disabledContentColor = McmColors.text4,
-                ),
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) {
-                if (submitting) {
-                    CircularProgressIndicator(color = McmColors.bg, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                } else {
-                    Text(
-                        text = when (buyMode) {
-                            ShopBuyMode.CART -> "加入购物车"
-                            ShopBuyMode.BUY -> "立即购买"
-                        },
-                        fontSize = McmFont.f15,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
-            }
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+            )
         }
     }
 }

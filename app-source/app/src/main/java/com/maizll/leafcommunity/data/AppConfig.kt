@@ -31,7 +31,7 @@ data class AppThemeConfig(
     /** 全局设计令牌：字号缩放（0.9 / 1.0 / 1.1 / 1.2，与系统字体叠加）。 */
     val fontScale: Float = 1f,
     /** 全局设计令牌：卡片风格 flat / border / shadow。 */
-    val cardStyle: String = "flat",
+    val cardStyle: String = "border",
 )
 
 /** 插件后台「功能模块开关」，true = 开启。 */
@@ -122,9 +122,10 @@ data class AppConfigState(
      */
     val fresh: Boolean = false,
     val perPage: Int = 10,
-    val profileTpl: String = "immersive",
     val pullRefresh: Boolean = true,
     val homeTabsOn: Boolean = true,
+    /** 首页主 Tab 行是否显示「论坛」入口（后台 home_forum_entry，默认开）；底栏已含 forum 时仍隐藏。 */
+    val homeForumEntry: Boolean = true,
     /** 首页模块顺序 DIY：notice / channels / banner，按后台 sortable 顺序渲染与显示。 */
     val homeModules: List<String> = listOf("notice", "channels", "banner"),
     val theme: AppThemeConfig = AppThemeConfig(),
@@ -143,7 +144,6 @@ data class AppConfigState(
     val profileEntries: List<String> = DEFAULT_PROFILE_ENTRIES,
     /** 「我的」页入口 DIY：顺序 / 每行个数（3~5）/ 是否显示文字 */
     val profileEntryOrder: List<String> = emptyList(),
-    val profileEntryCols: Int = 4,
     val profileEntryLabels: Boolean = true,
     /** 帖子详情页区块（author/meta/tags/related/comments），按后台排序，默认 author/meta/tags/comments。 */
     val readerBlocks: List<String> = DEFAULT_READER_BLOCKS,
@@ -157,8 +157,6 @@ data class AppConfigState(
     val publishFields: List<String> = DEFAULT_PUBLISH_FIELDS,
     /** 消息页分类入口（posts/like/system/private），默认全开。 */
     val messageTabs: List<String> = DEFAULT_MESSAGE_TABS,
-    /** 消息页分类入口顺序 DIY：posts / like / system / private。 */
-    val messageTabOrder: List<String> = emptyList(),
     /** 搜索页筛选 tab（all/article/goods），默认全开。 */
     val searchFilters: List<String> = DEFAULT_SEARCH_FILTERS,
     /** 搜索筛选顺序 DIY：all / article / goods。 */
@@ -219,8 +217,6 @@ data class AppConfigState(
     val searchPlaceholder: String = "",
     /** 评论输入框占位文案（留空用默认）。 */
     val commentPlaceholder: String = "",
-    /** 消息页顶部分类入口未读角标开关。 */
-    val messageTabBadgesOn: Boolean = true,
     /** 主题是否启用勋章（关闭时设置页隐藏「我的勋章」入口）。 */
     val medalsEnabled: Boolean = true,
     /** 首页/商城轮播高度比例：2.2 默认 / 16:9 / 4:3 / 3:1。 */
@@ -243,12 +239,17 @@ data class AppConfigState(
     val account: AccountCapabilities = AccountCapabilities(),
     /** 底部导航 DIY：顺序 / 显示 / 自定义名称（插件后台「底部导航 DIY」）。 */
     val bottomTabs: List<BottomTabCfg> = DEFAULT_BOTTOM_TABS,
+    /** 商城分类（circleGroups.shop）；无数据时商城筛选不显示分类段。 */
+    val shopCats: List<ShopCat> = emptyList(),
     /** 底部导航是否显示文字（纯图标底栏开关）。 */
     val bottomTabText: Boolean = true,
 )
 
 /** 底部导航 DIY 单项：key ∈ home/shop/message/me/forum，label 可自定义。 */
 data class BottomTabCfg(val key: String, val label: String)
+
+/** 商城商品分类（来自 get_circles 的 circleGroups.shop：tax=shop_cat term_id，name=分类名）。 */
+data class ShopCat(val tax: Int, val name: String)
 
 val DEFAULT_BOTTOM_TABS: List<BottomTabCfg> = listOf(
     BottomTabCfg("home", "首页"),
@@ -296,7 +297,6 @@ object AppConfig {
     private val DENSITIES = setOf("compact", "normal", "loose")
     private val LAYOUTS = setOf("waterfall", "list", "grid")
     private val COVER_RATIOS = setOf("auto", "1x1", "4x3", "16x9")
-    private val PROFILE_TPLS = setOf("immersive", "centered", "compact")
 
     private const val PREFS_NAME = "mcm_session"
     private const val KEY_CONFIG_JSON = "cached_app_config"
@@ -394,6 +394,31 @@ object AppConfig {
         }
     }
 
+    /**
+     * 仅测试/截图用：按与线上 [load] 同一套 [parse] 解析配置根（不修改全局状态）。
+     * 入参为 get_circles 响应的 `data` 对象。
+     */
+    internal fun parseForTest(root: JSONObject): AppConfigState = parse(root).copy(loaded = true, fresh = true)
+
+    /**
+     * 仅测试/截图用：按线上同一路径应用一份配置（解析 → 全局 state → 运行态令牌：品牌色/圆角/密度/卡片风格）。
+     * 用于让截图测试反映站点真实下发的配置，而不是 [AppConfigState] 默认值。
+     */
+    internal fun applyForTest(root: JSONObject) {
+        val next = parse(root)
+        _state.value = next.copy(loaded = true, fresh = true)
+        applyRuntime(root, next)
+    }
+
+    /** 仅测试/截图用：复位全局配置与默认设计令牌（品牌红 / 圆角 1× / 密度 1× / border）。 */
+    internal fun resetForTest() {
+        _state.value = AppConfigState()
+        McmColors.setBrand("#FF2442")
+        McmRadius.applyScale(1f)
+        McmSpace.applyScale(1f)
+        McmFx.applyCardStyle("border")
+    }
+
     private fun parse(root: JSONObject): AppConfigState {
         val themeObj = root.optJSONObject("theme")
         val theme = AppThemeConfig(
@@ -402,7 +427,7 @@ object AppConfig {
             radius = themeObj?.optInt("radius", 8)?.takeIf { it >= 0 } ?: 8,
             density = themeObj.text("density", "normal").takeIf { it in DENSITIES } ?: "normal",
             fontScale = themeObj?.optInt("fontScale", 100)?.takeIf { it in setOf(90, 100, 110, 120) }?.let { it / 100f } ?: 1f,
-            cardStyle = themeObj.text("cardStyle", "flat").takeIf { it in setOf("flat", "border", "shadow") } ?: "flat",
+            cardStyle = themeObj.text("cardStyle", "border").takeIf { it in setOf("flat", "border", "shadow") } ?: "border",
             layout = themeObj.text("layout", "waterfall").takeIf { it in LAYOUTS } ?: "waterfall",
             coverRatio = themeObj.text("coverRatio", "auto").takeIf { it in COVER_RATIOS } ?: "auto",
         )
@@ -471,9 +496,9 @@ object AppConfig {
 
         return AppConfigState(
             perPage = root.optInt("per_page", 10).takeIf { it > 0 } ?: 10,
-            profileTpl = root.text("profileTpl", "immersive").takeIf { it in PROFILE_TPLS } ?: "immersive",
             pullRefresh = root.bool("pullRefresh", true),
             homeTabsOn = root.bool("homeTabsOn", true),
+            homeForumEntry = root.bool("homeForumEntry", true),
             homeModules = root.sortableList("homeModules")
                 ?.filter { it in setOf("notice", "channels", "banner") }
                 ?.distinct()
@@ -486,13 +511,13 @@ object AppConfig {
             channels = root.objects("channels"),
             shopNav = parseShopNav(root),
             shopSlides = parseSlides(root, "shopSlides"),
+            shopCats = parseShopCats(root),
             banner = parseSlides(root, "banner"),
             notice = parseNotice(root),
             shopBannerOn = root.bool("shopBannerOn", true),
             shopSorts = root.strList("shopSorts")?.takeIf { it.isNotEmpty() } ?: DEFAULT_SHOP_SORTS,
             profileEntries = root.strList("profileEntries")?.takeIf { it.isNotEmpty() } ?: DEFAULT_PROFILE_ENTRIES,
             profileEntryOrder = root.sortableList("profileEntryOrder") ?: emptyList(),
-            profileEntryCols = root.optInt("profileEntryCols", 4).let { if (it in 3..5) it else 4 },
             profileEntryLabels = root.bool("profileEntryLabels", true),
             readerBlocks = root.strList("readerBlocks") ?: DEFAULT_READER_BLOCKS,
             readerRelatedSource = root.text("readerRelatedSource", "same").takeIf { it in setOf("same", "latest", "views") } ?: "same",
@@ -500,7 +525,6 @@ object AppConfig {
             shopDetailBlocks = root.strList("shopDetailBlocks")?.takeIf { it.isNotEmpty() } ?: DEFAULT_SHOP_DETAIL_BLOCKS,
             publishFields = root.strList("publishFields")?.takeIf { it.isNotEmpty() } ?: DEFAULT_PUBLISH_FIELDS,
             messageTabs = root.strList("messageTabs")?.takeIf { it.isNotEmpty() } ?: DEFAULT_MESSAGE_TABS,
-            messageTabOrder = root.sortableList("messageTabOrder") ?: emptyList(),
             searchFilters = root.strList("searchFilters")?.takeIf { it.isNotEmpty() } ?: DEFAULT_SEARCH_FILTERS,
             searchFilterOrder = root.sortableList("searchFilterOrder") ?: emptyList(),
             bannerAutoplay = root.bool("bannerAutoplay", true),
@@ -536,7 +560,6 @@ object AppConfig {
             bottomBadgeOn = root.bool("bottomBadgeOn", true),
             searchPlaceholder = root.text("textSearchPlaceholder"),
             commentPlaceholder = root.text("textCommentPlaceholder"),
-            messageTabBadgesOn = root.bool("messageTabBadgesOn", true),
             medalsEnabled = root.bool("medalsEnabled", true),
             bannerRatio = root.text("bannerRatio", "2.2").takeIf { it in setOf("2.2", "16:9", "4:3", "3:1") } ?: "2.2",
             profileDefaultTab = root.text("profileDefaultTab", "works").takeIf { it in setOf("works", "private", "fav", "liked") } ?: "works",
@@ -572,6 +595,21 @@ object AppConfig {
         }
 
     /** shopNav：由 shop_nav_payload() 下发，按 sort 升序；空数组保留空（页面仍显示自己的排序条）。 */
+    /** circleGroups.shop → 商城分类（只取 shop 分组；tax>0 且 name 非空，按 tax 去重）。 */
+    private fun parseShopCats(root: JSONObject): List<ShopCat> {
+        val arr = root.optJSONObject("circleGroups")?.optJSONArray("shop") ?: return emptyList()
+        val out = ArrayList<ShopCat>(arr.length())
+        val seen = HashSet<Int>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            val tax = o.optInt("tax", 0)
+            val name = o.optString("name", "").trim()
+            if (tax <= 0 || name.isBlank() || !seen.add(tax)) continue
+            out.add(ShopCat(tax = tax, name = name))
+        }
+        return out
+    }
+
     private fun parseShopNav(root: JSONObject): List<AppShopNavItem> =
         root.objects("shopNav")
             .mapNotNull { o ->

@@ -19,6 +19,8 @@ data class McmOverlay(
     val content: @Composable (McmNavigator) -> Unit,
     /** 页面自带顶栏（如全屏深色短视频/短剧页）时置 true，壳层不再叠加通用白色顶栏。 */
     val ownTopBar: Boolean = false,
+    /** 页面为全屏/全出血（播放器、短视频/短剧等）时置 true，正文内容不套 840dp 限宽容器。 */
+    val fullBleed: Boolean = false,
 )
 
 /**
@@ -53,9 +55,10 @@ class McmNavigator {
     fun push(
         title: String,
         ownTopBar: Boolean = false,
+        fullBleed: Boolean = false,
         content: @Composable (McmNavigator) -> Unit,
     ) {
-        stack.add(McmOverlay(title = title, content = content, ownTopBar = ownTopBar))
+        stack.add(McmOverlay(title = title, content = content, ownTopBar = ownTopBar, fullBleed = fullBleed))
     }
 
     /** @return true 表示消费了本次返回（栈非空已弹出一页） */

@@ -3,15 +3,26 @@ package com.maizll.leafcommunity.ui.message
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import com.maizll.leafcommunity.ui.theme.McmText
+import com.maizll.leafcommunity.ui.theme.McmProfile
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmIcons
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,10 +44,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maizll.leafcommunity.data.ApiClient
 import com.maizll.leafcommunity.data.absoluteUrl
+import com.maizll.leafcommunity.data.api.message.MsgDetail
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSpace
 
@@ -69,101 +85,215 @@ fun MessageDetailScreen(id: Long, onRead: () -> Unit = {}) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
-        val detail = state.detail
-        when {
-            state.loading -> StateView(StateUi.Loading)
-            state.error != null -> StateView(
-                state = StateUi.Error(state.error ?: "消息加载失败"),
-                onRetry = { vm.load(id) },
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty / content 时消息正文
+        McmStateView(
+            state = messageDetailStateOf(
+                loading = state.loading,
+                error = state.error,
+                detail = state.detail,
+            ),
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { vm.load(id) },
+            loading = { MessageDetailSkeleton() },
+            empty = { EmptyState("消息不存在") },
+        ) { detail ->
+            val linkUrl = absoluteUrl(
+                detail.link.ifBlank {
+                    if (detail.postId > 0L) "${ApiClient.SITE_ROOT}/?p=${detail.postId}" else ""
+                },
             )
-            detail == null -> StateView(StateUi.Empty("消息不存在"))
-            else -> Column(
+            val openLink: () -> Unit = {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(linkUrl)))
+                } catch (_: Exception) {
+                    toast.show("没有可打开的应用")
+                }
+            }
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = McmSpace.s5)
-                    .padding(top = McmSpace.s5, bottom = McmSpace.s7),
+                    .background(McmColors.bg2),
             ) {
-                Text(
-                    text = detail.title.ifBlank { "消息" },
-                    fontSize = 20.sp,
-                    lineHeight = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = McmColors.text,
-                )
-                if (detail.time.isNotBlank()) {
-                    Spacer(Modifier.height(McmSpace.s2))
-                    Text(
-                        text = detail.time,
-                        fontSize = 12.sp,
-                        color = McmColors.text4,
-                    )
-                }
-                Spacer(Modifier.height(McmSpace.s4))
-                Box(
+                // 0.6：消息正文放白卡（12 圆角 + 1px line2 描边）承载
+                Column(
                     modifier = Modifier
+                        .weight(1f)
                         .fillMaxWidth()
-                        .height(1.dp)
-                        .background(McmColors.line),
-                )
-                Spacer(Modifier.height(McmSpace.s4))
-
-                val lines = detail.content
-                    .split('\n')
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() }
-                if (lines.isEmpty()) {
+                        .padding(horizontal = McmSpace.gutter)
+                        .padding(top = McmSpace.s3, bottom = McmSpace.s4)
+                        .clip(RoundedCornerShape(McmRadius.md))
+                        .background(McmColors.bg)
+                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                        .verticalScroll(rememberScrollState())
+                        .padding(McmSpace.s4),
+                ) {
+                    // 标题 15sp/600 + 时间 12sp text3（模板 B：详情页顶栏已给标题，这里用紧凑标题层级）
                     Text(
-                        text = "（无正文）",
-                        fontSize = 15.sp,
-                        color = McmColors.text3,
+                        text = detail.title.ifBlank { "消息" },
+                        fontSize = McmFont.noteTitle,
+                        lineHeight = McmFont.noteTitleLine,
+                        fontWeight = FontWeight.SemiBold,
+                        color = McmColors.text,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
-                        lines.forEach { line ->
-                            Text(
-                                text = line,
-                                fontSize = 15.sp,
-                                lineHeight = 26.sp,
-                                color = McmColors.text2,
-                            )
+                    if (detail.time.isNotBlank()) {
+                        Spacer(Modifier.height(McmSpace.s1))
+                        Text(
+                            text = detail.time,
+                            fontSize = McmFont.caption,
+                            color = McmColors.text3,
+                            style = McmText.tnum,
+                        )
+                    }
+                    Spacer(Modifier.height(McmSpace.s3))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(McmColors.line),
+                    )
+                    Spacer(Modifier.height(McmSpace.s4))
+
+                    val lines = detail.content
+                        .split('\n')
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                    if (lines.isEmpty()) {
+                        Text(
+                            text = "（无正文）",
+                            fontSize = McmFont.noteTitle,
+                            color = McmColors.text3,
+                        )
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+                            lines.forEach { line ->
+                                // 正文 15sp 行高 1.6（24sp）
+                                Text(
+                                    text = line,
+                                    fontSize = McmFont.noteTitle,
+                                    lineHeight = (McmFont.noteTitle.value * 1.6f).sp,
+                                    color = McmColors.text2,
+                                )
+                            }
+                        }
+                    }
+
+                    // 关联内容卡：圆角 12 + 1dp line2 描边（模板 B）
+                    if (linkUrl.isNotBlank()) {
+                        Spacer(Modifier.height(McmSpace.s5))
+                        val shape = RoundedCornerShape(McmRadius.md)
+                        McmPressable(
+                            onClick = openLink,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = shape,
+                            onClickLabel = "查看相关帖子",
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(shape)
+                                    .background(McmColors.bg)
+                                    .border(1.dp, McmColors.line2, shape)
+                                    .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3)
+                                    .heightIn(min = 48.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = "相关帖子",
+                                    fontSize = McmFont.noteTitle,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = McmColors.text,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Icon(
+                                    imageVector = McmIcons.ChevronRight,
+                                    contentDescription = null,
+                                    tint = McmColors.text3,
+                                    modifier = Modifier.size(McmProfile.arrow),
+                                )
+                            }
                         }
                     }
                 }
 
-                val linkUrl = absoluteUrl(
-                    detail.link.ifBlank {
-                        if (detail.postId > 0L) "${ApiClient.SITE_ROOT}/?p=${detail.postId}" else ""
-                    },
-                )
+                // 底部固定 48dp 操作条：唯一主按钮「查看相关帖子」（沿用原有打开链接行为）
                 if (linkUrl.isNotBlank()) {
-                    Spacer(Modifier.height(McmSpace.s6))
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(44.dp)
-                            .clip(RoundedCornerShape(McmRadius.full))
-                            .background(McmColors.brandSoft)
-                            .clickable {
-                                try {
-                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(linkUrl)))
-                                } catch (_: Exception) {
-                                    toast.show("没有可打开的应用")
-                                }
-                            },
-                        contentAlignment = Alignment.Center,
+                            .background(McmColors.bg),
                     ) {
-                        Text(
-                            text = "查看相关帖子",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = McmColors.brand,
-                        )
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(McmColors.line))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = McmSpace.gutter, vertical = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            McmLoadingButton(
+                                text = "查看相关帖子",
+                                loading = false,
+                                onClick = openLink,
+                                modifier = Modifier.fillMaxWidth().height(40.dp),
+                                containerColor = McmColors.brandFill,
+                                contentColor = McmColors.onBrand,
+                                shape = RoundedCornerShape(McmRadius.full),
+                                textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 消息详情四态映射（供 [MessageDetailScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中 → Loading；有错误 → Error(error ?: "消息加载失败")；无详情 → Empty；否则 → Content(detail)。
+ */
+internal fun messageDetailStateOf(
+    loading: Boolean,
+    error: String?,
+    detail: MsgDetail?,
+): McmState<MsgDetail> = when {
+    loading -> McmState.Loading
+    error != null -> McmState.Error(error.ifBlank { "消息加载失败" })
+    detail == null -> McmState.Empty
+    else -> McmState.Content(detail)
+}
+
+/** 消息详情首屏骨架：标题 + 时间 + 分割线 + 3 段正文占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun MessageDetailSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = McmSpace.s5)
+            .padding(top = McmSpace.s5, bottom = McmSpace.s7),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        McmSkeleton(
+            Modifier.fillMaxWidth(0.7f).height(20.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
+        )
+        McmSkeleton(
+            Modifier.width(96.dp).height(12.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
+        )
+        McmSkeleton(
+            Modifier.fillMaxWidth().height(1.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
+        )
+        repeat(3) {
+            McmSkeleton(
+                Modifier.fillMaxWidth().height(15.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
         }
     }
 }

@@ -9,7 +9,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,8 +57,11 @@ import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmAvatar
 import com.maizll.leafcommunity.ui.common.McmIcons
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -117,14 +121,19 @@ fun MessageChatScreen(peer: MsgChat, onRead: () -> Unit = {}) {
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            when {
-                state.loading && state.items.isEmpty() -> StateView(StateUi.Loading)
-                state.error != null && state.items.isEmpty() -> StateView(
-                    state = StateUi.Error(state.error ?: "聊天记录加载失败"),
-                    onRetry = { vm.load(peer.id) },
-                )
-                state.items.isEmpty() -> ChatEmptyState(peer)
-                else -> LazyColumn(
+            // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty→聊天引导 / content 时气泡列表
+            McmStateView(
+                state = messageChatStateOf(
+                    loading = state.loading,
+                    error = state.error,
+                    items = state.items,
+                ),
+                modifier = Modifier.fillMaxSize(),
+                onRetry = { vm.load(peer.id) },
+                loading = { ChatSkeleton() },
+                empty = { ChatEmptyState(peer) },
+            ) { messages ->
+                LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(
@@ -135,13 +144,13 @@ fun MessageChatScreen(peer: MsgChat, onRead: () -> Unit = {}) {
                     ),
                     verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
-                    itemsIndexed(state.items) { index, msg ->
+                    itemsIndexed(messages) { index, msg ->
                         BubbleRow(
                             msg = msg,
                             peer = peer,
                             meName = me?.name ?: "我",
                             meAvatar = me?.avatar,
-                            showTime = index == 0 || state.items[index - 1].time != msg.time,
+                            showTime = index == 0 || messages[index - 1].time != msg.time,
                         )
                     }
                 }
@@ -191,7 +200,7 @@ private fun ChatEmptyState(peer: MsgChat) {
         Text(
             text = "还没有聊天记录，发条消息开始聊天",
             fontSize = McmFont.f12,
-            color = McmColors.text4,
+            color = McmColors.text3,
             textAlign = TextAlign.Center,
         )
     }
@@ -210,8 +219,8 @@ private fun BubbleRow(
             if (msg.time.isNotBlank()) {
                 Text(
                     text = msg.time,
-                    fontSize = 11.sp,
-                    color = McmColors.text4,
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     modifier = Modifier
@@ -254,7 +263,7 @@ private fun BubbleRow(
                 Text(
                     text = msg.content,
                     fontSize = 15.sp,
-                    lineHeight = 22.sp,
+                    lineHeight = 24.sp, // 正文 15sp / 行高 1.6
                     color = if (msg.me) McmColors.bg else McmColors.text,
                     modifier = Modifier
                         .widthIn(max = 276.dp)
@@ -325,26 +334,37 @@ private fun ChatInputBar(
                 .padding(top = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf("😀", "😂", "👍", "❤️", "🔥", "🎉").forEach { e ->
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                listOf("😀", "😂", "👍", "❤️", "🔥", "🎉").forEach { e ->
+                    McmPressable(
+                        onClick = { onDraftChange(draft + e) },
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    ) {
+                        Text(
+                            text = e,
+                            fontSize = 19.sp,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+            McmPressable(
+                onClick = { picker.launch("image/*") },
+                enabled = !uploading,
+                shape = RoundedCornerShape(McmRadius.xs),
+            ) {
                 Text(
-                    text = e,
-                    fontSize = 19.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.xs))
-                        .clickable { onDraftChange(draft + e) }
-                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                    text = if (uploading) "上传中…" else "图片",
+                    fontSize = 12.sp,
+                    color = McmColors.brand,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = if (uploading) "上传中…" else "图片",
-                fontSize = 12.sp,
-                color = McmColors.brand,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .clickable(enabled = !uploading) { picker.launch("image/*") }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
         }
         Box(
             modifier = Modifier
@@ -363,8 +383,8 @@ private fun ChatInputBar(
                 onValueChange = onDraftChange,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 38.dp, max = 110.dp)
-                    .clip(RoundedCornerShape(19.dp))
+                    .heightIn(min = 48.dp, max = 110.dp)
+                    .clip(RoundedCornerShape(McmRadius.full))
                     .background(McmColors.bg2),
                 textStyle = TextStyle(
                     fontSize = 15.sp,
@@ -377,7 +397,7 @@ private fun ChatInputBar(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (draft.isEmpty()) {
@@ -393,23 +413,66 @@ private fun ChatInputBar(
                 },
             )
             Spacer(Modifier.width(McmSpace.s2))
-            val active = draft.isNotBlank() && !sending
-            Box(
-                modifier = Modifier
-                    .height(38.dp)
-                    .clip(RoundedCornerShape(McmRadius.full))
-                    .background(if (active) McmColors.brand else McmColors.bg3)
-                    .clickable(enabled = active, onClick = onSend)
-                    .padding(horizontal = 16.dp),
-                contentAlignment = Alignment.Center,
+            McmLoadingButton(
+                text = "发送",
+                loading = sending,
+                loadingText = "发送中",
+                onClick = onSend,
+                enabled = draft.isNotBlank() && !sending,
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.height(48.dp),
+            )
+        }
+    }
+}
+
+/**
+ * 私聊会话四态映射（供 [MessageChatScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无消息 → Loading；有错误且无消息 → Error(error ?: "聊天记录加载失败")；
+ * 无消息 → Empty；否则 → Content(items)。
+ */
+internal fun messageChatStateOf(
+    loading: Boolean,
+    error: String?,
+    items: List<ChatMessage>,
+): McmState<List<ChatMessage>> = when {
+    loading && items.isEmpty() -> McmState.Loading
+    error != null && items.isEmpty() -> McmState.Error(error.ifBlank { "聊天记录加载失败" })
+    items.isEmpty() -> McmState.Empty
+    else -> McmState.Content(items)
+}
+
+/** 私聊首屏骨架：3 条左右交替气泡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun ChatSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = McmSpace.s3, vertical = McmSpace.s3),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        repeat(3) { index ->
+            val mine = index % 2 == 1
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start,
+                verticalAlignment = Alignment.Top,
             ) {
-                Text(
-                    text = if (sending) "发送中" else "发送",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (active) McmColors.bg else McmColors.text4,
-                    maxLines = 1,
+                if (!mine) {
+                    McmSkeleton(Modifier.size(34.dp), shape = CircleShape)
+                    Spacer(Modifier.width(McmSpace.s2))
+                }
+                McmSkeleton(
+                    Modifier.width(if (mine) 180.dp else 200.dp).height(42.dp),
+                    shape = RoundedCornerShape(16.dp),
                 )
+                if (mine) {
+                    Spacer(Modifier.width(McmSpace.s2))
+                    McmSkeleton(Modifier.size(34.dp), shape = CircleShape)
+                }
             }
         }
     }

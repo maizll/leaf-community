@@ -1,6 +1,8 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,11 +37,14 @@ import com.maizll.leafcommunity.data.api.profile.NotifyItem
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateLoading
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
+import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSpace
 import kotlinx.coroutines.CancellationException
@@ -60,7 +67,7 @@ fun NotifyScreen(modifier: Modifier = Modifier) {
             .background(McmColors.bg2),
     ) {
         when {
-            session.user == null && !session.ready -> StateView(StateUi.Loading)
+            session.user == null && !session.ready -> Box(Modifier.fillMaxSize()) { McmStateLoading() }
             session.user == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -126,56 +133,48 @@ private fun NotifyContent() {
         }
     }
 
-    when {
-        loading && items == null -> StateView(StateUi.Loading)
-
-        items == null -> StateView(
-            StateUi.Error(error ?: "加载失败"),
-            onRetry = {
-                loading = true
-                reloadKey++
-            },
-        )
-
-        else -> {
-            val list = items.orEmpty()
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(McmSpace.gutter),
-            ) {
-                Text(
-                    text = "关闭后将不再收到该类通知，网页端设置同步生效。",
-                    fontSize = McmFont.f12,
-                    color = McmColors.text3,
-                )
-                Spacer(Modifier.height(McmSpace.s3))
-                if (list.isEmpty()) {
-                    ProfileCard {
-                        Text("暂无通知设置", fontSize = McmFont.f13, color = McmColors.text3)
-                    }
-                } else {
-                    ProfileListCard {
-                        list.forEachIndexed { index, item ->
-                            if (index > 0) ProfileDivider()
-                            ProfileRow(
-                                title = item.name,
-                                subtitle = item.desc,
-                                icon = ProfileIcons.Bell,
-                                showArrow = false,
-                                trailing = {
-                                    Switch(
-                                        checked = item.receive,
-                                        onCheckedChange = { checked -> toggle(item, checked) },
-                                        enabled = !saving,
-                                        colors = profileSwitchColors(),
-                                    )
-                                },
-                            )
-                        }
-                    }
+    // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时通知开关列表
+    McmStateView(
+        state = notifyStateOf(loading = loading, items = items, error = error),
+        modifier = Modifier.fillMaxSize(),
+        onRetry = {
+            loading = true
+            reloadKey++
+        },
+        loading = { NotifySkeleton() },
+    ) { list ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(McmSpace.gutter),
+        ) {
+            Text(
+                text = "关闭后将不再收到该类通知，网页端设置同步生效。",
+                fontSize = McmFont.caption,
+                color = McmColors.text3,
+            )
+            Spacer(Modifier.height(McmSpace.s3))
+            if (list.isEmpty()) {
+                ProfileCard {
+                    Text("暂无通知设置", fontSize = McmFont.f14, color = McmColors.text3)
                 }
+            } else {
+                // 模板 A：白卡圆角 12 + 56dp 行 + Switch（整行可点切换，开关自身点击同样触发保存）
+                SettingsGroup(
+                    title = "通知设置",
+                    rows = list.map { item ->
+                        ProfileRowSpec(
+                            title = item.name,
+                            subtitle = item.desc,
+                            icon = ProfileIcons.Bell,
+                            switch = item.receive,
+                            enabled = !saving,
+                            onClick = { toggle(item, !item.receive) },
+                        )
+                    },
+                )
+            }
                 if (!error.isNullOrBlank()) {
                     Spacer(Modifier.height(McmSpace.s2))
                     Text(
@@ -185,6 +184,74 @@ private fun NotifyContent() {
                     )
                 }
                 Spacer(Modifier.height(McmSpace.s6))
+        }
+    }
+}
+
+/**
+ * 通知偏好四态映射（供 [NotifyContent] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无数据 → Loading；无数据 → Error(error ?: "加载失败")；有数据 → Content(list)。
+ */
+internal fun notifyStateOf(
+    loading: Boolean,
+    items: List<NotifyItem>?,
+    error: String?,
+): McmState<List<NotifyItem>> = when {
+    loading && items == null -> McmState.Loading
+    items == null -> McmState.Error(error ?: "加载失败")
+    else -> McmState.Content(items.orEmpty())
+}
+
+/** 通知偏好首屏骨架：说明行 + 3 行开关占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun NotifySkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        McmSkeleton(
+            Modifier.width(220.dp).height(12.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md)),
+        ) {
+            repeat(3) { index ->
+                if (index > 0) ProfileDivider()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = McmProfile.gutter, vertical = McmProfile.rowPadV),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    McmSkeleton(
+                        Modifier.size(McmProfile.rowIconBox),
+                        shape = RoundedCornerShape(McmRadius.full),
+                    )
+                    Spacer(Modifier.width(McmProfile.rowIconGap))
+                    Column(modifier = Modifier.weight(1f)) {
+                        McmSkeleton(
+                            Modifier.width(96.dp).height(14.dp),
+                            shape = RoundedCornerShape(McmRadius.xs),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        McmSkeleton(
+                            Modifier.fillMaxWidth(0.7f).height(10.dp),
+                            shape = RoundedCornerShape(McmRadius.xs),
+                        )
+                    }
+                    Spacer(Modifier.width(McmSpace.s2))
+                    McmSkeleton(
+                        Modifier.width(40.dp).height(22.dp),
+                        shape = RoundedCornerShape(McmRadius.full),
+                    )
+                }
             }
         }
     }

@@ -93,8 +93,26 @@ class HomeViewModel : ViewModel() {
 
     init {
         observeConfig()
+        observeLogin()
         loadChannels()
         loadFirstPage()
+    }
+
+    /**
+     * 监听登录态（user 变化）：登录 / 退出后若当前停在「关注」频道，清空并重拉第一页。
+     * 关注流依赖登录 cookie，登录成功后必须重拉才能看到关注作者的内容，否则会停在旧的空态。
+     * 其它频道不重拉，切到关注频道时 selectChannel 会按新的登录态请求。
+     */
+    private fun observeLogin() {
+        viewModelScope.launch {
+            Session.state
+                .map { it.user?.id ?: 0L }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    if (_state.value.currentChannel.key == "follow") reloadFirstPage()
+                }
+        }
     }
 
     /**

@@ -2,7 +2,6 @@ package com.maizll.leafcommunity.ui.shop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,10 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -51,9 +48,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maizll.leafcommunity.data.api.shop.ShopAddress
 import com.maizll.leafcommunity.data.api.shop.ShopAddressDraft
 import com.maizll.leafcommunity.data.api.shop.ShopApi
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -177,32 +178,41 @@ fun ShopAddressScreen() {
             .background(McmColors.bg2),
     ) {
         Box(Modifier.fillMaxWidth().weight(1f)) {
-            when {
-                state.items.isEmpty() && state.loading -> StateView(StateUi.Loading)
-                state.items.isEmpty() && state.error != null ->
-                    StateView(StateUi.Error(state.error ?: "加载失败"), onRetry = { vm.load() })
-                state.items.isEmpty() && !state.loaded -> StateView(StateUi.Loading)
-                state.items.isEmpty() -> StateView(StateUi.Empty("还没有收货地址，先新建一个吧"))
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(McmSpace.gutter),
-                    verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
-                ) {
-                    items(state.items, key = { it.id }) { a ->
-                        ShopAddressItem(
-                            address = a,
-                            onClick = null,
-                            onEdit = {
-                                editing = a
-                                vm.clearFormError()
-                                showForm = true
-                            },
-                            onDelete = { pendingDelete = a },
-                            deleting = state.deletingId == a.id,
-                        )
+            // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty / content 时地址列表
+            val listState = shopAddressListStateOf(
+                loading = state.loading,
+                loaded = state.loaded,
+                itemsEmpty = state.items.isEmpty(),
+                error = state.error,
+            )
+            McmStateView(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                onRetry = { vm.load() },
+                loading = { ShopAddressSkeleton() },
+                empty = { EmptyState("还没有收货地址，先新建一个吧") },
+                content = {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(McmSpace.gutter),
+                        verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+                    ) {
+                        items(state.items, key = { it.id }) { a ->
+                            ShopAddressItem(
+                                address = a,
+                                onClick = null,
+                                onEdit = {
+                                    editing = a
+                                    vm.clearFormError()
+                                    showForm = true
+                                },
+                                onDelete = { pendingDelete = a },
+                                deleting = state.deletingId == a.id,
+                            )
+                        }
                     }
-                }
-            }
+                },
+            )
         }
         Column(
             modifier = Modifier
@@ -216,21 +226,20 @@ fun ShopAddressScreen() {
                     .fillMaxWidth()
                     .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
             ) {
-                Button(
+                McmLoadingButton(
+                    text = "＋ 新建收货地址",
+                    loading = false,
                     onClick = {
                         editing = null
                         vm.clearFormError()
                         showForm = true
                     },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    containerColor = McmColors.brandFill,
+                    contentColor = McmColors.onBrand,
                     shape = RoundedCornerShape(McmRadius.full),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
-                        contentColor = McmColors.bg,
-                    ),
-                    modifier = Modifier.fillMaxWidth().height(44.dp),
-                ) {
-                    Text("＋ 新建收货地址", fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold)
-                }
+                    textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                )
             }
         }
     }
@@ -289,6 +298,101 @@ fun ShopAddressScreen() {
 }
 
 /**
+ * 地址簿列表四态映射（供 [ShopAddressScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 无地址且加载中 → Loading；无地址且出错 → Error；无地址且尚未完成首拉 → Loading；
+ * 无地址 → Empty；其余 → Content。
+ */
+internal fun shopAddressListStateOf(
+    loading: Boolean,
+    loaded: Boolean,
+    itemsEmpty: Boolean,
+    error: String?,
+): McmState<Unit> = when {
+    itemsEmpty && loading -> McmState.Loading
+    itemsEmpty && error != null -> McmState.Error(error)
+    itemsEmpty && !loaded -> McmState.Loading
+    itemsEmpty -> McmState.Empty
+    else -> McmState.Content(Unit)
+}
+
+/** 地址选择弹窗四态映射（供 [ShopAddressPickerDialog] 与单测共用）：加载中 / 出错 / 空 / 列表。 */
+internal fun shopAddressPickerStateOf(
+    loading: Boolean,
+    itemsEmpty: Boolean,
+    error: String?,
+): McmState<Unit> = when {
+    loading && itemsEmpty -> McmState.Loading
+    itemsEmpty && error != null -> McmState.Error(error)
+    itemsEmpty -> McmState.Empty
+    else -> McmState.Content(Unit)
+}
+
+/** 地址列表首屏骨架：3 张地址卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun ShopAddressSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+    ) {
+        repeat(3) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg)
+                    .border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
+                    .padding(McmSpace.s3),
+                verticalArrangement = Arrangement.spacedBy(McmSpace.s1),
+            ) {
+                McmSkeleton(
+                    Modifier.width(120.dp).height(14.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                McmSkeleton(
+                    Modifier.fillMaxWidth(0.85f).height(13.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                McmSkeleton(
+                    Modifier.width(72.dp).height(12.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+            }
+        }
+    }
+}
+
+/** 地址选择弹窗首屏骨架：3 行地址占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun ShopAddressPickerSkeleton() {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+    ) {
+        repeat(3) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg2)
+                    .padding(McmSpace.s3),
+                verticalArrangement = Arrangement.spacedBy(McmSpace.s1),
+            ) {
+                McmSkeleton(
+                    Modifier.width(110.dp).height(14.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                McmSkeleton(
+                    Modifier.fillMaxWidth(0.8f).height(13.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+            }
+        }
+    }
+}
+
+/**
  * 下单面板里的地址选择弹窗：可选中回填、新建、编辑、删除。
  * 打开即重新拉取地址簿；新建完成后自动回填新地址。
  */
@@ -334,6 +438,7 @@ internal fun ShopAddressPickerDialog(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.lg))
                 .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.lg))
                 .padding(McmSpace.s4),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -344,59 +449,68 @@ internal fun ShopAddressPickerDialog(
                     color = McmColors.text,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = "＋ 新建",
-                    fontSize = McmFont.f13,
-                    fontWeight = FontWeight.SemiBold,
-                    color = McmColors.brand,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .clickable(enabled = !saving) {
-                            editing = null
-                            formError = null
-                            showForm = true
-                        }
-                        .padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
-                )
+                McmPressable(
+                    onClick = {
+                        editing = null
+                        formError = null
+                        showForm = true
+                    },
+                    enabled = !saving,
+                    shape = RoundedCornerShape(McmRadius.full),
+                    disabledAlpha = 1f,
+                ) {
+                    Text(
+                        text = "＋ 新建",
+                        fontSize = McmFont.f13,
+                        fontWeight = FontWeight.SemiBold,
+                        color = McmColors.brand,
+                        modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
+                    )
+                }
             }
             Spacer(Modifier.height(McmSpace.s2))
-            when {
-                loading && items.isEmpty() -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        color = McmColors.brand,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.height(16.dp).width(16.dp),
+            val pickerState = shopAddressPickerStateOf(
+                loading = loading,
+                itemsEmpty = items.isEmpty(),
+                error = loadError,
+            )
+            McmStateView(
+                state = pickerState,
+                modifier = Modifier.fillMaxWidth(),
+                loading = { ShopAddressPickerSkeleton() },
+                empty = {
+                    Text(
+                        text = "还没有收货地址，点右上角「新建」添加",
+                        fontSize = McmFont.f13,
+                        color = McmColors.text3,
                     )
-                    Spacer(Modifier.width(McmSpace.s2))
-                    Text("正在加载地址…", fontSize = McmFont.f13, color = McmColors.text3)
-                }
-                items.isEmpty() && loadError != null -> Column {
-                    ShopErrorText(loadError.orEmpty())
-                    TextButton(onClick = { refresh() }) {
-                        Text("重试", fontSize = McmFont.f13, color = McmColors.brand)
+                },
+                error = { message ->
+                    Column {
+                        ShopErrorText(message.orEmpty())
+                        TextButton(onClick = { refresh() }) {
+                            Text("重试", fontSize = McmFont.f13, color = McmColors.brand)
+                        }
                     }
-                }
-                items.isEmpty() -> Text(
-                    text = "还没有收货地址，点右上角「新建」添加",
-                    fontSize = McmFont.f13,
-                    color = McmColors.text3,
-                )
-                else -> LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                    items(items, key = { it.id }) { a ->
-                        ShopAddressItem(
-                            address = a,
-                            onClick = { if (!saving) onPick(a) },
-                            onEdit = {
-                                editing = a
-                                formError = null
-                                showForm = true
-                            },
-                            onDelete = { pendingDelete = a },
-                            deleting = deletingId == a.id,
-                        )
+                },
+                content = {
+                    LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                        items(items, key = { it.id }) { a ->
+                            ShopAddressItem(
+                                address = a,
+                                onClick = { if (!saving) onPick(a) },
+                                onEdit = {
+                                    editing = a
+                                    formError = null
+                                    showForm = true
+                                },
+                                onDelete = { pendingDelete = a },
+                                deleting = deletingId == a.id,
+                            )
+                        }
                     }
-                }
-            }
+                },
+            )
             Spacer(Modifier.height(McmSpace.s1))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -500,67 +614,84 @@ private fun ShopAddressItem(
     onDelete: () -> Unit,
     deleting: Boolean,
 ) {
-    val clickModifier = if (onClick != null) Modifier.clickable(enabled = !deleting, onClick = onClick) else Modifier
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(McmRadius.md))
-            .background(McmColors.bg)
-            .border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
-            .then(clickModifier)
-            .padding(McmSpace.s3),
+    McmPressable(
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null && !deleting,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(McmRadius.md),
+        scaleOnPress = true,
+        disabledAlpha = 1f,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = address.name,
-                fontSize = McmFont.f14,
-                fontWeight = FontWeight.SemiBold,
-                color = McmColors.text,
-            )
-            Spacer(Modifier.width(McmSpace.s2))
-            Text(address.phone, fontSize = McmFont.f12, color = McmColors.text3)
-            if (address.isDefault) {
-                Spacer(Modifier.width(McmSpace.s2))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg)
+                    .border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
+                    .padding(McmSpace.s3),
+            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "默认",
-                    fontSize = McmFont.f11,
-                    color = McmColors.brand,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .background(McmColors.brandSoft)
-                        .padding(horizontal = McmSpace.s2, vertical = 2.dp),
+                    text = address.name,
+                    fontSize = McmFont.noteTitle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.text,
                 )
+                Spacer(Modifier.width(McmSpace.s2))
+                Text(address.phone, fontSize = McmFont.caption, color = McmColors.text3)
+                if (address.isDefault) {
+                    Spacer(Modifier.width(McmSpace.s2))
+                    Text(
+                        text = "默认",
+                        fontSize = McmFont.f11,
+                        color = McmColors.brandTextOnSoft,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(McmRadius.full))
+                            .background(McmColors.brandSoft)
+                            .padding(horizontal = McmSpace.s2, vertical = 2.dp),
+                    )
+                }
             }
-        }
-        if (address.fullAddress.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
-            Text(address.fullAddress, fontSize = McmFont.f13, color = McmColors.text2)
-        }
-        Spacer(Modifier.height(McmSpace.s1))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "编辑",
-                fontSize = McmFont.f12,
-                color = McmColors.brand,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.full))
-                    .clickable(enabled = !deleting, onClick = onEdit)
-                    .padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
-            )
-            Spacer(Modifier.width(McmSpace.s1))
-            Text(
-                text = if (deleting) "删除中…" else "删除",
-                fontSize = McmFont.f12,
-                color = if (deleting) McmColors.text4 else McmColors.text3,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.full))
-                    .clickable(enabled = !deleting, onClick = onDelete)
-                    .padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
-            )
+            if (address.fullAddress.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(address.fullAddress, fontSize = McmFont.caption, color = McmColors.text3)
+            }
+            Spacer(Modifier.height(McmSpace.s1))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                McmPressable(
+                    onClick = onEdit,
+                    enabled = !deleting,
+                    shape = RoundedCornerShape(McmRadius.full),
+                    disabledAlpha = 1f,
+                ) {
+                    Text(
+                        text = "编辑",
+                        fontSize = McmFont.caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = McmColors.brandText,
+                        modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
+                    )
+                }
+                Spacer(Modifier.width(McmSpace.s1))
+                McmPressable(
+                    onClick = onDelete,
+                    enabled = !deleting,
+                    shape = RoundedCornerShape(McmRadius.full),
+                    disabledAlpha = 1f,
+                ) {
+                    Text(
+                        text = if (deleting) "删除中…" else "删除",
+                        fontSize = McmFont.caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (deleting) McmColors.text4 else McmColors.brandText,
+                        modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
+                    )
+                }
+            }
         }
     }
 }
@@ -589,60 +720,80 @@ internal fun ShopAddressEditDialog(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.lg))
                 .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.lg))
                 .verticalScroll(rememberScrollState())
                 .padding(McmSpace.s4),
         ) {
             Text(
                 text = if (initial == null) "新建地址" else "编辑地址",
                 fontSize = McmFont.f16,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = McmColors.text,
             )
-            Spacer(Modifier.height(McmSpace.s2))
+            Spacer(Modifier.height(McmSpace.s3))
+            // 模板 C：标签 12 text3 在上、输入 15sp、圆角 12、行高 ≥48
+            Text("收货人", fontSize = McmFont.caption, color = McmColors.text3)
+            Spacer(Modifier.height(McmSpace.s1))
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it; localError = null },
-                placeholder = { Text("收货人姓名") },
+                placeholder = { Text("收货人姓名", fontSize = McmFont.noteTitle, color = McmColors.text4) },
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                 singleLine = true,
                 enabled = !saving,
+                shape = RoundedCornerShape(McmRadius.md),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(McmSpace.s2))
+            Spacer(Modifier.height(McmSpace.s3))
+            Text("手机号", fontSize = McmFont.caption, color = McmColors.text3)
+            Spacer(Modifier.height(McmSpace.s1))
             OutlinedTextField(
                 value = phone,
                 onValueChange = { phone = it; localError = null },
-                placeholder = { Text("手机号") },
+                placeholder = { Text("手机号", fontSize = McmFont.noteTitle, color = McmColors.text4) },
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                 singleLine = true,
                 enabled = !saving,
+                shape = RoundedCornerShape(McmRadius.md),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(McmSpace.s2))
+            Spacer(Modifier.height(McmSpace.s3))
+            Text("所在地区", fontSize = McmFont.caption, color = McmColors.text3)
+            Spacer(Modifier.height(McmSpace.s1))
             Row(horizontalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
                 OutlinedTextField(
                     value = province,
                     onValueChange = { province = it },
-                    placeholder = { Text("省 / 直辖市") },
+                    placeholder = { Text("省 / 直辖市", fontSize = McmFont.noteTitle, color = McmColors.text4) },
+                    textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                     singleLine = true,
                     enabled = !saving,
+                    shape = RoundedCornerShape(McmRadius.md),
                     modifier = Modifier.weight(1f),
                 )
                 OutlinedTextField(
                     value = city,
                     onValueChange = { city = it },
-                    placeholder = { Text("市 / 区") },
+                    placeholder = { Text("市 / 区", fontSize = McmFont.noteTitle, color = McmColors.text4) },
+                    textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                     singleLine = true,
                     enabled = !saving,
+                    shape = RoundedCornerShape(McmRadius.md),
                     modifier = Modifier.weight(1f),
                 )
             }
-            Spacer(Modifier.height(McmSpace.s2))
+            Spacer(Modifier.height(McmSpace.s3))
+            Text("详细地址", fontSize = McmFont.caption, color = McmColors.text3)
+            Spacer(Modifier.height(McmSpace.s1))
             OutlinedTextField(
                 value = address,
                 onValueChange = { address = it; localError = null },
-                placeholder = { Text("详细地址（街道、门牌号）") },
+                placeholder = { Text("街道、门牌号", fontSize = McmFont.noteTitle, color = McmColors.text4) },
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                 maxLines = 3,
                 enabled = !saving,
+                shape = RoundedCornerShape(McmRadius.md),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(McmSpace.s1))
@@ -652,22 +803,26 @@ internal fun ShopAddressEditDialog(
                     onCheckedChange = { isDefault = it },
                     enabled = !saving,
                 )
-                Text("设为默认地址", fontSize = McmFont.f13, color = McmColors.text2)
+                Text("设为默认地址", fontSize = McmFont.caption, color = McmColors.text2)
             }
             (localError ?: error)?.let {
                 Spacer(Modifier.height(McmSpace.s1))
                 ShopErrorText(it)
             }
             Spacer(Modifier.height(McmSpace.s3))
+            Spacer(Modifier.height(McmSpace.s3))
             Row(horizontalArrangement = Arrangement.spacedBy(McmSpace.s3)) {
                 TextButton(
                     onClick = onDismiss,
                     enabled = !saving,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(48.dp),
                 ) {
-                    Text("取消", fontSize = McmFont.f14, color = McmColors.text3)
+                    Text("取消", fontSize = McmFont.noteTitle, color = McmColors.text3)
                 }
-                Button(
+                McmLoadingButton(
+                    text = "保存",
+                    loading = saving,
+                    loadingText = "保存中…",
                     onClick = {
                         val n = name.trim()
                         val ph = phone.trim()
@@ -695,15 +850,12 @@ internal fun ShopAddressEditDialog(
                         }
                     },
                     enabled = !saving,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    containerColor = McmColors.brandFill,
+                    contentColor = McmColors.onBrand,
                     shape = RoundedCornerShape(McmRadius.full),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
-                        contentColor = McmColors.bg,
-                    ),
-                    modifier = Modifier.weight(1f).height(42.dp),
-                ) {
-                    Text(if (saving) "保存中…" else "保存", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold)
-                }
+                    textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                )
             }
         }
     }

@@ -12,16 +12,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +36,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.maizll.leafcommunity.data.ApiClient
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -143,46 +142,16 @@ fun OAuthLoginScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
-        when {
-            loading -> Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                CircularProgressIndicator(color = McmColors.brand, strokeWidth = 2.dp)
-                Spacer(Modifier.height(McmSpace.s3))
-                Text("正在打开${label}授权页…", fontSize = McmFont.f13, color = McmColors.text3)
-            }
-
-            error != null && url == null -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(McmSpace.gutter),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = error.orEmpty(),
-                    fontSize = McmFont.f14,
-                    color = McmColors.text2,
-                )
-                Spacer(Modifier.height(McmSpace.s4))
-                Button(
-                    onClick = { reloadTick++ },
-                    shape = RoundedCornerShape(McmRadius.full),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
-                        contentColor = McmColors.bg,
-                    ),
-                    contentPadding = PaddingValues(horizontal = McmSpace.s5),
-                ) {
-                    Text("重试", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold)
-                }
-            }
-
-            else -> AndroidView(
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时 OAuth WebView
+        McmStateView(
+            state = oauthStateOf(loading = loading, error = error, url = url),
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { reloadTick++ },
+            loading = { OAuthSkeleton() },
+        ) {
+            AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { ctx ->
                     val wv = WebView(ctx)
@@ -255,5 +224,45 @@ fun OAuthLoginScreen(
                 },
             )
         }
+    }
+}
+
+/**
+ * 第三方 OAuth 页四态映射（供 [OAuthLoginScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中 → Loading；有错误且无授权地址 → Error(error ?: "授权页打开失败")；否则 → Content(url)。
+ */
+internal fun oauthStateOf(
+    loading: Boolean,
+    error: String?,
+    url: String?,
+): McmState<String> = when {
+    loading -> McmState.Loading
+    error != null && url == null -> McmState.Error(error.ifBlank { "授权页打开失败" })
+    else -> McmState.Content(url.orEmpty())
+}
+
+/** OAuth 授权页首屏骨架：顶栏 + 内容块 + 大块 WebView 区域占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun OAuthSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        McmSkeleton(
+            Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(McmRadius.md),
+        )
+        repeat(3) {
+            McmSkeleton(
+                Modifier.fillMaxWidth().height(64.dp),
+                shape = RoundedCornerShape(McmRadius.md),
+            )
+        }
+        McmSkeleton(
+            Modifier.fillMaxWidth().height(180.dp),
+            shape = RoundedCornerShape(McmRadius.md),
+        )
     }
 }

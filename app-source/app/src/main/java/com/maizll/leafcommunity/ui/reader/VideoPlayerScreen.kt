@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +33,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -38,8 +41,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
+import com.maizll.leafcommunity.ui.theme.McmSpace
 
 /** 全屏视频播放：系统 VideoView + 进度记忆 + 倍速（1.0/1.5/2.0）。 */
 @Composable
@@ -80,48 +86,75 @@ fun VideoPlayerScreen(url: String, title: String, onDismiss: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            // 顶部 48dp 返回条：返回热区 48dp、标题 15/600 单行省略
             Row(
-                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(12.dp),
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .height(48.dp)
+                    .padding(horizontal = McmSpace.s2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = "‹ 返回",
-                    fontSize = 14.sp,
-                    color = Color.White,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(Color(0x66000000))
-                        .clickable { savePosition(videoView, prefs, key); onDismiss() }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-                Spacer(Modifier.height(0.dp))
+                McmPressable(
+                    onClick = { savePosition(videoView, prefs, key); onDismiss() },
+                    shape = RoundedCornerShape(McmRadius.full),
+                    minTouchSize = 48.dp,
+                ) {
+                    Text(
+                        text = "‹ 返回",
+                        fontSize = McmFont.f15,
+                        color = Color.White,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(McmRadius.full))
+                            .background(Color(0x66000000))
+                            .padding(horizontal = McmSpace.s3, vertical = McmSpace.s2),
+                    )
+                }
                 Text(
                     text = title.take(20),
-                    fontSize = 13.sp,
+                    fontSize = McmFont.noteTitle,
+                    fontWeight = FontWeight.SemiBold,
                     color = Color.White,
                     maxLines = 1,
-                    modifier = Modifier.weight(1f).padding(start = 10.dp),
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = McmSpace.s1),
                 )
             }
+            // 底部控制区：倍速 chip 视觉 32dp、热区 48dp
             Row(
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("倍速", fontSize = 12.sp, color = Color.White.copy(alpha = 0.75f))
+                Text("倍速", fontSize = McmFont.caption, color = Color.White.copy(alpha = 0.75f))
                 listOf(1.0f, 1.25f, 1.5f, 2.0f).forEach { s ->
-                    Text(
-                        text = if (s == 1f) "1x" else "${s}x",
-                        fontSize = 12.sp,
-                        color = if (speed == s) Color.Black else Color.White,
-                        fontWeight = if (speed == s) FontWeight.Bold else FontWeight.Normal,
-                        modifier = Modifier.padding(start = 8.dp)
-                            .clip(RoundedCornerShape(McmRadius.full))
-                            .background(if (speed == s) Color.White else Color(0x66000000))
-                            .clickable {
-                                speed = s
-                                videoView?.let { v -> setVideoSpeed(v, s) }
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
+                    McmPressable(
+                        onClick = {
+                            speed = s
+                            videoView?.let { v -> setVideoSpeed(v, s) }
+                        },
+                        shape = RoundedCornerShape(McmRadius.full),
+                        minTouchSize = 48.dp,
+                    ) {
+                        Text(
+                            text = if (s == 1f) "1x" else "${s}x",
+                            fontSize = McmFont.caption,
+                            color = if (speed == s) Color.Black else Color.White,
+                            fontWeight = if (speed == s) FontWeight.Bold else FontWeight.Normal,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(McmRadius.full))
+                                .background(if (speed == s) Color.White else Color(0x66000000))
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                        )
+                    }
                 }
             }
         }

@@ -184,6 +184,8 @@ object ForumApi {
         page: Int,
         tab: ForumTab,
         perPage: Int = AppConfig.state.value.perPage,
+        sortOverride: String = "",
+        filterEssence: Boolean = false,
     ): ForumPostPage {
         val safePerPage = perPage.takeIf { it > 0 } ?: FORUM_PER_PAGE
         val params = linkedMapOf(
@@ -191,8 +193,12 @@ object ForumApi {
             "per_page" to safePerPage.toString(),
             "type" to TYPE_FORUM,
         )
-        if (tab.orderby.isNotBlank()) params["sort"] = tab.orderby
-        if (tab.filter.isNotEmpty()) params["filter"] = tab.filter.joinToString(",")
+        // 「最新帖子」筛选：sortOverride 非空时覆盖栏目自带 orderby（复用现有 sort 参数）
+        val sort = sortOverride.ifBlank { tab.orderby }
+        if (sort.isNotBlank()) params["sort"] = sort
+        // 精华筛选走 filter=essence（get_list 白名单支持 essence / vote / question）
+        val filters = if (filterEssence) tab.filter + "essence" else tab.filter
+        if (filters.isNotEmpty()) params["filter"] = filters.distinct().joinToString(",")
         if (tab.bbsType.isNotEmpty()) params["bbs_type"] = tab.bbsType.joinToString(",")
         if (tab.type == "follow") params["tax"] = "follow"
         return ApiClient.post(ACTION_LIST, params).toPostPage()

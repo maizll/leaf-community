@@ -125,7 +125,7 @@ fun McmAvatar(
                 text = letter,
                 fontSize = letterSize,
                 fontWeight = FontWeight.SemiBold,
-                color = McmColors.brand,
+                color = McmColors.brandTextOnSoft,
             )
         },
     )

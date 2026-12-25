@@ -7,7 +7,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -35,23 +33,18 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -73,7 +66,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -88,9 +80,17 @@ import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.User
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
+import com.maizll.leafcommunity.ui.common.McmTabCard
 import com.maizll.leafcommunity.ui.common.McmAvatar
+import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
 import com.maizll.leafcommunity.ui.common.McmNoteCard
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmPullRefresh
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.nav.McmTabReselect
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -122,12 +122,6 @@ import java.util.Locale
  *
  * 颜色、字号、圆角全部走 McmColors / McmFont / McmRadius（夜间与品牌换色自适应）。
  */
-internal object McmProfileChrome {
-    /** 我的页沉浸顶栏是否已落到纸色实底（McmApp 用来切换系统状态栏图标明暗）。 */
-    var topBarSolid by mutableStateOf(false)
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ProfileXhsScreen(
     user: User?,
@@ -140,6 +134,8 @@ internal fun ProfileXhsScreen(
     onShare: () -> Unit,
     onOpenPost: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    /** 仅测试/截图使用：传入后直接渲染该作品列表，不再请求 ProfileApi.getMyPosts。 */
+    previewPosts: List<PostItem>? = null,
 ) {
     val userId = user?.id ?: 0L
 
@@ -153,11 +149,11 @@ internal fun ProfileXhsScreen(
     var selected by remember(userId) {
         mutableStateOf(tabs.firstOrNull { it.key == cfg.profileDefaultTab }?.key ?: tabs.first().key)
     }
-    var items by remember(userId) { mutableStateOf<List<PostItem>>(emptyList()) }
+    var items by remember(userId) { mutableStateOf<List<PostItem>>(previewPosts.orEmpty()) }
     var page by remember(userId) { mutableIntStateOf(1) }
     var hasMore by remember(userId) { mutableStateOf(false) }
-    var loading by remember(userId) { mutableStateOf(userId > 0L) }
-    var loaded by remember(userId) { mutableStateOf(false) }
+    var loading by remember(userId) { mutableStateOf(userId > 0L && previewPosts == null) }
+    var loaded by remember(userId) { mutableStateOf(previewPosts != null) }
     var error by remember(userId) { mutableStateOf<String?>(null) }
     var reloadKey by remember(userId) { mutableIntStateOf(0) }
     /** 本页下拉刷新中（与 Session.refreshing 任一为 true 时显示转圈）。 */
@@ -176,6 +172,8 @@ internal fun ProfileXhsScreen(
     }
 
     LaunchedEffect(userId, selected, page, reloadKey) {
+        // 截图/测试注入数据时不走网络
+        if (previewPosts != null) return@LaunchedEffect
         if (userId <= 0L) return@LaunchedEffect
         loading = true
         error = null
@@ -194,34 +192,22 @@ internal fun ProfileXhsScreen(
         }
     }
 
-    // ── 沉浸顶栏状态：有封面时透明白字浮在封面上，上滑过封面后转纸色实底 + 1dp line；无封面直接 ink ──
-    val showBanner = "banner" in cfg.profileHeaderBlocks
-    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // 正文统一 840 限宽由壳层 McmContentContainer 负责（我的页已无封面，不再整页全出血）；
+    // 顶栏改为壳层 McmTopBar（「我的」+ 设置），本页不再自绘沉浸顶栏。
     val gridState = rememberLazyStaggeredGridState()
-    // 状态栏高度也要扣除：否则滚动到最后一段时背景已透明、白字会印在浅色页面上看不清。
-    val thresholdPx = with(LocalDensity.current) {
-        (McmProfile.coverHeight - McmSize.header - statusTop).coerceAtLeast(0.dp).toPx()
-    }
-    val barSolid by remember(showBanner, thresholdPx) {
-        derivedStateOf {
-            !showBanner || gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > thresholdPx
-        }
-    }
     LaunchedEffect(McmTabReselect.tick) {
         if (gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 0) {
             gridState.animateScrollToItem(0)
         }
     }
-    SideEffect { McmProfileChrome.topBarSolid = barSolid }
-    DisposableEffect(Unit) { onDispose { McmProfileChrome.topBarSolid = false } }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
         // 下拉刷新：同时刷新资料（Session.refreshMe）与当前内容 Tab 第一页
-        PullToRefreshBox(
+        McmPullRefresh(
             isRefreshing = refreshing || listRefreshing,
             onRefresh = {
                 if (userId > 0L) {
@@ -233,22 +219,22 @@ internal fun ProfileXhsScreen(
             },
             modifier = Modifier.fillMaxSize(),
         ) {
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(2),
-            state = gridState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = McmProfile.gutter,
-                end = McmProfile.gutter,
-                top = if (showBanner) 0.dp else statusTop + McmSize.header,
-                bottom = McmSpace.s6,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(McmProfile.noteColGap),
-            verticalItemSpacing = 0.dp,
-        ) {
-        // 头部整块：banner + 头像 + 昵称 + 数据 + 按钮，随列表滚走；自带块间留白
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Fixed(2),
+                state = gridState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = McmProfile.gutter,
+                    end = McmProfile.gutter,
+                    top = McmSpace.s2,
+                    bottom = McmSpace.s6,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(McmProfile.noteColGap),
+                verticalItemSpacing = 0.dp,
+            ) {
+        // S2 信息卡（无封面）：头像 + 昵称/Lv/@ID/简介 + 三列数据 + 编辑资料 / 分享主页 两个 40dp 胶囊
         item(key = "xhs-header", span = StaggeredGridItemSpan.FullLine) {
-            XhsHeader(
+            ProfileInfoCard(
                 user = user,
                 guestError = if (user == null) errorText else null,
                 onLogin = onLogin,
@@ -263,7 +249,7 @@ internal fun ProfileXhsScreen(
             }
         }
 
-        // 功能入口：5×2 满行（或按入口数整除的列数），末尾残行整体居中
+        // 功能入口：4 列宫格（行数随入口数量），末尾残行整体居中
         item(key = "xhs-tools", span = StaggeredGridItemSpan.FullLine) {
             XhsToolsGrid(onClick = { key -> if (user == null) onLogin() else onEntry(key) })
         }
@@ -288,112 +274,84 @@ internal fun ProfileXhsScreen(
                 )
             }
 
-            when {
-                loading && items.isEmpty() -> item(key = "xhs-posts-loading", span = StaggeredGridItemSpan.FullLine) {
-                    ProfilePostsSkeleton()
-                }
+            // 内容区四态交给共享 McmStateView（loading→骨架 / empty / error 可重试 / content 时列表项照旧进栅格）
+            val postsState: McmState<Unit> = when {
+                loading && items.isEmpty() -> McmState.Loading
+                error != null && items.isEmpty() -> McmState.Error(error)
+                loaded && items.isEmpty() -> McmState.Empty
+                else -> McmState.Content(Unit)
+            }
+            item(key = "xhs-posts-state", span = StaggeredGridItemSpan.FullLine) {
+                McmStateView(
+                    state = postsState,
+                    onRetry = {
+                        page = 1
+                        reloadKey++
+                    },
+                    loading = { ProfilePostsSkeleton() },
+                    empty = { GridMessage(profileEmptyMessage(selected)) },
+                    error = { message ->
+                        GridError(
+                            message = message.orEmpty(),
+                            onRetry = {
+                                page = 1
+                                reloadKey++
+                            },
+                        )
+                    },
+                    content = { /* 作品卡片仍作为栅格 item 懒加载（见下方 itemsIndexed） */ },
+                )
+            }
 
-                error != null && items.isEmpty() -> item(key = "xhs-posts-error", span = StaggeredGridItemSpan.FullLine) {
-                    GridError(
-                        message = error.orEmpty(),
-                        onRetry = {
-                            page = 1
-                            reloadKey++
-                        },
+            if (postsState is McmState.Content) {
+                itemsIndexed(
+                    items = items,
+                    key = { _, item -> "post-${item.id}" },
+                ) { _, item ->
+                    McmNoteCard(
+                        item = item,
+                        // 与首页同一套按 id 稳定派生的宽高比：刷新前后不跳版
+                        imageRatio = profileNoteRatio(item.id),
+                        modifier = Modifier.padding(bottom = McmProfile.noteRowGap),
+                        // 作品：身份已知，去掉作者行，标题下只留「♡ 数 · 时间」；收藏 / 赞过保留作者
+                        showAuthorRow = selected != "works",
+                        metaTime = selected == "works",
+                        onClick = { onOpenPost(item.id) },
                     )
                 }
 
-                loaded && items.isEmpty() -> item(key = "xhs-posts-empty", span = StaggeredGridItemSpan.FullLine) {
-                    GridMessage(profileEmptyMessage(selected))
-                }
-
-                else -> {
-                    itemsIndexed(
-                        items = items,
-                        key = { _, item -> "post-${item.id}" },
-                    ) { _, item ->
-                        McmNoteCard(
-                            item = item,
-                            // 与首页同一套按 id 稳定派生的宽高比：刷新前后不跳版
-                            imageRatio = profileNoteRatio(item.id),
-                            modifier = Modifier.padding(bottom = McmProfile.noteRowGap),
-                            // 作品：身份已知，去掉作者行，标题下只留「♡ 数 · 时间」；收藏 / 赞过保留作者
-                            showAuthorRow = selected != "works",
-                            metaTime = selected == "works",
-                            onClick = { onOpenPost(item.id) },
-                        )
-                    }
-
-                    item(key = "xhs-posts-footer", span = StaggeredGridItemSpan.FullLine) {
-                        PostsFooter(
-                            loading = loading,
-                            error = error,
-                            hasMore = hasMore,
-                            hasItems = items.isNotEmpty(),
-                            onLoadMore = { page++ },
-                            onRetry = { reloadKey++ },
-                        )
-                    }
+                item(key = "xhs-posts-footer", span = StaggeredGridItemSpan.FullLine) {
+                    PostsFooter(
+                        loading = loading,
+                        error = error,
+                        hasMore = hasMore,
+                        hasItems = items.isNotEmpty(),
+                        onLoadMore = { page++ },
+                        onRetry = { reloadKey++ },
+                    )
                 }
             }
         } else {
             item(key = "xhs-guest-hint", span = StaggeredGridItemSpan.FullLine) {
                 GuestHint(onLogin = onLogin)
             }
-        }
-        }
-        }
-
-        // 顶栏浮层：状态栏 + 52dp 顶栏，白字 → 纸色实底
-        val barBg by animateColorAsState(
-            targetValue = if (barSolid) McmColors.bg else Color.Transparent,
-            animationSpec = tween(160),
-            label = "profileBarBg",
-        )
-        val barInk by animateColorAsState(
-            targetValue = if (barSolid) McmColors.text else Color.White,
-            animationSpec = tween(160),
-            label = "profileBarInk",
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .fillMaxWidth()
-                .background(barBg)
-                .statusBarsPadding(),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(McmSize.header)
-                    .padding(horizontal = McmProfile.gutter),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "我的",
-                    fontSize = McmFont.display,
-                    lineHeight = McmFont.displayLine,
-                    fontWeight = FontWeight.Bold,
-                    color = barInk,
-                    maxLines = 1,
-                )
-            }
-            if (barSolid) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(McmColors.line),
-                )
             }
         }
     }
 }
+}
 
 // ───────────────────────────── 头部 ─────────────────────────────
 
+/**
+ * S2 信息卡（混合定稿）：白卡圆角 14 —— 头像 62 圆 + 昵称 17sp/700 + LV 胶囊 + @ID（点按复制）
+ * + 简介 2 行 + 三列数据（关注 / 粉丝 / 获赞）+ 两个 40dp 胶囊按钮（编辑资料 brandFill / 分享主页 描边）。
+ *
+ * 已去掉大封面与上滑变实底的沉浸逻辑：`profileHeaderBlocks` 的 `banner` 项本轮 App 端忽略。
+ * 游客态保留登录引导与「登录 / 分享主页」按钮。
+ */
 @Composable
-private fun XhsHeader(
+private fun ProfileInfoCard(
     user: User?,
     guestError: String?,
     onLogin: () -> Unit,
@@ -404,7 +362,6 @@ private fun XhsHeader(
     val context = LocalContext.current
     val toast = LocalMcmToast.current
     val hCfg by AppConfig.state.collectAsState()
-    val showBanner = "banner" in hCfg.profileHeaderBlocks
     val showBio = "bio" in hCfg.profileHeaderBlocks
     val showStats = "stats" in hCfg.profileHeaderBlocks
     val showButtons = "buttons" in hCfg.profileHeaderBlocks
@@ -420,175 +377,125 @@ private fun XhsHeader(
             .onFailure { toast.show("复制失败") }
     }
 
+    val cardShape = RoundedCornerShape(McmRadius.lg)
     Column(modifier = modifier.fillMaxWidth()) {
-        if (showBanner) {
-            // 背景始终有中性灰渐变兜底：bg 为空或图片加载失败时不再出现大块灰色裂图占位
-            Box(
-                modifier = Modifier
-                    .bleedHorizontal(McmProfile.gutter)
-                    .fillMaxWidth()
-                    .height(McmProfile.coverHeight)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(McmColors.coverStart, McmColors.coverMid, McmColors.coverEnd),
-                        ),
-                    ),
-            ) {
-                if (user != null && user.bg.isNotBlank()) {
-                    McmImage(
-                        model = user.bg,
-                        contentDescription = "主页背景",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop,
-                        background = Color.Transparent,
-                        errorPlaceholder = {},
-                    )
-                }
-                // 顶部 116dp 压暗渐变（承载状态栏 + 52dp 透明顶栏白字）
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .fillMaxWidth()
-                        .height(McmProfile.coverScrimHeight)
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0f to Color(0x66000000),
-                                    0.55f to Color(0x26000000),
-                                    1f to Color.Transparent,
-                                ),
-                            ),
-                        ),
-                )
-                // 底部轻微压暗，头像与纸色内容过渡更自然
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0f to Color.Transparent,
-                                    0.62f to Color.Transparent,
-                                    1f to McmColors.coverScrimStrong,
-                                ),
-                            ),
-                        ),
-                )
-            }
-        }
-
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = cardShape,
+        color = McmColors.bg,
+        contentColor = McmColors.text,
+        border = BorderStroke(1.dp, McmColors.line2),
+    ) {
         Column(
-            // 外层栅格 contentPadding 已提供 16dp 页边距，这里不再重复加，
-            // 否则头像/昵称/数据行/按钮会比下方入口网格多缩进 16dp（不对称）
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(McmSpace.s4),
         ) {
-            if (!showBanner) Spacer(Modifier.height(McmProfile.gutter))
-
-            // 头像独占一行（小红书式），有封面时向上压 32dp
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (showBanner) Modifier.pullUp(McmProfile.avatarOverlap) else Modifier),
-                verticalAlignment = Alignment.Top,
-            ) {
-                if (user != null) {
-                    val name = user.name.ifBlank { user.login.ifBlank { "用户" } }
-                    if (showBanner) {
-                        Box(
-                            modifier = Modifier
-                                .size(McmProfile.avatar + McmProfile.avatarRing * 2f)
-                                .clip(CircleShape)
-                                .background(McmColors.bg)
-                                .padding(McmProfile.avatarRing),
-                        ) {
-                            McmAvatar(url = user.avatar, name = name, size = McmProfile.avatar)
-                        }
-                    } else {
-                        McmAvatar(url = user.avatar, name = name, size = McmProfile.avatar)
-                    }
-                } else {
-                    McmAvatar(url = null, name = "访客", size = McmProfile.avatar)
-                }
-            }
-
-            Spacer(Modifier.height(McmProfile.nameTop))
-
-            // 昵称 18sp Bold + 勋章 + 中性 LV 胶囊（唯一三级文字之一）
+            // 原顶栏右侧设置图标挪到信息卡右上角（48dp 热区）
             Row(
                 modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = if (user != null) {
-                        user.name.ifBlank { user.login.ifBlank { "未命名用户" } }
-                    } else {
-                        "落叶访客"
-                    },
-                    fontSize = McmFont.display,
-                    lineHeight = McmFont.displayLine,
-                    fontWeight = FontWeight.Bold,
-                    color = McmColors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
+                ProfileTopActions()
+            }
+            // 头像 62 + 昵称 / LV / @ID
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 if (user != null) {
-                    if (user.medalIcon.isNotBlank()) {
-                        Spacer(Modifier.width(6.dp))
-                        McmImage(
-                            model = user.medalIcon,
-                            contentDescription = "勋章 ${user.medalName}",
-                            modifier = Modifier.size(McmProfile.medalSize),
-                            shape = CircleShape,
-                            background = McmColors.bg2,
+                    val name = user.name.ifBlank { user.login.ifBlank { "用户" } }
+                    McmAvatar(url = user.avatar, name = name, size = McmProfile.infoAvatar)
+                } else {
+                    McmAvatar(url = null, name = "访客", size = McmProfile.infoAvatar)
+                }
+                Spacer(Modifier.width(McmSpace.s3))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = if (user != null) {
+                                user.name.ifBlank { user.login.ifBlank { "未命名用户" } }
+                            } else {
+                                "落叶访客"
+                            },
+                            fontSize = McmFont.f17,
+                            lineHeight = McmFont.f20,
+                            fontWeight = FontWeight.Bold,
+                            color = McmColors.text,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (user != null) {
+                            Spacer(Modifier.width(6.dp))
+                            LevelCapsule(user.lv)
+                            if (user.medalIcon.isNotBlank()) {
+                                Spacer(Modifier.width(6.dp))
+                                McmImage(
+                                    model = user.medalIcon,
+                                    contentDescription = "勋章 ${user.medalName}",
+                                    modifier = Modifier.size(McmProfile.medalSize),
+                                    shape = CircleShape,
+                                    background = McmColors.bg2,
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    if (user != null) {
+                        val login = user.login.trim()
+                        // 48dp 整行热区：点任意位置复制落叶号（共享 McmPressable：M3 ripple + Button 语义 + ≥48dp 热区）
+                        val copyRowModifier = Modifier
+                            .fillMaxWidth()
+                            .touchRowHeight(visual = 24.dp, touch = McmProfile.touchMin)
+                        val copyRowContent: @Composable () -> Unit = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = if (login.isBlank()) "落叶号：-" else "@$login",
+                                    fontSize = McmFont.caption,
+                                    color = McmColors.text3,
+                                    style = McmText.tnum,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (login.isNotBlank()) {
+                                    Spacer(Modifier.width(McmProfile.toolGap))
+                                    Text(
+                                        text = "复制",
+                                        fontSize = McmFont.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = McmColors.brandText,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        if (login.isNotBlank()) {
+                            McmPressable(
+                                onClick = { copyText(login, "落叶号") },
+                                modifier = copyRowModifier,
+                                shape = RoundedCornerShape(McmRadius.sm),
+                                onClickLabel = "复制落叶号",
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                copyRowContent()
+                            }
+                        } else {
+                            Box(modifier = copyRowModifier, contentAlignment = Alignment.CenterStart) {
+                                copyRowContent()
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = "登录后查看落叶号",
+                            fontSize = McmFont.caption,
+                            color = McmColors.text3,
+                            maxLines = 1,
+                            modifier = Modifier.heightIn(min = McmProfile.touchMin),
                         )
                     }
-                    Spacer(Modifier.width(6.dp))
-                    LevelCapsule(user.lv)
                 }
             }
 
             if (user != null) {
-                val login = user.login.trim()
-                // 48dp 整行热区：点任意位置复制落叶号
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .touchRowHeight(visual = 24.dp, touch = McmProfile.touchMin)
-                        .clip(RoundedCornerShape(McmRadius.sm))
-                        .then(
-                            if (login.isNotBlank()) {
-                                Modifier.clickable(
-                                    onClickLabel = "复制落叶号",
-                                    role = Role.Button,
-                                    onClick = { copyText(login, "落叶号") },
-                                )
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = if (login.isBlank()) "落叶号：-" else "落叶号：$login",
-                        fontSize = McmFont.caption,
-                        color = McmColors.text3,
-                        style = McmText.tnum,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (login.isNotBlank()) {
-                        Spacer(Modifier.width(McmProfile.toolGap))
-                        Text(
-                            text = "复制",
-                            fontSize = McmFont.caption,
-                            fontWeight = FontWeight.SemiBold,
-                            color = McmColors.brandText,
-                            maxLines = 1,
-                        )
-                    }
-                }
-
                 val bio = remember(user) {
                     user.raw.optString("bio")
                         .ifBlank { user.raw.optString("description") }
@@ -605,29 +512,16 @@ private fun XhsHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-            } else {
-                Row(
-                    modifier = Modifier.heightIn(min = McmProfile.touchMin),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = "登录后查看落叶号",
-                        fontSize = McmFont.caption,
-                        color = McmColors.text3,
-                        maxLines = 1,
-                    )
-                }
-                if (showBio) {
-                    Spacer(Modifier.height(McmProfile.bioTop))
-                    Text(
-                        text = "登录后发布作品、收藏与点赞",
-                        fontSize = McmFont.body,
-                        lineHeight = McmFont.bodyLine22,
-                        color = McmColors.text2,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+            } else if (showBio) {
+                Spacer(Modifier.height(McmProfile.bioTop))
+                Text(
+                    text = "登录后发布作品、收藏与点赞",
+                    fontSize = McmFont.body,
+                    lineHeight = McmFont.bodyLine22,
+                    color = McmColors.text2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             if (showStats) {
@@ -682,9 +576,8 @@ private fun XhsHeader(
                 }
             }
         }
-
-        // 块间距 20dp
-        Spacer(Modifier.height(McmProfile.blockGap))
+    }
+    Spacer(Modifier.height(McmProfile.blockGap))
     }
 }
 
@@ -755,37 +648,46 @@ private fun StatItem(
     interactive: Boolean = true,
     onClick: (() -> Unit)? = null,
 ) {
-    val clickable = if (onClick != null) {
-        Modifier
-            .clip(RoundedCornerShape(McmRadius.sm))
-            .clickable(role = Role.Button, onClick = onClick)
-    } else {
-        Modifier
+    val content: @Composable () -> Unit = {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(McmProfile.statsHeight)
+                .semantics(mergeDescendants = true) { contentDescription = "$label $value" },
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = value,
+                fontSize = McmFont.display,
+                lineHeight = McmFont.displayLine,
+                fontWeight = FontWeight.Bold,
+                color = if (interactive) McmColors.text else McmColors.text2,
+                style = McmText.tnum,
+                maxLines = 1,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = label,
+                fontSize = McmFont.caption,
+                color = if (interactive) McmColors.text3 else McmColors.text4,
+                maxLines = 1,
+            )
+        }
     }
-    Column(
-        modifier = modifier
-            .height(McmProfile.statsHeight)
-            .then(clickable)
-            .semantics(mergeDescendants = true) { contentDescription = "$label $value" },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = value,
-            fontSize = McmFont.display,
-            lineHeight = McmFont.displayLine,
-            fontWeight = FontWeight.Bold,
-            color = if (interactive) McmColors.text else McmColors.text2,
-            style = McmText.tnum,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = label,
-            fontSize = McmFont.caption,
-            color = if (interactive) McmColors.text3 else McmColors.text4,
-            maxLines = 1,
-        )
+    if (onClick != null) {
+        McmPressable(
+            onClick = onClick,
+            modifier = modifier.height(McmProfile.statsHeight),
+            shape = RoundedCornerShape(McmRadius.sm),
+            contentAlignment = Alignment.Center,
+        ) {
+            content()
+        }
+    } else {
+        Box(modifier = modifier.height(McmProfile.statsHeight)) {
+            content()
+        }
     }
 }
 
@@ -989,30 +891,34 @@ private fun ProfileToolCell(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .height(McmProfile.toolCellHeight)
-            .clip(RoundedCornerShape(McmRadius.sm))
-            .clickable(role = Role.Button, onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    // 共享 McmPressable：M3 ripple + Button 角色语义 + ≥48dp 热区（单元格 64dp 高，不缩放）
+    McmPressable(
+        onClick = onClick,
+        modifier = modifier.height(McmProfile.toolCellHeight),
+        shape = RoundedCornerShape(McmRadius.sm),
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = profileEntryIcon(entry.key),
-            contentDescription = if (showLabel) null else entry.label,
-            tint = McmColors.text2,
-            modifier = Modifier.size(McmProfile.toolIcon),
-        )
-        if (showLabel) {
-            Spacer(Modifier.height(McmProfile.toolIconLabelGap))
-            Text(
-                text = entry.label,
-                fontSize = McmFont.caption,
-                fontWeight = FontWeight.Normal,
-                color = McmColors.text3,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                imageVector = profileEntryIcon(entry.key),
+                contentDescription = if (showLabel) null else entry.label,
+                tint = McmColors.text2,
+                modifier = Modifier.size(McmProfile.toolIcon),
             )
+            if (showLabel) {
+                Spacer(Modifier.height(McmProfile.toolIconLabelGap))
+                Text(
+                    text = entry.label,
+                    fontSize = McmFont.caption,
+                    fontWeight = FontWeight.Normal,
+                    color = McmColors.text3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -1030,13 +936,11 @@ private val PROFILE_POST_TABS = listOf(
 )
 
 /**
- * 内容 Tab：改为 Material 3 [PrimaryTabRow] + [Tab]。
+ * 内容 Tab：改用共享 [McmAnimatedTabs]（内部 M3 PrimaryTabRow + Tab，16×2 短横指示条随选中项平移）。
  *
- * 等宽 N 列（按后台开启数量均分）保留；行高改用 M3 文字 Tab 自带的 48dp（≥48dp 热区，
- * 原手写 44dp），指示条用 [TabRowDefaults.PrimaryIndicator] 保留 16×2 墨色短横
- * （自带跨 tab 平移动效），底部 1dp 分隔线交给 M3 divider。选中语义 / 点选回调不变。
+ * 等宽 N 列（按后台开启数量均分）保留：Tab 仍由 M3 等分；行高沿用 M3 文字 Tab 自带 48dp（≥48dp 热区）；
+ * 底部 1dp 分隔线与下方间距保持原样。选中语义 / 点选回调（再点当前 Tab 不回调）不变。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun XhsPostTabs(
     tabs: List<ProfilePostTab>,
@@ -1044,48 +948,20 @@ private fun XhsPostTabs(
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val selectedIndex = tabs.indexOfFirst { it.key == selected }.coerceAtLeast(0)
+    val current = tabs.firstOrNull { it.key == selected } ?: tabs.firstOrNull() ?: return
     Column(modifier = modifier.fillMaxWidth()) {
-        PrimaryTabRow(
-            selectedTabIndex = selectedIndex,
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = McmColors.bg,
-            contentColor = McmColors.text,
-            indicator = {
-                TabRowDefaults.PrimaryIndicator(
-                    modifier = Modifier.tabIndicatorOffset(selectedIndex, matchContentSize = false),
-                    width = McmProfile.tabIndicatorWidth,
-                    height = McmProfile.tabIndicatorHeight,
-                    color = McmColors.text,
-                    shape = RoundedCornerShape(McmRadius.full),
-                )
-            },
-            divider = {
-                HorizontalDivider(
-                    thickness = McmProfile.tabDividerHeight,
-                    color = McmColors.line,
-                )
-            },
-        ) {
-            tabs.forEach { tab ->
-                val active = tab.key == selected
-                // 文字型 Tab 用 M3 自带基线布局（48dp 高，满足 ≥48dp 热区）
-                Tab(
-                    selected = active,
-                    onClick = { onSelect(tab.key) },
-                    selectedContentColor = McmColors.text,
-                    unselectedContentColor = McmColors.text3,
-                    text = {
-                        Text(
-                            text = tab.label,
-                            fontSize = McmFont.noteTitle,
-                            lineHeight = McmFont.noteTitleLine,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                        )
-                    },
-                )
-            }
+        // 0.6：二级 Tab 行放白卡（12 圆角 + line2 描边）承载
+        McmTabCard {
+            McmAnimatedTabs(
+                tabs = tabs,
+                selected = current,
+                onSelect = { onSelect(it.key) },
+                label = { it.label },
+                modifier = Modifier.fillMaxWidth().height(McmProfile.tabHeight),
+                tabsModifier = Modifier.height(McmProfile.tabHeight),
+                tabModifier = { Modifier.height(McmProfile.tabHeight) },
+                content = {},
+            )
         }
         Spacer(Modifier.height(McmProfile.noteRowGap))
     }
@@ -1115,13 +991,17 @@ private fun TextAction(
     }
 }
 
-/** 笔记区首屏骨架：双列同构卡片（封面块 R12 + 标题线 + 元信息线），块色 sunken（bg3）。 */
+/**
+ * 笔记区首屏骨架：双列同构卡片（封面块 R12 + 标题线 + 元信息线）。
+ * 骨架块统一用共享 [McmSkeleton]（bg3 底 + bg2 扫光，1200ms；系统移除动画时退化为静态灰块）。
+ */
 @Composable
 private fun ProfilePostsSkeleton() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = McmProfile.noteRowGap),
+            .padding(bottom = McmProfile.noteRowGap)
+            .semantics { contentDescription = "正在加载内容" },
         horizontalArrangement = Arrangement.spacedBy(McmProfile.noteColGap),
         verticalAlignment = Alignment.Top,
     ) {
@@ -1145,28 +1025,25 @@ private fun ProfilePostsSkeleton() {
 @Composable
 private fun ProfileSkeletonCard(ratio: Float) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Box(
+        McmSkeleton(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(ratio)
-                .clip(RoundedCornerShape(McmRadius.md))
-                .background(McmColors.bg3),
+                .aspectRatio(ratio),
+            shape = RoundedCornerShape(McmRadius.md),
         )
         Spacer(Modifier.height(McmSpace.s2))
-        Box(
+        McmSkeleton(
             modifier = Modifier
                 .fillMaxWidth(0.86f)
-                .height(14.dp)
-                .clip(RoundedCornerShape(McmRadius.xs))
-                .background(McmColors.bg3),
+                .height(14.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
         )
         Spacer(Modifier.height(6.dp))
-        Box(
+        McmSkeleton(
             modifier = Modifier
                 .fillMaxWidth(0.5f)
-                .height(12.dp)
-                .clip(RoundedCornerShape(McmRadius.xs))
-                .background(McmColors.bg3),
+                .height(12.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
         )
     }
 }
@@ -1327,30 +1204,16 @@ private fun Modifier.touchRowHeight(visual: Dp, touch: Dp): Modifier = layout { 
     }
 }
 
-/** 让子项在水平方向向左右各「出血」amount，用于让 banner 突破网格内边距铺满整宽。 */
-private fun Modifier.bleedHorizontal(amount: Dp): Modifier = layout { measurable, constraints ->
-    val px = amount.roundToPx()
-    val expanded = if (constraints.hasBoundedWidth) constraints.maxWidth + px * 2 else constraints.maxWidth
-    val placeable = measurable.measure(
-        constraints.copy(
-            minWidth = if (constraints.hasBoundedWidth) expanded else constraints.minWidth,
-            maxWidth = if (constraints.hasBoundedWidth) expanded else constraints.maxWidth,
-        ),
-    )
-    layout(constraints.maxWidth, placeable.height) {
-        placeable.place(-px, 0)
-    }
-}
-
-/**
- * 负外边距等价：把自身向上抬 amount，并从布局高度里扣掉 amount，
- * 用于「有背景图时头像行上压 32dp」而不在下方留空洞。
- */
-private fun Modifier.pullUp(amount: Dp): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val px = amount.roundToPx()
-    val lifted = placeable.height > px
-    layout(placeable.width, (placeable.height - px).coerceAtLeast(0)) {
-        placeable.place(0, if (lifted) -px else 0)
+/** 「我的」页顶栏右侧：设置入口（壳层 McmTopBar 的 right 槽；48dp 顶栏内 48dp 热区）。 */
+@Composable
+internal fun ProfileTopActions() {
+    val nav = LocalMcmNavigator.current
+    IconButton(onClick = { nav.push("设置") { SettingsScreen() } }) {
+        Icon(
+            imageVector = McmIcons.Settings,
+            contentDescription = "设置",
+            tint = McmColors.text,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }

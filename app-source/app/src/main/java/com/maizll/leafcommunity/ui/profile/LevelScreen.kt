@@ -1,6 +1,7 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,8 +35,10 @@ import com.maizll.leafcommunity.data.api.profile.LevelInfo
 import com.maizll.leafcommunity.data.api.profile.LevelLog
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateLoading
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -58,7 +61,7 @@ fun LevelScreen(modifier: Modifier = Modifier) {
             .background(McmColors.bg2),
     ) {
         when {
-            session.user == null && !session.ready -> StateView(StateUi.Loading)
+            session.user == null && !session.ready -> Box(Modifier.fillMaxSize()) { McmStateLoading() }
             session.user == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -94,26 +97,24 @@ private fun LevelContent() {
         }
     }
 
-    when {
-        loading && info == null -> StateView(StateUi.Loading)
-
-        info == null -> StateView(
-            StateUi.Error(error ?: "加载失败"),
-            onRetry = {
-                loading = true
-                reloadKey++
-            },
-        )
-
-        else -> {
-            val d = info!!
+    // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时等级内容
+    val levelState = levelStateOf(loading = loading, info = info, error = error)
+    McmStateView(
+        state = levelState,
+        modifier = Modifier.fillMaxSize(),
+        onRetry = {
+            loading = true
+            reloadKey++
+        },
+        loading = { LevelSkeleton() },
+        content = { d ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(McmSpace.gutter),
             ) {
-                ProfileCard {
+                ProfileSectionCard {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
@@ -126,14 +127,14 @@ private fun LevelContent() {
                                 Icon(
                                     imageVector = McmIcons.Crown,
                                     contentDescription = null,
-                                    tint = McmColors.brand,
+                                    tint = McmColors.brandTextOnSoft,
                                     modifier = Modifier.size(22.dp),
                                 )
                                 Text(
                                     text = "LV.${d.level}",
                                     fontSize = McmFont.f11,
                                     fontWeight = FontWeight.Bold,
-                                    color = McmColors.brand,
+                                    color = McmColors.brandTextOnSoft,
                                 )
                             }
                         }
@@ -207,7 +208,7 @@ private fun LevelContent() {
 
                 if (d.todayIntegral > 0) {
                     Spacer(Modifier.height(McmSpace.s3))
-                    ProfileCard {
+                    ProfileSectionCard {
                         Text(
                             text = "今日累计 +${d.todayIntegral}",
                             fontSize = McmFont.f14,
@@ -226,80 +227,116 @@ private fun LevelContent() {
                 }
 
                 if (d.tips.isNotEmpty()) {
-                    Spacer(Modifier.height(McmSpace.s5))
-                    ProfileSectionTitle("如何获得经验")
-                    Spacer(Modifier.height(McmSpace.s2))
-                    ProfileListCard {
-                        d.tips.forEachIndexed { index, tip ->
-                            if (index > 0) ProfileDivider()
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = McmSpace.s4, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = tip.name,
-                                    fontSize = McmFont.f14,
-                                    color = McmColors.text,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = "+${tip.value}",
-                                    fontSize = McmFont.f14,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = McmColors.brand,
-                                )
-                            }
-                        }
-                    }
+                    Spacer(Modifier.height(McmSpace.s4))
+                    SettingsGroup(
+                        title = "如何获得经验",
+                        rows = d.tips.map { tip ->
+                            ProfileRowSpec(
+                                title = tip.name,
+                                value = "+${tip.value}",
+                                showArrow = false,
+                            )
+                        },
+                    )
                 }
 
-                Spacer(Modifier.height(McmSpace.s5))
-                ProfileSectionTitle("经验明细")
-                Spacer(Modifier.height(McmSpace.s2))
+                Spacer(Modifier.height(McmSpace.s4))
                 if (d.detail.isEmpty()) {
-                    ProfileCard {
-                        Text("还没有经验记录", fontSize = McmFont.f13, color = McmColors.text3)
+                    SettingsGroupTitle("经验明细")
+                    ProfileSectionCard {
+                        Text("还没有经验记录", fontSize = McmFont.caption, color = McmColors.text3)
                     }
                 } else {
-                    ProfileListCard {
-                        d.detail.forEachIndexed { index, log ->
-                            if (index > 0) ProfileDivider()
-                            LevelLogRow(log)
-                        }
-                    }
+                    SettingsGroup(
+                        title = "经验明细",
+                        rows = d.detail.map { log ->
+                            ProfileRowSpec(
+                                title = log.name,
+                                subtitle = log.time,
+                                value = (if (log.value > 0) "+" else "") + log.value,
+                                showArrow = false,
+                            )
+                        },
+                    )
                 }
                 Spacer(Modifier.height(McmSpace.s6))
             }
-        }
-    }
-}
-
-@Composable
-private fun LevelLogRow(log: LevelLog) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = McmSpace.s4, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(log.name, fontSize = McmFont.f14, color = McmColors.text)
-            if (log.time.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(log.time, fontSize = McmFont.f11, color = McmColors.text4)
-            }
-        }
-        Text(
-            text = (if (log.value > 0) "+" else "") + log.value,
-            fontSize = McmFont.f14,
-            fontWeight = FontWeight.SemiBold,
-            color = when {
-                log.value > 0 -> McmColors.accentGreen
-                log.value < 0 -> McmColors.brand
-                else -> McmColors.text3
             },
         )
+}
+
+
+/**
+ * 等级页四态映射（供 [LevelScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无信息 → Loading；无信息 → Error(error ?: "加载失败")；有信息 → Content(info)。
+ */
+internal fun levelStateOf(
+    loading: Boolean,
+    info: LevelInfo?,
+    error: String?,
+): McmState<LevelInfo> = when {
+    loading && info == null -> McmState.Loading
+    info == null -> McmState.Error(error ?: "加载失败")
+    else -> McmState.Content(info)
+}
+
+/** 等级页首屏骨架：等级卡 + 经验明细占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun LevelSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .padding(McmSpace.s4),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                McmSkeleton(Modifier.size(64.dp), shape = RoundedCornerShape(McmRadius.full))
+                Spacer(Modifier.width(McmSpace.s3))
+                Column(modifier = Modifier.weight(1f)) {
+                    McmSkeleton(
+                        Modifier.width(96.dp).height(17.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                    Spacer(Modifier.height(McmSpace.s1))
+                    McmSkeleton(
+                        Modifier.fillMaxWidth(0.7f).height(12.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
+            }
+            Spacer(Modifier.height(McmSpace.s2))
+            McmSkeleton(
+                Modifier.fillMaxWidth().height(6.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+            )
+        }
+        repeat(3) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg)
+                    .padding(horizontal = McmSpace.s4, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                McmSkeleton(
+                    Modifier.fillMaxWidth(0.5f).height(14.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                Spacer(Modifier.weight(1f))
+                McmSkeleton(
+                    Modifier.width(40.dp).height(14.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+            }
+        }
     }
 }

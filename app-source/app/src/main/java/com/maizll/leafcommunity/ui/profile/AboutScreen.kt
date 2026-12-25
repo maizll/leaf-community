@@ -72,43 +72,38 @@ fun AboutScreen(modifier: Modifier = Modifier) {
         }
         Spacer(Modifier.height(McmSpace.s5))
 
-        ProfileSectionTitle("站点信息")
-        Spacer(Modifier.height(McmSpace.s2))
-        ProfileListCard {
-            ProfileRow(title = "站点名称", value = org.name.ifBlank { "—" }, showArrow = false)
-            ProfileDivider()
-            ProfileRow(title = "运营主体", value = org.company.ifBlank { "—" }, showArrow = false)
-            ProfileDivider()
-            ProfileRow(title = "联系方式", value = org.contact.ifBlank { "—" }, showArrow = false)
-            ProfileDivider()
-            ProfileRow(
-                title = "隐私政策",
-                value = org.privacyUrl.ifBlank { "—" },
-                showArrow = org.privacyUrl.isNotBlank(),
-                enabled = org.privacyUrl.isNotBlank(),
-                onClick = if (org.privacyUrl.isNotBlank()) {
-                    { openConfigUrl(context, org.privacyUrl, toast::show) }
-                } else {
-                    null
-                },
-            )
-            ProfileDivider()
-            ProfileRow(
-                title = "用户协议",
-                value = org.agreementUrl.ifBlank { "—" },
-                showArrow = org.agreementUrl.isNotBlank(),
-                enabled = org.agreementUrl.isNotBlank(),
-                onClick = if (org.agreementUrl.isNotBlank()) {
-                    { openConfigUrl(context, org.agreementUrl, toast::show) }
-                } else {
-                    null
-                },
-            )
-            ProfileDivider()
-            ProfileRow(title = "版权信息", value = org.copyright.ifBlank { "—" }, showArrow = false)
-            ProfileDivider()
-            ProfileRow(title = "备案号", value = org.icp.ifBlank { "—" }, showArrow = false)
-        }
+        SettingsGroup(
+            title = "站点信息",
+            rows = listOf(
+                ProfileRowSpec(title = "站点名称", value = org.name.ifBlank { "—" }, showArrow = false),
+                ProfileRowSpec(title = "运营主体", value = org.company.ifBlank { "—" }, showArrow = false),
+                ProfileRowSpec(title = "联系方式", value = org.contact.ifBlank { "—" }, showArrow = false),
+                ProfileRowSpec(
+                    title = "隐私政策",
+                    value = org.privacyUrl.ifBlank { "—" },
+                    showArrow = org.privacyUrl.isNotBlank(),
+                    enabled = org.privacyUrl.isNotBlank(),
+                    onClick = if (org.privacyUrl.isNotBlank()) {
+                        { openConfigUrl(context, org.privacyUrl, toast::show) }
+                    } else {
+                        null
+                    },
+                ),
+                ProfileRowSpec(
+                    title = "用户协议",
+                    value = org.agreementUrl.ifBlank { "—" },
+                    showArrow = org.agreementUrl.isNotBlank(),
+                    enabled = org.agreementUrl.isNotBlank(),
+                    onClick = if (org.agreementUrl.isNotBlank()) {
+                        { openConfigUrl(context, org.agreementUrl, toast::show) }
+                    } else {
+                        null
+                    },
+                ),
+                ProfileRowSpec(title = "版权信息", value = org.copyright.ifBlank { "—" }, showArrow = false),
+                ProfileRowSpec(title = "备案号", value = org.icp.ifBlank { "—" }, showArrow = false),
+            ),
+        )
         Spacer(Modifier.height(McmSpace.s6))
     }
 }

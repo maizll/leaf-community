@@ -1,6 +1,7 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -36,11 +39,15 @@ import com.maizll.leafcommunity.data.api.profile.ChargeInfo
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateLoading
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
+import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSpace
 import kotlinx.coroutines.CancellationException
@@ -67,7 +74,7 @@ fun ChargeScreen(modifier: Modifier = Modifier) {
             .background(McmColors.bg2),
     ) {
         when {
-            session.user == null && !session.ready -> StateView(StateUi.Loading)
+            session.user == null && !session.ready -> Box(Modifier.fillMaxSize()) { McmStateLoading() }
             session.user == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -168,27 +175,25 @@ private fun ChargeContent() {
         }
     }
 
+    // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时充值内容
+    val chargeState = chargeStateOf(loading = loading, info = info, error = error)
     Box(Modifier.fillMaxSize()) {
-        when {
-            loading && info == null -> StateView(StateUi.Loading)
-
-            info == null -> StateView(
-                StateUi.Error(error ?: "加载失败"),
-                onRetry = {
-                    loading = true
-                    reloadKey++
-                },
-            )
-
-            else -> {
-                val d = info!!
+        McmStateView(
+            state = chargeState,
+            modifier = Modifier.fillMaxSize(),
+            onRetry = {
+                loading = true
+                reloadKey++
+            },
+            loading = { ChargeSkeleton() },
+            content = { d ->
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .padding(McmSpace.gutter),
                 ) {
-                    ProfileCard {
+                    ProfileSectionCard {
                         Text("当前余额（元）", fontSize = McmFont.f12, color = McmColors.text3)
                         Spacer(Modifier.height(McmSpace.s1))
                         Text(
@@ -208,7 +213,7 @@ private fun ChargeContent() {
                                 text = "积分 ${d.points}",
                                 fontSize = McmFont.f12,
                                 fontWeight = FontWeight.Medium,
-                                color = McmColors.brand,
+                                color = McmColors.brandTextOnSoft,
                             )
                         }
                         if (error != null) {
@@ -223,7 +228,7 @@ private fun ChargeContent() {
 
                     if (d.hasCard) {
                         Spacer(Modifier.height(McmSpace.s3))
-                        ProfileCard {
+                        ProfileSectionCard {
                             Text(
                                 "卡密充值",
                                 fontSize = McmFont.f16,
@@ -255,17 +260,26 @@ private fun ChargeContent() {
                             )
                             ProfileInlineError(cardError)
                             Spacer(Modifier.height(McmSpace.s3))
-                            ProfilePrimaryButton(
-                                text = if (cardBusy) "提交中…" else "立即充值",
+                            McmLoadingButton(
+                                text = "立即充值",
+                                loading = cardBusy,
+                                loadingText = "提交中…",
                                 onClick = { submitCard() },
                                 enabled = !cardBusy,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(McmProfile.buttonHeight),
+                                containerColor = McmColors.brandAction,
+                                contentColor = McmColors.onBrand,
+                                shape = RoundedCornerShape(McmProfile.buttonRadius),
+                                textStyle = TextStyle(fontSize = McmFont.body, fontWeight = FontWeight.SemiBold),
                             )
                         }
                     }
 
                     if (d.hasOffline) {
                         Spacer(Modifier.height(McmSpace.s3))
-                        ProfileCard {
+                        ProfileSectionCard {
                             Text(
                                 "线下转账",
                                 fontSize = McmFont.f16,
@@ -335,17 +349,26 @@ private fun ChargeContent() {
                             )
                             ProfileInlineError(offlineError)
                             Spacer(Modifier.height(McmSpace.s3))
-                            ProfilePrimaryButton(
-                                text = if (offlineBusy) "提交中…" else "提交申请",
+                            McmLoadingButton(
+                                text = "提交申请",
+                                loading = offlineBusy,
+                                loadingText = "提交中…",
                                 onClick = { submitOffline() },
                                 enabled = !offlineBusy,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(McmProfile.buttonHeight),
+                                containerColor = McmColors.brandAction,
+                                contentColor = McmColors.onBrand,
+                                shape = RoundedCornerShape(McmProfile.buttonRadius),
+                                textStyle = TextStyle(fontSize = McmFont.body, fontWeight = FontWeight.SemiBold),
                             )
                         }
                     }
 
                     if (!d.hasCard && !d.hasOffline) {
                         Spacer(Modifier.height(McmSpace.s3))
-                        ProfileCard {
+                        ProfileSectionCard {
                             Text(
                                 "站点暂未开放充值，请联系管理员",
                                 fontSize = McmFont.f14,
@@ -355,61 +378,104 @@ private fun ChargeContent() {
                     }
 
                     if (d.applies.isNotEmpty()) {
-                        Spacer(Modifier.height(McmSpace.s5))
-                        ProfileSectionTitle("申请记录")
-                        Spacer(Modifier.height(McmSpace.s2))
-                        ProfileListCard {
-                            d.applies.forEachIndexed { index, apply ->
-                                if (index > 0) ProfileDivider()
-                                ChargeApplyRow(apply)
-                            }
-                        }
+                        Spacer(Modifier.height(McmSpace.s4))
+                        SettingsGroup(
+                            title = "申请记录",
+                            rows = d.applies.map { apply ->
+                                val done = apply.status == 1
+                                ProfileRowSpec(
+                                    title = "¥${apply.amount}",
+                                    subtitle = listOf(apply.note, apply.createTime)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" · "),
+                                    value = if (done) "已到账" else "待确认",
+                                    showArrow = false,
+                                )
+                            },
+                        )
                     }
 
                     Spacer(Modifier.height(McmSpace.s6))
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChargeApplyRow(apply: ChargeApply) {
-    val done = apply.status == 1
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = "¥${apply.amount}",
-                fontSize = McmFont.f15,
-                fontWeight = FontWeight.Medium,
-                color = McmColors.text,
-            )
-            if (apply.note.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(apply.note, fontSize = McmFont.f12, color = McmColors.text3)
-            }
-            if (apply.createTime.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(apply.createTime, fontSize = McmFont.f11, color = McmColors.text4)
-            }
-        }
-        Text(
-            text = if (done) "已到账" else "待确认",
-            fontSize = McmFont.f13,
-            fontWeight = FontWeight.Medium,
-            color = if (done) McmColors.accentGreen else McmColors.accentOrange,
+            },
         )
     }
 }
+
 
 /** 对齐 H5 money()：整数不带小数，有小数时去掉末尾 0（128.50 → 128.5）。 */
 private fun formatChargeMoney(value: Double): String {
     val text = String.format(Locale.US, "%.2f", value)
     val trimmed = text.trimEnd('0').trimEnd('.')
     return if (trimmed.isEmpty() || trimmed == "-") "0" else trimmed
+}
+
+/**
+ * 充值页四态映射（供 [ChargeScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无信息 → Loading；无信息 → Error(error ?: "加载失败")；有信息 → Content(info)。
+ */
+internal fun chargeStateOf(
+    loading: Boolean,
+    info: ChargeInfo?,
+    error: String?,
+): McmState<ChargeInfo> = when {
+    loading && info == null -> McmState.Loading
+    info == null -> McmState.Error(error ?: "加载失败")
+    else -> McmState.Content(info)
+}
+
+/** 充值页首屏骨架：余额卡 + 两块充值卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun ChargeSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .padding(McmSpace.s4),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            McmSkeleton(
+                Modifier.width(96.dp).height(12.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            McmSkeleton(
+                Modifier.width(140.dp).height(30.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            McmSkeleton(
+                Modifier.width(72.dp).height(24.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+            )
+        }
+        repeat(2) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg)
+                    .padding(McmSpace.s4),
+                verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+            ) {
+                McmSkeleton(
+                    Modifier.width(96.dp).height(16.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                McmSkeleton(
+                    Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(McmRadius.md),
+                )
+                McmSkeleton(
+                    Modifier.fillMaxWidth().height(McmProfile.buttonHeight),
+                    shape = RoundedCornerShape(McmProfile.buttonRadius),
+                )
+            }
+        }
+    }
 }

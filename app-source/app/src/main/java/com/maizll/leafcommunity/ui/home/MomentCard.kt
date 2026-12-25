@@ -1,6 +1,7 @@
 package com.maizll.leafcommunity.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +60,7 @@ fun MomentCard(
             .fillMaxWidth()
             .clip(shape)
             .background(McmColors.bg)
+            .border(1.dp, McmColors.line2, shape)
             .clickable(onClick = onClick)
             .padding(McmSpace.s3),
     ) {

@@ -2,6 +2,7 @@ package com.maizll.leafcommunity.ui.forum
 
 import com.maizll.leafcommunity.data.ApiException
 import com.maizll.leafcommunity.data.PostItem
+import com.maizll.leafcommunity.data.api.forum.ForumPlate
 import com.maizll.leafcommunity.data.api.forum.ForumPlateGroup
 import com.maizll.leafcommunity.data.api.forum.ForumTab
 
@@ -38,6 +39,12 @@ data class ForumUiState(
     val tabsLoading: Boolean = true,
     val plates: PlateListUiState = PlateListUiState(),
     val posts: PostListUiState = PostListUiState(),
+    /** 论坛首页「热门版块」：get_forum_plates 按 count 降序取前 6（无数据则整块不渲染）。 */
+    val hotPlates: List<ForumPlate> = emptyList(),
+    /** 「最新帖子」筛选（sort 参数覆盖，空串=用栏目自带 orderby）：latest / comment / views。 */
+    val sortOverride: String = "",
+    /** 「精华」筛选：走 get_list 的 filter=essence（不是 sort）。 */
+    val filterEssence: Boolean = false,
 ) {
     val currentTab: ForumTab? get() = tabs.getOrNull(selectedIndex)
     val isPlateTab: Boolean get() = currentTab?.type == "plate"
@@ -48,3 +55,9 @@ fun forumErrorMessage(e: Exception): String = when (e) {
     is ApiException -> e.message?.takeIf { it.isNotBlank() } ?: "接口错误"
     else -> e.message?.takeIf { it.isNotBlank() } ?: "网络异常"
 }
+
+/** 论坛帖子点赞状态覆盖（postId → liked/count）；切换栏目、加载更多都不丢。 */
+data class ForumLikeUi(
+    val liked: Boolean,
+    val count: Int,
+)

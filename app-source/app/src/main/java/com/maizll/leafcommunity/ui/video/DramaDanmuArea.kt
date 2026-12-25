@@ -5,16 +5,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +33,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -52,21 +51,51 @@ import kotlin.math.roundToInt
 internal fun DramaDanmuArea(
     comments: List<ReaderComment>,
     enabled: Boolean,
-    onOpenEpisodes: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    /** 仅测试/截图使用：true = 静态展示弹幕文本，不启动横向滚动动画（默认保持真实动画）。 */
+    animated: Boolean = true,
+    /** true = 叠在视频顶部（透明底，不单独占版块）；false = 独立弹幕区（沿用旧背景）。 */
+    overlay: Boolean = false,
+    areaHeight: Dp = DramaDetailTokens.DanmuHeight,
 ) {
     val messages = remember(comments) {
         comments.mapNotNull { it.toDanmuText() }
     }
     val laneCount = messages.size.coerceAtMost(DramaDetailTokens.DanmuLaneCount)
+    val backgroundModifier = if (overlay) Modifier else Modifier.background(DramaDetailTokens.Background)
 
     Box(
         modifier = modifier
             .clipToBounds()
-            .background(DramaDetailTokens.Background),
+            .then(backgroundModifier),
     ) {
-        if (enabled && messages.isNotEmpty()) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(DramaDetailTokens.DanmuHeight)) {
+        if (enabled && messages.isNotEmpty() && !animated) {
+            // 静态预览：与滚动弹幕同一套字色/字号/阴影与 6 轨行高，只是不位移
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(areaHeight)
+                    .padding(top = DramaDetailTokens.DanmuTopPadding, start = 14.dp, end = 14.dp),
+            ) {
+                messages.take(DramaDetailTokens.DanmuLaneCount).forEach { message ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(DramaDetailTokens.DanmuLaneHeight),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = message,
+                            style = DanmuTextStyle,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        } else if (enabled && messages.isNotEmpty()) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(areaHeight)) {
                 val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
                 val density = LocalDensity.current
                 val baseSpeedPx = with(density) { 62.dp.toPx() }
@@ -89,26 +118,19 @@ internal fun DramaDanmuArea(
                 }
             }
         }
-
-        // 设计稿中的「查看更多短剧」入口；点击后打开剧集面板。
-        if (onOpenEpisodes != null) {
-            Text(
-                text = "查看更多短剧",
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 52.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(Color(0xE61E1E22))
-                    .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(99.dp))
-                    .clickable(onClick = onOpenEpisodes)
-                    .padding(horizontal = 12.dp, vertical = 5.dp),
-            )
-        }
     }
 }
+
+private val DanmuTextStyle = TextStyle(
+    color = DramaDetailTokens.DanmuText,
+    fontSize = 14.sp,
+    fontWeight = FontWeight.Bold,
+    shadow = Shadow(
+        color = Color(0x99000000),
+        offset = Offset(0f, 1.5f),
+        blurRadius = 4f,
+    ),
+)
 
 @Composable
 private fun DanmuLane(
@@ -118,18 +140,7 @@ private fun DanmuLane(
     speedPxPerSecond: Float,
 ) {
     val textMeasurer = rememberTextMeasurer()
-    val style = remember {
-        TextStyle(
-            color = DramaDetailTokens.DanmuText,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            shadow = Shadow(
-                color = Color(0x99000000),
-                offset = Offset(0f, 1.5f),
-                blurRadius = 4f,
-            ),
-        )
-    }
+    val style = DanmuTextStyle
     var current by remember(messages, lane) {
         mutableStateOf(messages.getOrElse(lane % messages.size) { "" })
     }

@@ -23,11 +23,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -123,35 +127,37 @@ fun PosterScreen(postId: Long, modifier: Modifier = Modifier) {
         val b = bitmap
         val i = info
         if (b != null && i != null) {
+            // 底部固定 48dp 操作条：次操作文字按钮（保存）+ 唯一主按钮（分享长图）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s3),
-                horizontalArrangement = Arrangement.spacedBy(McmSpace.s3),
+                    .navigationBarsPadding()
+                    .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2)
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
             ) {
-                Button(
+                TextButton(
                     onClick = {
                         val ok = withContextSync { savePoster(context, b, postId) }
                         toast.show(if (ok) "已保存到相册" else "保存失败")
                     },
-                    shape = RoundedCornerShape(McmRadius.full),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brandSoft,
-                        contentColor = McmColors.brand,
-                    ),
-                    contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.weight(1f),
-                ) { Text("保存图片", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    Text("保存图片", fontSize = McmFont.f15, fontWeight = FontWeight.Medium, color = McmColors.brandText)
+                }
                 Button(
                     onClick = { sharePoster(context, b, postId, i.url) },
                     shape = RoundedCornerShape(McmRadius.full),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
-                        contentColor = McmColors.bg,
+                        containerColor = McmColors.brandFill,
+                        contentColor = McmColors.onBrand,
                     ),
                     contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.weight(1f),
-                ) { Text("分享长图", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                ) { Text("分享长图", fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold) }
             }
         }
     }

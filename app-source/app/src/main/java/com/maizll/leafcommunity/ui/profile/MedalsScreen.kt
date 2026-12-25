@@ -2,7 +2,7 @@ package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -39,8 +40,11 @@ import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmImage
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateLoading
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -66,7 +70,7 @@ fun MedalsScreen(modifier: Modifier = Modifier) {
             .background(McmColors.bg2),
     ) {
         when {
-            session.user == null && !session.ready -> StateView(StateUi.Loading)
+            session.user == null && !session.ready -> Box(Modifier.fillMaxSize()) { McmStateLoading() }
             session.user == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -124,19 +128,17 @@ private fun MedalsContent() {
         }
     }
 
-    when {
-        loading && info == null -> StateView(StateUi.Loading)
-
-        info == null -> StateView(
-            StateUi.Error(error ?: "加载失败"),
-            onRetry = {
-                loading = true
-                reloadKey++
-            },
-        )
-
-        else -> {
-            val d = info!!
+    // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时勋章内容
+    val medalsState = medalsStateOf(loading = loading, info = info, error = error)
+    McmStateView(
+        state = medalsState,
+        modifier = Modifier.fillMaxSize(),
+        onRetry = {
+            loading = true
+            reloadKey++
+        },
+        loading = { MedalsSkeleton() },
+        content = { d ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -144,7 +146,7 @@ private fun MedalsContent() {
                     .padding(McmSpace.gutter),
             ) {
                 if (!d.enabled) {
-                    ProfileCard {
+                    ProfileSectionCard {
                         Text(
                             text = "站点未启用勋章功能",
                             fontSize = McmFont.f14,
@@ -152,7 +154,7 @@ private fun MedalsContent() {
                         )
                     }
                 } else {
-                    ProfileCard {
+                    ProfileSectionCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = d.owned.toString(),
@@ -167,14 +169,19 @@ private fun MedalsContent() {
                             )
                             Spacer(Modifier.weight(1f))
                             if (d.wearing.isNotBlank()) {
-                                Text(
-                                    text = "取下勋章",
-                                    fontSize = McmFont.f13,
-                                    color = McmColors.brand,
-                                    modifier = Modifier
-                                        .clickable(enabled = !busy) { wear("") }
-                                        .padding(McmSpace.s1),
-                                )
+                                McmPressable(
+                                    onClick = { wear("") },
+                                    enabled = !busy,
+                                    shape = RoundedCornerShape(McmRadius.full),
+                                    disabledAlpha = 1f,
+                                ) {
+                                    Text(
+                                        text = "取下勋章",
+                                        fontSize = McmFont.f13,
+                                        color = McmColors.brand,
+                                        modifier = Modifier.padding(McmSpace.s1),
+                                    )
+                                }
                             }
                         }
                         Spacer(Modifier.height(McmSpace.s1))
@@ -187,7 +194,7 @@ private fun MedalsContent() {
 
                     if (d.groups.isEmpty()) {
                         Spacer(Modifier.height(McmSpace.s4))
-                        ProfileCard {
+                        ProfileSectionCard {
                             Text("还没有配置勋章", fontSize = McmFont.f13, color = McmColors.text3)
                         }
                     } else {
@@ -196,15 +203,15 @@ private fun MedalsContent() {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = group.cat,
-                                    fontSize = McmFont.f12,
-                                    fontWeight = FontWeight.Medium,
+                                    fontSize = McmFont.f13,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = McmColors.text3,
-                                    modifier = Modifier.padding(start = McmSpace.s1).weight(1f),
+                                    modifier = Modifier.padding(start = 4.dp).weight(1f),
                                 )
                                 Text(
                                     text = "${group.items.count { it.owned }}/${group.items.size}",
-                                    fontSize = McmFont.f12,
-                                    color = McmColors.text4,
+                                    fontSize = McmFont.caption,
+                                    color = McmColors.text3,
                                 )
                             }
                             Spacer(Modifier.height(McmSpace.s2))
@@ -240,8 +247,8 @@ private fun MedalsContent() {
                 }
                 Spacer(Modifier.height(McmSpace.s6))
             }
-        }
-    }
+            },
+        )
 }
 
 @Composable
@@ -251,71 +258,147 @@ private fun MedalCell(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(McmRadius.md))
-            .background(if (item.owned) McmColors.bg else McmColors.bg2)
-            .then(
-                if (item.owned) {
-                    Modifier.border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
-                } else {
-                    Modifier
-                },
-            )
-            .clickable(enabled = item.owned && !busy, onClick = onClick)
-            .padding(horizontal = McmSpace.s2, vertical = McmSpace.s3),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    McmPressable(
+        onClick = onClick,
+        enabled = item.owned && !busy,
+        modifier = modifier,
+        shape = RoundedCornerShape(McmRadius.md),
+        scaleOnPress = true,
+        disabledAlpha = 1f,
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(48.dp)
-                .clip(RoundedCornerShape(McmRadius.full))
-                .background(if (item.owned) McmColors.brandSoft else McmColors.bg3),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(if (item.owned) McmColors.bg else McmColors.bg2)
+                .then(
+                    if (item.owned) {
+                        Modifier.border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
+                    } else {
+                        Modifier
+                    },
+                )
+                .padding(horizontal = McmSpace.s2, vertical = McmSpace.s3),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (item.icon.isNotBlank()) {
-                McmImage(
-                    model = item.icon,
-                    contentDescription = item.name,
-                    modifier = Modifier.size(48.dp),
-                    shape = RoundedCornerShape(McmRadius.full),
-                )
-            } else {
-                Text(
-                    text = item.name.take(1).ifBlank { "?" },
-                    fontSize = McmFont.f18,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (item.owned) McmColors.brand else McmColors.text4,
-                )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(McmRadius.full))
+                    .background(if (item.owned) McmColors.brandSoft else McmColors.bg3),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (item.icon.isNotBlank()) {
+                    McmImage(
+                        model = item.icon,
+                        contentDescription = item.name,
+                        modifier = Modifier.size(48.dp),
+                        shape = RoundedCornerShape(McmRadius.full),
+                    )
+                } else {
+                    Text(
+                        text = item.name.take(1).ifBlank { "?" },
+                        fontSize = McmFont.f18,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (item.owned) McmColors.brandTextOnSoft else McmColors.text4,
+                    )
+                }
             }
-        }
-        Spacer(Modifier.height(McmSpace.s1))
-        Text(
-            text = item.name,
-            fontSize = McmFont.f12,
-            fontWeight = FontWeight.Medium,
-            color = if (item.owned) McmColors.text else McmColors.text4,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-        )
-        if (item.desc.isNotBlank()) {
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(McmSpace.s1))
             Text(
-                text = item.desc,
-                fontSize = McmFont.f11,
-                color = McmColors.text4,
+                text = item.name,
+                fontSize = McmFont.f12,
+                fontWeight = FontWeight.Medium,
+                color = if (item.owned) McmColors.text else McmColors.text4,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
+            if (item.desc.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = item.desc,
+                    fontSize = McmFont.f11,
+                    color = McmColors.text4,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (item.wearing) {
+                Spacer(Modifier.height(McmSpace.s1))
+                Text("已佩戴", fontSize = McmFont.f11, color = McmColors.brand, fontWeight = FontWeight.SemiBold)
+            } else if (item.owned) {
+                Spacer(Modifier.height(McmSpace.s1))
+                Text("佩戴", fontSize = McmFont.f11, color = McmColors.text3)
+            }
         }
-        if (item.wearing) {
-            Spacer(Modifier.height(McmSpace.s1))
-            Text("已佩戴", fontSize = McmFont.f11, color = McmColors.brand, fontWeight = FontWeight.SemiBold)
-        } else if (item.owned) {
-            Spacer(Modifier.height(McmSpace.s1))
-            Text("佩戴", fontSize = McmFont.f11, color = McmColors.text3)
+    }
+}
+
+/**
+ * 勋章页四态映射（供 [MedalsScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无信息 → Loading；无信息 → Error(error ?: "加载失败")；有信息 → Content(info)。
+ */
+internal fun medalsStateOf(
+    loading: Boolean,
+    info: MedalsInfo?,
+    error: String?,
+): McmState<MedalsInfo> = when {
+    loading && info == null -> McmState.Loading
+    info == null -> McmState.Error(error ?: "加载失败")
+    else -> McmState.Content(info)
+}
+
+/** 勋章页首屏骨架：已获勋章卡 + 3 枚勋章格占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun MedalsSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .padding(McmSpace.s4),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            McmSkeleton(
+                Modifier.width(120.dp).height(28.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            McmSkeleton(
+                Modifier.width(160.dp).height(12.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+            repeat(3) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(McmRadius.md))
+                        .background(McmColors.bg)
+                        .padding(horizontal = McmSpace.s2, vertical = McmSpace.s3),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    McmSkeleton(Modifier.size(48.dp), shape = RoundedCornerShape(McmRadius.full))
+                    Spacer(Modifier.height(McmSpace.s1))
+                    McmSkeleton(
+                        Modifier.fillMaxWidth(0.8f).height(12.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    McmSkeleton(
+                        Modifier.fillMaxWidth(0.6f).height(11.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
+            }
         }
     }
 }

@@ -3,12 +3,18 @@ package com.maizll.leafcommunity.ui.forum
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maizll.leafcommunity.data.AppConfig
+import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.api.forum.ForumApi
 import com.maizll.leafcommunity.data.api.forum.ForumTab
+import com.maizll.leafcommunity.data.api.reader.ReaderApi
+import com.maizll.leafcommunity.data.session.Session
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -32,12 +38,25 @@ class ForumViewModel : ViewModel() {
     private val _state = MutableStateFlow(ForumUiState())
     val state: StateFlow<ForumUiState> = _state.asStateFlow()
 
+    /** 点赞状态覆盖（postId → liked/count）；与首页 [HomeViewModel.noteLikes] 同一模式。 */
+    private val _likes = MutableStateFlow<Map<Long, ForumLikeUi>>(emptyMap())
+    val likes: StateFlow<Map<Long, ForumLikeUi>> = _likes.asStateFlow()
+
+    /** 点赞轻提示（未登录 / 接口失败），由 ForumScreen 订阅后提示。 */
+    private val _likeEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val likeEvents: SharedFlow<String> = _likeEvents.asSharedFlow()
+
+    /** 正在请求中的帖子 id：同一帖子同时只允许一笔点赞写请求。 */
+    private val likeInFlight = mutableSetOf<Long>()
+
     private var tabsJob: Job? = null
     private var contentJob: Job? = null
+    private var hotJob: Job? = null
 
     init {
         observeConfig()
         loadTabs()
+        loadHotPlates()
     }
 
     /**
@@ -57,6 +76,84 @@ class ForumViewModel : ViewModel() {
                     startContentLoad()
                 }
         }
+    }
+
+    /**
+     * 论坛首页「热门版块」：复用现有 get_forum_plates，把所有分组里的版块按帖子数降序取前 6。
+     * 失败/无数据保持空列表（页面整块不渲染，不打扰主列表）。
+     */
+    private fun loadHotPlates() {
+        if (hotJob?.isActive == true) return
+        hotJob = viewModelScope.launch {
+            val plates = try {
+                ForumApi.getPlates().groups
+                    .flatMap { it.plates }
+                    .sortedByDescending { it.count }
+                    .take(6)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (plates.isNotEmpty()) {
+                _state.update { it.copy(hotPlates = plates) }
+            }
+        }
+    }
+
+    /**
+     * 「最新帖子」筛选：latest / comment / views 走 sort 参数；essence（精华）走 get_list 的
+     * filter=essence（不是 sort，后端白名单不支持 sort=essence）。切换后按当前栏目重拉第一页。
+     */
+    fun selectSort(sort: String) {
+        val essence = sort == "essence"
+        val nextSort = if (essence) "latest" else sort
+        val s = _state.value
+        if (s.sortOverride == nextSort && s.filterEssence == essence) return
+        if (s.tabsLoading || s.currentTab?.type == "plate") return
+        _state.update { it.copy(sortOverride = nextSort, filterEssence = essence) }
+        startContentLoad()
+    }
+
+    /**
+     * 点赞切换（与首页 HomeViewModel.toggleNoteLike 同一条 ReaderApi.likePost 接口）：
+     * 乐观更新 liked/count，失败回滚并发出轻提示；未登录提示「登录后才能点赞」。
+     * @return true 表示已受理（双击大心形据此播放动画）
+     */
+    fun toggleLike(post: PostItem): Boolean {
+        if (!Session.isLoggedIn) {
+            _likeEvents.tryEmit("登录后才能点赞")
+            return false
+        }
+        if (!likeInFlight.add(post.id)) return false
+        val cur = _likes.value[post.id]
+        val wasLiked = cur?.liked ?: false
+        val baseCount = cur?.count ?: post.likes
+        // 乐观更新：先翻转状态与计数
+        val nextCount = (baseCount + if (wasLiked) -1 else 1).coerceAtLeast(0)
+        _likes.update { it + (post.id to ForumLikeUi(liked = !wasLiked, count = nextCount)) }
+        viewModelScope.launch {
+            try {
+                val r = ReaderApi.likePost(post.id)
+                _likes.update { it + (post.id to ForumLikeUi(liked = r.liked, count = r.count)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 失败回滚到操作前状态 + 提示
+                _likes.update { it + (post.id to ForumLikeUi(liked = wasLiked, count = baseCount)) }
+                _likeEvents.tryEmit(e.message?.takeIf { it.isNotBlank() } ?: "点赞失败，请稍后再试")
+            } finally {
+                likeInFlight.remove(post.id)
+            }
+        }
+        return true
+    }
+
+    /** 双击点赞：已赞不再取消（只返回 false 不播大心形），未赞时走 toggleLike。 */
+    fun likeOnDoubleTap(post: PostItem): Boolean {
+        val liked = _likes.value[post.id]?.liked ?: false
+        if (liked) return false
+        return toggleLike(post)
     }
 
     private fun loadTabs() {
@@ -89,7 +186,7 @@ class ForumViewModel : ViewModel() {
         val s = _state.value
         if (s.tabsLoading || index !in s.tabs.indices) return
         if (s.selectedIndex != index) {
-            _state.update { it.copy(selectedIndex = index) }
+            _state.update { it.copy(selectedIndex = index, sortOverride = "", filterEssence = false) }
         }
         startContentLoad()
     }
@@ -98,6 +195,7 @@ class ForumViewModel : ViewModel() {
     fun refresh() {
         val s = _state.value
         val tab = s.currentTab ?: return
+        loadHotPlates()
         if (tab.type == "plate") {
             val p = s.plates
             if (p.loading || p.refreshing) return
@@ -175,7 +273,12 @@ class ForumViewModel : ViewModel() {
         contentJob?.cancel()
         contentJob = viewModelScope.launch {
             try {
-                val res = ForumApi.getForumPosts(page = page, tab = tab)
+                val res = ForumApi.getForumPosts(
+                    page = page,
+                    tab = tab,
+                    sortOverride = _state.value.sortOverride,
+                    filterEssence = _state.value.filterEssence,
+                )
                 if (!isCurrentPostTab(tab)) return@launch
                 _state.update { st ->
                     val merged = if (replace) res.items else st.posts.items + res.items

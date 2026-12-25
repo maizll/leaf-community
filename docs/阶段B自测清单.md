@@ -38,6 +38,7 @@ cd app-source
 ### 4. 从干净源码构建
 - `app-source/` 目录应可直接 `./gradlew :app:assembleRelease`（不依赖仓库外的文件）
 - 检查 `app-source/` 不含 `keystore/`、`local.properties`、`build/`
+- **权威源码是仓库内 `app-source/`**（受 git 跟踪）。服务器上的 `/root/app/mobile-community-app-native` 只是**当前构建树**（工作副本，不在 git 内），只用来产出 APK；**不要在构建树里改代码**，否则改动不会进版本库。构建路径计划在下一轮随发版切到仓库树。
 
 ### 5. 插件与发布包
 - 上传 `mobile-community-panel-v3.89.99.zip`（从 GitHub Release 下载）到 WP 后台

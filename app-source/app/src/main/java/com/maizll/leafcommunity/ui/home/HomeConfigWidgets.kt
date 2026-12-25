@@ -41,6 +41,7 @@ import com.maizll.leafcommunity.data.AppSlide
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -58,7 +59,7 @@ fun HomeTopBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(McmSize.homeTabs)
-            .background(McmColors.bg)
+            .background(McmColors.bg2)
             .padding(start = McmSpace.gutter, end = McmSpace.s2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -112,7 +113,7 @@ fun HomeNoticeBar(
             text = "公告",
             fontSize = McmFont.f11,
             fontWeight = FontWeight.SemiBold,
-            color = McmColors.brand,
+            color = McmColors.brandTextOnSoft,
             maxLines = 1,
         )
         Spacer(Modifier.width(McmSpace.s2))
@@ -181,13 +182,13 @@ fun McmBannerCarousel(
             modifier = Modifier.fillMaxWidth(),
         ) { page ->
             val slide = slides[page]
-            Box(
+            McmPressable(
+                onClick = { openConfigUrl(context, slide.url, toast::show) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(ratio)
-                    .clip(RoundedCornerShape(McmRadius.md))
-                    .background(McmColors.bg2)
-                    .clickable { openConfigUrl(context, slide.url, toast::show) },
+                    .aspectRatio(ratio),
+                shape = RoundedCornerShape(McmRadius.md),
+                scaleOnPress = true,
             ) {
                 McmImage(
                     model = slide.img,

@@ -6,7 +6,6 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +53,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -65,11 +65,15 @@ import com.maizll.leafcommunity.data.api.publish.PublishMeta
 import com.maizll.leafcommunity.data.api.publish.PublishType
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.EmptyState
-import com.maizll.leafcommunity.ui.common.ErrorState
 import com.maizll.leafcommunity.ui.common.LoadingState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.profile.LoginScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -156,24 +160,50 @@ fun PublishScreen(
         !loggedIn -> PublishLoginGuide(modifier = modifier) {
             nav.push("登录") { LoginScreen() }
         }
-        state.metaError != null && !state.metaLoaded -> ErrorState(
-            message = state.metaError ?: "发布配置加载失败",
-            onRetry = { vm.loadMeta(true) },
-            modifier = modifier.fillMaxSize(),
-        )
-        state.editLoading -> Box(modifier.fillMaxSize()) { LoadingState() }
-        state.editError != null -> ErrorState(
-            message = state.editError ?: "加载待编辑内容失败",
-            onRetry = { vm.prefillEdit(editId) },
-            modifier = modifier.fillMaxSize(),
-        )
-        state.metaLoaded && state.meta.types.isEmpty() -> EmptyState(
-            message = "站点未开放任何发布类型",
-            modifier = modifier.fillMaxSize(),
-        )
-        state.metaLoaded -> PublishForm(state = state, vm = vm, modifier = modifier)
-        else -> Box(modifier.fillMaxSize()) { LoadingState() }
+        else -> {
+            // 发布配置 / 待编辑内容 / 无发布类型 / 表单 四态交给共享 McmStateView。
+            val formState = publishStateOf(
+                metaLoaded = state.metaLoaded,
+                metaError = state.metaError,
+                editLoading = state.editLoading,
+                editError = state.editError,
+                typesEmpty = state.meta.types.isEmpty(),
+            )
+            McmStateView(
+                state = formState,
+                modifier = modifier.fillMaxSize(),
+                onRetry = {
+                    when {
+                        state.metaError != null && !state.metaLoaded -> vm.loadMeta(true)
+                        state.editError != null -> vm.prefillEdit(editId)
+                    }
+                },
+                loading = { PublishSkeleton() },
+                empty = { EmptyState("站点未开放任何发布类型") },
+                content = { PublishForm(state = state, vm = vm) },
+            )
+        }
     }
+}
+
+/**
+ * 发布页表单四态映射（供 [PublishScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 配置加载失败 → Error；待编辑内容加载中 → Loading；待编辑内容失败 → Error；
+ * 配置已加载但没有任何发布类型 → Empty；配置已加载 → Content；其余 → Loading。
+ */
+internal fun publishStateOf(
+    metaLoaded: Boolean,
+    metaError: String?,
+    editLoading: Boolean,
+    editError: String?,
+    typesEmpty: Boolean,
+): McmState<Unit> = when {
+    metaError != null && !metaLoaded -> McmState.Error(metaError)
+    editLoading -> McmState.Loading
+    editError != null -> McmState.Error(editError)
+    metaLoaded && typesEmpty -> McmState.Empty
+    metaLoaded -> McmState.Content(Unit)
+    else -> McmState.Loading
 }
 
 @Composable
@@ -181,7 +211,7 @@ private fun PublishLoginGuide(modifier: Modifier = Modifier, onLogin: () -> Unit
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg)
+            .background(McmColors.bg2)
             .padding(McmSpace.s6),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -311,7 +341,7 @@ private fun PublishForm(
         .orEmpty()
     val titleMax = meta.titleMax
 
-    Column(modifier = modifier.fillMaxSize().background(McmColors.bg).imePadding()) {
+    Column(modifier = modifier.fillMaxSize().background(McmColors.bg2).imePadding()) {
         // 顶栏（返回 + 页面标题）由 McmApp 的 overlay 外壳提供，这里只放
         // 「类型 chips + 存草稿 + 发布」的紧凑操作条，避免出现两条返回栏。
         PublishActionBar(
@@ -945,6 +975,114 @@ private fun PublishForm(
     }
 }
 
+/** 发布页首屏骨架：操作条 + 标题/正文线 + 正文图片块 + 封面格 + 设置卡片 + 底部发布按钮。 */
+@Composable
+private fun PublishSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(McmColors.bg2)
+            .padding(horizontal = McmSpace.s4),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            McmSkeleton(
+                Modifier.width(56.dp).height(24.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+            )
+            McmSkeleton(
+                Modifier.width(56.dp).height(24.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+            )
+            Spacer(Modifier.weight(1f))
+            McmSkeleton(
+                Modifier.width(52.dp).height(24.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+            )
+            McmSkeleton(
+                Modifier.width(52.dp).height(24.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+            )
+        }
+        Spacer(Modifier.height(McmSpace.s3))
+        McmSkeleton(
+            Modifier.fillMaxWidth(0.7f).height(22.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
+        )
+        Spacer(Modifier.height(McmSpace.s3))
+        repeat(3) { index ->
+            McmSkeleton(
+                Modifier
+                    .fillMaxWidth(if (index == 2) 0.55f else 0.92f)
+                    .height(14.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            Spacer(Modifier.height(McmSpace.s2))
+        }
+        Spacer(Modifier.height(McmSpace.s2))
+        McmSkeleton(
+            Modifier
+                .fillMaxWidth()
+                .height(200.dp),
+            shape = RoundedCornerShape(McmRadius.md),
+        )
+        Spacer(Modifier.height(McmSpace.s3))
+        Row(horizontalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+            repeat(2) {
+                McmSkeleton(
+                    Modifier.size(84.dp),
+                    shape = RoundedCornerShape(10.dp),
+                )
+            }
+        }
+        Spacer(Modifier.height(McmSpace.s4))
+        McmSkeleton(
+            Modifier.width(72.dp).height(12.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
+        )
+        Spacer(Modifier.height(McmSpace.s2))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg),
+        ) {
+            repeat(3) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .padding(horizontal = McmSpace.s4),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    McmSkeleton(
+                        Modifier.width(88.dp).height(14.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                    Spacer(Modifier.weight(1f))
+                    McmSkeleton(
+                        Modifier.width(48.dp).height(12.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        McmSkeleton(
+            Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+            shape = RoundedCornerShape(22.dp),
+        )
+        Spacer(Modifier.height(McmSpace.s3))
+    }
+}
+
 // ── 顶部工具栏 / 底部发布栏 ─────────────────────────────────────
 
 @Composable
@@ -964,7 +1102,7 @@ private fun PublishActionBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(44.dp)
                 .padding(start = McmSpace.s4, end = McmSpace.s2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -985,42 +1123,20 @@ private fun PublishActionBar(
                 }
             }
             Spacer(Modifier.width(McmSpace.s1))
-            Text(
-                text = if (draftSaving) "保存中…" else "存草稿",
-                fontSize = McmFont.f13,
-                color = if (publishing || draftSaving) McmColors.text4 else McmColors.text3,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.sm))
-                    .clickable(enabled = !publishing && !draftSaving, onClick = onDraft)
-                    .padding(horizontal = 6.dp, vertical = McmSpace.s2),
+            // 「存草稿 / 发布」改走共享 McmLoadingButton（M3 Button）：忙碌自动禁用并显示 14dp 进度 + loadingText。
+            McmLoadingButton(
+                text = "存草稿",
+                loading = draftSaving,
+                loadingText = "保存中…",
+                onClick = onDraft,
+                enabled = !publishing && !draftSaving,
+                modifier = Modifier.height(36.dp),
+                containerColor = McmColors.bg2,
+                contentColor = McmColors.text3,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.f13, fontWeight = FontWeight.Medium),
             )
-            Spacer(Modifier.width(2.dp))
-            Row(
-                modifier = Modifier
-                    .height(32.dp)
-                    .clip(RoundedCornerShape(McmRadius.full))
-                    .background(if (active) McmColors.brand else McmColors.bg3)
-                    .clickable(enabled = ready && !publishing && !draftSaving, onClick = onSubmit)
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (publishing) {
-                    CircularProgressIndicator(
-                        color = McmColors.bg,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(5.dp))
-                    Text("发布中", fontSize = McmFont.f13, fontWeight = FontWeight.SemiBold, color = McmColors.bg)
-                } else {
-                    Text(
-                        text = "发布",
-                        fontSize = McmFont.f13,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (active) McmColors.bg else McmColors.text4,
-                    )
-                }
-            }
+
         }
         Box(
             modifier = Modifier
@@ -1050,34 +1166,22 @@ private fun PublishFooter(
                     .padding(start = McmSpace.s4, end = McmSpace.s4, top = McmSpace.s2),
             )
         }
-        Button(
+        // 主提交按钮改走共享 McmLoadingButton（M3 Button）：提交中禁用并显示进度 +「发布中…」。
+        McmLoadingButton(
+            text = "发布",
+            loading = state.submitting,
+            loadingText = "发布中…",
             onClick = onSubmit,
             enabled = canPublish && !state.submitting,
-            shape = RoundedCornerShape(22.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = McmColors.bg,
-                disabledContainerColor = if (state.submitting) McmColors.brand else McmColors.bg3,
-                disabledContentColor = if (state.submitting) McmColors.bg else McmColors.text4,
-            ),
-            contentPadding = PaddingValues(horizontal = McmSpace.s4),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3)
                 .height(48.dp),
-        ) {
-            if (state.submitting) {
-                CircularProgressIndicator(
-                    color = McmColors.bg,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(McmSpace.s2))
-                Text("发布中…", fontSize = McmFont.f16, fontWeight = FontWeight.SemiBold)
-            } else {
-                Text("发布", fontSize = McmFont.f16, fontWeight = FontWeight.SemiBold)
-            }
-        }
+            containerColor = McmColors.brandFill,
+            contentColor = McmColors.onBrand,
+            shape = RoundedCornerShape(McmRadius.full),
+            textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+        )
     }
 }
 
@@ -1116,24 +1220,30 @@ private fun CheckRow(
     enabled: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(enabled = enabled) { onChange(!checked) },
-        verticalAlignment = Alignment.CenterVertically,
+    McmPressable(
+        onClick = { onChange(!checked) },
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(8.dp),
+        disabledAlpha = 1f,
+        role = null,
     ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = { onChange(it) },
-            enabled = enabled,
-            colors = CheckboxDefaults.colors(
-                checkedColor = McmColors.brand,
-                uncheckedColor = McmColors.text4,
-                checkmarkColor = McmColors.bg,
-            ),
-        )
-        Text(title, fontSize = McmFont.f13, color = McmColors.text2)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(
+                checked = checked,
+                onCheckedChange = { onChange(it) },
+                enabled = enabled,
+                colors = CheckboxDefaults.colors(
+                    checkedColor = McmColors.brand,
+                    uncheckedColor = McmColors.text4,
+                    checkmarkColor = McmColors.bg,
+                ),
+            )
+            Text(title, fontSize = McmFont.f13, color = McmColors.text2)
+        }
     }
 }
 
@@ -1204,15 +1314,19 @@ private fun ResourceFields(state: PublishUiState, vm: PublishViewModel, enabled:
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("下载方式 ${i + 1}", fontSize = McmFont.f12, color = McmColors.text3, modifier = Modifier.weight(1f))
                     if (state.resourceLinks.size > 1) {
-                        Text(
-                            text = "删除",
-                            fontSize = McmFont.f12,
-                            color = McmColors.brand,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(McmRadius.xs))
-                                .clickable(enabled = enabled) { vm.removeResourceLink(i) }
-                                .padding(McmSpace.s1),
-                        )
+                        McmPressable(
+                            onClick = { vm.removeResourceLink(i) },
+                            enabled = enabled,
+                            shape = RoundedCornerShape(McmRadius.xs),
+                            disabledAlpha = 1f,
+                        ) {
+                            Text(
+                                text = "删除",
+                                fontSize = McmFont.f12,
+                                color = McmColors.brand,
+                                modifier = Modifier.padding(McmSpace.s1),
+                            )
+                        }
                     }
                 }
                 PublishFieldInput(
@@ -1242,21 +1356,26 @@ private fun ResourceFields(state: PublishUiState, vm: PublishViewModel, enabled:
                 )
             }
         }
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(McmRadius.sm))
-                .clickable(enabled = enabled && state.resourceLinks.size < 8) { vm.addResourceLink() }
-                .padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
-            verticalAlignment = Alignment.CenterVertically,
+        McmPressable(
+            onClick = { vm.addResourceLink() },
+            enabled = enabled && state.resourceLinks.size < 8,
+            shape = RoundedCornerShape(McmRadius.sm),
+            disabledAlpha = 1f,
+            contentAlignment = Alignment.CenterStart,
         ) {
-            Icon(
-                imageVector = McmIcons.Plus,
-                contentDescription = null,
-                tint = McmColors.brand,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(4.dp))
-            Text("添加下载方式", fontSize = McmFont.f13, color = McmColors.brand)
+            Row(
+                modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = McmIcons.Plus,
+                    contentDescription = null,
+                    tint = McmColors.brand,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text("添加下载方式", fontSize = McmFont.f13, color = McmColors.brand)
+            }
         }
     }
 }
@@ -1297,21 +1416,26 @@ private fun VoteFields(state: PublishUiState, vm: PublishViewModel, enabled: Boo
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.sm))
-                    .clickable(enabled = enabled && state.voteOptions.size < 20) { vm.addVoteOption() }
-                    .padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
-                verticalAlignment = Alignment.CenterVertically,
+            McmPressable(
+                onClick = { vm.addVoteOption() },
+                enabled = enabled && state.voteOptions.size < 20,
+                shape = RoundedCornerShape(McmRadius.sm),
+                disabledAlpha = 1f,
+                contentAlignment = Alignment.CenterStart,
             ) {
-                Icon(
-                    imageVector = McmIcons.Plus,
-                    contentDescription = null,
-                    tint = McmColors.brand,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(4.dp))
-                Text("添加选项", fontSize = McmFont.f13, color = McmColors.brand)
+                Row(
+                    modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s1),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = McmIcons.Plus,
+                        contentDescription = null,
+                        tint = McmColors.brand,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text("添加选项", fontSize = McmFont.f13, color = McmColors.brand)
+                }
             }
             Spacer(Modifier.weight(1f))
             CheckRow(

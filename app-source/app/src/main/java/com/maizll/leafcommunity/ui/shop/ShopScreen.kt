@@ -1,9 +1,20 @@
 package com.maizll.leafcommunity.ui.shop
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.TextStyle
+import com.maizll.leafcommunity.data.ShopCat
+import com.maizll.leafcommunity.ui.common.McmBottomSheet
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
 import androidx.compose.foundation.background
+import com.maizll.leafcommunity.ui.theme.McmText
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,13 +33,11 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,14 +55,20 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.data.AppConfig
+import com.maizll.leafcommunity.data.AppConfigState
 import com.maizll.leafcommunity.data.AppShopNavItem
 import com.maizll.leafcommunity.data.api.shop.ShopProduct
 import com.maizll.leafcommunity.data.api.shop.formatShopPrice
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmPullRefresh
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.home.McmBannerCarousel
 import com.maizll.leafcommunity.ui.home.openConfigUrl
 import com.maizll.leafcommunity.ui.nav.BottomTab
@@ -81,6 +96,38 @@ private val SHOP_SORTS = listOf(
 private val SHOP_GUTTER = 10.dp
 
 /**
+ * 商城排序项计算（供界面与单测共用）：
+ * 1. 按插件后台下发的 [shopSorts] 顺序取 [SHOP_SORTS] 里的标签，未知 key 直接丢弃；
+ * 2. 剔除被金刚区覆盖的 3 项（热卖=销量 / 新品=最新 / 全部=综合）。
+ *
+ * 【关键口径】只有金刚区**确实渲染**时才去重 —— 渲染条件 = nav 模块开启 且 shopNav 非空。
+ * 后台把 nav 关掉时金刚区不渲染，被它覆盖的那几个排序就没别的入口了，
+ * 此时排序栏必须保留这些项，否则「综合/最新/销量」在界面上完全不可达。
+ */
+internal fun shopSortsOf(
+    shopSorts: List<String>,
+    shopNav: List<AppShopNavItem>,
+    navModuleOn: Boolean,
+): List<Pair<String, String>> {
+    val navRendered = navModuleOn && shopNav.isNotEmpty()
+    val covered = if (navRendered) {
+        shopNav.mapNotNull { item ->
+            when (item.action) {
+                "filter_hot" -> "sales_volume"
+                "filter_new" -> "date"
+                "filter_all", "" -> ""
+                else -> null
+            }
+        }.toSet()
+    } else {
+        emptySet()
+    }
+    return shopSorts.mapNotNull { key ->
+        SHOP_SORTS.firstOrNull { it.first == key }
+    }.filter { it.first !in covered }
+}
+
+/**
  * 商城一级 tab —— 主流电商式布局（参考淘宝 / 京东 / 小红书商城）：
  *   搜索条 → 轮播 → 金刚区（白底圆角卡片、5 列网格）→ 标签式排序栏 → 商品瀑布流
  * 顶栏由 McmApp 提供（标题 + 购物车）。
@@ -88,7 +135,6 @@ private val SHOP_GUTTER = 10.dp
  * 所有 DIY 配置（shopNav / shopSlides / shopBannerOn / shopSorts / shopColumns /
  * shopCardFields / shopCardRatio）与原有行为保持完全一致。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ShopScreen(
     modifier: Modifier = Modifier,
@@ -99,7 +145,7 @@ fun ShopScreen(
     val nav = LocalMcmNavigator.current
     val toast = LocalMcmToast.current
     val context = LocalContext.current
-    val gridState = rememberLazyStaggeredGridState()
+    var showFilter by remember { mutableStateOf(false) }
 
     val onNav: (AppShopNavItem) -> Unit = { item ->
         when (item.action) {
@@ -112,29 +158,124 @@ fun ShopScreen(
         }
     }
 
+    ShopContent(
+        state = state,
+        cfg = cfg,
+        onSort = vm::setSort,
+        onNav = onNav,
+        onSearch = { nav.push(SearchScreen.TITLE) { SearchScreen.Open() } },
+        onCart = { openShopCart(nav) },
+        onProduct = { product -> nav.push("商品详情") { ShopDetailScreen(productId = product.id) } },
+        onFilter = { showFilter = true },
+        onRefresh = vm::refresh,
+        onRetry = { vm.loadFirstPage() },
+        onLoadMore = vm::loadMore,
+        modifier = modifier,
+    )
+
+    if (showFilter) {
+        ShopFilterSheet(
+            cats = cfg.shopCats,
+            tax = state.tax,
+            minPrice = state.minPrice,
+            maxPrice = state.maxPrice,
+            inStock = state.inStock,
+            onTax = { t -> vm.setFilter(t, state.minPrice, state.maxPrice, state.inStock) },
+            onPrice = { mn, mx -> vm.setFilter(state.tax, mn, mx, state.inStock) },
+            onInStock = { on -> vm.setFilter(state.tax, state.minPrice, state.maxPrice, on) },
+            onReset = { vm.setFilter("", "", "", false) },
+            onDone = {
+                showFilter = false
+                val n = shopFilterCount(state.tax, state.minPrice, state.maxPrice, state.inStock)
+                toast.show(if (n > 0) "已筛选（$n 项）" else "已清除筛选")
+            },
+            onDismiss = { showFilter = false },
+        )
+    }
+}
+
+/** 商城首页无状态内容（供 [ShopScreen] 与 JVM 截图测试共用）：
+ * 模块顺序 / 金刚区 / 排序 / 筛选 / 商品网格全部由 [cfg]、[state] 驱动，回调由调用方注入。 */
+@Composable
+internal fun ShopContent(
+    state: ShopListUiState,
+    cfg: AppConfigState,
+    onSort: (String) -> Unit,
+    onNav: (AppShopNavItem) -> Unit,
+    onSearch: () -> Unit,
+    onCart: () -> Unit,
+    onProduct: (ShopProduct) -> Unit,
+    onFilter: () -> Unit,
+    onRefresh: () -> Unit,
+    onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val gridState = rememberLazyStaggeredGridState()
+    // 已生效筛选数：分类 1 + 价格区间 1 + 只看有货 1
+    val filterCount = shopFilterCount(state.tax, state.minPrice, state.maxPrice, state.inStock)
     // 排序项：插件后台配置 + 与金刚区筛选去重（热卖=销量 / 新品=最新 / 全部=综合）
-    val covered = cfg.shopNav.mapNotNull { item ->
-        when (item.action) {
-            "filter_hot" -> "sales_volume"
-            "filter_new" -> "date"
-            "filter_all", "" -> ""
-            else -> null
-        }
-    }.toSet()
-    val sorts = cfg.shopSorts.mapNotNull { key ->
-        SHOP_SORTS.firstOrNull { it.first == key }
-    }.filter { it.first !in covered }
+    val sorts = shopSortsOf(cfg.shopSorts, cfg.shopNav, "nav" in cfg.shopModules)
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
+        // 搜索模块被后台关闭时，购物车仍保留在首行右侧（保证原顶栏动作不丢）
+        if ("search" !in cfg.shopModules) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(McmColors.bg2)
+                    .padding(horizontal = McmSpace.s2, vertical = McmSpace.s2),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                McmPressable(
+                    onClick = { onCart() },
+                    modifier = Modifier.size(48.dp),
+                    shape = CircleShape,
+                    onClickLabel = "购物车",
+                ) {
+                    Icon(
+                        imageVector = McmIcons.Cart,
+                        contentDescription = "购物车",
+                        tint = McmColors.text,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+            }
+        }
         // 商城页模块顺序 DIY：按后台 shop_modules 顺序渲染 搜索条 / 轮播 / 金刚区 / 排序栏；
         // 后台取消勾选的模块不出现，空数据模块（无轮播 / 无金刚区 / 无排序项）自动不占位。
         cfg.shopModules.forEach { module ->
             when (module) {
-                "search" -> ShopSearchEntry(onClick = { nav.push(SearchScreen.TITLE) { SearchScreen.Open() } })
+                "search" -> Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(McmColors.bg2)
+                        .padding(start = McmSpace.gutter, end = McmSpace.s2, top = McmSpace.s2, bottom = McmSpace.s2),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        ShopSearchEntry(onClick = onSearch)
+                    }
+                    // 原顶栏右侧购物车挪到商城首行右侧（与搜索条同行，48dp 热区）
+                    McmPressable(
+                        onClick = { onCart() },
+                        modifier = Modifier.size(48.dp),
+                        shape = CircleShape,
+                        onClickLabel = "购物车",
+                    ) {
+                        Icon(
+                            imageVector = McmIcons.Cart,
+                            contentDescription = "购物车",
+                            tint = McmColors.text,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
                 "banner" -> if (cfg.shopBannerOn && cfg.shopSlides.isNotEmpty()) {
                     McmBannerCarousel(
                         slides = cfg.shopSlides,
@@ -149,13 +290,22 @@ fun ShopScreen(
                         onNav = onNav,
                     )
                 }
-                "sort" -> if (sorts.isNotEmpty()) {
-                    Spacer(Modifier.height(McmSpace.s2))
-                    ShopSortBar(
-                        sorts = sorts,
-                        sort = state.sort,
-                        onSort = { vm.setSort(it) },
+                "sort" -> {
+                    // 设计稿 0.5：排序栏之前是「全部商品 + 筛选」行（无商城分类数据时不显示筛选胶囊）
+                    Spacer(Modifier.height(McmSpace.s1))
+                    ShopFilterBar(
+                        showFilter = cfg.shopCats.isNotEmpty(),
+                        filterCount = filterCount,
+                        onFilter = onFilter,
                     )
+                    if (sorts.isNotEmpty()) {
+                        Spacer(Modifier.height(McmSpace.s1))
+                        ShopSortBar(
+                            sorts = sorts,
+                            sort = state.sort,
+                            onSort = onSort,
+                        )
+                    }
                 }
             }
         }
@@ -167,18 +317,26 @@ fun ShopScreen(
                 .weight(1f)
                 .background(McmColors.bg2),
         ) {
-            PullToRefreshBox(
+            // 下拉刷新改用共享 McmPullRefresh（M3 PullToRefreshBox + 下拉越阈值一次性触觉）。
+            McmPullRefresh(
                 isRefreshing = state.refreshing,
-                onRefresh = { vm.refresh() },
+                onRefresh = onRefresh,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                when {
-                    state.items.isEmpty() && state.loading -> ShopGridSkeleton()
-                    state.items.isEmpty() && state.error != null ->
-                        StateView(StateUi.Error(state.error ?: "加载失败"), onRetry = { vm.loadFirstPage() })
-                    state.items.isEmpty() && !state.loaded -> ShopGridSkeleton()
-                    state.items.isEmpty() -> StateView(StateUi.Empty("商城暂无商品"))
-                    else -> {
+                // 四态交给共享 McmStateView：loading→骨架 / empty / error 可重试 / content 时商品瀑布流
+                val listState = shopListStateOf(
+                    loading = state.loading,
+                    loaded = state.loaded,
+                    hasItems = state.items.isNotEmpty(),
+                    error = state.error,
+                )
+                McmStateView(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = onRetry,
+                    loading = { ShopGridSkeleton() },
+                    empty = { EmptyState("商城暂无商品") },
+                    content = {
                         val nearEnd by remember {
                             derivedStateOf {
                                 val info = gridState.layoutInfo
@@ -196,7 +354,7 @@ fun ShopScreen(
                             state.loadingMore,
                         ) {
                             if (nearEnd && state.hasMore && !state.loading && !state.refreshing && !state.loadingMore) {
-                                vm.loadMore()
+                                onLoadMore()
                             }
                         }
 
@@ -214,9 +372,7 @@ fun ShopScreen(
                             verticalItemSpacing = McmSpace.s2,
                         ) {
                             items(state.items, key = { it.id }) { product ->
-                                val onClick = {
-                                    nav.push("商品详情") { ShopDetailScreen(productId = product.id) }
-                                }
+                                val onClick = { onProduct(product) }
                                 if (cfg.shopColumns == 1) {
                                     ShopProductRowCard(
                                         product = product,
@@ -244,16 +400,33 @@ fun ShopScreen(
                             item(span = StaggeredGridItemSpan.FullLine) {
                                 ShopListFooter(
                                     state = state,
-                                    onRetry = { vm.retry() },
-                                    onLoadMore = { vm.loadMore() },
+                                    onRetry = onRetry,
+                                    onLoadMore = onLoadMore,
                                 )
                             }
                         }
-                    }
-                }
+                    },
+                )
             }
         }
     }
+}
+
+/**
+ * 商城首页列表四态映射（供 [ShopScreen] 与单测共用），与旧 `when` 分支顺序一致：
+ * 有商品 → Content；无商品且加载中 → Loading；无商品且出错 → Error；首次请求未完成 → Loading；否则 → Empty。
+ */
+internal fun shopListStateOf(
+    loading: Boolean,
+    loaded: Boolean,
+    hasItems: Boolean,
+    error: String?,
+): McmState<Unit> = when {
+    hasItems -> McmState.Content(Unit)
+    loading -> McmState.Loading
+    error != null -> McmState.Error(error)
+    !loaded -> McmState.Loading
+    else -> McmState.Empty
 }
 
 /**
@@ -272,43 +445,46 @@ private fun shopRatio(id: Long): Float {
 @Composable
 private fun ShopSearchEntry(onClick: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(McmColors.bg)
-            .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
+        modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(36.dp)
-                .clip(RoundedCornerShape(McmRadius.full))
-                .background(McmColors.bg2)
-                .clickable(onClick = onClick)
-                .padding(horizontal = McmSpace.s3),
-            verticalAlignment = Alignment.CenterVertically,
+        McmPressable(
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(McmRadius.full),
+            contentAlignment = Alignment.CenterStart,
         ) {
-            Icon(
-                imageVector = McmIcons.Search,
-                contentDescription = "搜索商品",
-                tint = McmColors.text4,
-                modifier = Modifier.size(16.dp),
-            )
-            Spacer(Modifier.width(6.dp))
-            Text(
-                text = "搜索商品",
-                fontSize = McmFont.f13,
-                color = McmColors.text4,
-                maxLines = 1,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "搜索",
-                fontSize = McmFont.f12,
-                fontWeight = FontWeight.Medium,
-                color = McmColors.brand,
-                maxLines = 1,
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(McmRadius.full))
+                    .background(McmColors.bg2)
+                    .padding(horizontal = McmSpace.s3),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = McmIcons.Search,
+                    contentDescription = "搜索商品",
+                    tint = McmColors.text4,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "搜索商品",
+                    fontSize = McmFont.f13,
+                    color = McmColors.text4,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "搜索",
+                    fontSize = McmFont.f12,
+                    fontWeight = FontWeight.Medium,
+                    color = McmColors.brand,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -327,6 +503,7 @@ private fun ShopExchangeGrid(
             .padding(horizontal = SHOP_GUTTER)
             .clip(RoundedCornerShape(McmRadius.md))
             .background(McmColors.bg)
+            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
             .padding(horizontal = 4.dp, vertical = McmSpace.s3),
     ) {
         items.chunked(5).forEachIndexed { rowIndex, row ->
@@ -362,36 +539,41 @@ private fun ShopNavEntry(
     modifier: Modifier = Modifier,
 ) {
     val tint = if (selected) McmColors.brand else McmColors.text2
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(McmRadius.sm))
-            .clickable(onClick = onClick)
-            .padding(vertical = McmSpace.s1),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    McmPressable(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(McmRadius.sm),
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(McmRadius.full))
-                .background(if (selected) McmColors.brand else McmColors.bg2),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .padding(vertical = McmSpace.s1),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = shopNavIcon(item.icon),
-                contentDescription = item.name,
-                tint = if (selected) McmColors.bg else tint,
-                modifier = Modifier.size(22.dp),
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(McmRadius.full))
+                    .background(if (selected) McmColors.brand else McmColors.bg2),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = shopNavIcon(item.icon),
+                    contentDescription = item.name,
+                    tint = if (selected) McmColors.bg else tint,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.height(5.dp))
+            Text(
+                text = item.name,
+                fontSize = McmFont.f12,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = tint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(5.dp))
-        Text(
-            text = item.name,
-            fontSize = McmFont.f12,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -412,54 +594,41 @@ private fun shopNavIcon(key: String) =
 
 /* ---------------- 排序栏 ---------------- */
 
+/**
+ * 排序筛选条：改用共享 [McmAnimatedTabs]（内部 M3 PrimaryTabRow + Tab，16×2 品牌色短横随选中项平移）。
+ * 排序项与 H5 一致最多 6 个（综合/最新/最热/销量/收藏/评分），全部由 shopModules=sort 控制渲染；
+ * 等宽排布后 360dp 窄屏下 2 字标签仍可完整显示（不再需要横向滚动）。
+ */
 @Composable
-private fun ShopSortBar(
+internal fun ShopSortBar(
     sorts: List<Pair<String, String>>,
     sort: String,
     onSort: (String) -> Unit,
 ) {
-    Row(
+    if (sorts.isEmpty()) return
+    // 与旧排序栏一致：当前 sort 不在排序栏里（如由金刚区「热卖/新品」入口触发）时，不误把第一项高亮成选中。
+    val selectedIndex = sorts.indexOfFirst { it.first == sort }
+    val selected = sorts.getOrElse(selectedIndex) { sorts.first() }
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = SHOP_GUTTER)
             .clip(RoundedCornerShape(McmRadius.md))
             .background(McmColors.bg)
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md)),
     ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            sorts.forEach { (key, label) ->
-                val active = sort == key
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.sm))
-                        .clickable { onSort(key) }
-                        .padding(horizontal = McmSpace.s2 + 2.dp, vertical = McmSpace.s2),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = label,
-                        fontSize = McmFont.f14,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
-                        color = if (active) McmColors.brand else McmColors.text2,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(16.dp)
-                            .height(2.5.dp)
-                            .clip(RoundedCornerShape(McmRadius.full))
-                            .background(if (active) McmColors.brand else McmColors.bg),
-                    )
-                }
-            }
-        }
+        McmAnimatedTabs(
+            tabs = sorts,
+            selected = selected,
+            selectedIndex = selectedIndex,
+            onSelect = { onSort(it.first) },
+            label = { it.second },
+            modifier = Modifier.fillMaxWidth().height(44.dp),
+            tabsModifier = Modifier.height(44.dp),
+            tabModifier = { Modifier.height(44.dp) },
+            indicatorColor = McmColors.brand,
+            content = {},
+        )
     }
 }
 
@@ -468,8 +637,6 @@ private fun ShopSortBar(
 @Composable
 private fun ShopGridSkeleton() {
     val cfg by AppConfig.state.collectAsState()
-    val alpha = shopSkeletonAlpha()
-    val block = McmColors.bg3.copy(alpha = alpha)
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(cfg.shopColumns),
         modifier = Modifier.fillMaxSize(),
@@ -490,43 +657,39 @@ private fun ShopGridSkeleton() {
                     .clip(RoundedCornerShape(McmRadius.md))
                     .background(McmColors.bg),
             ) {
-                Box(
+                McmSkeleton(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .aspectRatio(if (index % 2 == 0) 1f else 0.84f)
-                        .background(block),
+                        .aspectRatio(if (index % 2 == 0) 1f else 0.84f),
+                    shape = RoundedCornerShape(topStart = McmRadius.md, topEnd = McmRadius.md),
                 )
                 Column(Modifier.padding(McmSpace.s2)) {
-                    Box(
+                    McmSkeleton(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(13.dp)
-                            .clip(RoundedCornerShape(McmRadius.xs))
-                            .background(block),
+                            .height(13.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
                     )
                     Spacer(Modifier.height(McmSpace.s1))
-                    Box(
+                    McmSkeleton(
                         modifier = Modifier
                             .fillMaxWidth(0.6f)
-                            .height(13.dp)
-                            .clip(RoundedCornerShape(McmRadius.xs))
-                            .background(block),
+                            .height(13.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
                     )
                     Spacer(Modifier.height(McmSpace.s2))
-                    Box(
+                    McmSkeleton(
                         modifier = Modifier
                             .width(64.dp)
-                            .height(18.dp)
-                            .clip(RoundedCornerShape(McmRadius.xs))
-                            .background(block),
+                            .height(18.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
                     )
                     Spacer(Modifier.height(McmSpace.s1))
-                    Box(
+                    McmSkeleton(
                         modifier = Modifier
                             .width(48.dp)
-                            .height(10.dp)
-                            .clip(RoundedCornerShape(McmRadius.xs))
-                            .background(block),
+                            .height(10.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
                     )
                 }
             }
@@ -549,73 +712,79 @@ private fun ShopProductCard(
     showCategory: Boolean = true,
     showBadge: Boolean = true,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .mcmCard(RoundedCornerShape(McmRadius.md))
-            .clickable(onClick = onClick)
-            .padding(bottom = McmSpace.s2),
+    McmPressable(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(McmRadius.md),
+        scaleOnPress = true,
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(if (imageRatio > 0f) imageRatio else 1f)
-                .background(McmColors.bg2),
+                .mcmCard(RoundedCornerShape(McmRadius.md))
+                .padding(bottom = McmSpace.s2),
         ) {
-            McmImage(
-                model = absoluteUrl(product.image).ifBlank { null },
-                contentDescription = product.title,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                shape = RoundedCornerShape(topStart = McmRadius.md, topEnd = McmRadius.md),
-                background = McmColors.bg2,
-            )
-            ShopStockBadge(
-                product = product,
-                show = showBadge,
-                modifier = Modifier.align(Alignment.TopStart).padding(McmSpace.s2),
-            )
-        }
-        Spacer(Modifier.height(McmSpace.s2))
-        Text(
-            text = product.title.ifBlank { "（无标题）" },
-            fontSize = McmFont.f13,
-            lineHeight = McmFont.f13 * 1.42f,
-            fontWeight = FontWeight.Medium,
-            color = McmColors.text,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = McmSpace.s2),
-        )
-        Spacer(Modifier.height(McmSpace.s1))
-        ShopPrice(
-            price = product.price,
-            unit = product.priceUnit,
-            modifier = Modifier.padding(horizontal = McmSpace.s2),
-            symbolSize = McmFont.f11,
-            numberSize = McmFont.f18,
-        )
-        if (showSales || (showCategory && product.cat.isNotBlank())) {
-            Spacer(Modifier.height(3.dp))
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = McmSpace.s2),
-                verticalAlignment = Alignment.CenterVertically,
+                    .aspectRatio(if (imageRatio > 0f) imageRatio else 1f)
+                    .background(McmColors.bg2),
             ) {
-                if (showSales) {
-                    Text(
-                        text = shopSalesLine(product),
-                        fontSize = McmFont.f11,
-                        color = McmColors.text4,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                if (showCategory && product.cat.isNotBlank()) {
-                    if (showSales) Spacer(Modifier.width(McmSpace.s1))
-                    ShopCategoryTag(product.cat)
+                McmImage(
+                    model = absoluteUrl(product.image).ifBlank { null },
+                    contentDescription = product.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    shape = RoundedCornerShape(topStart = McmRadius.md, topEnd = McmRadius.md),
+                    background = McmColors.bg2,
+                )
+                ShopStockBadge(
+                    product = product,
+                    show = showBadge,
+                    modifier = Modifier.align(Alignment.TopStart).padding(McmSpace.s2),
+                )
+            }
+            Spacer(Modifier.height(McmSpace.s2))
+            Text(
+                text = product.title.ifBlank { "（无标题）" },
+                fontSize = McmFont.noteTitle,
+                lineHeight = McmFont.noteTitleLine,
+                fontWeight = FontWeight.SemiBold,
+                color = McmColors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = McmSpace.s3),
+            )
+            Spacer(Modifier.height(McmSpace.s1))
+            ShopPrice(
+                price = product.price,
+                unit = product.priceUnit,
+                modifier = Modifier.padding(horizontal = McmSpace.s3),
+                symbolSize = McmFont.f11,
+                numberSize = McmFont.noteTitle,
+            )
+            if (showSales || (showCategory && product.cat.isNotBlank())) {
+                Spacer(Modifier.height(3.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = McmSpace.s3),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showSales) {
+                        Text(
+                            text = shopSalesLine(product),
+                            fontSize = McmFont.caption,
+                            color = McmColors.text3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    if (showCategory && product.cat.isNotBlank()) {
+                        if (showSales) Spacer(Modifier.width(McmSpace.s1))
+                        ShopCategoryTag(product.cat)
+                    }
                 }
             }
         }
@@ -632,69 +801,75 @@ private fun ShopProductRowCard(
     showCategory: Boolean = true,
     showBadge: Boolean = true,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .mcmCard(RoundedCornerShape(McmRadius.md))
-            .clickable(onClick = onClick)
-            .padding(McmSpace.s2),
+    McmPressable(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(McmRadius.md),
+        scaleOnPress = true,
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(112.dp)
-                .clip(RoundedCornerShape(McmRadius.sm))
-                .background(McmColors.bg2),
+                .fillMaxWidth()
+                .mcmCard(RoundedCornerShape(McmRadius.md))
+                .padding(McmSpace.s2),
         ) {
-            McmImage(
-                model = absoluteUrl(product.image).ifBlank { null },
-                contentDescription = product.title,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                shape = RoundedCornerShape(McmRadius.sm),
-                background = McmColors.bg2,
-            )
-            ShopStockBadge(
-                product = product,
-                show = showBadge,
-                modifier = Modifier.align(Alignment.TopStart).padding(5.dp),
-            )
-        }
-        Spacer(Modifier.width(McmSpace.s2))
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .height(112.dp),
-        ) {
-            Text(
-                text = product.title.ifBlank { "（无标题）" },
-                fontSize = McmFont.f14,
-                lineHeight = McmFont.f14 * 1.4f,
-                fontWeight = FontWeight.Medium,
-                color = McmColors.text,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (showCategory && product.cat.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                ShopCategoryTag(product.cat)
-            }
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.Bottom) {
-                ShopPrice(
-                    price = product.price,
-                    unit = product.priceUnit,
-                    symbolSize = McmFont.f11,
-                    numberSize = McmFont.f18,
+            Box(
+                modifier = Modifier
+                    .size(112.dp)
+                    .clip(RoundedCornerShape(McmRadius.sm))
+                    .background(McmColors.bg2),
+            ) {
+                McmImage(
+                    model = absoluteUrl(product.image).ifBlank { null },
+                    contentDescription = product.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                    shape = RoundedCornerShape(McmRadius.sm),
+                    background = McmColors.bg2,
                 )
+                ShopStockBadge(
+                    product = product,
+                    show = showBadge,
+                    modifier = Modifier.align(Alignment.TopStart).padding(5.dp),
+                )
+            }
+            Spacer(Modifier.width(McmSpace.s2))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(112.dp),
+            ) {
+                Text(
+                    text = product.title.ifBlank { "（无标题）" },
+                    fontSize = McmFont.f14,
+                    lineHeight = McmFont.f14 * 1.4f,
+                    fontWeight = FontWeight.Medium,
+                    color = McmColors.text,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (showCategory && product.cat.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    ShopCategoryTag(product.cat)
+                }
                 Spacer(Modifier.weight(1f))
-                if (showSales) {
-                    Text(
-                        text = shopSalesLine(product),
-                        fontSize = McmFont.f11,
-                        color = McmColors.text4,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                Row(verticalAlignment = Alignment.Bottom) {
+                    ShopPrice(
+                        price = product.price,
+                        unit = product.priceUnit,
+                        symbolSize = McmFont.f11,
+                        numberSize = McmFont.f18,
                     )
+                    Spacer(Modifier.weight(1f))
+                    if (showSales) {
+                        Text(
+                            text = shopSalesLine(product),
+                            fontSize = McmFont.f11,
+                            color = McmColors.text4,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -765,7 +940,8 @@ private fun ShopListFooter(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = McmSpace.s4),
+            .heightIn(min = 48.dp)
+            .padding(vertical = McmSpace.s2),
         contentAlignment = Alignment.Center,
     ) {
         when {
@@ -787,16 +963,19 @@ private fun ShopListFooter(
 
 @Composable
 private fun FooterAction(text: String, onClick: () -> Unit) {
-    Text(
-        text = text,
-        fontSize = McmFont.f13,
-        color = McmColors.brand,
-        modifier = Modifier
-            .clip(RoundedCornerShape(McmRadius.full))
-            .border(1.dp, McmColors.brand.copy(alpha = 0.4f), RoundedCornerShape(McmRadius.full))
-            .clickable(onClick = onClick)
-            .padding(horizontal = McmSpace.s4, vertical = McmSpace.s1),
-    )
+    val shape = RoundedCornerShape(McmRadius.full)
+    McmPressable(
+        onClick = onClick,
+        shape = shape,
+        modifier = Modifier.border(1.dp, McmColors.brand.copy(alpha = 0.4f), shape),
+    ) {
+        Text(
+            text = text,
+            fontSize = McmFont.f13,
+            color = McmColors.brand,
+            modifier = Modifier.padding(horizontal = McmSpace.s4, vertical = McmSpace.s1),
+        )
+    }
 }
 
 /* ---------------- 商城二级页入口（overlay） ---------------- */
@@ -829,3 +1008,203 @@ internal fun openShopOrders(nav: McmNavigator) {
         )
     }
 }
+
+
+/* ---------------- 全部商品 + 筛选（设计稿 0.5） ---------------- */
+
+/** 价格区间选项：label + min_price + max_price（元；空串=不限）。 */
+internal val SHOP_PRICE_RANGES: List<Triple<String, String, String>> = listOf(
+    Triple("不限", "", ""),
+    Triple("¥0–50", "0", "50"),
+    Triple("¥50–100", "50", "100"),
+    Triple("¥100–200", "100", "200"),
+    Triple("¥200 以上", "200", ""),
+)
+
+/** 「全部商品 + 筛选」行：左标题 15/700，右筛选胶囊 32（有筛选时「筛选 · N」选中态）。 */
+@Composable
+private fun ShopFilterBar(
+    showFilter: Boolean,
+    filterCount: Int,
+    onFilter: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(McmColors.bg2)
+            .padding(horizontal = McmSpace.gutter),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "全部商品",
+            fontSize = McmFont.noteTitle,
+            fontWeight = FontWeight.Bold,
+            color = McmColors.text,
+        )
+        Spacer(Modifier.weight(1f))
+        if (showFilter) {
+            McmPressable(
+                onClick = onFilter,
+                shape = RoundedCornerShape(McmRadius.full),
+                minTouchSize = 44.dp,
+                onClickLabel = "筛选商品",
+            ) {
+                val active = filterCount > 0
+                Text(
+                    text = if (active) "筛选 · $filterCount" else "筛选",
+                    fontSize = McmFont.caption,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (active) McmColors.brandTextOnSoft else McmColors.text3,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .height(32.dp)
+                        .clip(RoundedCornerShape(McmRadius.full))
+                        .background(if (active) McmColors.brandSoft else McmColors.bg2)
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                )
+            }
+        }
+    }
+}
+
+/** 筛选 chip：视觉 32dp / 热区 44dp；选中 = brandSoft 底 + 品牌红描边 + brandText 字。 */
+@Composable
+private fun ShopFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(McmRadius.full)
+    McmPressable(
+        onClick = onClick,
+        shape = shape,
+        minTouchSize = 44.dp,
+        scaleOnPress = true,
+    ) {
+        Text(
+            text = label,
+            fontSize = McmFont.caption,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) McmColors.brandTextOnSoft else McmColors.text2,
+            maxLines = 1,
+            modifier = Modifier
+                .height(32.dp)
+                .clip(shape)
+                .background(if (selected) McmColors.brandSoft else McmColors.bg2)
+                .then(if (selected) Modifier.border(1.dp, McmColors.brand, shape) else Modifier)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+        )
+    }
+}
+
+/**
+ * 商品筛选弹层（McmBottomSheet）：分类 chip（shopCats；无数据整段不渲染）/
+ * 价格区间 chip（min_price、max_price）/「只看有货」开关（in_stock=1）。
+ * 点选即生效（重新拉第 1 页）；底部「重置」+「完成（N）」。
+ */
+@Composable
+private fun ShopFilterSheet(
+    cats: List<ShopCat>,
+    tax: String,
+    minPrice: String,
+    maxPrice: String,
+    inStock: Boolean,
+    onTax: (String) -> Unit,
+    onPrice: (String, String) -> Unit,
+    onInStock: (Boolean) -> Unit,
+    onReset: () -> Unit,
+    onDone: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val count = shopFilterCount(tax, minPrice, maxPrice, inStock)
+    McmBottomSheet(onDismissRequest = onDismiss) { _ ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = McmSpace.gutter)
+                .padding(bottom = McmSpace.s4),
+        ) {
+            Text("筛选", fontSize = McmFont.f16, fontWeight = FontWeight.Bold, color = McmColors.text)
+            Spacer(Modifier.height(McmSpace.s3))
+            if (cats.isNotEmpty()) {
+                Text("商品分类", fontSize = McmFont.f13, fontWeight = FontWeight.SemiBold, color = McmColors.text3)
+                Spacer(Modifier.height(McmSpace.s2))
+                val catOptions = listOf("全部" to "") + cats.map { it.name to it.tax.toString() }
+                Column(verticalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+                    catOptions.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+                            row.forEach { (label, value) ->
+                                ShopFilterChip(label = label, selected = tax == value) { onTax(value) }
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(McmSpace.s3))
+            }
+            Text("价格区间", fontSize = McmFont.f13, fontWeight = FontWeight.SemiBold, color = McmColors.text3)
+            Spacer(Modifier.height(McmSpace.s2))
+            Column(verticalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+                SHOP_PRICE_RANGES.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+                        row.forEach { (label, min, max) ->
+                            ShopFilterChip(
+                                label = label,
+                                selected = minPrice == min && maxPrice == max,
+                            ) { onPrice(min, max) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(McmSpace.s3))
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "只看有货",
+                    fontSize = McmFont.noteTitle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.text,
+                    modifier = Modifier.weight(1f),
+                )
+                Switch(
+                    checked = inStock,
+                    onCheckedChange = onInStock,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = McmColors.onBrand,
+                        checkedTrackColor = McmColors.brand,
+                        uncheckedThumbColor = McmColors.bg,
+                        uncheckedTrackColor = McmColors.bg3,
+                        uncheckedBorderColor = McmColors.line2,
+                    ),
+                )
+            }
+            Spacer(Modifier.height(McmSpace.s3))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
+            ) {
+                TextButton(onClick = onReset, modifier = Modifier.height(48.dp)) {
+                    Text("重置", fontSize = McmFont.f15, color = McmColors.text3)
+                }
+                McmLoadingButton(
+                    text = if (count > 0) "完成（$count）" else "完成",
+                    loading = false,
+                    onClick = onDone,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp),
+                    containerColor = McmColors.brandFill,
+                    contentColor = McmColors.onBrand,
+                    shape = RoundedCornerShape(McmRadius.full),
+                    textStyle = TextStyle(fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold),
+                )
+            }
+        }
+    }
+}
+
+
+/** 已生效筛选数（分类 1 + 价格区间 1 + 只看有货 1），供筛选胶囊「筛选 · N」与弹层「完成（N）」共用。 */
+internal fun shopFilterCount(tax: String, minPrice: String, maxPrice: String, inStock: Boolean): Int =
+    (if (tax.isNotBlank()) 1 else 0) +
+        (if (minPrice.isNotBlank() || maxPrice.isNotBlank()) 1 else 0) +
+        (if (inStock) 1 else 0)

@@ -1,15 +1,15 @@
 package com.maizll.leafcommunity.ui.message
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -17,16 +17,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,11 +39,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.maizll.leafcommunity.data.AppConfig
 import com.maizll.leafcommunity.data.api.message.msgErrorText
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
+import com.maizll.leafcommunity.ui.profile.ProfileSectionCard
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -64,6 +66,7 @@ fun MessageLoginScreen() {
     val nav = LocalMcmNavigator.current
     val toast = LocalMcmToast.current
     val scope = rememberCoroutineScope()
+    val cfg by AppConfig.state.collectAsState()
 
     var account by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -71,145 +74,153 @@ fun MessageLoginScreen() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    // 模板 C：滚动区（紧凑品牌块 + 白卡分组表单）+ 底部固定 48dp 唯一主按钮，随键盘 imePadding 上移
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(McmColors.bg)
-            .verticalScroll(rememberScrollState())
-            .padding(McmSpace.gutter),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Top,
+            .background(McmColors.bg2)
+            .imePadding(),
     ) {
-        Spacer(Modifier.height(McmSpace.s7))
-        Box(
+        Column(
             modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(McmColors.brandSoft),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = McmIcons.Message,
-                contentDescription = null,
-                tint = McmColors.brand,
-                modifier = Modifier.size(28.dp),
-            )
-        }
-        Spacer(Modifier.height(McmSpace.s4))
-        Text(
-            text = "登录落叶社区",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = McmColors.text,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "登录后查看消息与私聊",
-            fontSize = McmFont.f13,
-            color = McmColors.text3,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(McmSpace.s5))
-        OutlinedTextField(
-            value = account,
-            onValueChange = {
-                account = it
-                error = null
-            },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("账号 / 邮箱", fontSize = McmFont.f14, color = McmColors.text4) },
-            singleLine = true,
-            shape = RoundedCornerShape(16.dp),
-            textStyle = TextStyle(fontSize = McmFont.f14, color = McmColors.text),
-            colors = loginFieldColors(),
-        )
-        Spacer(Modifier.height(McmSpace.s3))
-        OutlinedTextField(
-            value = password,
-            onValueChange = {
-                password = it
-                error = null
-            },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("密码", fontSize = McmFont.f14, color = McmColors.text4) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            shape = RoundedCornerShape(16.dp),
-            textStyle = TextStyle(fontSize = McmFont.f14, color = McmColors.text),
-            colors = loginFieldColors(),
-        )
-        Spacer(Modifier.height(McmSpace.s2))
-        Row(
-            modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(McmRadius.sm))
-                .clickable { rememberMe = !rememberMe },
-            verticalAlignment = Alignment.CenterVertically,
+                .verticalScroll(rememberScrollState())
+                .padding(McmSpace.gutter),
         ) {
-            Checkbox(
-                checked = rememberMe,
-                onCheckedChange = { rememberMe = it },
-                colors = CheckboxDefaults.colors(checkedColor = McmColors.brand),
-            )
             Text(
-                text = "记住登录状态",
-                fontSize = McmFont.f13,
-                color = McmColors.text2,
-            )
-        }
-        if (error != null) {
-            Spacer(Modifier.height(McmSpace.s2))
-            Text(
-                text = error ?: "",
-                fontSize = McmFont.f13,
-                color = McmColors.badgeV,
+                text = cfg.theme.brandName.ifBlank { "登录" },
+                fontSize = McmFont.f20,
+                fontWeight = FontWeight.Bold,
+                color = McmColors.text,
                 modifier = Modifier.fillMaxWidth(),
             )
-        }
-        Spacer(Modifier.height(McmSpace.s5))
-        Button(
-            onClick = {
-                val log = account.trim()
-                val pwd = password
-                if (log.isEmpty() || pwd.isEmpty() || loading) return@Button
-                loading = true
-                error = null
-                scope.launch {
-                    try {
-                        Session.login(log = log, pwd = pwd, remember = rememberMe)
-                        toast.show("登录成功")
-                        nav.back()
-                    } catch (e: Exception) {
-                        error = msgErrorText(e)
-                    } finally {
-                        loading = false
+            Spacer(Modifier.height(McmSpace.s1))
+            Text(
+                text = "登录后查看消息与私聊",
+                fontSize = McmFont.caption,
+                color = McmColors.text3,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(McmSpace.s4))
+            ProfileSectionCard {
+                Text(
+                    text = "账号 / 邮箱",
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(McmSpace.s1))
+                OutlinedTextField(
+                    value = account,
+                    onValueChange = {
+                        account = it
+                        error = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("账号 / 邮箱", fontSize = McmFont.f15, color = McmColors.text4) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(McmRadius.md),
+                    textStyle = TextStyle(fontSize = McmFont.f15, color = McmColors.text),
+                    colors = loginFieldColors(),
+                )
+                Spacer(Modifier.height(McmSpace.s3))
+                Text(
+                    text = "密码",
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(McmSpace.s1))
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = {
+                        password = it
+                        error = null
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("密码", fontSize = McmFont.f15, color = McmColors.text4) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    shape = RoundedCornerShape(McmRadius.md),
+                    textStyle = TextStyle(fontSize = McmFont.f15, color = McmColors.text),
+                    colors = loginFieldColors(),
+                )
+                Spacer(Modifier.height(McmSpace.s2))
+                McmPressable(
+                    onClick = { rememberMe = !rememberMe },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(McmRadius.sm),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = rememberMe,
+                            onCheckedChange = { rememberMe = it },
+                            colors = CheckboxDefaults.colors(checkedColor = McmColors.brand),
+                        )
+                        Text(
+                            text = "记住登录状态",
+                            fontSize = McmFont.f13,
+                            color = McmColors.text2,
+                        )
                     }
                 }
-            },
-            enabled = account.isNotBlank() && password.isNotBlank() && !loading,
+            }
+            if (error != null) {
+                Spacer(Modifier.height(McmSpace.s2))
+                Text(
+                    text = error ?: "",
+                    fontSize = McmFont.caption,
+                    color = McmColors.brandText,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(McmSpace.s4))
+        }
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(46.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = McmColors.bg,
-                disabledContainerColor = McmColors.brandSoft,
-                disabledContentColor = McmColors.text4,
-            ),
-            shape = RoundedCornerShape(McmRadius.full),
-            contentPadding = PaddingValues(vertical = McmSpace.s2),
+                .navigationBarsPadding()
+                .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
+            contentAlignment = Alignment.Center,
         ) {
-            if (loading) {
-                CircularProgressIndicator(
-                    color = McmColors.bg,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(18.dp),
-                )
-            } else {
-                Text("登录", fontSize = McmFont.f15, fontWeight = FontWeight.Medium)
-            }
+            McmLoadingButton(
+                text = "登录",
+                loading = loading,
+                loadingText = "登录中…",
+                onClick = {
+                    val log = account.trim()
+                    val pwd = password
+                    if (log.isNotEmpty() && pwd.isNotEmpty() && !loading) {
+                        loading = true
+                        error = null
+                        scope.launch {
+                            try {
+                                Session.login(log = log, pwd = pwd, remember = rememberMe)
+                                toast.show("登录成功")
+                                nav.back()
+                            } catch (e: Exception) {
+                                error = msgErrorText(e)
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    }
+                },
+                enabled = account.isNotBlank() && password.isNotBlank() && !loading,
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            )
         }
     }
 }

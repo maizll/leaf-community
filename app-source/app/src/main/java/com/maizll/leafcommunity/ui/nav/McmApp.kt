@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.maizll.leafcommunity.ui.profile.McmProfileChrome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.sp
 import com.maizll.leafcommunity.data.AppConfig
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmContentContainer
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
 import com.maizll.leafcommunity.ui.common.McmToastHost
@@ -51,8 +51,10 @@ import com.maizll.leafcommunity.ui.common.rememberMcmToastState
 import com.maizll.leafcommunity.ui.forum.ForumScreen
 import com.maizll.leafcommunity.ui.home.HomeScreen
 import com.maizll.leafcommunity.ui.message.MessageScreen
+import com.maizll.leafcommunity.ui.message.MessageTopActions
 import com.maizll.leafcommunity.ui.message.MessageUnread
 import com.maizll.leafcommunity.ui.profile.ProfileScreen
+import com.maizll.leafcommunity.ui.profile.ProfileTopActions
 import com.maizll.leafcommunity.ui.publish.PublishScreen
 import com.maizll.leafcommunity.ui.shop.openShopCart
 import com.maizll.leafcommunity.ui.shop.ShopScreen
@@ -86,33 +88,12 @@ fun McmApp() {
     val context = LocalContext.current
     val view = LocalView.current
     val activity = context as? Activity
-    val immersiveMe = navigator.overlay == null && navigator.tab == BottomTab.ME
-    val profileBarSolid = McmProfileChrome.topBarSolid
-    // 我的页沉浸顶栏：进入 ME tab 时窗口切到 edge-to-edge；离开恢复。
-    DisposableEffect(immersiveMe) {
-        val w = activity?.window
-        if (w != null) WindowCompat.setDecorFitsSystemWindows(w, !immersiveMe)
-        onDispose {
-            val win = activity?.window
-            if (immersiveMe && win != null) {
-                WindowCompat.setDecorFitsSystemWindows(win, true)
-                win.statusBarColor = McmColors.bg.toArgb()
-                WindowInsetsControllerCompat(win, view).isAppearanceLightStatusBars = !McmColors.dark
-            }
-        }
-    }
-    // 状态栏颜色与图标明暗随主题走：浅色=浅底深图标，深色=深底浅图标（不再写死白底黑字）。
-    LaunchedEffect(immersiveMe, profileBarSolid, dark) {
+    // 我的页已改为无封面信息卡（S2+S3 混合定稿），不再需要 edge-to-edge 沉浸顶栏；
+    // 状态栏颜色与图标明暗只随主题走：浅色=浅底深图标，深色=深底浅图标。
+    LaunchedEffect(dark) {
         val w = activity?.window ?: return@LaunchedEffect
-        val controller = WindowInsetsControllerCompat(w, view)
-        if (immersiveMe) {
-            w.statusBarColor = android.graphics.Color.TRANSPARENT
-            // 纸色实底上：浅色主题用深色图标、深色主题用浅色图标；封面上始终白字
-            controller.isAppearanceLightStatusBars = profileBarSolid && !dark
-        } else {
-            w.statusBarColor = McmColors.bg.toArgb()
-            controller.isAppearanceLightStatusBars = !dark
-        }
+        w.statusBarColor = McmColors.bg.toArgb()
+        WindowInsetsControllerCompat(w, view).isAppearanceLightStatusBars = !McmColors.dark
     }
     var splash by remember { mutableStateOf<com.maizll.leafcommunity.data.api.SplashAdInfo?>(null) }
     var splashVisible by remember { mutableStateOf(false) }
@@ -162,13 +143,13 @@ fun McmApp() {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(McmColors.bg),
+                .background(McmColors.bg2),
         ) {
             val overlay = navigator.overlay
             if (overlay != null) {
                 BackHandler { navigator.back() }
                 Scaffold(
-                    containerColor = McmColors.bg,
+                    containerColor = McmColors.bg2,
                     // 自带顶栏的全屏页（短视频/短剧）自己处理状态栏，壳层不再补留白
                     contentWindowInsets = if (overlay.ownTopBar) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
                     topBar = {
@@ -185,28 +166,23 @@ fun McmApp() {
                             .padding(padding)
                             .fillMaxSize(),
                     ) {
-                        overlay.content(navigator)
+                        // 正文统一限宽：顶栏/底栏在 Scaffold 外层不受影响；ownTopBar/fullBleed 页面（短剧、短视频、视频频道）保持全宽
+                        McmContentContainer(
+                            modifier = Modifier.fillMaxSize(),
+                            fullBleed = overlay.ownTopBar || overlay.fullBleed,
+                        ) {
+                            overlay.content(navigator)
+                        }
                     }
                 }
             } else {
                 BackHandler(enabled = false) { }
                 Scaffold(
-                    containerColor = McmColors.bg,
-                    // 我的页沉浸：内容铺到状态栏下，由 ProfileXhs 自绘顶栏
-                    contentWindowInsets = if (navigator.tab == BottomTab.ME) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
-                    topBar = {
-                        /* 首页用自己的频道条；我的页用 ProfileXhs 自绘沉浸顶栏；其余 tab 用通用顶栏。 */
-                        if (navigator.tab != BottomTab.HOME && navigator.tab != BottomTab.ME) {
-                            // 商城：顶栏右侧只放购物车图标；「我的订单」入口在商城金刚区（shopNav）
-                            val right: (@Composable () -> Unit)? =
-                                if (navigator.tab == BottomTab.SHOP) ({ ShopTopActions() }) else null
-                            McmTopBar(
-                                title = tabTitle(navigator.tab, tabLabels),
-                                right = right,
-                                background = McmColors.bg,
-                            )
-                        }
-                    },
+                    containerColor = McmColors.bg2,
+                    contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
+                    // 主页面（底部 Tab 页）不再画大标题顶栏：内容从状态栏下方直接开始（Scaffold innerPadding 含状态栏 inset）。
+                    // 原顶栏右侧动作已挪进各页内容：商城购物车（搜索条同行右侧）、消息「全部已读」（消息页首行右侧）、
+                    // 我的设置图标（信息卡右上角）。overlay 页（push 进来的页面）仍保留 48dp 返回顶栏（见上分支）。
                     bottomBar = {
                         McmBottomBar(
                             // 底部导航 DIY：顺序 / 显示 / 名称由插件后台下发（至少 2 个，缺省 首页/商城/消息/我的）
@@ -234,12 +210,20 @@ fun McmApp() {
                             .padding(padding)
                             .fillMaxSize(),
                     ) {
-                        when (navigator.tab) {
-                            BottomTab.HOME -> HomeScreen()
-                            BottomTab.FORUM -> ForumScreen()
-                            BottomTab.SHOP -> ShopScreen()
-                            BottomTab.MESSAGE -> MessageScreen()
-                            BottomTab.ME -> ProfileScreen()
+                        // 正文统一限宽 840dp 居中：首页正文在 HomeContent 内单独套容器（自绘顶栏全宽）；
+                        // 我的页已去封面（S2+S3 混合定稿），正文同样在这里统一限宽
+                        val fullBleedTab = navigator.tab == BottomTab.HOME
+                        McmContentContainer(
+                            modifier = Modifier.fillMaxSize(),
+                            fullBleed = fullBleedTab,
+                        ) {
+                            when (navigator.tab) {
+                                BottomTab.HOME -> HomeScreen()
+                                BottomTab.FORUM -> ForumScreen()
+                                BottomTab.SHOP -> ShopScreen()
+                                BottomTab.MESSAGE -> MessageScreen()
+                                BottomTab.ME -> ProfileScreen()
+                            }
                         }
                     }
                 }
@@ -320,17 +304,4 @@ private fun tabTitle(tab: BottomTab, labels: Map<BottomTab, String> = emptyMap()
     }
 
 
-/** 商城顶栏右侧：只保留购物车图标；「我的订单」由商城金刚区承接，避免入口重复。 */
-@Composable
-private fun ShopTopActions() {
-    val nav = LocalMcmNavigator.current
-    IconButton(onClick = { openShopCart(nav) }) {
-        Icon(
-            imageVector = McmIcons.Cart,
-            contentDescription = "购物车",
-            tint = McmColors.text,
-            // 原实现为 36dp 热区 + 8dp 内边距，图标视觉 20dp；IconButton 负责 48dp 热区
-            modifier = Modifier.size(20.dp),
-        )
-    }
-}
+

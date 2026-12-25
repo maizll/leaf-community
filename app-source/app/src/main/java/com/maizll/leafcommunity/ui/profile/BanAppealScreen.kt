@@ -1,6 +1,8 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,8 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,14 +33,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maizll.leafcommunity.data.api.profile.BanStatusInfo
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -85,17 +88,14 @@ fun BanAppealScreen(
             .fillMaxSize()
             .background(McmColors.bg2),
     ) {
-        when {
-            loading && status == null -> StateView(StateUi.Loading)
-
-            status == null -> StateView(
-                StateUi.Error(error ?: "加载失败"),
-                onRetry = { reloadKey++ },
-            )
-
-            else -> {
-                val s = status!!
-                Column(
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时禁封状态与申诉表单
+        McmStateView(
+            state = banAppealStateOf(loading = loading, status = status, error = error),
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { reloadKey++ },
+            loading = { BanAppealSkeleton() },
+        ) { s ->
+            Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
@@ -170,8 +170,7 @@ fun BanAppealScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(McmSpace.s6))
-                }
+                Spacer(Modifier.height(McmSpace.s6))
             }
         }
     }
@@ -182,9 +181,10 @@ private fun BanInfoCard(s: BanStatusInfo) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(McmRadius.md))
             .background(McmColors.bg)
-            .padding(16.dp),
+            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+            .padding(McmSpace.s4),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -196,8 +196,9 @@ private fun BanInfoCard(s: BanStatusInfo) {
             Spacer(Modifier.width(8.dp))
             Text(
                 text = if (s.type == 2) "禁封中（禁止登录）" else "小黑屋禁封中",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = McmFont.noteTitle,
+                lineHeight = McmFont.noteTitleLine,
+                fontWeight = FontWeight.SemiBold,
                 color = McmColors.text,
             )
         }
@@ -214,13 +215,13 @@ private fun InfoRow(label: String, value: String) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Text(
             text = label,
-            fontSize = McmFont.f12,
-            color = McmColors.text4,
+            fontSize = McmFont.caption,
+            color = McmColors.text3,
             modifier = Modifier.width(72.dp),
         )
         Text(
             text = value,
-            fontSize = McmFont.f13,
+            fontSize = McmFont.caption,
             lineHeight = 19.sp,
             color = McmColors.text2,
             modifier = Modifier.weight(1f),
@@ -233,9 +234,10 @@ private fun StatusCard(title: String, desc: String, color: Color) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(McmRadius.md))
             .background(McmColors.bg)
-            .padding(18.dp),
+            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+            .padding(McmSpace.s4),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
@@ -245,10 +247,16 @@ private fun StatusCard(title: String, desc: String, color: Color) {
                     .background(color),
             )
             Spacer(Modifier.width(8.dp))
-            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = McmColors.text)
+            Text(
+                text = title,
+                fontSize = McmFont.noteTitle,
+                lineHeight = McmFont.noteTitleLine,
+                fontWeight = FontWeight.SemiBold,
+                color = McmColors.text,
+            )
         }
         Spacer(Modifier.height(8.dp))
-        Text(desc, fontSize = McmFont.f13, lineHeight = 20.sp, color = McmColors.text3)
+        Text(desc, fontSize = McmFont.caption, lineHeight = 20.sp, color = McmColors.text3)
     }
 }
 
@@ -270,11 +278,17 @@ private fun AppealForm(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(McmRadius.md))
             .background(McmColors.bg)
-            .padding(16.dp),
+            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+            .padding(McmSpace.s4),
     ) {
-        Text("填写申诉信息", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold, color = McmColors.text)
+        Text(
+            text = "填写申诉信息",
+            fontSize = McmFont.noteTitle,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.text,
+        )
         Spacer(Modifier.height(10.dp))
         keys.forEachIndexed { index, key ->
             OutlinedTextField(
@@ -297,24 +311,72 @@ private fun AppealForm(
             Text(it, fontSize = McmFont.f12, color = McmColors.badgeV)
             Spacer(Modifier.height(McmSpace.s2))
         }
-        Button(
+        McmLoadingButton(
+            text = "提交申诉",
+            loading = submitting,
+            loadingText = "提交中…",
             onClick = {
                 val empty = keys.firstOrNull { values[it].orEmpty().trim().isEmpty() }
                 if (empty != null) {
                     localError = "请填写$empty"
-                    return@Button
+                } else {
+                    onSubmit(keys.associateWith { values[it].orEmpty().trim() })
                 }
-                onSubmit(keys.associateWith { values[it].orEmpty().trim() })
             },
             enabled = !submitting,
+            containerColor = McmColors.brand,
+            contentColor = Color.White,
             shape = RoundedCornerShape(McmRadius.full),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = Color.White,
-                disabledContainerColor = McmColors.bg3,
-                disabledContentColor = McmColors.text4,
-            ),
+            textStyle = TextStyle(fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold),
             modifier = Modifier.fillMaxWidth().height(46.dp),
-        ) { Text(if (submitting) "提交中…" else "提交申诉", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
+        )
+    }
+}
+
+/**
+ * 禁封申诉四态映射（供 [BanAppealScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无状态 → Loading；无状态 → Error(error ?: "加载失败")；有状态 → Content(status)。
+ */
+internal fun banAppealStateOf(
+    loading: Boolean,
+    status: BanStatusInfo?,
+    error: String?,
+): McmState<BanStatusInfo> = when {
+    loading && status == null -> McmState.Loading
+    status == null -> McmState.Error(error ?: "加载失败")
+    else -> McmState.Content(status)
+}
+
+/** 禁封申诉首屏骨架：2 张状态信息卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun BanAppealSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        repeat(2) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+            ) {
+                McmSkeleton(
+                    Modifier.width(120.dp).height(16.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                repeat(3) {
+                    McmSkeleton(
+                        Modifier.fillMaxWidth().height(12.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
+            }
+        }
     }
 }

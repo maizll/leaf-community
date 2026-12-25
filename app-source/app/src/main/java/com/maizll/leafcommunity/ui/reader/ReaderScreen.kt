@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
@@ -81,13 +82,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -107,10 +105,13 @@ import com.maizll.leafcommunity.ui.common.CategoryChip
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmAvatar
 import com.maizll.leafcommunity.ui.common.HtmlContent
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLikeButton
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.data.api.resource.ResourceApi
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.publish.PublishScreen
@@ -166,7 +167,7 @@ object ReaderScreen {
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(McmColors.bg),
+                .background(McmColors.bg2),
         ) {
             if (inlineTopBar) {
                 McmTopBar(
@@ -179,27 +180,45 @@ object ReaderScreen {
                     .fillMaxWidth()
                     .weight(1f),
             ) {
-                when {
-                    // 首屏骨架：封面灰块 + 作者/标题/正文灰条，替代整页转圈
-                    state.loading && state.post == null -> ReaderSkeleton()
-
-                    state.post == null && state.error != null -> StateView(
-                        state = StateUi.Error(state.error.orEmpty()),
-                        onRetry = vm::retry,
-                    )
-
-                    state.post == null -> StateView(StateUi.Empty("帖子不存在或已删除"))
-
-                    else -> ReaderContent(
-                        state = state,
-                        vm = vm,
-                        loggedIn = loggedIn,
-                        requireLogin = requireLogin,
-                    )
-                }
+                // 四态交给共享 McmStateView：loading→ReaderSkeleton / error 可重试 / empty / content
+                val readerState = readerStateOf(
+                    loading = state.loading,
+                    hasPost = state.post != null,
+                    error = state.error,
+                )
+                McmStateView(
+                    state = readerState,
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = vm::retry,
+                    loading = { ReaderSkeleton() },
+                    empty = { EmptyState("帖子不存在或已删除") },
+                    content = {
+                        ReaderContent(
+                            state = state,
+                            vm = vm,
+                            loggedIn = loggedIn,
+                            requireLogin = requireLogin,
+                        )
+                    },
+                )
             }
         }
     }
+}
+
+/**
+ * 阅读页四态映射（供 [ReaderScreen.Open] 与单测共用）：
+ * 无帖子且 loading → Loading；无帖子且 error → Error；无帖子 → Empty；有帖子 → Content。
+ */
+internal fun readerStateOf(
+    loading: Boolean,
+    hasPost: Boolean,
+    error: String?,
+): McmState<Unit> = when {
+    !hasPost && loading -> McmState.Loading
+    !hasPost && error != null -> McmState.Error(error)
+    !hasPost -> McmState.Empty
+    else -> McmState.Content(Unit)
 }
 
 @Composable
@@ -433,7 +452,7 @@ private fun ReaderContent(
                             Text(
                                 text = if (post.isEssence) "取消精华" else "设为精华",
                                 fontSize = McmFont.f12,
-                                color = McmColors.brand,
+                                color = McmColors.brandTextOnSoft,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(McmRadius.full))
                                     .background(McmColors.brandSoft)
@@ -456,7 +475,7 @@ private fun ReaderContent(
                             Text(
                                 text = if (post.isTopping) "取消置顶" else "置顶",
                                 fontSize = McmFont.f12,
-                                color = McmColors.brand,
+                                color = McmColors.brandTextOnSoft,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(McmRadius.full))
                                     .background(McmColors.brandSoft)
@@ -479,7 +498,7 @@ private fun ReaderContent(
                             Text(
                                 text = if (post.isLocked) "开启评论" else "关闭评论",
                                 fontSize = McmFont.f12,
-                                color = McmColors.brand,
+                                color = McmColors.brandTextOnSoft,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(McmRadius.full))
                                     .background(McmColors.brandSoft)
@@ -753,6 +772,8 @@ private fun ReaderContent(
                 showFav = showFavBar,
                 showComment = showCommentBar,
                 showSay = showSayBar,
+                primaryLabel = if (payLocked || post.isLocked) "解锁" else null,
+                onPrimary = if (payLocked || post.isLocked) ({ onHiddenAction(HiddenAction.Purchase) }) else null,
                 showReward = cfg.postRewards,
                 onReward = {
                     scope.launch {
@@ -861,23 +882,29 @@ private fun PostSection(
             // 作者行（小红书：图片下第一行就是作者 + 关注）—— 放在标题上方
             val nav = LocalMcmNavigator.current
             if (showAuthor) Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(enabled = post.authorId > 0, role = Role.Button) {
-                            nav.push("作者主页") { AuthorScreen.Open(uid = post.authorId.toInt()) }
-                        },
-                    verticalAlignment = Alignment.CenterVertically,
+                McmPressable(
+                    onClick = { nav.push("作者主页") { AuthorScreen.Open(uid = post.authorId.toInt()) } },
+                    modifier = Modifier.weight(1f),
+                    enabled = post.authorId > 0,
+                    shape = RoundedCornerShape(McmRadius.sm),
+                    disabledAlpha = 1f,
+                    contentAlignment = Alignment.CenterStart,
                 ) {
-                    McmAvatar(url = post.avatar, name = post.user, size = 32.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                    McmAvatar(url = post.avatar, name = post.user, size = 36.dp)
                     Spacer(Modifier.width(McmSpace.s2))
                     Text(
                         text = post.user.ifBlank { "匿名用户" },
-                        fontSize = McmFont.f14,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = McmFont.noteTitle,
+                        fontWeight = FontWeight.SemiBold,
                         color = McmColors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -889,7 +916,7 @@ private fun PostSection(
                             text = "✓ 认证",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = McmColors.brand,
+                            color = McmColors.brandTextOnSoft,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(McmRadius.full))
                                 .background(McmColors.brandSoft)
@@ -906,6 +933,7 @@ private fun PostSection(
                             background = McmColors.bg2,
                         )
                     }
+                    }
                 }
                 if (post.authorId > 0) {
                     Spacer(Modifier.width(McmSpace.s2))
@@ -919,13 +947,15 @@ private fun PostSection(
 
             Spacer(Modifier.height(McmSpace.s3))
 
-            // 标题：17sp Bold，小红书笔记标题观感
+            // 主标题 20sp/700 两行省略（模板 B 详情型）
             Text(
                 text = post.title.ifBlank { "（无标题）" },
-                fontSize = 17.sp,
-                lineHeight = 17.sp * 1.4f,
+                fontSize = McmFont.f20,
+                lineHeight = McmFont.f20 * 1.45f,
                 fontWeight = FontWeight.Bold,
                 color = McmColors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
 
             // 文章内嵌连续剧/短剧：播放器 + 选集 + 下一集
@@ -1011,18 +1041,20 @@ private fun PostSection(
                         ) {
                             if (category.isNotBlank()) CategoryChip(category)
                             hashtags.forEach { tag ->
-                                Text(
-                                    text = "#$tag#",
-                                    fontSize = McmFont.f13,
-                                    fontWeight = FontWeight.Medium,
-                                    color = McmColors.brand,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(McmRadius.xs))
-                                        .clickable { nav.push("搜索") { SearchScreen.Open(initialKeyword = tag) } }
-                                        .padding(top = 4.dp),
-                                )
+                                McmPressable(
+                                    onClick = { nav.push("搜索") { SearchScreen.Open(initialKeyword = tag) } },
+                                    shape = RoundedCornerShape(McmRadius.xs),
+                                ) {
+                                    Text(
+                                        text = "#$tag#",
+                                        fontSize = McmFont.f13,
+                                        fontWeight = FontWeight.Medium,
+                                        color = McmColors.brand,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -1082,7 +1114,7 @@ private fun ReaderVoteSection(
                 Text(
                     text = typeLabel,
                     fontSize = McmFont.f11,
-                    color = McmColors.brand,
+                    color = McmColors.brandTextOnSoft,
                     modifier = Modifier
                         .clip(RoundedCornerShape(McmRadius.xs))
                         .background(McmColors.brandSoft)
@@ -1128,7 +1160,7 @@ private fun ReaderVoteSection(
                             text = (if (!voted && selected) "✓ " else "") + label.ifBlank { "选项 ${index + 1}" },
                             fontSize = McmFont.f13,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) McmColors.brand else McmColors.text,
+                            color = if (selected) McmColors.brandTextOnSoft else McmColors.text,
                             modifier = Modifier.weight(1f),
                         )
                         if (voted) {
@@ -1138,7 +1170,7 @@ private fun ReaderVoteSection(
                                 color = McmColors.text3,
                             )
                         } else if (selected) {
-                            Text("已选", fontSize = McmFont.f11, color = McmColors.brand)
+                            Text("已选", fontSize = McmFont.f11, color = McmColors.brandTextOnSoft)
                         }
                     }
                 }
@@ -1424,18 +1456,24 @@ private fun ReaderFollowButton(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = if (following) "已关注" else "关注",
-        modifier = Modifier
-            .clip(RoundedCornerShape(McmRadius.full))
-            .background(if (following) McmColors.bg2 else McmColors.brand)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 6.dp),
-        fontSize = McmFont.f13,
-        fontWeight = FontWeight.SemiBold,
-        color = if (following) McmColors.text3 else McmColors.bg,
-        maxLines = 1,
-    )
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(McmRadius.full),
+        disabledAlpha = 1f,
+    ) {
+        Text(
+            text = if (following) "已关注" else "关注",
+            modifier = Modifier
+                .clip(RoundedCornerShape(McmRadius.full))
+                .background(if (following) McmColors.bg2 else McmColors.brand)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            fontSize = McmFont.f13,
+            fontWeight = FontWeight.SemiBold,
+            color = if (following) McmColors.text3 else McmColors.bg,
+            maxLines = 1,
+        )
+    }
 }
 
 /** 分类以外的标签：论坛类型（问答/投票）、精华，以及后端若下发的 tags/topics。 */
@@ -1475,7 +1513,7 @@ private fun readerHashtags(post: ReaderPost): List<String> {
  * 这里只是换了个位置和样式；激活态图标变实心 + 品牌红。
  */
 @Composable
-private fun ReaderBottomBar(
+internal fun ReaderBottomBar(
     liked: Boolean,
     likeCount: Int,
     faved: Boolean,
@@ -1493,6 +1531,9 @@ private fun ReaderBottomBar(
     showSay: Boolean = true,
     showReward: Boolean = false,
     onReward: () -> Unit = {},
+    /** 模板 B：右侧唯一主按钮（如付费锁定时的「解锁」）；非空时不显示「说点什么」输入条。 */
+    primaryLabel: String? = null,
+    onPrimary: (() -> Unit)? = null,
 ) {
     val cfg by AppConfig.state.collectAsState()
     Column(
@@ -1504,46 +1545,67 @@ private fun ReaderBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = McmSpace.s3, vertical = 6.dp),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = McmSpace.s3, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // 更细的浅灰胶囊：只留提示文字，不加前导图标
-            if (showSay) Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(34.dp)
-                    .clip(RoundedCornerShape(McmRadius.full))
-                    .background(McmColors.bg2)
-                    .clickable(role = Role.Button, onClick = onSaySomething)
-                    .padding(horizontal = 14.dp),
+            // 更细的浅灰胶囊：只留提示文字，不加前导图标（McmPressable 提供 48dp 热区与 ripple）
+            if (primaryLabel == null) if (showSay) McmPressable(
+                onClick = onSaySomething,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(McmRadius.full),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text(
-                    text = cfg.commentPlaceholder.ifBlank { "说点什么…" },
-                    fontSize = McmFont.f13,
-                    color = McmColors.text4,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(McmRadius.full))
+                        .background(McmColors.bg2)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = cfg.commentPlaceholder.ifBlank { "说点什么…" },
+                        fontSize = McmFont.f13,
+                        color = McmColors.text4,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Spacer(Modifier.width(McmSpace.s1))
-            if (showLike) ReaderBarAction(
+            if (showLike) McmLikeButton(
+                liked = liked,
+                count = likeCount,
+                onClick = onLike,
+                enabled = likeEnabled,
                 icon = ReaderIcons.Like,
                 activeIcon = ReaderIcons.LikeFilled,
-                count = likeCount,
-                active = liked,
-                enabled = likeEnabled,
-                label = if (liked) "取消点赞" else "点赞",
-                onClick = onLike,
+                tint = if (liked) McmColors.brand else McmColors.text2,
+                countColor = if (liked) McmColors.brand else McmColors.text3,
+                countTextSize = McmFont.f12,
+                iconSize = 22.dp,
+                iconCountGap = 3.dp,
+                contentDescription = if (liked) "取消点赞" else "点赞",
+                stateDescription = if (liked) "已点赞" else "未点赞",
+                formatCount = { compactCount(it) },
             )
-            if (showFav) ReaderBarAction(
+            if (showFav) McmLikeButton(
+                liked = faved,
+                count = favCount,
+                onClick = onFavorite,
+                enabled = favEnabled,
                 icon = ReaderIcons.Star,
                 activeIcon = ReaderIcons.StarFilled,
-                count = favCount,
-                active = faved,
-                enabled = favEnabled,
-                label = if (faved) "取消收藏" else "收藏",
-                onClick = onFavorite,
+                tint = if (faved) McmColors.brand else McmColors.text2,
+                countColor = if (faved) McmColors.brand else McmColors.text3,
+                countTextSize = McmFont.f12,
+                iconSize = 22.dp,
+                iconCountGap = 3.dp,
+                contentDescription = if (faved) "取消收藏" else "收藏",
+                stateDescription = if (faved) "已收藏" else "未收藏",
+                formatCount = { compactCount(it) },
             )
             if (showComment) ReaderBarAction(
                 icon = ReaderIcons.Comment,
@@ -1563,6 +1625,19 @@ private fun ReaderBottomBar(
                 label = "赞赏",
                 onClick = onReward,
             )
+            if (primaryLabel != null && onPrimary != null) {
+                Spacer(Modifier.width(McmSpace.s2))
+                McmLoadingButton(
+                    text = primaryLabel,
+                    loading = false,
+                    onClick = onPrimary,
+                    modifier = Modifier.height(40.dp),
+                    containerColor = McmColors.brandFill,
+                    contentColor = McmColors.onBrand,
+                    shape = RoundedCornerShape(McmRadius.full),
+                    textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                )
+            }
         }
     }
 }
@@ -1581,30 +1656,35 @@ private fun ReaderBarAction(
         targetValue = if (active) 1.12f else 1f,
         label = "readerBarIconScale",
     )
-    Row(
-        modifier = Modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(McmRadius.full))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = McmSpace.s1),
-        verticalAlignment = Alignment.CenterVertically,
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.height(48.dp),
+        shape = RoundedCornerShape(McmRadius.full),
+        disabledAlpha = 1f,
+        contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            imageVector = if (active && activeIcon != null) activeIcon else icon,
-            contentDescription = label,
-            tint = if (active) McmColors.brand else McmColors.text2,
-            modifier = Modifier
-                .size(22.dp)
-                .scale(iconScale),
-        )
-        Spacer(Modifier.width(3.dp))
-        Text(
-            text = compactCount(count),
-            fontSize = McmFont.f12,
-            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (active) McmColors.brand else McmColors.text3,
-            maxLines = 1,
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = McmSpace.s1),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (active && activeIcon != null) activeIcon else icon,
+                contentDescription = label,
+                tint = if (active) McmColors.brand else McmColors.text2,
+                modifier = Modifier
+                    .size(22.dp)
+                    .scale(iconScale),
+            )
+            Spacer(Modifier.width(3.dp))
+            Text(
+                text = compactCount(count),
+                fontSize = McmFont.f12,
+                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (active) McmColors.brand else McmColors.text3,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1818,7 +1898,7 @@ private fun GuestCommentBar(onClick: () -> Unit) {
 }
 
 @Composable
-private fun CommentRow(
+internal fun CommentRow(
     comment: ReaderComment,
     parentName: String?,
     onReply: () -> Unit,
@@ -1827,10 +1907,28 @@ private fun CommentRow(
     onAdopt: () -> Unit,
 ) {
     val isReply = comment.parent != 0L
+    var viewerImages by remember(comment.id) { mutableStateOf<List<String>?>(null) }
+    var viewerIndex by remember(comment.id) { mutableStateOf(0) }
+    val openImageViewer: (List<String>, Int) -> Unit = { images, index ->
+        if (images.isNotEmpty()) {
+            viewerImages = images
+            viewerIndex = index
+        }
+    }
+    // 0.6：评论卡 = 白底 + 12 圆角 + 1px line2 描边（页面 bg2 上浮起）
+    val cardShape = RoundedCornerShape(McmRadius.md)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s1)
+            .clip(cardShape)
+            .background(McmColors.bg)
+            .border(1.dp, McmColors.line2, cardShape),
+    ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = McmSpace.gutter)
+            .padding(horizontal = McmSpace.s3)
             .padding(
                 start = if (isReply) 34.dp else 0.dp,
                 top = if (isReply) 3.dp else McmSpace.s2,
@@ -1886,7 +1984,7 @@ private fun CommentRow(
                         fontSize = McmFont.f10,
                         lineHeight = McmFont.f10 * 1.3f,
                         fontWeight = FontWeight.Medium,
-                        color = McmColors.brand,
+                        color = McmColors.brandTextOnSoft,
                         maxLines = 1,
                         modifier = Modifier
                             .clip(RoundedCornerShape(McmRadius.full))
@@ -1907,7 +2005,7 @@ private fun CommentRow(
             Spacer(Modifier.height(3.dp))
 
             if (isReply) {
-                // 子回复：缩进 + 浅灰圆角气泡，回复对象内联在正文前
+                // 子回复：缩进 + 浅灰圆角气泡，回复对象在正文上方单独一行
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1915,31 +2013,32 @@ private fun CommentRow(
                         .background(McmColors.bg2)
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
-                    Text(
-                        text = buildAnnotatedString {
-                            if (!parentName.isNullOrBlank()) {
-                                withStyle(
-                                    SpanStyle(
-                                        color = McmColors.brand,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                ) {
-                                    append("回复 @$parentName：")
-                                }
-                            }
-                            append(comment.content)
-                        },
+                    if (!parentName.isNullOrBlank()) {
+                        Text(
+                            text = "回复 @$parentName：",
+                            fontSize = McmFont.f14,
+                            lineHeight = McmFont.f14 * 1.5f,
+                            fontWeight = FontWeight.Medium,
+                            color = McmColors.brand,
+                        )
+                    }
+                    HtmlContent(
+                        html = comment.content,
+                        modifier = Modifier.fillMaxWidth(),
+                        textColor = McmColors.text,
                         fontSize = McmFont.f14,
-                        lineHeight = McmFont.f14 * 1.5f,
-                        color = McmColors.text,
+                        lineHeightMultiplier = 1.5f,
+                        onImageClick = openImageViewer,
                     )
                 }
             } else {
-                Text(
-                    text = comment.content,
+                HtmlContent(
+                    html = comment.content,
+                    modifier = Modifier.fillMaxWidth(),
+                    textColor = McmColors.text,
                     fontSize = McmFont.f14,
-                    lineHeight = McmFont.f14 * 1.5f,
-                    color = McmColors.text,
+                    lineHeightMultiplier = 1.5f,
+                    onImageClick = openImageViewer,
                 )
             }
 
@@ -2016,6 +2115,14 @@ private fun CommentRow(
                 }
             }
         }
+    }
+    viewerImages?.let { images ->
+        ReaderImageViewer(
+            images = images,
+            initialIndex = viewerIndex,
+            onDismiss = { viewerImages = null },
+        )
+    }
     }
 }
 
@@ -2205,7 +2312,7 @@ private fun ReaderScoreReportRow(
                 label = "有用",
                 count = score.takeIf { it != 0 },
                 active = mine > 0,
-                activeColor = McmColors.brand,
+                activeColor = McmColors.brandTextOnSoft,
                 activeBg = McmColors.brandSoft,
                 enabled = !busy,
             ) { onScore("up") }
@@ -2220,60 +2327,39 @@ private fun ReaderScoreReportRow(
         }
         Spacer(Modifier.weight(1f))
         if (showToc && onToc != null) {
-            Text(
-                text = "目录",
-                fontSize = McmFont.f12,
-                color = McmColors.text4,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .clickable(onClick = onToc)
-                    .padding(horizontal = McmSpace.s1, vertical = McmSpace.s1),
-            )
+            ReaderTextLink(text = "目录", color = McmColors.text4, onClick = onToc)
         }
         if (showPoster && onPoster != null) {
-            Text(
-                text = "长图",
-                fontSize = McmFont.f12,
-                color = McmColors.text4,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .clickable(onClick = onPoster)
-                    .padding(horizontal = McmSpace.s1, vertical = McmSpace.s1),
-            )
+            ReaderTextLink(text = "长图", color = McmColors.text4, onClick = onPoster)
         }
         if (showShare && onShare != null) {
-            Text(
-                text = "分享",
-                fontSize = McmFont.f12,
-                color = McmColors.text4,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .clickable(onClick = onShare)
-                    .padding(horizontal = McmSpace.s1, vertical = McmSpace.s1),
-            )
+            ReaderTextLink(text = "分享", color = McmColors.text4, onClick = onShare)
         }
         if (showEdit && onEdit != null) {
-            Text(
-                text = "编辑",
-                fontSize = McmFont.f12,
-                color = McmColors.brand,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .clickable(onClick = onEdit)
-                    .padding(horizontal = McmSpace.s1, vertical = McmSpace.s1),
-            )
+            ReaderTextLink(text = "编辑", color = McmColors.brand, onClick = onEdit)
         }
         if (showReport) {
-            Text(
-                text = "举报",
-                fontSize = McmFont.f12,
-                color = McmColors.text4,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.xs))
-                    .clickable(onClick = onReport)
-                    .padding(horizontal = McmSpace.s1, vertical = McmSpace.s1),
-            )
+            ReaderTextLink(text = "举报", color = McmColors.text4, onClick = onReport)
         }
+    }
+}
+
+@Composable
+private fun ReaderTextLink(
+    text: String,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    McmPressable(
+        onClick = onClick,
+        shape = RoundedCornerShape(McmRadius.xs),
+    ) {
+        Text(
+            text = text,
+            fontSize = McmFont.f12,
+            color = color,
+            modifier = Modifier.padding(horizontal = McmSpace.s1, vertical = McmSpace.s1),
+        )
     }
 }
 
@@ -2288,15 +2374,21 @@ private fun ScoreChip(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(McmRadius.full)
-    Row(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (active) activeBg else McmColors.bg2)
-            .border(1.dp, if (active) activeColor else McmColors.bg2, shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = McmSpace.s3, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        disabledAlpha = 1f,
+        contentAlignment = Alignment.Center,
     ) {
+        Row(
+            modifier = Modifier
+                .clip(shape)
+                .background(if (active) activeBg else McmColors.bg2)
+                .border(1.dp, if (active) activeColor else McmColors.bg2, shape)
+                .padding(horizontal = McmSpace.s3, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         Text(
             text = label,
             fontSize = McmFont.f13,
@@ -2313,6 +2405,7 @@ private fun ScoreChip(
                 color = if (active) activeColor else McmColors.text3,
                 maxLines = 1,
             )
+        }
         }
     }
 }
@@ -2462,7 +2555,7 @@ private fun ReaderAttachments(
                             text = "附",
                             fontSize = McmFont.f13,
                             fontWeight = FontWeight.SemiBold,
-                            color = McmColors.brand,
+                            color = McmColors.brandTextOnSoft,
                         )
                     }
                     Spacer(Modifier.width(McmSpace.s3))
@@ -2490,7 +2583,7 @@ private fun ReaderAttachments(
                         text = "下载",
                         fontSize = McmFont.f13,
                         fontWeight = FontWeight.SemiBold,
-                        color = McmColors.brand,
+                        color = McmColors.brandTextOnSoft,
                         modifier = Modifier
                             .clip(RoundedCornerShape(McmRadius.full))
                             .background(McmColors.brandSoft)
@@ -2553,7 +2646,7 @@ private fun TocDialog(
                                 text = "${index + 1}",
                                 fontSize = McmFont.f10,
                                 fontWeight = FontWeight.SemiBold,
-                                color = McmColors.brand,
+                                color = McmColors.brandTextOnSoft,
                             )
                         }
                         Spacer(Modifier.width(McmSpace.s2))

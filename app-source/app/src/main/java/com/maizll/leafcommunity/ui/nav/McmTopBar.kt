@@ -39,7 +39,7 @@ fun McmTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     right: (@Composable () -> Unit)? = null,
-    background: Color = McmColors.bg,
+    background: Color = McmColors.bg2,
 ) {
     TopAppBar(
         title = {

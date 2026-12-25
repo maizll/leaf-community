@@ -5,7 +5,6 @@ import android.util.Base64
 import android.util.Patterns
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,8 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -58,6 +56,8 @@ import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.api.profile.SignupCaptcha
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -122,20 +122,76 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    fun submit() {
+        if (submitting) return
+        if (name.trim().isEmpty()) { error = "请输入用户名"; return }
+        if (password.length < 6) { error = "密码至少 6 位"; return }
+        if (needConfirm && password != confirm) { error = "两次输入的密码不一致"; return }
+        if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) { error = "邮箱格式错误"; return }
+        if (acc.signupCaptcha) {
+            if (isPhoneTarget && !Regex("^1[3-9]\\d{9}$").matches(phone.trim())) { error = "手机号码格式有误"; return }
+            if (signupCode.trim().isEmpty()) { error = "请输入验证码"; return }
+        }
+        if (acc.inviteRequired && inviteCode.trim().isEmpty()) { error = "请输入邀请码"; return }
+        if (acc.agreement && !agreed) { error = "请先阅读并同意用户协议和隐私政策"; return }
+        if (acc.signupVerify) {
+            val c = captcha
+            if (c == null || c.token.isBlank()) { error = "人机验证尚未加载，请刷新"; return }
+            if (c.type == "image" && captchaAnswer.trim().isEmpty()) { error = "请输入图形验证码"; return }
+        }
+        submitting = true
+        error = null
+        scope.launch {
+            try {
+                val msg = ProfileApi.register(
+                    name = name,
+                    password = password,
+                    confirmPassword = if (needConfirm) confirm else password,
+                    email = email,
+                    phone = phone,
+                    signupCode = signupCode,
+                    inviteCode = inviteCode,
+                    agree = agreed,
+                    captchaToken = captcha?.token.orEmpty(),
+                    captchaAnswer = captchaAnswer,
+                    captchaOffset = sliderOffset.roundToInt(),
+                )
+                toast.show(msg.ifBlank { "注册成功" })
+                runCatching { Session.refreshMe() }
+                nav.back()
+                nav.back()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message?.ifBlank { "注册失败" } ?: "注册失败"
+                captchaReload++
+            } finally {
+                submitting = false
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg)
-            .verticalScroll(rememberScrollState())
-            .imePadding()
-            .padding(horizontal = McmSpace.s5),
+            .background(McmColors.bg2)
+            .imePadding(),
     ) {
-        Spacer(Modifier.height(McmSpace.s5))
-        Text("注册账号", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = McmColors.text)
-        Spacer(Modifier.height(6.dp))
-        Text("填写信息完成注册", fontSize = McmFont.f13, color = McmColors.text3)
-        Spacer(Modifier.height(McmSpace.s5))
+      Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = McmSpace.gutter),
+      ) {
+        Spacer(Modifier.height(McmSpace.s4))
+        // 顶栏已显示「注册」；页面内只留说明（模板 C：不再重复大标题）
+        Text("填写信息完成注册", fontSize = McmFont.caption, color = McmColors.text3)
+        Spacer(Modifier.height(McmSpace.s3))
+        ProfileSectionCard {
 
+        Text("用户名", fontSize = McmFont.caption, color = McmColors.text3)
+        Spacer(Modifier.height(McmSpace.s1))
         OutlinedTextField(
             value = name,
             onValueChange = { name = it; error = null },
@@ -143,10 +199,12 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
             enabled = !submitting,
             singleLine = true,
             placeholder = { Text("用户名", fontSize = McmFont.f15, color = McmColors.text4) },
-            shape = RoundedCornerShape(McmRadius.full),
+            shape = RoundedCornerShape(McmRadius.md),
             colors = profileInputColors(),
         )
         Spacer(Modifier.height(McmSpace.s3))
+        Text("密码", fontSize = McmFont.caption, color = McmColors.text3)
+        Spacer(Modifier.height(McmSpace.s1))
         OutlinedTextField(
             value = password,
             onValueChange = { password = it; error = null },
@@ -155,12 +213,14 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
             singleLine = true,
             placeholder = { Text("密码（至少 6 位）", fontSize = McmFont.f15, color = McmColors.text4) },
             visualTransformation = PasswordVisualTransformation(),
-            shape = RoundedCornerShape(McmRadius.full),
+            shape = RoundedCornerShape(McmRadius.md),
             colors = profileInputColors(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
         )
         if (needConfirm) {
             Spacer(Modifier.height(McmSpace.s3))
+            Text("确认密码", fontSize = McmFont.caption, color = McmColors.text3)
+            Spacer(Modifier.height(McmSpace.s1))
             OutlinedTextField(
                 value = confirm,
                 onValueChange = { confirm = it; error = null },
@@ -169,12 +229,14 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
                 singleLine = true,
                 placeholder = { Text("确认密码", fontSize = McmFont.f15, color = McmColors.text4) },
                 visualTransformation = PasswordVisualTransformation(),
-                shape = RoundedCornerShape(McmRadius.full),
+                shape = RoundedCornerShape(McmRadius.md),
                 colors = profileInputColors(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             )
         }
         Spacer(Modifier.height(McmSpace.s3))
+        Text("邮箱", fontSize = McmFont.caption, color = McmColors.text3)
+        Spacer(Modifier.height(McmSpace.s1))
         OutlinedTextField(
             value = email,
             onValueChange = { email = it; error = null },
@@ -182,7 +244,7 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
             enabled = !submitting,
             singleLine = true,
             placeholder = { Text("邮箱", fontSize = McmFont.f15, color = McmColors.text4) },
-            shape = RoundedCornerShape(McmRadius.full),
+            shape = RoundedCornerShape(McmRadius.md),
             colors = profileInputColors(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         )
@@ -190,6 +252,8 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
         if (acc.signupCaptcha) {
             if (isPhoneTarget) {
                 Spacer(Modifier.height(McmSpace.s3))
+                Text("手机号", fontSize = McmFont.caption, color = McmColors.text3)
+                Spacer(Modifier.height(McmSpace.s1))
                 OutlinedTextField(
                     value = phone,
                     onValueChange = { phone = it; error = null },
@@ -197,7 +261,7 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
                     enabled = !submitting,
                     singleLine = true,
                     placeholder = { Text("手机号", fontSize = McmFont.f15, color = McmColors.text4) },
-                    shape = RoundedCornerShape(McmRadius.full),
+                    shape = RoundedCornerShape(McmRadius.md),
                     colors = profileInputColors(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
                 )
@@ -211,7 +275,7 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
                     enabled = !submitting,
                     singleLine = true,
                     placeholder = { Text(if (isPhoneTarget) "短信验证码" else "邮箱验证码", fontSize = McmFont.f15, color = McmColors.text4) },
-                    shape = RoundedCornerShape(McmRadius.full),
+                    shape = RoundedCornerShape(McmRadius.md),
                     colors = profileInputColors(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
@@ -253,11 +317,12 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
                 enabled = !submitting,
                 singleLine = true,
                 placeholder = { Text(if (acc.inviteRequired) "邀请码（必填）" else "邀请码（选填）", fontSize = McmFont.f15, color = McmColors.text4) },
-                shape = RoundedCornerShape(McmRadius.full),
+                shape = RoundedCornerShape(McmRadius.md),
                 colors = profileInputColors(),
             )
         }
 
+        }
         if (acc.signupVerify) {
             Spacer(Modifier.height(McmSpace.s4))
             Text("人机验证", fontSize = McmFont.f13, fontWeight = FontWeight.Medium, color = McmColors.text2)
@@ -348,97 +413,65 @@ fun RegisterScreen(modifier: Modifier = Modifier) {
 
         if (acc.agreement) {
             Spacer(Modifier.height(McmSpace.s3))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(McmRadius.sm)).clickable(enabled = !submitting) { agreed = !agreed },
+            McmPressable(
+                onClick = { agreed = !agreed },
+                enabled = !submitting,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(McmRadius.sm),
             ) {
-                Checkbox(
-                    checked = agreed,
-                    onCheckedChange = { agreed = it },
-                    enabled = !submitting,
-                    colors = CheckboxDefaults.colors(
-                        checkedColor = McmColors.brand,
-                        uncheckedColor = McmColors.text4,
-                        checkmarkColor = McmColors.bg,
-                    ),
-                )
-                Text("我已阅读并同意《用户协议》和《隐私政策》", fontSize = McmFont.f12, color = McmColors.text3)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = agreed,
+                        onCheckedChange = { agreed = it },
+                        enabled = !submitting,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = McmColors.brand,
+                            uncheckedColor = McmColors.text4,
+                            checkmarkColor = McmColors.bg,
+                        ),
+                    )
+                    Text("我已阅读并同意《用户协议》和《隐私政策》", fontSize = McmFont.f12, color = McmColors.text3)
+                }
             }
         }
 
         if (hint.isNotBlank()) {
             Spacer(Modifier.height(4.dp))
-            Text(hint, fontSize = McmFont.f12, color = McmColors.text3)
+            Text(hint, fontSize = McmFont.caption, color = McmColors.text3)
         }
         error?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, fontSize = McmFont.f12, color = McmColors.badgeV)
+            Text(it, fontSize = McmFont.caption, color = McmColors.brandText)
         }
-        Spacer(Modifier.height(McmSpace.s4))
-        Button(
-            onClick = {
-                if (submitting) return@Button
-                if (name.trim().isEmpty()) { error = "请输入用户名"; return@Button }
-                if (password.length < 6) { error = "密码至少 6 位"; return@Button }
-                if (needConfirm && password != confirm) { error = "两次输入的密码不一致"; return@Button }
-                if (!Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()) { error = "邮箱格式错误"; return@Button }
-                if (acc.signupCaptcha) {
-                    if (isPhoneTarget && !Regex("^1[3-9]\\d{9}$").matches(phone.trim())) { error = "手机号码格式有误"; return@Button }
-                    if (signupCode.trim().isEmpty()) { error = "请输入验证码"; return@Button }
-                }
-                if (acc.inviteRequired && inviteCode.trim().isEmpty()) { error = "请输入邀请码"; return@Button }
-                if (acc.agreement && !agreed) { error = "请先阅读并同意用户协议和隐私政策"; return@Button }
-                if (acc.signupVerify) {
-                    val c = captcha
-                    if (c == null || c.token.isBlank()) { error = "人机验证尚未加载，请刷新"; return@Button }
-                    if (c.type == "image" && captchaAnswer.trim().isEmpty()) { error = "请输入图形验证码"; return@Button }
-                }
-                submitting = true
-                error = null
-                scope.launch {
-                    try {
-                        val msg = ProfileApi.register(
-                            name = name,
-                            password = password,
-                            confirmPassword = if (needConfirm) confirm else password,
-                            email = email,
-                            phone = phone,
-                            signupCode = signupCode,
-                            inviteCode = inviteCode,
-                            agree = agreed,
-                            captchaToken = captcha?.token.orEmpty(),
-                            captchaAnswer = captchaAnswer,
-                            captchaOffset = sliderOffset.roundToInt(),
-                        )
-                        toast.show(msg.ifBlank { "注册成功" })
-                        runCatching { Session.refreshMe() }
-                        nav.back()
-                        nav.back()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        error = e.message?.ifBlank { "注册失败" } ?: "注册失败"
-                        captchaReload++
-                    } finally {
-                        submitting = false
-                    }
-                }
-            },
-            enabled = !submitting && !captchaLoading,
-            shape = RoundedCornerShape(26.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = Color.White,
-                disabledContainerColor = McmColors.bg3,
-                disabledContentColor = McmColors.text4,
-            ),
-            modifier = Modifier.fillMaxWidth().height(50.dp),
-        ) { Text(if (submitting) "注册中…" else "注册", fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold) }
-        Spacer(Modifier.height(McmSpace.s3))
-        TextButton(onClick = { if (!submitting) nav.back() }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        Spacer(Modifier.height(McmSpace.s2))
+        TextButton(onClick = { if (!submitting) nav.back() }) {
             Text("返回登录", fontSize = McmFont.f13, color = McmColors.text3)
         }
-        Spacer(Modifier.height(McmSpace.s5))
+        Spacer(Modifier.height(McmSpace.s6))
+      }
+      // 模板 C：底部固定 48dp 唯一主按钮
+      Column(modifier = Modifier.fillMaxWidth().background(McmColors.bg)) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(McmColors.line))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
+            contentAlignment = Alignment.Center,
+        ) {
+            McmLoadingButton(
+                text = "注册",
+                loading = submitting,
+                loadingText = "注册中…",
+                onClick = ::submit,
+                enabled = !submitting && !captchaLoading,
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            )
+        }
+      }
     }
 }
 

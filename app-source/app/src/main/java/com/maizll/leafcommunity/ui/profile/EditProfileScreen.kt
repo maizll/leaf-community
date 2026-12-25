@@ -3,7 +3,7 @@ package com.maizll.leafcommunity.ui.profile
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,15 +31,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmImage
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
+import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSpace
 import kotlinx.coroutines.CancellationException
@@ -179,19 +183,27 @@ fun EditProfileScreen(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxSize()
             .background(McmColors.bg2)
-            .verticalScroll(rememberScrollState())
-            .padding(McmSpace.gutter),
+            .imePadding(),
     ) {
-        ProfileCard {
-            Row(
+      Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = McmSpace.gutter),
+      ) {
+        Spacer(Modifier.height(McmSpace.s3))
+        ProfileSectionCard {
+            // 头像行整行可点：点击头像或「点击更换头像」都打开相册选择
+            McmPressable(
+                onClick = { picker.launch("image/*") },
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+                shape = RoundedCornerShape(McmRadius.md),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clickable(enabled = !busy) { picker.launch("image/*") },
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     McmImage(
                         model = avatarUrl,
@@ -201,22 +213,21 @@ fun EditProfileScreen(modifier: Modifier = Modifier) {
                         shape = CircleShape,
                         background = McmColors.brandSoft,
                     )
-                }
-                Spacer(Modifier.size(McmSpace.s3))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (uploading) "头像上传中…" else "点击更换头像",
-                        fontSize = McmFont.f14,
-                        fontWeight = FontWeight.Medium,
-                        color = McmColors.text,
-                        modifier = Modifier.clickable(enabled = !busy) { picker.launch("image/*") },
-                    )
-                    Spacer(Modifier.height(McmSpace.s1))
-                    Text(
-                        text = "从相册选择图片，上传后立即生效",
-                        fontSize = McmFont.f12,
-                        color = McmColors.text3,
-                    )
+                    Spacer(Modifier.size(McmSpace.s3))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (uploading) "头像上传中…" else "点击更换头像",
+                            fontSize = McmFont.f14,
+                            fontWeight = FontWeight.Medium,
+                            color = McmColors.text,
+                        )
+                        Spacer(Modifier.height(McmSpace.s1))
+                        Text(
+                            text = "从相册选择图片，上传后立即生效",
+                            fontSize = McmFont.f12,
+                            color = McmColors.text3,
+                        )
+                    }
                 }
             }
 
@@ -230,8 +241,9 @@ fun EditProfileScreen(modifier: Modifier = Modifier) {
                 enabled = !busy,
                 singleLine = true,
                 placeholder = {
-                    Text("2-30 个字符", fontSize = McmFont.f14, color = McmColors.text4)
+                    Text("2-30 个字符", fontSize = McmFont.noteTitle, color = McmColors.text4)
                 },
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                 shape = RoundedCornerShape(McmRadius.md),
                 colors = profileInputColors(),
             )
@@ -261,23 +273,40 @@ fun EditProfileScreen(modifier: Modifier = Modifier) {
                 enabled = !busy,
                 singleLine = false,
                 placeholder = {
-                    Text("请简短地介绍自己", fontSize = McmFont.f14, color = McmColors.text4)
+                    Text("请简短地介绍自己", fontSize = McmFont.noteTitle, color = McmColors.text4)
                 },
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                 shape = RoundedCornerShape(McmRadius.md),
                 colors = profileInputColors(),
             )
         }
 
-        Spacer(Modifier.height(McmSpace.s4))
-        ProfilePrimaryButton(
-            text = when {
-                saving -> "保存中…"
-                uploading -> "头像上传中…"
-                else -> "保存"
-            },
-            onClick = { save() },
-            enabled = !busy,
-        )
         Spacer(Modifier.height(McmSpace.s6))
+      }
+      // 模板 C：底部固定 48dp 主按钮（提交中转圈、随键盘上移）
+      Column(modifier = Modifier.fillMaxWidth().background(McmColors.bg)) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(McmColors.line))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
+            contentAlignment = Alignment.Center,
+        ) {
+            McmLoadingButton(
+                text = "保存",
+                loading = busy,
+                loadingText = if (uploading) "头像上传中…" else "保存中…",
+                onClick = { save() },
+                enabled = !busy,
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            )
+        }
+      }
     }
 }

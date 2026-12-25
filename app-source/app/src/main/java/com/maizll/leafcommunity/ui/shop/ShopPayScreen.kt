@@ -6,17 +6,15 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -33,6 +32,7 @@ import com.maizll.leafcommunity.data.ApiClient
 import com.maizll.leafcommunity.data.api.shop.ShopApi
 import com.maizll.leafcommunity.data.session.SessionCookieStore
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -54,10 +54,10 @@ fun ShopPayScreen(url: String, orderId: Long = 0L, html: String = "") {
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().background(McmColors.bg)) {
+    Column(Modifier.fillMaxSize().background(McmColors.bg2)) {
         Text(
             text = "请选择支付方式完成付款，支付后点下方「我已完成支付」",
-            fontSize = McmFont.f12,
+            fontSize = McmFont.caption,
             color = McmColors.text3,
             modifier = Modifier
                 .fillMaxWidth()
@@ -89,14 +89,18 @@ fun ShopPayScreen(url: String, orderId: Long = 0L, html: String = "") {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s1),
             horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
         ) {
-            Button(
+            McmLoadingButton(
+                text = "我已完成支付",
+                loading = checking,
+                loadingText = "查询支付结果…",
                 onClick = {
                     if (orderId <= 0L) {
                         nav.back()
-                        return@Button
+                        return@McmLoadingButton
                     }
                     checking = true
                     scope.launch {
@@ -119,22 +123,14 @@ fun ShopPayScreen(url: String, orderId: Long = 0L, html: String = "") {
                     }
                 },
                 enabled = !checking,
-                shape = RoundedCornerShape(McmRadius.full),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = McmColors.brand,
-                    contentColor = McmColors.bg,
-                ),
-                contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp),
-            ) {
-                Text(
-                    text = if (checking) "查询支付结果…" else "我已完成支付",
-                    fontSize = McmFont.f15,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+                    .height(48.dp),
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+            )
         }
     }
 }

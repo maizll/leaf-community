@@ -1,13 +1,7 @@
 package com.maizll.leafcommunity.ui.shop
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +12,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -27,7 +20,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.data.api.shop.formatShopPrice
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmText
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
 
@@ -42,32 +37,39 @@ internal fun SelectChip(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(McmRadius.full)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(
-                when {
-                    !enabled -> McmColors.bg3
-                    selected -> McmColors.brand
-                    else -> McmColors.bg2
-                },
-            )
-            .border(1.dp, if (selected && enabled) McmColors.brand else McmColors.bg2, shape)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    // 视觉仍是原胶囊 chips，热区由共享 McmPressable 统一到 ≥48dp；禁用保持旧配色（不额外降透明）。
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        disabledAlpha = 1f,
     ) {
-        Text(
-            text = label,
-            fontSize = McmFont.f13,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = when {
-                !enabled -> McmColors.text4
-                selected -> McmColors.bg
-                else -> McmColors.text3
-            },
-            maxLines = 1,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-        )
+        Box(
+            modifier = Modifier
+                .clip(shape)
+                .background(
+                    when {
+                        !enabled -> McmColors.bg3
+                        selected -> McmColors.brand
+                        else -> McmColors.bg2
+                    },
+                )
+                .border(1.dp, if (selected && enabled) McmColors.brand else McmColors.bg2, shape)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                fontSize = McmFont.f13,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = when {
+                    !enabled -> McmColors.text4
+                    selected -> McmColors.bg
+                    else -> McmColors.text3
+                },
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -90,8 +92,9 @@ internal fun ShopPrice(
         Text(
             text = "免费",
             fontSize = numberSize,
-            fontWeight = FontWeight.Bold,
-            color = McmColors.brand,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.brandText,
+            style = McmText.tnum,
             maxLines = 1,
             modifier = modifier,
         )
@@ -103,8 +106,8 @@ internal fun ShopPrice(
             text = if (points) "积分" else "¥",
             fontSize = symbolSize,
             lineHeight = symbolSize * 1.2f,
-            fontWeight = FontWeight.Bold,
-            color = McmColors.brand,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.brandText,
             maxLines = 1,
             modifier = Modifier.padding(bottom = 2.dp),
         )
@@ -113,27 +116,12 @@ internal fun ShopPrice(
             text = formatShopPrice(price),
             fontSize = numberSize,
             lineHeight = numberSize * 1.1f,
-            fontWeight = FontWeight.Bold,
-            color = McmColors.brand,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.brandText,
+            style = McmText.tnum,
             maxLines = 1,
         )
     }
-}
-
-/** 骨架屏呼吸透明度（商城包内公用）。 */
-@Composable
-internal fun shopSkeletonAlpha(): Float {
-    val transition = rememberInfiniteTransition(label = "shop_skeleton")
-    val alpha by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 720),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "shop_skeleton_alpha",
-    )
-    return alpha
 }
 
 /** 数量步进器：－ qty ＋，最小 1、最大 max。 */
@@ -160,19 +148,26 @@ internal fun QtyStepper(
 @Composable
 private fun StepButton(label: String, enabled: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(McmRadius.sm)
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(shape)
-            .background(if (enabled) McmColors.bg2 else McmColors.bg3)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
+    // 视觉保持 30dp 小方块，热区交给共享 McmPressable（≥48dp）；禁用保持旧配色。
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        disabledAlpha = 1f,
     ) {
-        Text(
-            text = label,
-            fontSize = McmFont.f16,
-            color = if (enabled) McmColors.text2 else McmColors.text4,
-        )
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(shape)
+                .background(if (enabled) McmColors.bg2 else McmColors.bg3),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                fontSize = McmFont.f16,
+                color = if (enabled) McmColors.text2 else McmColors.text4,
+            )
+        }
     }
 }
 

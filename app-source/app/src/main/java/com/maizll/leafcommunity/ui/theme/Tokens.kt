@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
@@ -23,10 +22,42 @@ import kotlin.math.pow
  */
 object McmColors {
     private val DefaultBrand = Color(0xFFFF2442)
-    private val DefaultBrandVivid = Color(0xFFFF3B57)
-    private val DefaultBrandPress = Color(0xFFE01B36)
+    // vivid / press 与 setBrand() 自定义分支的派生公式在 #FF2442 下的推导值逐字相同，
+    // 且与 H5（mcm.js applyBrandVars：vivid = 品牌 90% + 白 10%、press = 品牌 86% + 黑 14%）
+    // 与 CSS 令牌层静态兜底（mcm-tokens.css #FF3A55 / #DB1F39）一致。
+    private val DefaultBrandVivid = Color(0xFFFF3A55)
+    private val DefaultBrandPress = Color(0xFFDB1F39)
     private val DefaultBrandSoft = Color(0xFFFFE9EC)
+    /** 第五档：品牌色作「页面浅底上的文字」时的可读色（默认 #D81B33）。 */
     private val DefaultBrandText = Color(0xFFD81B33)
+    /**
+     * 第六档：品牌色作「品牌浅底（brandSoft）上的文字」时的可读色。
+     * 默认 #C2182E，对 brandSoft #FFE9EC 对比 5.231（第五档 #D81B33 只有 4.393，不达标）。
+     */
+    private val DefaultBrandTextOnSoft = Color(0xFFC2182E)
+    /**
+     * 白字承载档（brandOnWhite）：品牌色作「承载白字」的底色时的可读色。
+     * 默认 #C01B32 —— 默认品牌色 #FF2442 上压纯白只有 3.767（不达标），
+     * 本档是「白字（含 85% / 90% 半透明白字）对其对比 ≥4.5」的最浅一档。
+     */
+    private val DefaultBrandOnWhite = Color(0xFFC01B32)
+    /**
+     * 品牌文字色的混色基座：start = mixSrgb(#7D0610, brand, 0.70f)，即 0.7*brand + 0.3*#7D0610。
+     * 默认 #FF2442 下 = #D81B33，与 [DefaultBrandText] 逐字相同。
+     * 与 H5 mcm.js mixHex(brand, '#7D0610', 70) 同式（pct 是第一个参数的占比）。
+     */
+    private val BrandTextMixBase = Color(0xFF7D0610)
+    /**
+     * 品牌文字色的对比基准底候选（静态浅底 #FFE9EC）。
+     * 与 H5 mcm.js brandTextBaseBg() 同口径：取「派生 brandSoft」与本值中相对亮度更低者，
+     * 因为深色文字的对比度 = (L底+0.05)/(L字+0.05)，底越暗对比越低。
+     */
+    private val BrandTextBaseRef = Color(0xFFFFE9EC)
+    /**
+     * 浅色页面底（与 [bg2] 浅色值同源），保留供中性灰体系引用。
+     * 注意：品牌文字色的对比基准已改用 [BrandTextBaseRef]（#FFE9EC，更暗），
+     * 见 [setBrand] 注释；本常量不再承担品牌文字对比基准职责。
+     */
     private val PageLight = Color(0xFFF5F6F7)
     private val BrandHexRegex = Regex("^#[0-9a-fA-F]{6}$")
 
@@ -39,9 +70,21 @@ object McmColors {
         private set
     var brandSoft by mutableStateOf(DefaultBrandSoft)     // 浅底：选中态底色、标签底
         private set
+    /**
+     * 白字承载档：品牌色作「承载白字」的底色（签到卡 / 会员卡等品牌渐变卡）。
+     * 取「白字 85% 叠加后与该底色对比 ≥4.5」的**最浅**一档；渐变深端见 [brandOnWhiteDeep]。
+     */
+    var brandOnWhite by mutableStateOf(DefaultBrandOnWhite)
+        private set
 
     /** 浅色模式下品牌文字的可读色：默认 #D81B33，后台换色时按与页面底对比度 ≥4.5 向黑校正。 */
     private var brandTextLight by mutableStateOf(DefaultBrandText)
+
+    /**
+     * 浅色模式下「品牌浅底上的品牌文字」的可读色（第六档）。
+     * 默认 #C2182E（对 brandSoft #FFE9EC 对比 5.231）；后台换色时按同一算法派生。
+     */
+    private var brandTextOnSoftLight by mutableStateOf(DefaultBrandTextOnSoft)
 
     /** 品牌浅底（夜间自适应）：浅色用 brandSoft，夜间用品牌色 22% 叠加，避免夜间出现亮粉色块。 */
     val brandSoftSurface: Color get() = if (dark) brand.copy(alpha = 0.22f) else brandSoft
@@ -49,9 +92,38 @@ object McmColors {
     /** 品牌色作为文字时的可读色：浅色 #D81B33（换色时按对比度校正）/ 夜间 brandVivid。 */
     val brandText: Color get() = if (dark) brandVivid else brandTextLight
 
+    /**
+     * 品牌色作为「品牌浅底（brandSoft）上的文字」时的可读色（第六档）。
+     * 浅色 #C2182E（对 #FFE9EC 对比 5.231）。
+     *
+     * 与夜间模式无关：底色 [brandSoft] 本身不随夜间切换（夜间仍是浅粉 #FFE9EC），
+     * 所以字色必须始终是深色可读档。若夜间改用 brandVivid（#FF3A55），
+     * 它在 #FFE9EC 上的对比度只有 3.026（不达标），属于把浅底配亮字。
+     */
+    val brandTextOnSoft: Color get() = brandTextOnSoftLight
+
+    /**
+     * 品牌色作为「品牌浅底（[brandSoftSurface]）上的文字」时的可读色（第六档 · 夜间自适应底）。
+     *
+     * 浅色模式：[brandSoftSurface] == [brandSoft]，与 [brandTextOnSoft] 同值（#C2182E，对 #FFE9EC 5.231）。
+     *
+     * 夜间模式：[brandSoftSurface] 变成「品牌色 22% 叠加」的深色底（默认品牌色下合成到页面底约 #4D1E26），
+     * 此时亮档 brandVivid（#FF3A55）在该底上只有 3.916（不达标），故改用「品牌色 + 白 各半」的亮品牌调
+     * （默认 #FF92A1，对 #4D1E26 为 6.460，对最亮底 #56262F 仍有 5.763；自定义色样本最差 5.173）。
+     *
+     * 该档是 App 端独有的夜间自适应底配套色，H5 无对应底色，不参与两端逐字一致。
+     */
+    val brandTextOnSoftSurface: Color get() = if (dark) mixSrgb(brand, Color.White, 0.50f) else brandTextOnSoftLight
+
     /** 品牌主按钮 / 角标底色：默认 #E01B36，配 [onBrand] 白字。 */
     val brandFill: Color get() = brandPress
     val brandAction: Color get() = brandPress
+
+    /**
+     * 白字承载档的渐变深端：在 [brandOnWhite] 基础上再压深一档（sRGB 通道 14% 黑）。
+     * 供品牌渐变卡（签到 / 会员）作渐变另一端；白字对其对比 ≥4.5（比承载档更暗，更达标）。
+     */
+    val brandOnWhiteDeep: Color get() = mixSrgb(brandOnWhite, Color.Black, 0.14f)
 
     /** 在线点等积极状态色。 */
     val positive: Color get() = if (dark) Color(0xFF3DBE83) else Color(0xFF2E9E6B)
@@ -117,14 +189,56 @@ object McmColors {
             brandVivid = DefaultBrandVivid
             brandPress = DefaultBrandPress
             brandSoft = DefaultBrandSoft
+            // 默认色用契约常量，不走公式：公式解出的 #CF1A31 比第五档 #D81B33 更暗，
+            // 而 H5 brandTextFor() 对默认色也是直接返回 #D81B33，两端必须逐字一致。
             brandTextLight = DefaultBrandText
+            brandTextOnSoftLight = DefaultBrandTextOnSoft
+            // 白字承载档同样走契约常量（默认 #C01B32），与公式分支不共用一套推导。
+            brandOnWhite = DefaultBrandOnWhite
         } else {
-            brandVivid = lerp(base, Color.White, 0.10f)
-            brandPress = lerp(base, Color.Black, 0.14f)
-            brandSoft = lerp(base, Color.White, 0.90f)
-            brandTextLight = ensureContrast(brandPress, PageLight)
+            // 派生色一律走 sRGB 通道插值（mixSrgb），与 H5 mcm.js mixHex 同口径。
+            // 比例与 H5 一一对应：vivid = 品牌90%+白10%、press = 品牌86%+黑14%、soft = 品牌10%+白90%。
+            brandVivid = mixSrgb(base, Color.White, 0.10f)
+            brandPress = mixSrgb(base, Color.Black, 0.14f)
+            brandSoft = mixSrgb(base, Color.White, 0.90f)
+            // 品牌文字色统一算法（与 H5 mcm.js brandTextFor() / brandTextOnSoftFor() 同式）：
+            //   start = mixSrgb(#7D0610, brand, 0.70f)  →  0.7*brand + 0.3*#7D0610
+            //   base2 = 派生 brandSoft 与 #FFE9EC 中相对亮度更低者（深色文字底越暗对比越低）
+            //   text  = ensureContrast(start, base2)  逐档向黑直到 ≥4.5
+            // 第五档（页面底/中性浅底上的品牌字）用 base2。
+            val start = mixSrgb(BrandTextMixBase, base, 0.70f)
+            val base2 = if (luminance(brandSoft) < luminance(BrandTextBaseRef)) brandSoft else BrandTextBaseRef
+            brandTextLight = ensureContrast(start, base2)
+            // 第六档（品牌浅底上的品牌字）：与第五档**共用同一起点 start**，但基准底多取一档 chip 底。
+            // 为什么必须多取 chip12%（品牌 12% + 白 88%）：品牌浅底不止品牌 soft 一种，
+            // 还有「chip 底」——实测相对亮度 #FFE9EC = 0.8559，而 chip12% = 0.8312 更暗；
+            // 深色文字的对比度 = (L底+0.05)/(L字+0.05)，底越暗对比越低，chip 底才是真正最不利底。
+            // 旧实现（base3 缺 chip12%）在随机 20 万自定义色里漏判 1719 个（0.86%），
+            // 例 #F420E0 → #c7179b on #fee4fb 只有 4.399。
+            // 不变式：base3 ≤ base2（更暗）⇒ 第六档亮度 ≤ 第五档亮度 ⇒ 第六档永远不浅于第五档。
+            val chip12 = mixSrgb(base, Color.White, 0.88f)
+            val base3 = listOf(brandSoft, chip12, BrandTextBaseRef).minByOrNull { luminance(it) }!!
+            brandTextOnSoftLight = ensureContrast(start, base3)
+            // 白字承载档：以 brandPress 为起点向黑逐档，取「白字 85% 叠加后对其自身 ≥4.5」的最浅一档。
+            brandOnWhite = ensureWhiteOnBrand(brandPress)
         }
         return true
+    }
+
+    /**
+     * sRGB 通道线性插值，语义与 androidx.compose.ui.graphics.lerp(a, b, f) 一致：
+     * 结果 = a * (1 - f) + b * f。
+     *
+     * 为什么要自己写而不用 Compose 的 lerp：
+     * Compose 1.8 的 lerp(Color, Color, Float) 在 **Oklab** 空间插值，不是 sRGB 通道插值。
+     * 实测（Robolectric）：lerp(#FF2442, White, 0.10) = #FF4A56（Oklab），
+     * 而 H5 mcm.js mixHex(brand, '#ffffff', 10) 是 sRGB 通道插值 = #FF3A55，两者差 10/255 以上。
+     * 品牌派生色必须与 H5 逐字一致（契约常量 #FF3A55 / #DB1F39 就是 H5 sRGB 口径的解），
+     * 故本项目统一走 sRGB 通道口径。
+     */
+    private fun mixSrgb(a: Color, b: Color, f: Float): Color {
+        fun mix(x: Float, y: Float) = x * (1f - f) + y * f
+        return Color(mix(a.red, b.red), mix(a.green, b.green), mix(a.blue, b.blue))
     }
 
     private fun luminance(c: Color): Float {
@@ -142,10 +256,36 @@ object McmColors {
         if (contrast(fg, bg) >= 4.5f) return fg
         var out = fg
         for (i in 1..24) {
-            out = lerp(fg, Color.Black, i / 24f)
+            // sRGB 通道插值向黑逐档，与 H5 mcm.js ensureContrast 的 mixHex(fg,'#000000',100-i/24*100) 同口径
+            out = mixSrgb(fg, Color.Black, i / 24f)
             if (contrast(out, bg) >= 4.5f) break
         }
         return out
+    }
+
+    /**
+     * 取「最浅的」一档品牌底色，使白字（默认 85% 透明度）叠加在其上后与该底色的对比度 ≥4.5。
+     *
+     * 为什么不能直接用 brandPress：
+     *   默认色 #FF2442 上纯白只有 3.767、按压档 #DB1F39 上纯白 4.941，
+     *   而 85% 半透明白字只有 3.767 / 3.19 —— 一律不达标。
+     * 这里以 brandPress 为起点向黑逐档（与 [ensureContrast] 同口径：mixSrgb(base, Black, i/24)），
+     * 取**第一个**满足条件的档位（即最浅的一档），尽量贴近原品牌观感。
+     *
+     * 半透明白字在底色上的实际合成色 = 底色 ×(1-alpha) + 白色 ×alpha，
+     * 对比度按合成色与底色计算（WCAG 对半透明文字按合成后实际呈现色判定）。
+     */
+    private fun ensureWhiteOnBrand(base: Color, alpha: Float = 0.85f): Color {
+        for (i in 0..24) {
+            val v = mixSrgb(base, Color.Black, i / 24f)
+            val on = Color(
+                v.red * (1f - alpha) + alpha,
+                v.green * (1f - alpha) + alpha,
+                v.blue * (1f - alpha) + alpha,
+            )
+            if (contrast(on, v) >= 4.5f) return v
+        }
+        return Color.Black
     }
 
     /** 当前品牌色是否为默认小红书红。 */
@@ -183,11 +323,16 @@ object McmRadius {
     val full: Dp get() = 999.dp
 }
 
-/** 外观效果令牌：卡片风格（flat 无边框 / border 细描边 / shadow 轻投影） */
+/**
+ * 外观效果令牌：卡片风格。
+ * 0.6 全站风格起只有两种形态：border（白底 + 1px line2 描边，默认）/ shadow（轻投影）。
+ * 旧版后台下发的 flat（以及任何未知值）一律回落 border —— 0.6 不再提供「无描边」白卡；
+ * 线上 get_circles 目前仍会下发 theme.cardStyle="flat"（插件默认值），这里统一收敛到 border。
+ */
 object McmFx {
-    var cardStyle by mutableStateOf("flat")
+    var cardStyle by mutableStateOf("border")
         private set
-    fun applyCardStyle(v: String) { cardStyle = if (v == "border" || v == "shadow") v else "flat" }
+    fun applyCardStyle(v: String) { cardStyle = if (v == "border" || v == "shadow") v else "border" }
 }
 
 /** 字号刻度（sp） */
@@ -230,14 +375,30 @@ object McmText {
 
 /** 固定尺寸 */
 object McmSize {
-    val header = 52.dp                     // 顶栏高度（Premium R1）
+    val header = 48.dp                     // 顶栏高度（全站紧凑顶栏；原 52dp）
     val topBarHit = 44.dp                  // 顶栏图标热区
     val tabbar = 56.dp                     // --mcm-tabbar-h（不含系统导航栏 inset）
     val iconBtn = 36.dp                    // 顶栏图标点击热区
     val avatar = 38.dp                     // --mcm-avatar
 
+    /** 全局正文内容最大宽度：宽屏（平板/折叠屏横屏）正文卡在此宽度并居中，顶栏/底栏/播放器不受限。 */
+    val contentMaxWidth = 840.dp
+
     // ── 小红书式布局新增的尺寸（只加尺寸，不加色值）──
     val homeTabs = 44.dp                   // 首页频道 tab 行高（顶栏位置改为频道条）
+
+    // ── Tab 行指示条与横滑提示 ──
+    /** Tab 选中指示条宽度（0.6 规范：16dp 品牌色短横）。 */
+    val tabIndicatorWidth = 16.dp
+    /**
+     * Tab 选中指示条厚度（0.6 规范：2dp）。
+     *
+     * 注意：Material3 1.3.2 的 `TabRowDefaults.PrimaryIndicator` 在本项目 Tab 行上下文里会被裁掉
+     * 1dp（实测 2.dp→1dp、4.dp→3dp，恒定少 1dp），因此指示条改为自绘 Box，见 McmAnimatedTabs。
+     */
+    val tabIndicatorHeight = 2.dp
+    /** 横滑提示渐隐遮罩宽度（栏目条左右两端的可横滑提示）。 */
+    val tabEdgeFadeWidth = 16.dp
     val noteAvatar = 16.dp                 // 瀑布流卡片作者头像
     val noteGutter = 8.dp                  // 瀑布流左右边距 / 列间距（比正文页更窄，图片占比更大）
     val addBtn = 44.dp                     // 底栏中间「+」按钮
@@ -262,6 +423,8 @@ object McmProfile {
 
     // 头部
     val coverHeight = 156.dp
+    /** S2 信息卡头像（混合定稿：无封面紧凑头，头像 62）。 */
+    val infoAvatar = 62.dp
     val coverScrimHeight = 116.dp
     val avatar = 76.dp
     val avatarRing = 3.dp
@@ -276,7 +439,7 @@ object McmProfile {
     val buttonRadius = 12.dp
 
     // 功能入口白卡：5 列 × 2 行，行间 1dp 细线（数量/顺序/标签显隐仍由后台配置决定）
-    val toolColsMax = 5
+    val toolColsMax = 4
     val toolIcon = 24.dp
     val toolIconLabelGap = 6.dp
     val toolGap = 8.dp

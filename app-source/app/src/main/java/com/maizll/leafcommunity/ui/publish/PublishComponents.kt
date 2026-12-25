@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maizll.leafcommunity.ui.common.McmIcons
+import com.maizll.leafcommunity.ui.common.McmPressable
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -66,32 +67,40 @@ internal fun PublishChip(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(McmRadius.full)
-    Box(
-        modifier = Modifier
-            .height(32.dp)
-            .clip(shape)
-            .background(
-                when {
-                    !enabled -> McmColors.bg2
-                    selected -> McmColors.brand
-                    else -> McmColors.bg2
-                },
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
+    // 视觉仍是 32dp 高胶囊，热区由共享 McmPressable 统一到 ≥48dp（按下有规范 ripple；禁用不降透明保持旧外观）。
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        disabledAlpha = 1f,
     ) {
-        Text(
-            text = label,
-            fontSize = McmFont.f13,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = when {
-                !enabled -> McmColors.text4
-                selected -> McmColors.bg
-                else -> McmColors.text2
-            },
-            maxLines = 1,
-        )
+        Box(
+            modifier = Modifier
+                .height(32.dp)
+                .clip(shape)
+                .background(
+                    when {
+                        !enabled -> McmColors.bg3
+                        selected -> McmColors.brandSoft
+                        else -> McmColors.bg3
+                    },
+                )
+                .then(if (selected && enabled) Modifier.border(1.dp, McmColors.brand, shape) else Modifier)
+                .padding(horizontal = 14.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                fontSize = McmFont.f13,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = when {
+                    !enabled -> McmColors.text4
+                    selected -> McmColors.brandTextOnSoft
+                    else -> McmColors.text2
+                },
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -100,9 +109,9 @@ internal fun PublishChip(
 internal fun PublishSectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        modifier = modifier.padding(start = McmSpace.s1, bottom = McmSpace.s2),
-        fontSize = McmFont.f12,
-        fontWeight = FontWeight.Medium,
+        modifier = modifier.padding(start = 4.dp, bottom = McmSpace.s2),
+        fontSize = McmFont.f13,
+        fontWeight = FontWeight.SemiBold,
         color = McmColors.text3,
     )
 }
@@ -218,7 +227,7 @@ internal fun PublishSettingCard(
             .fillMaxWidth()
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line, shape),
+            .border(1.dp, McmColors.line2, shape),
         content = content,
     )
 }
@@ -248,40 +257,48 @@ internal fun PublishSettingRow(
         targetValue = if (expanded) 270f else 180f,
         label = "publish_setting_arrow",
     )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(McmRadius.sm),
+        disabledAlpha = 1f,
     ) {
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            fontSize = McmFont.f15,
-            color = if (enabled) McmColors.text else McmColors.text4,
-            maxLines = 1,
-        )
-        if (value.isNotBlank()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 52.dp)
+                .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
             Text(
-                text = value,
-                modifier = Modifier.widthIn(max = 150.dp),
-                fontSize = McmFont.f13,
-                color = McmColors.text3,
+                text = title,
+                modifier = Modifier.weight(1f),
+                fontSize = McmFont.noteTitle,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) McmColors.text else McmColors.text4,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            )
+            if (value.isNotBlank()) {
+                Text(
+                    text = value,
+                    modifier = Modifier.widthIn(max = 150.dp),
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Icon(
+                imageVector = McmIcons.Back,
+                contentDescription = if (expanded) "收起" else "展开",
+                tint = McmColors.text4,
+                modifier = Modifier
+                    .size(16.dp)
+                    .rotate(arrowAngle),
             )
         }
-        Icon(
-            imageVector = McmIcons.Back,
-            contentDescription = if (expanded) "收起" else "展开",
-            tint = McmColors.text4,
-            modifier = Modifier
-                .size(16.dp)
-                .rotate(arrowAngle),
-        )
     }
 }
 
@@ -323,37 +340,44 @@ internal fun PublishDashedAddTile(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(10.dp)
-    Column(
-        modifier = modifier
-            .size(size)
-            .clip(shape)
-            .background(McmColors.bg2)
-            .dashedBorder(McmColors.line2, 10.dp)
-            .clickable(enabled = enabled, onClick = onClick),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
+    McmPressable(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.size(size),
+        shape = shape,
+        disabledAlpha = 1f,
     ) {
-        if (loading) {
-            CircularProgressIndicator(
-                color = McmColors.brand,
-                strokeWidth = 2.dp,
-                modifier = Modifier.size(18.dp),
-            )
-        } else {
-            Icon(
-                imageVector = McmIcons.Plus,
-                contentDescription = null,
-                tint = McmColors.text3,
-                modifier = Modifier.size(22.dp),
+        Column(
+            modifier = Modifier
+                .size(size)
+                .clip(shape)
+                .background(McmColors.bg2)
+                .dashedBorder(McmColors.line2, 10.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (loading) {
+                CircularProgressIndicator(
+                    color = McmColors.brand,
+                    strokeWidth = 2.dp,
+                    modifier = Modifier.size(18.dp),
+                )
+            } else {
+                Icon(
+                    imageVector = McmIcons.Plus,
+                    contentDescription = null,
+                    tint = McmColors.text3,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = label,
+                fontSize = McmFont.f11,
+                color = if (enabled) McmColors.text3 else McmColors.text4,
+                maxLines = 1,
             )
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = label,
-            fontSize = McmFont.f11,
-            color = if (enabled) McmColors.text3 else McmColors.text4,
-            maxLines = 1,
-        )
     }
 }
 

@@ -3,7 +3,7 @@ package com.maizll.leafcommunity.ui.profile
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,8 +19,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,6 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,8 +44,11 @@ import com.maizll.leafcommunity.data.api.profile.AuthStatusInfo
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmImage
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -127,57 +129,78 @@ fun AuthApplyScreen(modifier: Modifier = Modifier) {
         }
     }
 
+    fun submit() {
+        if (submitting) return
+        val nm = name.trim()
+        if (nm.length < 4 || nm.length > 16) {
+            error = "身份名称需为 4–16 个字符"
+            return
+        }
+        submitting = true
+        error = null
+        scope.launch {
+            try {
+                val m = ProfileApi.authApply(nm, desc, msg, images)
+                toast.show(m)
+                name = ""
+                desc = ""
+                msg = ""
+                images = emptyList()
+                reloadKey++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                error = e.message?.ifBlank { "提交失败" } ?: "提交失败"
+            } finally {
+                submitting = false
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(McmColors.bg2),
     ) {
-        when {
-            loading && status == null -> StateView(StateUi.Loading)
-
-            status == null -> StateView(
-                StateUi.Error(error ?: "加载失败"),
-                onRetry = { reloadKey++ },
-            )
-
-            status!!.logged.not() -> Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(McmSpace.gutter),
-            ) {
-                ProfileLoginHint(
-                    text = "登录后申请身份认证",
-                    onLogin = { nav.push("登录") { LoginScreen() } },
-                )
-            }
-
-            else -> {
-                val s = status!!
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty→未登录引导 / content 时认证内容
+        McmStateView(
+            state = authApplyStateOf(loading = loading, status = status, error = error),
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { reloadKey++ },
+            loading = { AuthApplySkeleton() },
+            empty = {
                 Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(McmSpace.gutter),
+                ) {
+                    ProfileLoginHint(
+                        text = "登录后申请身份认证",
+                        onLogin = { nav.push("登录") { LoginScreen() } },
+                    )
+                }
+            },
+        ) { s ->
+            Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
                         .imePadding()
                         .padding(McmSpace.gutter),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(Brush.linearGradient(listOf(McmColors.brand, McmColors.brandVivid, Color(0xFFFFB199))))
-                            .padding(20.dp),
-                    ) {
-                        Column {
-                            Text("IDENTITY", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = Color.White.copy(alpha = 0.75f))
-                            Spacer(Modifier.height(8.dp))
-                            Text("身份认证", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                text = "完成认证后，你的主页和内容会展示认证标识",
-                                fontSize = 12.sp,
-                                color = Color.White.copy(alpha = 0.88f),
-                            )
-                        }
+                    ProfileSectionCard {
+                        Text(
+                            text = "身份认证",
+                            fontSize = McmFont.f20,
+                            fontWeight = FontWeight.Bold,
+                            color = McmColors.text,
+                        )
+                        Spacer(Modifier.height(McmSpace.s1))
+                        Text(
+                            text = "完成认证后，你的主页和内容会展示认证标识",
+                            fontSize = McmFont.caption,
+                            color = McmColors.text3,
+                        )
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(
@@ -226,7 +249,7 @@ fun AuthApplyScreen(modifier: Modifier = Modifier) {
                                 color = McmColors.text3,
                             )
                             Spacer(Modifier.height(McmSpace.s3))
-                            ProfileCard {
+                            ProfileSectionCard {
                                 OutlinedTextField(
                                     value = name,
                                     onValueChange = { name = it; error = null },
@@ -279,36 +302,44 @@ fun AuthApplyScreen(modifier: Modifier = Modifier) {
                                             shape = RoundedCornerShape(10.dp),
                                             background = McmColors.bg2,
                                         )
-                                        Box(
-                                            modifier = Modifier
-                                                .align(Alignment.TopEnd)
-                                                .padding(3.dp)
-                                                .size(18.dp)
-                                                .clip(RoundedCornerShape(McmRadius.full))
-                                                .background(Color(0x99000000))
-                                                .clickable(enabled = !submitting) {
-                                                    images = images - url
-                                                },
-                                            contentAlignment = Alignment.Center,
-                                        ) { Text("×", fontSize = McmFont.f14, color = Color.White) }
+                                        McmPressable(
+                                            onClick = { images = images - url },
+                                            enabled = !submitting,
+                                            modifier = Modifier.align(Alignment.TopEnd),
+                                            shape = RoundedCornerShape(McmRadius.full),
+                                            contentAlignment = Alignment.TopEnd,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(3.dp)
+                                                    .size(18.dp)
+                                                    .clip(RoundedCornerShape(McmRadius.full))
+                                                    .background(Color(0x99000000)),
+                                                contentAlignment = Alignment.Center,
+                                            ) { Text("×", fontSize = McmFont.f14, color = Color.White) }
+                                        }
                                     }
                                 }
                                 if (images.size < 3) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(76.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(McmColors.bg)
-                                            .clickable(enabled = !uploading && !submitting) {
-                                                picker.launch("image/*")
-                                            },
-                                        contentAlignment = Alignment.Center,
+                                    McmPressable(
+                                        onClick = { picker.launch("image/*") },
+                                        enabled = !uploading && !submitting,
+                                        shape = RoundedCornerShape(10.dp),
+                                        minTouchSize = 76.dp,
                                     ) {
-                                        Text(
-                                            text = if (uploading) "上传中…" else "+ 上传",
-                                            fontSize = McmFont.f12,
-                                            color = McmColors.text3,
-                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(76.dp)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(McmColors.bg),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Text(
+                                                text = if (uploading) "上传中…" else "+ 上传",
+                                                fontSize = McmFont.f12,
+                                                color = McmColors.text3,
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -319,52 +350,25 @@ fun AuthApplyScreen(modifier: Modifier = Modifier) {
                             }
 
                             Spacer(Modifier.height(McmSpace.s4))
-                            Button(
-                                onClick = {
-                                    if (submitting) return@Button
-                                    val nm = name.trim()
-                                    if (nm.length < 4 || nm.length > 16) {
-                                        error = "身份名称需为 4–16 个字符"
-                                        return@Button
-                                    }
-                                    submitting = true
-                                    error = null
-                                    scope.launch {
-                                        try {
-                                            val m = ProfileApi.authApply(nm, desc, msg, images)
-                                            toast.show(m)
-                                            name = ""
-                                            desc = ""
-                                            msg = ""
-                                            images = emptyList()
-                                            reloadKey++
-                                        } catch (e: CancellationException) {
-                                            throw e
-                                        } catch (e: Exception) {
-                                            error = e.message?.ifBlank { "提交失败" } ?: "提交失败"
-                                        } finally {
-                                            submitting = false
-                                        }
-                                    }
-                                },
+                            McmLoadingButton(
+                                text = "提交认证申请",
+                                loading = submitting,
+                                loadingText = "提交中…",
+                                onClick = ::submit,
                                 enabled = !submitting && !uploading,
+                                containerColor = McmColors.brand,
+                                contentColor = Color.White,
                                 shape = RoundedCornerShape(McmRadius.full),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = McmColors.brand,
-                                    contentColor = Color.White,
-                                    disabledContainerColor = McmColors.bg3,
-                                    disabledContentColor = McmColors.text4,
-                                ),
+                                textStyle = TextStyle(fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold),
                                 modifier = Modifier.fillMaxWidth().height(46.dp),
-                            ) { Text(if (submitting) "提交中…" else "提交认证申请", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
+                            )
                         }
                     }
 
                     if (!s.authed && !s.pending && error != null && loading.not()) {
                         // 错误已在表单上方展示
                     }
-                    Spacer(Modifier.height(McmSpace.s6))
-                }
+                Spacer(Modifier.height(McmSpace.s6))
             }
         }
     }
@@ -377,6 +381,7 @@ private fun AuthStatusCard(title: String, desc: String, color: Color) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(McmColors.bg)
+            .border(1.dp, McmColors.line2, RoundedCornerShape(16.dp))
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -391,5 +396,49 @@ private fun AuthStatusCard(title: String, desc: String, color: Color) {
         }
         Spacer(Modifier.height(8.dp))
         Text(desc, fontSize = McmFont.f13, lineHeight = 20.sp, color = McmColors.text3)
+    }
+}
+
+/**
+ * 身份认证页四态映射（供 [AuthApplyScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无状态 → Loading；无状态 → Error(error ?: "加载失败")；未登录 → Empty；已登录 → Content(status)。
+ */
+internal fun authApplyStateOf(
+    loading: Boolean,
+    status: AuthStatusInfo?,
+    error: String?,
+): McmState<AuthStatusInfo> = when {
+    loading && status == null -> McmState.Loading
+    status == null -> McmState.Error(error ?: "加载失败")
+    !status.logged -> McmState.Empty
+    else -> McmState.Content(status)
+}
+
+/** 身份认证首屏骨架：Hero 渐变块 + 三步进度 + 表单卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun AuthApplySkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        McmSkeleton(
+            Modifier.fillMaxWidth().height(88.dp),
+            shape = RoundedCornerShape(McmRadius.md),
+        )
+        McmSkeleton(
+            Modifier.fillMaxWidth().height(48.dp),
+            shape = RoundedCornerShape(14.dp),
+        )
+        ProfileSectionCard {
+            repeat(3) {
+                McmSkeleton(
+                    Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                )
+                Spacer(Modifier.height(McmSpace.s2))
+            }
+        }
     }
 }

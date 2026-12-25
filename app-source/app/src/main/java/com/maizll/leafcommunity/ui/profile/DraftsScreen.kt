@@ -1,7 +1,7 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -35,8 +36,11 @@ import com.maizll.leafcommunity.data.api.profile.DraftItem
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateLoading
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.publish.PublishScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -64,7 +68,7 @@ fun DraftsScreen(modifier: Modifier = Modifier) {
             .background(McmColors.bg2),
     ) {
         when {
-            session.user == null && !session.ready -> StateView(StateUi.Loading)
+            session.user == null && !session.ready -> Box(Modifier.fillMaxSize()) { McmStateLoading() }
             session.user == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -106,19 +110,17 @@ private fun DraftsContent() {
         }
     }
 
-    when {
-        loading && items == null -> StateView(StateUi.Loading)
-
-        items == null && error != null -> StateView(
-            StateUi.Error(error ?: "加载失败"),
-            onRetry = {
-                loading = true
-                reloadKey++
-            },
-        )
-
-        else -> {
-            val list = items.orEmpty()
+    // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时草稿列表与删除确认
+    McmStateView(
+        state = draftsStateOf(loading = loading, items = items, error = error),
+        modifier = Modifier.fillMaxSize(),
+        onRetry = {
+            loading = true
+            reloadKey++
+        },
+        loading = { DraftsSkeleton() },
+    ) { list ->
+        Box(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -214,7 +216,13 @@ private fun DraftsContent() {
 
 @Composable
 private fun DraftRow(draft: DraftItem, onDelete: () -> Unit, onOpen: () -> Unit = {}) {
-    ProfileCard(modifier = Modifier.clickable(onClick = onOpen)) {
+    McmPressable(
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(McmRadius.md),
+        scaleOnPress = true,
+    ) {
+        ProfileCard {
         Text(
             text = draft.title.ifBlank { "（无标题草稿）" },
             fontSize = McmFont.f15,
@@ -226,9 +234,9 @@ private fun DraftRow(draft: DraftItem, onDelete: () -> Unit, onOpen: () -> Unit 
         Spacer(Modifier.height(McmSpace.s1))
         Text(
             text = draft.excerpt.ifBlank { "还没有内容" },
-            fontSize = McmFont.f13,
+            fontSize = McmFont.caption,
             color = McmColors.text3,
-            maxLines = 3,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(McmSpace.s2))
@@ -241,24 +249,30 @@ private fun DraftRow(draft: DraftItem, onDelete: () -> Unit, onOpen: () -> Unit 
             ) {
                 Text(
                     text = draftTypeLabel(draft.type),
-                    fontSize = McmFont.f11,
-                    fontWeight = FontWeight.Medium,
-                    color = McmColors.brand,
+                    fontSize = McmFont.caption,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.brandTextOnSoft,
                 )
             }
             Spacer(Modifier.weight(1f))
             if (draft.time.isNotBlank()) {
-                Text(draft.time, fontSize = McmFont.f11, color = McmColors.text4)
+                Text(draft.time, fontSize = McmFont.caption, color = McmColors.text3)
             }
-            Text(
-                text = "删除",
-                fontSize = McmFont.f13,
-                color = McmColors.text3,
-                modifier = Modifier
-                    .clickable(onClick = onDelete)
-                    .padding(start = McmSpace.s3, top = McmSpace.s1, bottom = McmSpace.s1),
-            )
+            McmPressable(
+                onClick = onDelete,
+                shape = RoundedCornerShape(McmRadius.xs),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "删除",
+                    fontSize = McmFont.caption,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.brandText,
+                    modifier = Modifier.padding(start = McmSpace.s3, top = McmSpace.s1, bottom = McmSpace.s1),
+                )
+            }
         }
+    }
     }
 }
 
@@ -266,4 +280,57 @@ private fun draftTypeLabel(type: String): String = when (type) {
     "forum" -> "帖子"
     "shop" -> "商品"
     else -> "文章"
+}
+
+/**
+ * 草稿箱四态映射（供 [DraftsContent] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无数据 → Loading；无数据且有错误 → Error(error ?: "加载失败")；否则 → Content(list)。
+ */
+internal fun draftsStateOf(
+    loading: Boolean,
+    items: List<DraftItem>?,
+    error: String?,
+): McmState<List<DraftItem>> = when {
+    loading && items == null -> McmState.Loading
+    items == null && error != null -> McmState.Error(error ?: "加载失败")
+    else -> McmState.Content(items.orEmpty())
+}
+
+/** 草稿箱首屏骨架：3 张草稿卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun DraftsSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        repeat(3) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(McmRadius.md))
+                    .background(McmColors.bg)
+                    .padding(McmSpace.s4),
+                verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+            ) {
+                McmSkeleton(
+                    Modifier.fillMaxWidth(0.7f).height(15.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                McmSkeleton(
+                    Modifier.fillMaxWidth().height(12.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                McmSkeleton(
+                    Modifier.fillMaxWidth(0.5f).height(12.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                McmSkeleton(
+                    Modifier.width(48.dp).height(20.dp),
+                    shape = RoundedCornerShape(McmRadius.full),
+                )
+            }
+        }
+    }
 }

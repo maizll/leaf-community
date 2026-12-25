@@ -127,7 +127,7 @@ fun CategoryChip(cat: String, modifier: Modifier = Modifier) {
     Text(
         text = cat,
         fontSize = McmFont.f11,
-        color = McmColors.brand,
+        color = McmColors.brandTextOnSoft,
         modifier = modifier
             .clip(RoundedCornerShape(McmRadius.full))
             .background(McmColors.brandSoft)

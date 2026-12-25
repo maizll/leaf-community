@@ -5,11 +5,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.platform.LocalContext
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
+import com.maizll.leafcommunity.ui.common.McmBottomSheet
 import com.maizll.leafcommunity.ui.common.McmImage
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -147,6 +151,7 @@ internal fun ShopOrderCommentDialog(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.lg))
                 .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.lg))
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .padding(McmSpace.s4),
@@ -206,18 +211,18 @@ internal fun ShopOrderCommentDialog(
                 ) {
                     Text("取消", fontSize = McmFont.f14, color = McmColors.text3)
                 }
-                Button(
+                McmLoadingButton(
+                    text = "提交评价",
+                    loading = submitting,
+                    loadingText = "提交中…",
                     onClick = { submit() },
                     enabled = !submitting,
+                    modifier = Modifier.weight(1f).height(48.dp),
+                    containerColor = McmColors.brand,
+                    contentColor = McmColors.bg,
                     shape = RoundedCornerShape(McmRadius.full),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = McmColors.brand,
-                            contentColor = McmColors.bg,
-                        ),
-                    modifier = Modifier.weight(1f).height(42.dp),
-                ) {
-                    Text(if (submitting) "提交中…" else "提交评价", fontSize = McmFont.f14)
-                }
+                    textStyle = TextStyle(fontSize = McmFont.f14),
+                )
             }
         }
     }
@@ -242,15 +247,19 @@ private fun ShopStarRow(
         )
         Spacer(Modifier.width(McmSpace.s1))
         for (i in 1..5) {
-            Text(
-                text = if (i <= score) "★" else "☆",
-                fontSize = McmFont.f22,
-                color = if (i <= score) McmColors.brand else McmColors.text4,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(McmRadius.full))
-                    .clickable(enabled = enabled) { onScore(i) }
-                    .padding(horizontal = McmSpace.s1, vertical = 2.dp),
-            )
+            McmPressable(
+                onClick = { onScore(i) },
+                enabled = enabled,
+                shape = RoundedCornerShape(McmRadius.full),
+                disabledAlpha = 1f,
+            ) {
+                Text(
+                    text = if (i <= score) "★" else "☆",
+                    fontSize = McmFont.f22,
+                    color = if (i <= score) McmColors.brand else McmColors.text4,
+                    modifier = Modifier.padding(horizontal = McmSpace.s1, vertical = 2.dp),
+                )
+            }
         }
     }
 }
@@ -352,20 +361,19 @@ internal fun ShopAfterSaleDialog(
         }
     }
 
-    Dialog(onDismissRequest = { if (!submitting) onDismiss() }) {
+    McmBottomSheet(onDismissRequest = { if (!submitting) onDismiss() }) { hide ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(McmRadius.lg))
-                .background(McmColors.bg)
                 .verticalScroll(rememberScrollState())
                 .imePadding()
-                .padding(McmSpace.s4),
+                .padding(horizontal = McmSpace.gutter)
+                .padding(bottom = McmSpace.s4),
         ) {
             Text(
                 text = "申请售后",
                 fontSize = McmFont.f16,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = McmColors.text,
             )
             Spacer(Modifier.height(McmSpace.s2))
@@ -402,10 +410,10 @@ internal fun ShopAfterSaleDialog(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(McmRadius.full),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = McmColors.brand,
-                            contentColor = McmColors.bg,
+                            containerColor = McmColors.brandFill,
+                            contentColor = McmColors.onBrand,
                         ),
-                        modifier = Modifier.fillMaxWidth().height(42.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) {
                         Text("知道了", fontSize = McmFont.f14)
                     }
@@ -421,10 +429,10 @@ internal fun ShopAfterSaleDialog(
                         onClick = onDismiss,
                         shape = RoundedCornerShape(McmRadius.full),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = McmColors.brand,
-                            contentColor = McmColors.bg,
+                            containerColor = McmColors.brandFill,
+                            contentColor = McmColors.onBrand,
                         ),
-                        modifier = Modifier.fillMaxWidth().height(42.dp),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
                     ) {
                         Text("知道了", fontSize = McmFont.f14)
                     }
@@ -432,9 +440,9 @@ internal fun ShopAfterSaleDialog(
                 info != null && current != null -> Column {
                     Text(
                         text = "选择售后类型",
-                        fontSize = McmFont.f13,
+                        fontSize = McmFont.f12,
                         fontWeight = FontWeight.SemiBold,
-                        color = McmColors.text,
+                        color = McmColors.text3,
                     )
                     Spacer(Modifier.height(McmSpace.s1))
                     Row(
@@ -460,9 +468,9 @@ internal fun ShopAfterSaleDialog(
                         Spacer(Modifier.height(McmSpace.s3))
                         Text(
                             text = "原因",
-                            fontSize = McmFont.f13,
+                            fontSize = McmFont.caption,
                             fontWeight = FontWeight.SemiBold,
-                            color = McmColors.text,
+                            color = McmColors.text3,
                         )
                         Spacer(Modifier.height(McmSpace.s1))
                         Row(
@@ -485,17 +493,19 @@ internal fun ShopAfterSaleDialog(
                         Spacer(Modifier.height(McmSpace.s3))
                         Text(
                             text = "退款金额（最多 ￥${formatShopPrice(info?.maxPrice ?: 0.0)}）",
-                            fontSize = McmFont.f13,
+                            fontSize = McmFont.caption,
                             fontWeight = FontWeight.SemiBold,
-                            color = McmColors.text,
+                            color = McmColors.text3,
                         )
                         Spacer(Modifier.height(McmSpace.s1))
                         OutlinedTextField(
                             value = priceText,
                             onValueChange = { priceText = it; error = null },
-                            placeholder = { Text("0.00") },
+                            placeholder = { Text("0.00", fontSize = McmFont.noteTitle) },
                             singleLine = true,
                             enabled = !submitting,
+                            textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
+                            shape = RoundedCornerShape(McmRadius.md),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -503,17 +513,19 @@ internal fun ShopAfterSaleDialog(
                     Spacer(Modifier.height(McmSpace.s3))
                     Text(
                         text = "说明（选填）",
-                        fontSize = McmFont.f13,
+                        fontSize = McmFont.f12,
                         fontWeight = FontWeight.SemiBold,
-                        color = McmColors.text,
+                        color = McmColors.text3,
                     )
                     Spacer(Modifier.height(McmSpace.s1))
                     OutlinedTextField(
                         value = remark,
                         onValueChange = { remark = it; error = null },
-                        placeholder = { Text("补充说明一下情况") },
+                        placeholder = { Text("补充说明一下情况", fontSize = McmFont.noteTitle) },
                         maxLines = 3,
                         enabled = !submitting,
+                        textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
+                        shape = RoundedCornerShape(McmRadius.md),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     error?.let {
@@ -529,18 +541,18 @@ internal fun ShopAfterSaleDialog(
                         ) {
                             Text("取消", fontSize = McmFont.f14, color = McmColors.text3)
                         }
-                        Button(
+                        McmLoadingButton(
+                            text = "提交申请",
+                            loading = submitting,
+                            loadingText = "提交中…",
                             onClick = { submit() },
                             enabled = !submitting,
+                            modifier = Modifier.weight(1f).height(48.dp),
+                            containerColor = McmColors.brandFill,
+                            contentColor = McmColors.onBrand,
                             shape = RoundedCornerShape(McmRadius.full),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = McmColors.brand,
-                            contentColor = McmColors.bg,
-                        ),
-                            modifier = Modifier.weight(1f).height(42.dp),
-                        ) {
-                            Text(if (submitting) "提交中…" else "提交申请", fontSize = McmFont.f14)
-                        }
+                            textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                        )
                     }
                 }
             }

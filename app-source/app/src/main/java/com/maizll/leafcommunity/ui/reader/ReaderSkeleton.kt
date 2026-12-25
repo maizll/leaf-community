@@ -51,7 +51,7 @@ internal fun ReaderSkeleton(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(McmColors.bg),
+            .background(McmColors.bg2),
     ) {
         // 封面占位：与未知比例时的 4:3 轮播一致
         SkeletonBlock(

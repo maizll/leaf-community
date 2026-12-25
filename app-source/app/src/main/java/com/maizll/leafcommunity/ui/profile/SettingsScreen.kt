@@ -1,6 +1,23 @@
 package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
+import com.maizll.leafcommunity.ui.theme.McmSpace
+import com.maizll.leafcommunity.ui.theme.McmRadius
+import com.maizll.leafcommunity.ui.common.McmPressable
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +53,8 @@ import com.maizll.leafcommunity.data.ReaderPrefs
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmInlineLoading
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.topic.TopicScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -73,6 +92,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     val readerLineScale by ReaderPrefs.lineScale.collectAsState()
     val readerNight by ReaderPrefs.night.collectAsState()
     var loggingOut by remember { mutableStateOf(false) }
+    var logoutDialog by remember { mutableStateOf(false) }
     var checkingUpdate by remember { mutableStateOf(false) }
     val updateState by UpdateManager.downloadState.collectAsState()
     var siteDialog by remember { mutableStateOf(false) }
@@ -265,6 +285,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 ProfileRowSpec(
                     title = "注销账号",
                     icon = ProfileIcons.Trash,
+                    danger = true,
                     onClick = {
                         deletePassword = ""
                         deleteConfirm = ""
@@ -305,7 +326,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         ProfileRowSpec(
             title = "深色模式",
             icon = ProfileIcons.Moon,
-            value = if (readerNight) "已开启" else "关闭",
+            switch = readerNight,
             onClick = {
                 ReaderPrefs.setNight(context, !readerNight)
                 toast.show(if (readerNight) "已关闭深色模式" else "深色模式已开启")
@@ -368,6 +389,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 }
             },
             enabled = !checkingUpdate,
+            loading = checkingUpdate,
             onClick = { doCheckUpdate() },
         ),
     )
@@ -380,20 +402,28 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             .padding(horizontal = McmProfile.gutter),
     ) {
         Spacer(Modifier.height(McmProfile.settingsTop))
-        ProfileSettingsGroup(title = "账号与安全", rows = accountRows)
-        Spacer(Modifier.height(McmProfile.groupGap))
-        ProfileSettingsGroup(title = "通知与隐私", rows = notifyRows)
-        Spacer(Modifier.height(McmProfile.groupGap))
-        ProfileSettingsGroup(title = "阅读偏好", rows = readingRows)
-        Spacer(Modifier.height(McmProfile.groupGap))
-        ProfileSettingsGroup(title = "通用", rows = generalRows)
-        Spacer(Modifier.height(McmProfile.groupGap))
+        SettingsGroup(title = "账号与安全", rows = accountRows)
+        Spacer(Modifier.height(McmSpace.s4))
+        SettingsGroup(title = "通知与隐私", rows = notifyRows)
+        Spacer(Modifier.height(McmSpace.s4))
+        SettingsGroup(title = "阅读偏好", rows = readingRows)
+        Spacer(Modifier.height(McmSpace.s4))
+        SettingsGroup(title = "通用", rows = generalRows)
+        Spacer(Modifier.height(McmSpace.s4))
 
         if (user != null) {
-            ProfileCardButton(
-                text = if (loggingOut) "退出中…" else "退出登录",
-                onClick = { doLogout() },
-                enabled = !loggingOut,
+            McmLoadingButton(
+                text = "退出登录",
+                loading = loggingOut,
+                loadingText = "退出中…",
+                onClick = { logoutDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(McmProfile.logoutHeight),
+                containerColor = McmColors.bg,
+                contentColor = McmColors.brandText,
+                shape = RoundedCornerShape(McmProfile.cardRadius),
+                textStyle = TextStyle(fontSize = McmFont.body, fontWeight = FontWeight.Medium),
             )
         } else {
             ProfilePrimaryButton(
@@ -449,11 +479,19 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             },
             confirmButton = {
                 TextButton(onClick = { saveSite() }, enabled = !siteSaving) {
-                    Text(
-                        text = if (siteSaving) "保存中…" else "保存并切换",
-                        fontSize = McmFont.body,
-                        color = McmColors.brandText,
-                    )
+                    if (siteSaving) {
+                        McmInlineLoading(
+                            text = "保存中…",
+                            color = McmColors.brandText,
+                            textStyle = TextStyle(fontSize = McmFont.body),
+                        )
+                    } else {
+                        Text(
+                            text = "保存并切换",
+                            fontSize = McmFont.body,
+                            color = McmColors.brandText,
+                        )
+                    }
                 }
             },
             dismissButton = {
@@ -464,6 +502,47 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                     TextButton(onClick = { if (!siteSaving) siteDialog = false }) {
                         Text("取消", fontSize = McmFont.body, color = McmColors.text3)
                     }
+                }
+            },
+        )
+    }
+
+    if (logoutDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!loggingOut) logoutDialog = false },
+            containerColor = McmColors.bg,
+            titleContentColor = McmColors.text,
+            textContentColor = McmColors.text2,
+            shape = RoundedCornerShape(McmRadius.md),
+            title = {
+                Text(
+                    text = "退出登录",
+                    fontSize = McmFont.title,
+                    lineHeight = McmFont.titleLine,
+                    fontWeight = FontWeight.SemiBold,
+                    color = McmColors.text,
+                )
+            },
+            text = {
+                Text(
+                    text = "退出后需要重新登录才能查看消息、订单与个人资料。",
+                    fontSize = McmFont.body,
+                    lineHeight = McmFont.bodyLine,
+                    color = McmColors.text2,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { logoutDialog = false; doLogout() }, enabled = !loggingOut) {
+                    Text(
+                        text = "退出登录",
+                        fontSize = McmFont.body,
+                        color = McmColors.brandText,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (!loggingOut) logoutDialog = false }) {
+                    Text("取消", fontSize = McmFont.body, color = McmColors.text3)
                 }
             },
         )
@@ -525,11 +604,19 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
             },
             confirmButton = {
                 TextButton(onClick = { doDeleteAccount() }, enabled = !deleting) {
-                    Text(
-                        text = if (deleting) "注销中…" else "永久注销",
-                        fontSize = McmFont.body,
-                        color = McmColors.badgeV,
-                    )
+                    if (deleting) {
+                        McmInlineLoading(
+                            text = "注销中…",
+                            color = McmColors.badgeV,
+                            textStyle = TextStyle(fontSize = McmFont.body),
+                        )
+                    } else {
+                        Text(
+                            text = "永久注销",
+                            fontSize = McmFont.body,
+                            color = McmColors.badgeV,
+                        )
+                    }
                 }
             },
             dismissButton = {

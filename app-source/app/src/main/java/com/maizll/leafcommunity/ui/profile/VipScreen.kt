@@ -2,7 +2,6 @@ package com.maizll.leafcommunity.ui.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -41,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,9 +52,15 @@ import com.maizll.leafcommunity.data.api.profile.VipInfo
 import com.maizll.leafcommunity.data.api.profile.VipProduct
 import com.maizll.leafcommunity.data.api.shop.ShopApi
 import com.maizll.leafcommunity.data.session.Session
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmBottomSheet
+import com.maizll.leafcommunity.ui.theme.McmText
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.shop.ShopNativePayScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -175,12 +179,15 @@ fun VipScreen(modifier: Modifier = Modifier) {
     }
 
     Box(modifier = modifier.fillMaxSize().background(McmColors.bg2)) {
-        when {
-            loading && info == null -> StateView(StateUi.Loading)
-            info == null -> StateView(StateUi.Error(error ?: "加载失败"), onRetry = { reloadKey++ })
-            info != null && !info!!.enabled -> StateView(StateUi.Empty("站点未开启会员功能"))
-            else -> {
-                val v = info!!
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty / content 时会员套餐与底部购买栏
+        McmStateView(
+            state = vipStateOf(loading = loading, info = info, error = error),
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { reloadKey++ },
+            loading = { VipSkeleton() },
+            empty = { EmptyState("站点未开启会员功能") },
+        ) { v ->
+            Box(Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(McmSpace.gutter),
                 ) {
@@ -188,8 +195,8 @@ fun VipScreen(modifier: Modifier = Modifier) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Brush.linearGradient(listOf(McmColors.brand, McmColors.brandVivid, Color(0xFFFF9A8A))))
+                            .clip(RoundedCornerShape(McmRadius.md))
+                            .background(Brush.linearGradient(listOf(McmColors.brandOnWhiteDeep, McmColors.brandOnWhite)))
                             .padding(McmSpace.s4),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -204,7 +211,7 @@ fun VipScreen(modifier: Modifier = Modifier) {
                                 )
                             }
                             Box(
-                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.18f)),
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.18f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(ProfileIcons.Crown, null, tint = Color.White, modifier = Modifier.size(24.dp))
@@ -227,21 +234,48 @@ fun VipScreen(modifier: Modifier = Modifier) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             v.pointsProducts.forEach { pp ->
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(McmColors.bg).padding(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(McmRadius.md)).background(McmColors.bg)
+                                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                        .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(Modifier.weight(1f)) {
-                                        Text(pp.name.ifBlank { "会员" }, fontSize = McmFont.f13, fontWeight = FontWeight.SemiBold, color = McmColors.text)
-                                        Text("${pp.time}${if (pp.unit == "month") " 个月" else if (pp.unit == "day") " 天" else ""}", fontSize = McmFont.f11, color = McmColors.text4)
+                                        Text(
+                                            text = pp.name.ifBlank { "会员" },
+                                            fontSize = McmFont.noteTitle,
+                                            lineHeight = McmFont.noteTitleLine,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = McmColors.text,
+                                        )
+                                        Text(
+                                            text = "${pp.time}${if (pp.unit == "month") " 个月" else if (pp.unit == "day") " 天" else ""}",
+                                            fontSize = McmFont.caption,
+                                            color = McmColors.text3,
+                                        )
                                     }
-                                    Text("${pp.points} 积分", fontSize = McmFont.f13, fontWeight = FontWeight.Bold, color = McmColors.brand)
-                                    Spacer(Modifier.width(8.dp))
                                     Text(
-                                        text = "兑换",
-                                        fontSize = McmFont.f12,
-                                        color = Color.White,
-                                        modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(McmColors.brand).clickable(enabled = !pointsBusy) { pointsPick = pp }.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        text = "${pp.points} 积分",
+                                        fontSize = McmFont.caption,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = McmColors.brandText,
+                                        style = McmText.tnum,
                                     )
+                                    Spacer(Modifier.width(8.dp))
+                                    McmPressable(
+                                        onClick = { pointsPick = pp },
+                                        enabled = !pointsBusy,
+                                        shape = RoundedCornerShape(McmRadius.full),
+                                    ) {
+                                        Text(
+                                            text = "兑换",
+                                            fontSize = McmFont.f12,
+                                            color = Color.White,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(McmRadius.full))
+                                                .background(McmColors.brandOnWhite)
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -297,12 +331,15 @@ fun VipScreen(modifier: Modifier = Modifier) {
                     v.levels.forEach { level ->
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
-                                .clip(RoundedCornerShape(14.dp)).background(McmColors.bg).padding(McmSpace.s3),
+                                .clip(RoundedCornerShape(McmRadius.md)).background(McmColors.bg)
+                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                .padding(McmSpace.s4),
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = level.name.ifBlank { "VIP${level.level}" },
-                                    fontSize = McmFont.f14,
+                                    fontSize = McmFont.noteTitle,
+                                    lineHeight = McmFont.noteTitleLine,
                                     fontWeight = FontWeight.SemiBold,
                                     color = McmColors.text,
                                     modifier = Modifier.weight(1f),
@@ -311,7 +348,7 @@ fun VipScreen(modifier: Modifier = Modifier) {
                                     Text(
                                         text = "当前等级",
                                         fontSize = McmFont.f11,
-                                        color = McmColors.brand,
+                                        color = McmColors.brandTextOnSoft,
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(McmRadius.full))
                                             .background(McmColors.brandSoft)
@@ -334,27 +371,21 @@ fun VipScreen(modifier: Modifier = Modifier) {
                 // 底部固定购买栏
                 Column(
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .background(McmColors.bg).padding(horizontal = McmSpace.gutter, vertical = 12.dp),
+                        .background(McmColors.bg).padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
                 ) {
                     val p = pick
-                    Button(
+                    McmLoadingButton(
+                        text = if (p != null) "立即${p.action}  ¥${"%.2f".format(p.price)}" else "请选择会员套餐",
+                        loading = paying,
+                        loadingText = "正在创建订单…",
                         onClick = { if (p != null) showMethods = true },
-                        enabled = p != null && !paying,
+                        enabled = p != null,
+                        containerColor = McmColors.brandFill,
+                        contentColor = McmColors.onBrand,
                         shape = RoundedCornerShape(McmRadius.full),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = McmColors.brand,
-                            contentColor = Color.White,
-                            disabledContainerColor = McmColors.bg3,
-                            disabledContentColor = McmColors.text4,
-                        ),
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
-                    ) {
-                        Text(
-                            text = if (p != null) "立即${p.action}  ¥${"%.2f".format(p.price)}" else "请选择会员套餐",
-                            fontSize = McmFont.f15,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
+                        textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                    )
                 }
             }
         }
@@ -364,17 +395,12 @@ fun VipScreen(modifier: Modifier = Modifier) {
         val v = info
         val methods = v?.methods.orEmpty()
         if (methodPick.isBlank()) methodPick = methods.firstOrNull()?.key.orEmpty()
-        Dialog(
-            onDismissRequest = { if (!paying) showMethods = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
+        McmBottomSheet(onDismissRequest = { if (!paying) showMethods = false }) { hide ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(McmColors.bg)
-                    .padding(20.dp),
+                    .padding(horizontal = McmSpace.gutter)
+                    .padding(bottom = McmSpace.s4),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -384,7 +410,7 @@ fun VipScreen(modifier: Modifier = Modifier) {
                             .background(McmColors.brandSoft),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(ProfileIcons.Crown, null, tint = McmColors.brand, modifier = Modifier.size(20.dp))
+                        Icon(ProfileIcons.Crown, null, tint = McmColors.brandTextOnSoft, modifier = Modifier.size(20.dp))
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
@@ -407,48 +433,53 @@ fun VipScreen(modifier: Modifier = Modifier) {
                     Text("站点未配置可用支付方式", fontSize = McmFont.f12, color = McmColors.badgeV, modifier = Modifier.padding(vertical = 8.dp))
                 } else {
                     methods.forEach { m ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(if (methodPick == m.key) McmColors.brandSoft else McmColors.bg)
-                                .clickable(enabled = !paying) { methodPick = m.key }
-                                .padding(horizontal = 12.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                        McmPressable(
+                            onClick = { methodPick = m.key },
+                            enabled = !paying,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(McmRadius.md),
                         ) {
-                            Box(
+                            Row(
                                 modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .border(1.5.dp, if (methodPick == m.key) McmColors.brand else McmColors.line2, RoundedCornerShape(11.dp)),
-                                contentAlignment = Alignment.Center,
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(McmRadius.md))
+                                    .background(if (methodPick == m.key) McmColors.brandSoft else McmColors.bg)
+                                    .border(1.dp, if (methodPick == m.key) McmColors.brand else McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                    .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                if (methodPick == m.key) {
-                                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(McmColors.brand))
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .border(1.5.dp, if (methodPick == m.key) McmColors.brand else McmColors.line2, RoundedCornerShape(11.dp)),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (methodPick == m.key) {
+                                        Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(McmColors.brand))
+                                    }
                                 }
+                                Spacer(Modifier.width(10.dp))
+                                Text(m.name.ifBlank { m.key }, fontSize = McmFont.f14, color = McmColors.text, modifier = Modifier.weight(1f))
+                                if (methodPick == m.key) Text("已选", fontSize = McmFont.f11, color = McmColors.brandTextOnSoft)
                             }
-                            Spacer(Modifier.width(10.dp))
-                            Text(m.name.ifBlank { m.key }, fontSize = McmFont.f14, color = McmColors.text, modifier = Modifier.weight(1f))
-                            if (methodPick == m.key) Text("已选", fontSize = McmFont.f11, color = McmColors.brand)
                         }
                         Spacer(Modifier.height(6.dp))
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                Button(
+                McmLoadingButton(
+                    text = "确认支付 ¥${"%.2f".format(pick!!.price)}",
+                    loading = paying,
+                    loadingText = "正在创建订单…",
                     onClick = { if (methodPick.isNotBlank()) pay(methodPick) },
-                    enabled = !paying && methodPick.isNotBlank() && methods.isNotEmpty(),
+                    enabled = methodPick.isNotBlank() && methods.isNotEmpty(),
+                    containerColor = McmColors.brandFill,
+                    contentColor = McmColors.onBrand,
                     shape = RoundedCornerShape(McmRadius.full),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
-                        contentColor = Color.White,
-                        disabledContainerColor = McmColors.bg3,
-                        disabledContentColor = McmColors.text4,
-                    ),
+                    textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
                     modifier = Modifier.fillMaxWidth().height(48.dp),
-                ) {
-                    Text(if (paying) "正在创建订单…" else "确认支付 ¥${"%.2f".format(pick!!.price)}", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold)
-                }
+                )
                 Spacer(Modifier.height(6.dp))
                 TextButton(onClick = { if (!paying) showMethods = false }, modifier = Modifier.fillMaxWidth()) {
                     Text("取消", color = McmColors.text3, fontSize = McmFont.f13)
@@ -490,10 +521,15 @@ fun VipScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun VipLevelHeader(title: String, desc: String) {
     Column {
-        Text(title, fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold, color = McmColors.text)
+        Text(
+            text = title,
+            fontSize = McmFont.f13,
+            fontWeight = FontWeight.SemiBold,
+            color = McmColors.text3,
+        )
         if (desc.isNotBlank()) {
             Spacer(Modifier.height(2.dp))
-            Text(desc, fontSize = McmFont.f11, color = McmColors.text4)
+            Text(desc, fontSize = McmFont.caption, color = McmColors.text3)
         }
     }
 }
@@ -511,43 +547,122 @@ private fun VipPlanGrid(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 row.forEach { p ->
                     val selected = idFor(p) == selectedId
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(McmColors.bg)
-                            .border(1.dp, if (selected) McmColors.brand else McmColors.line, RoundedCornerShape(14.dp))
-                            .clickable { onPick(p) }
-                            .padding(vertical = 12.dp, horizontal = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    McmPressable(
+                        onClick = { onPick(p) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(McmRadius.md),
+                        scaleOnPress = true,
                     ) {
-                        Text(p.timeTag.ifBlank { "会员" }, fontSize = McmFont.f12, color = McmColors.text3, maxLines = 1)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(McmRadius.md))
+                                .background(McmColors.bg)
+                                .border(1.dp, if (selected) McmColors.brand else McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                .padding(vertical = 12.dp, horizontal = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                        Text(p.timeTag.ifBlank { "会员" }, fontSize = McmFont.caption, color = McmColors.text3, maxLines = 1)
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = "¥${"%.2f".format(p.price)}",
-                            fontSize = McmFont.f17,
-                            fontWeight = FontWeight.Bold,
-                            color = McmColors.brand,
+                            fontSize = McmFont.noteTitle,
+                            fontWeight = FontWeight.SemiBold,
+                            color = McmColors.brandText,
+                            style = McmText.tnum,
                             maxLines = 1,
                         )
-                        if (p.tag.isNotBlank()) {
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = p.tag.take(12),
-                                fontSize = 10.sp,
-                                color = McmColors.brand,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(McmRadius.full))
-                                    .background(McmColors.brandSoft)
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
+                            if (p.tag.isNotBlank()) {
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = p.tag.take(12),
+                                    fontSize = 10.sp,
+                                    color = McmColors.brandTextOnSoft,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(McmRadius.full))
+                                        .background(McmColors.brandSoft)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
                 }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+    }
+}
+
+/**
+ * 我的会员四态映射（供 [VipScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无信息 → Loading；无信息 → Error(error ?: "加载失败")；站点未开启会员 → Empty；否则 → Content(info)。
+ */
+internal fun vipStateOf(
+    loading: Boolean,
+    info: VipInfo?,
+    error: String?,
+): McmState<VipInfo> = when {
+    loading && info == null -> McmState.Loading
+    info == null -> McmState.Error(error ?: "加载失败")
+    !info.enabled -> McmState.Empty
+    else -> McmState.Content(info)
+}
+
+/** 会员页首屏骨架：会员卡 + 套餐卡网格 + 权益卡 + 底部购买条占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun VipSkeleton() {
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(McmSpace.gutter),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s4),
+        ) {
+            McmSkeleton(
+                Modifier.fillMaxWidth().height(110.dp),
+                shape = RoundedCornerShape(20.dp),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+                McmSkeleton(
+                    Modifier.width(120.dp).height(14.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    repeat(3) {
+                        McmSkeleton(
+                            Modifier.weight(1f).height(84.dp),
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+                McmSkeleton(
+                    Modifier.width(120.dp).height(14.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                repeat(3) {
+                    McmSkeleton(
+                        Modifier.fillMaxWidth().height(56.dp),
+                        shape = RoundedCornerShape(14.dp),
+                    )
+                }
+            }
+            Spacer(Modifier.height(64.dp))
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = McmSpace.gutter, vertical = 12.dp),
+        ) {
+            McmSkeleton(
+                Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(McmRadius.full),
+            )
         }
     }
 }

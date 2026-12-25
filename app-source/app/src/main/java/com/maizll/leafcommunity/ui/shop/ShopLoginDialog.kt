@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -21,11 +19,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.maizll.leafcommunity.data.session.Session
+import com.maizll.leafcommunity.ui.common.McmBottomSheet
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -47,17 +48,16 @@ fun ShopLoginDialog(
     var submitting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    Dialog(onDismissRequest = { if (!submitting) onDismiss() }) {
+    McmBottomSheet(onDismissRequest = { if (!submitting) onDismiss() }) { hide ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(McmRadius.lg))
-                .background(McmColors.bg)
-                .padding(McmSpace.s5),
+                .padding(horizontal = McmSpace.gutter)
+                .padding(bottom = McmSpace.s4),
         ) {
             Text(
                 text = "登录后继续",
-                fontSize = McmFont.f18,
+                fontSize = McmFont.f16,
                 fontWeight = FontWeight.Bold,
                 color = McmColors.text,
             )
@@ -68,26 +68,34 @@ fun ShopLoginDialog(
                 color = McmColors.text3,
             )
             Spacer(Modifier.height(McmSpace.s4))
+            Text("账号", fontSize = McmFont.caption, color = McmColors.text3)
+            Spacer(Modifier.height(McmSpace.s1))
             OutlinedTextField(
                 value = log,
                 onValueChange = {
                     log = it
                     error = null
                 },
-                placeholder = { Text("用户名或邮箱") },
+                placeholder = { Text("用户名或邮箱", fontSize = McmFont.noteTitle, color = McmColors.text4) },
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                 singleLine = true,
+                shape = RoundedCornerShape(McmRadius.md),
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(McmSpace.s3))
+            Text("密码", fontSize = McmFont.caption, color = McmColors.text3)
+            Spacer(Modifier.height(McmSpace.s1))
             OutlinedTextField(
                 value = pwd,
                 onValueChange = {
                     pwd = it
                     error = null
                 },
-                placeholder = { Text("密码") },
+                placeholder = { Text("密码", fontSize = McmFont.noteTitle, color = McmColors.text4) },
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, color = McmColors.text),
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(McmRadius.md),
                 modifier = Modifier.fillMaxWidth(),
             )
             error?.let {
@@ -95,16 +103,19 @@ fun ShopLoginDialog(
                 ShopErrorText(it)
             }
             Spacer(Modifier.height(McmSpace.s4))
-            Button(
+            McmLoadingButton(
+                text = "登录",
+                loading = submitting,
+                loadingText = "登录中…",
                 onClick = {
-                    if (submitting) return@Button
+                    if (submitting) return@McmLoadingButton
                     if (log.isBlank()) {
                         error = "请输入账号"
-                        return@Button
+                        return@McmLoadingButton
                     }
                     if (pwd.isBlank()) {
                         error = "请输入密码"
-                        return@Button
+                        return@McmLoadingButton
                     }
                     submitting = true
                     error = null
@@ -120,15 +131,12 @@ fun ShopLoginDialog(
                     }
                 },
                 enabled = !submitting,
-                shape = RoundedCornerShape(McmRadius.full),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = McmColors.brand,
-                    contentColor = McmColors.bg,
-                ),
                 modifier = Modifier.fillMaxWidth().height(44.dp),
-            ) {
-                Text(if (submitting) "登录中…" else "登录", fontSize = McmFont.f15)
-            }
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.f15),
+            )
             Spacer(Modifier.height(McmSpace.s1))
             TextButton(
                 onClick = { if (!submitting) onDismiss() },

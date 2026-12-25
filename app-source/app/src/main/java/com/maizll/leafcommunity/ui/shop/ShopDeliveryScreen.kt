@@ -44,10 +44,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.data.api.shop.ShopApi
 import com.maizll.leafcommunity.data.api.shop.ShopOrderDetail
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.common.McmImage
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
@@ -92,15 +94,19 @@ fun ShopDeliveryScreen(orderId: Long) {
     }
 
     Box(Modifier.fillMaxSize().background(McmColors.bg2)) {
-        when {
-            loading && detail == null -> StateView(StateUi.Loading)
-            detail == null && error != null -> StateView(
-                StateUi.Error(error ?: "加载发货信息失败"),
-                onRetry = { reload++ },
-            )
-            detail == null -> StateView(StateUi.Empty("订单不存在"))
-            else -> {
-                val d = detail!!
+        // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty / content 时发货信息
+        val deliveryState = shopDeliveryStateOf(
+            loading = loading,
+            detail = detail,
+            error = error,
+        )
+        McmStateView(
+            state = deliveryState,
+            modifier = Modifier.fillMaxSize(),
+            onRetry = { reload++ },
+            loading = { ShopDeliverySkeleton() },
+            empty = { EmptyState("订单不存在") },
+            content = { d ->
                 val s = d.shipping
                 val paid = d.status != "0"
                 Column(
@@ -116,8 +122,8 @@ fun ShopDeliveryScreen(orderId: Long) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(McmRadius.md))
                             .background(McmColors.bg)
-                            .border(1.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
-                            .padding(McmSpace.s3),
+                            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                            .padding(McmSpace.s4),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -131,7 +137,7 @@ fun ShopDeliveryScreen(orderId: Long) {
                                     text = if (!paid) "付" else if ((s?.status ?: 0) > 0) "发" else "等",
                                     fontSize = McmFont.f14,
                                     fontWeight = FontWeight.Bold,
-                                    color = McmColors.brand,
+                                    color = McmColors.brandTextOnSoft,
                                 )
                             }
                             Spacer(Modifier.width(McmSpace.s2))
@@ -170,6 +176,7 @@ fun ShopDeliveryScreen(orderId: Long) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(McmRadius.md))
                             .background(McmColors.bg)
+                            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
                             .padding(McmSpace.s3),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -206,6 +213,7 @@ fun ShopDeliveryScreen(orderId: Long) {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(McmRadius.md))
                                 .background(McmColors.bg)
+                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
                                 .padding(McmSpace.s4),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -214,8 +222,12 @@ fun ShopDeliveryScreen(orderId: Long) {
                             Button(
                                 onClick = { nav.push("订单支付") { ShopNativePayScreen(orderId = orderId) } },
                                 shape = RoundedCornerShape(McmRadius.full),
-                                colors = ButtonDefaults.buttonColors(containerColor = McmColors.brand, contentColor = McmColors.bg),
-                            ) { Text("去支付", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = McmColors.brandFill,
+                                    contentColor = McmColors.onBrand,
+                                ),
+                            ) { Text("去支付", fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold) }
                         }
                     } else {
                         // 发货信息
@@ -224,10 +236,11 @@ fun ShopDeliveryScreen(orderId: Long) {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(McmRadius.md))
                                 .background(McmColors.bg)
+                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
                                 .padding(McmSpace.s3),
                             verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
                         ) {
-                            Text("发货信息", fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold, color = McmColors.text)
+                            Text("发货信息", fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold, color = McmColors.text)
                             if (s == null) {
                                 Text("暂无发货信息", fontSize = McmFont.f13, color = McmColors.text3)
                             } else {
@@ -268,12 +281,12 @@ fun ShopDeliveryScreen(orderId: Long) {
                                             onClick = { copy("发货内容", s.deliveryContent) },
                                             shape = RoundedCornerShape(McmRadius.full),
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = McmColors.brand,
-                                                contentColor = McmColors.bg,
+                                                containerColor = McmColors.brandSoft,
+                                                contentColor = McmColors.brandTextOnSoft,
                                             ),
                                             contentPadding = PaddingValues(0.dp),
-                                            modifier = Modifier.fillMaxWidth().height(42.dp),
-                                        ) { Text("复制发货内容", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
+                                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        ) { Text("复制发货内容", fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold) }
                                     } else if (s.isAuto && s.status == 0) {
                                         Text(
                                             "自动发货处理中，可点击右上角刷新；如长时间未到账请联系商家",
@@ -292,10 +305,10 @@ fun ShopDeliveryScreen(orderId: Long) {
                                             onClick = { copy("快递单号", d.expressNumber) },
                                             shape = RoundedCornerShape(McmRadius.full),
                                             border = androidx.compose.foundation.BorderStroke(1.dp, McmColors.line2),
-                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = McmColors.brand),
+                                            colors = ButtonDefaults.outlinedButtonColors(contentColor = McmColors.brandText),
                                             contentPadding = PaddingValues(0.dp),
-                                            modifier = Modifier.fillMaxWidth().height(40.dp),
-                                        ) { Text("复制快递单号", fontSize = McmFont.f13) }
+                                            modifier = Modifier.fillMaxWidth().height(48.dp),
+                                        ) { Text("复制快递单号", fontSize = McmFont.noteTitle) }
                                     }
                                 }
                                 if (d.consigneeName.isNotBlank() || d.consigneeAddress.isNotBlank()) {
@@ -318,10 +331,11 @@ fun ShopDeliveryScreen(orderId: Long) {
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(McmRadius.md))
                                     .background(McmColors.bg)
+                                    .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
                                     .padding(McmSpace.s3),
                                 verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
                             ) {
-                                Text("物流轨迹", fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold, color = McmColors.text)
+                                Text("物流轨迹", fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold, color = McmColors.text)
                                 d.traces.forEachIndexed { idx, t ->
                                     Row(verticalAlignment = Alignment.Top) {
                                         Box(
@@ -351,7 +365,92 @@ fun ShopDeliveryScreen(orderId: Long) {
                     }
                     Spacer(Modifier.height(McmSpace.s4))
                 }
+            },
+        )
+    }
+}
+
+/**
+ * 发货信息四态映射（供 [ShopDeliveryScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 有订单详情 → Content；无详情且加载中 → Loading；无详情且出错 → Error；其余 → Empty。
+ */
+internal fun shopDeliveryStateOf(
+    loading: Boolean,
+    detail: ShopOrderDetail?,
+    error: String?,
+): McmState<ShopOrderDetail> = when {
+    detail != null -> McmState.Content(detail)
+    loading -> McmState.Loading
+    error != null -> McmState.Error(error)
+    else -> McmState.Empty
+}
+
+/** 发货信息首屏骨架：状态卡 + 商品卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun ShopDeliverySkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s3),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                .padding(McmSpace.s3),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                McmSkeleton(Modifier.size(36.dp), shape = RoundedCornerShape(McmRadius.full))
+                Spacer(Modifier.width(McmSpace.s2))
+                Column(modifier = Modifier.weight(1f)) {
+                    McmSkeleton(
+                        Modifier.width(120.dp).height(16.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                    Spacer(Modifier.height(McmSpace.s1))
+                    McmSkeleton(
+                        Modifier.width(80.dp).height(12.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
             }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                .padding(McmSpace.s3),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                McmSkeleton(Modifier.size(56.dp), shape = RoundedCornerShape(McmRadius.sm))
+                Spacer(Modifier.width(McmSpace.s3))
+                Column(modifier = Modifier.weight(1f)) {
+                    McmSkeleton(
+                        Modifier.fillMaxWidth(0.8f).height(14.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                    Spacer(Modifier.height(McmSpace.s1))
+                    McmSkeleton(
+                        Modifier.width(60.dp).height(12.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
+            }
+            McmSkeleton(
+                Modifier.fillMaxWidth().height(13.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            McmSkeleton(
+                Modifier.fillMaxWidth(0.7f).height(13.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
         }
     }
 }
@@ -361,7 +460,7 @@ private fun Tag(text: String) {
     Text(
         text = text,
         fontSize = McmFont.f11,
-        color = McmColors.brand,
+        color = McmColors.brandTextOnSoft,
         modifier = Modifier
             .clip(RoundedCornerShape(McmRadius.xs))
             .background(McmColors.brandSoft)

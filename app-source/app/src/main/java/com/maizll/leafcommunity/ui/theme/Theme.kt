@@ -35,7 +35,7 @@ private fun mcmColorScheme(dark: Boolean) = if (dark) {
         primary = McmColors.brand,
         onPrimary = McmColors.onBrand,
         primaryContainer = McmColors.brandSoft,
-        onPrimaryContainer = McmColors.brandText,
+        onPrimaryContainer = McmColors.brandTextOnSoft,
         inversePrimary = McmColors.brandVivid,
         secondary = McmColors.text2,
         onSecondary = McmColors.bg,
@@ -66,14 +66,14 @@ private fun mcmColorScheme(dark: Boolean) = if (dark) {
         error = McmColors.badgeV,
         onError = McmColors.onBrand,
         errorContainer = McmColors.brandSoft,
-        onErrorContainer = McmColors.brandText,
+        onErrorContainer = McmColors.brandTextOnSoft,
     )
 } else {
     lightColorScheme(
         primary = McmColors.brand,
         onPrimary = McmColors.onBrand,
         primaryContainer = McmColors.brandSoft,
-        onPrimaryContainer = McmColors.brandText,
+        onPrimaryContainer = McmColors.brandTextOnSoft,
         inversePrimary = McmColors.brandVivid,
         secondary = McmColors.text2,
         onSecondary = McmColors.bg,
@@ -104,7 +104,7 @@ private fun mcmColorScheme(dark: Boolean) = if (dark) {
         error = McmColors.badgeV,
         onError = McmColors.onBrand,
         errorContainer = McmColors.brandSoft,
-        onErrorContainer = McmColors.brandText,
+        onErrorContainer = McmColors.brandTextOnSoft,
     )
 }
 

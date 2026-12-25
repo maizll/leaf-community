@@ -2,6 +2,8 @@ package com.maizll.leafcommunity.ui.profile
 
 import android.util.Patterns
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,14 +12,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,11 +52,16 @@ import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateLoading
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
+import com.maizll.leafcommunity.ui.theme.McmProfile
+import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSpace
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -79,7 +86,7 @@ fun BindingsScreen(modifier: Modifier = Modifier) {
             .background(McmColors.bg2),
     ) {
         when {
-            session.user == null && !session.ready -> StateView(StateUi.Loading)
+            session.user == null && !session.ready -> Box(Modifier.fillMaxSize()) { McmStateLoading() }
             session.user == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -132,69 +139,66 @@ private fun BindingsContent() {
         }
     }
 
-    when {
-        loading && info == null -> StateView(StateUi.Loading)
-
-        info == null -> StateView(
-            StateUi.Error(error ?: "加载失败"),
-            onRetry = {
-                loading = true
-                reloadKey++
-            },
-        )
-
-        else -> {
-            val d = info!!
+    // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时账号与第三方绑定内容
+    McmStateView(
+        state = bindingsStateOf(loading = loading, info = info, error = error),
+        modifier = Modifier.fillMaxSize(),
+        onRetry = {
+            loading = true
+            reloadKey++
+        },
+        loading = { BindingsSkeleton() },
+    ) { d ->
+        Box(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(McmSpace.gutter),
             ) {
-                ProfileSectionTitle("账号信息")
-                Spacer(Modifier.height(McmSpace.s2))
-                ProfileListCard {
-                    if (account.bindPhone) {
-                        BindRow(
-                            label = "手机号",
-                            item = d.phone,
-                            preferName = false,
-                            icon = ProfileIcons.Card,
-                            actionLabel = if (d.phone.bound) "更换" else "绑定",
-                            onClick = { bindingType = "phone" },
+                SettingsGroup(
+                    title = "账号信息",
+                    rows = buildList {
+                        if (account.bindPhone) {
+                            add(
+                                ProfileRowSpec(
+                                    title = "手机号",
+                                    value = bindValue(d.phone, preferName = false) + " · " +
+                                        if (d.phone.bound) "更换" else "绑定",
+                                    icon = ProfileIcons.Card,
+                                    onClick = { bindingType = "phone" },
+                                ),
+                            )
+                        }
+                        add(
+                            ProfileRowSpec(
+                                title = "邮箱",
+                                value = bindValue(d.email, preferName = false) + " · " +
+                                    if (d.email.bound) "更换" else "绑定",
+                                icon = ProfileIcons.Note,
+                                onClick = { bindingType = "email" },
+                            ),
                         )
-                        ProfileDivider()
-                    }
-                    BindRow(
-                        label = "邮箱",
-                        item = d.email,
-                        preferName = false,
-                        icon = ProfileIcons.Note,
-                        actionLabel = if (d.email.bound) "更换" else "绑定",
-                        onClick = { bindingType = "email" },
-                    )
-                    ProfileDivider()
-                    ProfileRow(
-                        title = "登录密码",
-                        value = "修改密码",
-                        icon = ProfileIcons.Lock,
-                        showArrow = true,
-                        onClick = { nav.push("修改密码") { ChangePasswordScreen() } },
-                    )
-                }
+                        add(
+                            ProfileRowSpec(
+                                title = "登录密码",
+                                value = "修改密码",
+                                icon = ProfileIcons.Lock,
+                                onClick = { nav.push("修改密码") { ChangePasswordScreen() } },
+                            ),
+                        )
+                    },
+                )
 
                 if (d.providers.isNotEmpty()) {
-                    Spacer(Modifier.height(McmSpace.s5))
-                    ProfileSectionTitle("第三方账号")
-                    Spacer(Modifier.height(McmSpace.s2))
-                    ProfileListCard {
-                        d.providers.forEachIndexed { index, p ->
-                            if (index > 0) ProfileDivider()
-                            ProfileRow(
+                    Spacer(Modifier.height(McmSpace.s4))
+                    SettingsGroup(
+                        title = "第三方账号",
+                        rows = d.providers.map { p ->
+                            ProfileRowSpec(
                                 title = p.title.ifBlank { p.type },
                                 value = if (p.bound) "已绑定${p.name.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""} · 点击解绑" else "未绑定 · 点击绑定",
                                 icon = McmIcons.Message,
-                                showArrow = true,
                                 onClick = {
                                     if (p.bound) {
                                         unbindTarget = p
@@ -205,8 +209,8 @@ private fun BindingsContent() {
                                     }
                                 },
                             )
-                        }
-                    }
+                        },
+                    )
                 }
 
                 Spacer(Modifier.height(McmSpace.s4))
@@ -295,27 +299,11 @@ private fun BindingsContent() {
     }
 }
 
-@Composable
-private fun BindRow(
-    label: String,
-    item: BindItem,
-    preferName: Boolean,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    actionLabel: String? = null,
-    onClick: (() -> Unit)? = null,
-) {
-    val value = when {
-        !item.bound -> "未绑定"
-        preferName -> item.name.ifBlank { "已绑定" }
-        else -> item.masked.ifBlank { "已绑定" }
-    }
-    ProfileRow(
-        title = label,
-        value = if (actionLabel != null) "$value · $actionLabel" else value,
-        icon = icon,
-        showArrow = onClick != null,
-        onClick = onClick,
-    )
+/** 绑定值文案（模板 A 行 value）：未绑定 / 已绑定（掩码或昵称）。 */
+private fun bindValue(item: BindItem, preferName: Boolean): String = when {
+    !item.bound -> "未绑定"
+    preferName -> item.name.ifBlank { "已绑定" }
+    else -> item.masked.ifBlank { "已绑定" }
 }
 
 /**
@@ -470,6 +458,7 @@ private fun BindContactDialog(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
                     .background(McmColors.bg)
+                    .border(1.dp, McmColors.line2, RoundedCornerShape(20.dp))
                     .padding(20.dp),
             ) {
                 Text(
@@ -525,18 +514,18 @@ private fun BindContactDialog(
                         Text(it, fontSize = McmFont.f12, color = McmColors.badgeV)
                     }
                     Spacer(Modifier.height(16.dp))
-                    Button(
+                    McmLoadingButton(
+                        text = "下一步",
+                        loading = oldVerifying,
+                        loadingText = "验证中…",
                         onClick = ::verifyOld,
                         enabled = oldCode.isNotBlank() && !busy,
+                        containerColor = McmColors.brand,
+                        contentColor = Color.White,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = McmColors.brand,
-                            contentColor = Color.White,
-                            disabledContainerColor = McmColors.bg2,
-                            disabledContentColor = McmColors.text4,
-                        ),
+                        textStyle = TextStyle(fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold),
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                    ) { Text(if (oldVerifying) "验证中…" else "下一步", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
+                    )
                 } else {
                     OutlinedTextField(
                         value = target,
@@ -588,18 +577,18 @@ private fun BindContactDialog(
                         Text(it, fontSize = McmFont.f12, color = McmColors.badgeV)
                     }
                     Spacer(Modifier.height(16.dp))
-                    Button(
+                    McmLoadingButton(
+                        text = "确认绑定",
+                        loading = committing,
+                        loadingText = "绑定中…",
                         onClick = ::commit,
                         enabled = target.isNotBlank() && code.isNotBlank() && !busy,
+                        containerColor = McmColors.brand,
+                        contentColor = Color.White,
                         shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = McmColors.brand,
-                            contentColor = Color.White,
-                            disabledContainerColor = McmColors.bg2,
-                            disabledContentColor = McmColors.text4,
-                        ),
+                        textStyle = TextStyle(fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold),
                         modifier = Modifier.fillMaxWidth().height(44.dp),
-                    ) { Text(if (committing) "绑定中…" else "确认绑定", fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold) }
+                    )
                 }
 
                 Spacer(Modifier.height(6.dp))
@@ -610,5 +599,80 @@ private fun BindContactDialog(
                 ) { Text("取消", fontSize = McmFont.f13, color = McmColors.text3) }
             }
         }
+    }
+}
+
+/**
+ * 账户与安全四态映射（供 [BindingsContent] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无信息 → Loading；无信息 → Error(error ?: "加载失败")；有信息 → Content(info)。
+ */
+internal fun bindingsStateOf(
+    loading: Boolean,
+    info: BindingsInfo?,
+    error: String?,
+): McmState<BindingsInfo> = when {
+    loading && info == null -> McmState.Loading
+    info == null -> McmState.Error(error ?: "加载失败")
+    else -> McmState.Content(info)
+}
+
+/** 账户与安全首屏骨架：账号信息卡（3 行）+ 第三方账号卡（2 行）占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun BindingsSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s5),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+            McmSkeleton(
+                Modifier.width(96.dp).height(12.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            ProfileListCard {
+                repeat(3) { index ->
+                    if (index > 0) ProfileDivider()
+                    BindingsSkeletonRow()
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(McmSpace.s2)) {
+            McmSkeleton(
+                Modifier.width(96.dp).height(12.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            ProfileListCard {
+                repeat(2) { index ->
+                    if (index > 0) ProfileDivider()
+                    BindingsSkeletonRow()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BindingsSkeletonRow() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = McmProfile.gutter, vertical = McmProfile.rowPadV),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        McmSkeleton(
+            Modifier.size(McmProfile.rowIconBox),
+            shape = RoundedCornerShape(McmRadius.full),
+        )
+        Spacer(Modifier.width(McmProfile.rowIconGap))
+        McmSkeleton(
+            Modifier.width(96.dp).height(14.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
+        )
+        Spacer(Modifier.weight(1f))
+        McmSkeleton(
+            Modifier.width(72.dp).height(12.dp),
+            shape = RoundedCornerShape(McmRadius.xs),
+        )
     }
 }

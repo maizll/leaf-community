@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,9 +47,13 @@ import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateLoading
+import com.maizll.leafcommunity.ui.common.McmStateView
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
+import com.maizll.leafcommunity.ui.theme.McmText
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -72,7 +77,7 @@ fun CheckinScreen(modifier: Modifier = Modifier) {
             .background(McmColors.bg2),
     ) {
         when {
-            session.user == null && !session.ready -> StateView(StateUi.Loading)
+            session.user == null && !session.ready -> Box(Modifier.fillMaxSize()) { McmStateLoading() }
             session.user == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -111,74 +116,96 @@ private fun CheckinContent() {
         }
     }
 
-    when {
-        loading && info == null -> StateView(StateUi.Loading)
-
-        info == null -> StateView(
-            StateUi.Error(error ?: "加载失败"),
-            onRetry = {
-                loading = true
-                reloadKey++
-            },
-        )
-
-        else -> {
-            val d = info!!
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(McmSpace.gutter),
-                verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
-            ) {
-                CheckinHero(
-                    d = d,
-                    submitting = submitting,
-                    onCheckin = {
-                        if (submitting) return@CheckinHero
-                        submitting = true
-                        scope.launch {
-                            try {
-                                val r = ProfileApi.checkin()
-                                toast.show(r.msg.ifBlank { "签到成功" })
-                                reloadKey++
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                toast.show(e.message?.ifBlank { "签到失败" } ?: "签到失败")
-                            } finally {
-                                submitting = false
-                            }
+    // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / content 时签到内容
+    val checkinState = checkinStateOf(loading = loading, info = info, error = error)
+    McmStateView(
+        state = checkinState,
+        modifier = Modifier.fillMaxSize(),
+        onRetry = {
+            loading = true
+            reloadKey++
+        },
+        loading = { CheckinSkeleton() },
+        content = { d ->
+            val onCheckin: () -> Unit = {
+                if (!submitting) {
+                    submitting = true
+                    scope.launch {
+                        try {
+                            val r = ProfileApi.checkin()
+                            toast.show(r.msg.ifBlank { "签到成功" })
+                            reloadKey++
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            toast.show(e.message?.ifBlank { "签到失败" } ?: "签到失败")
+                        } finally {
+                            submitting = false
                         }
-                    },
-                )
-
-                if (!d.enabled) {
-                    ProfileCard {
-                        Text(
-                            text = "站点未开启签到功能",
-                            fontSize = McmFont.f14,
-                            color = McmColors.text2,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
-                } else {
-                    CheckinRewardStrip(d)
+                }
+            }
+            Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(McmSpace.gutter),
+                    verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+                ) {
+                    CheckinHero(d = d, submitting = submitting, onCheckin = onCheckin)
+
+                    if (!d.enabled) {
+                        ProfileSectionCard {
+                            Text(
+                                text = "站点未开启签到功能",
+                                fontSize = McmFont.body,
+                                color = McmColors.text2,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    } else {
+                        CheckinRewardStrip(d)
+                    }
+
+                    CheckinRecords(d.records)
+
+                    Text(
+                        text = buildRuleText(d),
+                        fontSize = McmFont.caption,
+                        color = McmColors.text3,
+                        lineHeight = 18.sp,
+                        modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s2),
+                    )
                 }
 
-                CheckinRecords(d.records)
-
-                Text(
-                    text = buildRuleText(d),
-                    fontSize = McmFont.f12,
-                    color = McmColors.text4,
-                    lineHeight = 18.sp,
-                    modifier = Modifier.padding(horizontal = McmSpace.s2, vertical = McmSpace.s2),
-                )
+                // 模板 C：底部固定 48dp 唯一主按钮（立即签到 / 今日已签到）
+                if (d.enabled) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(McmColors.bg),
+                    ) {
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(McmColors.line))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s2),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CheckinActionButton(
+                                info = d,
+                                submitting = submitting,
+                                onClick = onCheckin,
+                            )
+                        }
+                    }
+                }
             }
-        }
-    }
+            },
+        )
 }
 
 @Composable
@@ -186,8 +213,8 @@ private fun CheckinHero(d: CheckinInfo, submitting: Boolean, onCheckin: () -> Un
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(McmRadius.xl))
-            .background(Brush.horizontalGradient(listOf(McmColors.brand, McmColors.brandVivid)))
+            .clip(RoundedCornerShape(McmRadius.md))
+            .background(Brush.horizontalGradient(listOf(McmColors.brandOnWhiteDeep, McmColors.brandOnWhite)))
             .padding(horizontal = McmSpace.s5, vertical = McmSpace.s5),
     ) {
         // 轻量装饰光斑：让品牌渐变卡片有层次，不抢文字
@@ -239,7 +266,7 @@ private fun CheckinHero(d: CheckinInfo, submitting: Boolean, onCheckin: () -> Un
                     modifier = Modifier
                         .size(52.dp)
                         .clip(RoundedCornerShape(McmRadius.full))
-                        .background(Color.White.copy(alpha = 0.18f)),
+                        .background(Color.Black.copy(alpha = 0.18f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -261,48 +288,7 @@ private fun CheckinHero(d: CheckinInfo, submitting: Boolean, onCheckin: () -> Un
                 HeroChip("经验 ${d.integral}")
                 if (d.level > 0) HeroChip("LV.${d.level}")
             }
-            Spacer(Modifier.height(McmSpace.s4))
-            Button(
-                onClick = onCheckin,
-                enabled = d.enabled && !d.checked && !submitting,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = McmColors.brand,
-                    disabledContainerColor = Color.White.copy(alpha = 0.22f),
-                    disabledContentColor = Color.White.copy(alpha = 0.75f),
-                ),
-                shape = RoundedCornerShape(McmRadius.full),
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-            ) {
-                Text(
-                    text = when {
-                        !d.enabled -> "签到未开启"
-                        d.checked -> "今日已签到" + todayRewardSuffix(d)
-                        submitting -> "签到中…"
-                        else -> "立即签到"
-                    },
-                    fontSize = McmFont.f15,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            if (d.enabled && !d.checked) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = buildString {
-                        if (d.nextPoints > 0) append("+${d.nextPoints} 积分")
-                        if (d.nextIntegral > 0) {
-                            if (isNotEmpty()) append(" · ")
-                            append("+${d.nextIntegral} 经验")
-                        }
-                        if (isNotEmpty()) append(" · ")
-                        append("今日签到可得")
-                    },
-                    fontSize = 11.sp,
-                    color = Color.White.copy(alpha = 0.8f),
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                )
-            }
+            // 签到主按钮已移至底部固定操作条（模板 C：每屏 1 个主按钮）
         }
     }
 }
@@ -315,7 +301,7 @@ private fun HeroChip(text: String) {
         color = Color.White,
         modifier = Modifier
             .clip(RoundedCornerShape(McmRadius.full))
-            .background(Color.White.copy(alpha = 0.20f))
+            .background(Color.Black.copy(alpha = 0.20f))
             .padding(horizontal = McmSpace.s3, vertical = 4.dp),
     )
 }
@@ -331,7 +317,7 @@ private fun cycleDay(d: CheckinInfo): Int {
 @Composable
 private fun CheckinRewardStrip(d: CheckinInfo) {
     val rewards = if (d.rewards.isNotEmpty()) d.rewards else defaultRewards(d.max)
-    ProfileCard {
+    ProfileSectionCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "连续签到奖励",
@@ -396,7 +382,7 @@ private fun CheckinRewardStrip(d: CheckinInfo) {
                     Text(
                         text = "第${r.day}天",
                         fontSize = 10.sp,
-                        color = if (state == 2) McmColors.brand else McmColors.text4,
+                        color = if (state == 2) McmColors.brandTextOnSoft else McmColors.text4,
                     )
                     Spacer(Modifier.height(4.dp))
                     if (state == 1) {
@@ -411,7 +397,7 @@ private fun CheckinRewardStrip(d: CheckinInfo) {
                             text = rewardShort(r),
                             fontSize = 10.sp,
                             fontWeight = if (state == 2) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (state == 2) McmColors.brand else McmColors.text3,
+                            color = if (state == 2) McmColors.brandTextOnSoft else McmColors.text3,
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                         )
@@ -479,15 +465,15 @@ private fun CheckinActionButton(
             onClick = onClick,
             enabled = !info.checked && !submitting,
             colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = Color.White,
+                containerColor = McmColors.brandFill,
+                contentColor = McmColors.onBrand,
                 disabledContainerColor = McmColors.bg3,
                 disabledContentColor = McmColors.text4,
             ),
             shape = RoundedCornerShape(McmRadius.full),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp),
+                .height(48.dp),
         ) {
             Text(
                 text = when {
@@ -521,10 +507,10 @@ private fun todayRewardSuffix(info: CheckinInfo): String {
 
 @Composable
 private fun CheckinRecords(records: List<CheckinRecord>) {
-    ProfileCard {
+    ProfileSectionCard {
         Text(
             text = "签到记录",
-            fontSize = McmFont.f14,
+            fontSize = McmFont.noteTitle,
             fontWeight = FontWeight.SemiBold,
             color = McmColors.text,
         )
@@ -558,14 +544,16 @@ private fun CheckinRecords(records: List<CheckinRecord>) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = r.date.ifBlank { r.time.take(10) },
-                            fontSize = McmFont.f13,
+                            fontSize = McmFont.noteTitle,
+                            lineHeight = McmFont.noteTitleLine,
+                            fontWeight = FontWeight.SemiBold,
                             color = McmColors.text,
                         )
                         if (r.time.isNotBlank()) {
                             Text(
                                 text = r.time,
-                                fontSize = McmFont.f11,
-                                color = McmColors.text4,
+                                fontSize = McmFont.caption,
+                                color = McmColors.text3,
                             )
                         }
                     }
@@ -579,8 +567,10 @@ private fun CheckinRecords(records: List<CheckinRecord>) {
                     }
                     Text(
                         text = reward,
-                        fontSize = McmFont.f12,
-                        color = McmColors.brand,
+                        fontSize = McmFont.caption,
+                        fontWeight = FontWeight.SemiBold,
+                        color = McmColors.brandText,
+                        style = McmText.tnum,
                     )
                 }
             }
@@ -596,6 +586,55 @@ private fun buildRuleText(d: CheckinInfo): String {
         append("中断后连续天数重新计算。")
         if (first != null && last != null && (first.points != last.points || first.integral != last.integral)) {
             append("本周第 1 天 +${first.points} 积分 / +${first.integral} 经验，第 ${last.day} 天 +${last.points} 积分 / +${last.integral} 经验。")
+        }
+    }
+}
+
+/**
+ * 签到页四态映射（供 [CheckinScreen] 与单测共用），顺序与旧 `when` 分支一致：
+ * 加载中且无信息 → Loading；无信息 → Error(error ?: "加载失败")；有信息 → Content(info)。
+ */
+internal fun checkinStateOf(
+    loading: Boolean,
+    info: CheckinInfo?,
+    error: String?,
+): McmState<CheckinInfo> = when {
+    loading && info == null -> McmState.Loading
+    info == null -> McmState.Error(error ?: "加载失败")
+    else -> McmState.Content(info)
+}
+
+/** 签到页首屏骨架：Hero 卡 + 奖励卡占位，使用共享 [McmSkeleton]。 */
+@Composable
+private fun CheckinSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(McmSpace.gutter),
+        verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
+    ) {
+        McmSkeleton(
+            Modifier.fillMaxWidth().height(200.dp),
+            shape = RoundedCornerShape(McmRadius.xl),
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(McmRadius.md))
+                .background(McmColors.bg)
+                .padding(McmSpace.s4),
+            verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
+        ) {
+            McmSkeleton(
+                Modifier.width(120.dp).height(14.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            repeat(3) {
+                McmSkeleton(
+                    Modifier.fillMaxWidth().height(40.dp),
+                    shape = RoundedCornerShape(McmRadius.sm),
+                )
+            }
         }
     }
 }

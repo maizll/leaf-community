@@ -3,11 +3,17 @@ package com.maizll.leafcommunity.ui.forum
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.maizll.leafcommunity.data.AppConfig
+import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.api.forum.ForumApi
+import com.maizll.leafcommunity.data.api.reader.ReaderApi
+import com.maizll.leafcommunity.data.session.Session
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -44,6 +50,53 @@ class ForumBoardViewModel(private val plateId: Long) : ViewModel() {
 
     private var job: Job? = null
     private var followJob: Job? = null
+
+    /** 点赞状态覆盖（postId → liked/count），与论坛首页同一模式。 */
+    private val _likes = MutableStateFlow<Map<Long, ForumLikeUi>>(emptyMap())
+    val likes: StateFlow<Map<Long, ForumLikeUi>> = _likes.asStateFlow()
+
+    private val _likeEvents = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val likeEvents: SharedFlow<String> = _likeEvents.asSharedFlow()
+
+    private val likeInFlight = mutableSetOf<Long>()
+
+    /** 点赞切换（ReaderApi.likePost）：乐观更新 + 失败回滚 + 轻提示。 */
+    fun toggleLike(post: PostItem): Boolean {
+        if (!Session.isLoggedIn) {
+            _likeEvents.tryEmit("登录后才能点赞")
+            return false
+        }
+        if (!likeInFlight.add(post.id)) return false
+        val cur = _likes.value[post.id]
+        val wasLiked = cur?.liked ?: false
+        val baseCount = cur?.count ?: post.likes
+        _likes.update {
+            it + (post.id to ForumLikeUi(
+                liked = !wasLiked,
+                count = (baseCount + if (wasLiked) -1 else 1).coerceAtLeast(0),
+            ))
+        }
+        viewModelScope.launch {
+            try {
+                val r = ReaderApi.likePost(post.id)
+                _likes.update { it + (post.id to ForumLikeUi(liked = r.liked, count = r.count)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _likes.update { it + (post.id to ForumLikeUi(liked = wasLiked, count = baseCount)) }
+                _likeEvents.tryEmit(e.message?.takeIf { it.isNotBlank() } ?: "点赞失败，请稍后再试")
+            } finally {
+                likeInFlight.remove(post.id)
+            }
+        }
+        return true
+    }
+
+    /** 双击点赞：已赞不再取消。 */
+    fun likeOnDoubleTap(post: PostItem): Boolean {
+        if (_likes.value[post.id]?.liked == true) return false
+        return toggleLike(post)
+    }
 
     init {
         observeConfig()
@@ -107,7 +160,9 @@ class ForumBoardViewModel(private val plateId: Long) : ViewModel() {
         onError: (String) -> Unit,
     ) {
         if (_state.value.following) return
-        _state.update { it.copy(following = true) }
+        val wasFollowed = _state.value.followed
+        // 乐观切换：先翻转按钮状态，接口失败回滚
+        _state.update { it.copy(following = true, followed = !wasFollowed) }
         followJob?.cancel()
         followJob = viewModelScope.launch {
             try {
@@ -117,7 +172,7 @@ class ForumBoardViewModel(private val plateId: Long) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(following = false) }
+                _state.update { it.copy(following = false, followed = wasFollowed) }
                 onError(forumErrorMessage(e))
             }
         }

@@ -4,9 +4,10 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -43,6 +44,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,13 +57,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maizll.leafcommunity.data.ApiClient
 import com.maizll.leafcommunity.data.AppConfig
 import com.maizll.leafcommunity.data.api.search.AuthorProfile
+import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
+import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
 import com.maizll.leafcommunity.ui.common.McmAvatar
 import com.maizll.leafcommunity.ui.common.McmImage
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
 import com.maizll.leafcommunity.ui.common.McmNoteCard
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmPressable
+import com.maizll.leafcommunity.ui.common.McmSkeleton
+import com.maizll.leafcommunity.ui.common.McmState
+import com.maizll.leafcommunity.ui.common.McmStateView
+import com.maizll.leafcommunity.ui.common.McmTabCard
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.profile.UserListScreen
 import com.maizll.leafcommunity.ui.nav.McmTopBar
@@ -115,7 +125,7 @@ object AuthorScreen {
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .background(McmColors.bg),
+                .background(McmColors.bg2),
         ) {
             if (inlineTopBar) {
                 McmTopBar(
@@ -129,24 +139,47 @@ object AuthorScreen {
                     .fillMaxWidth()
                     .weight(1f),
             ) {
-                val profile = state.profile
-                when {
-                    profile != null -> AuthorContent(
-                        profile = profile,
-                        state = state,
-                        vm = vm,
-                    )
-
-                    state.profileError != null -> StateView(
-                        state = StateUi.Error(state.profileError.orEmpty()),
-                        onRetry = vm::retryProfile,
-                    )
-
-                    else -> StateView(StateUi.Loading)
-                }
+                // 四态交给共享 McmStateView：loading→骨架 / error 可重试 / empty / content
+                val authorState = authorStateOf(
+                    loading = state.loadingProfile || state.uid == 0L,
+                    profile = state.profile,
+                    error = state.profileError,
+                )
+                McmStateView(
+                    state = authorState,
+                    modifier = Modifier.fillMaxSize(),
+                    onRetry = vm::retryProfile,
+                    loading = { AuthorProfileSkeleton() },
+                    empty = { EmptyState("用户不存在") },
+                    content = { profile ->
+                        AuthorContent(
+                            profile = profile,
+                            state = state,
+                            vm = vm,
+                        )
+                    },
+                )
             }
         }
     }
+}
+
+/**
+ * 作者主页资料四态映射（供 [AuthorScreen.Open] 与单测共用）：
+ * 有资料 → Content；无资料且出错 → Error；无资料且加载中 → Loading；其余 → Empty。
+ *
+ * 调用方把「尚未发起加载的初始态（uid == 0）」并入 loading（见 [AuthorScreen.Open]），
+ * 避免首帧先闪一下空态。
+ */
+internal fun authorStateOf(
+    loading: Boolean,
+    profile: AuthorProfile?,
+    error: String?,
+): McmState<AuthorProfile> = when {
+    profile != null -> McmState.Content(profile)
+    error != null -> McmState.Error(error)
+    loading -> McmState.Loading
+    else -> McmState.Empty
 }
 
 private object AuthorDims {
@@ -163,10 +196,8 @@ private object AuthorDims {
     val statsTop = 13.dp
     val statsGap = 24.dp
     val btnTop = 15.dp
-    val btnHeight = 35.dp
-    val btnRadius = 17.5.dp
-    val tabUnderlineW = 18.dp
-    val tabUnderlineH = 2.dp
+    val btnHeight = 40.dp
+    val btnRadius = 20.dp
 }
 
 @Composable
@@ -231,17 +262,22 @@ private fun AuthorContent(
         }
     }
 
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(McmColors.bg2),
+    ) {
     LazyVerticalStaggeredGrid(
         columns = StaggeredGridCells.Fixed(2),
         state = gridState,
         modifier = Modifier
-            .fillMaxSize()
-            .background(McmColors.bg),
+            .fillMaxWidth()
+            .weight(1f),
         contentPadding = PaddingValues(
             start = AuthorDims.gridPad,
             end = AuthorDims.gridPad,
             top = 0.dp,
-            bottom = McmSpace.s6,
+            bottom = McmSpace.s4,
         ),
         horizontalArrangement = Arrangement.spacedBy(AuthorDims.gridPad),
         verticalItemSpacing = McmSpace.s4,
@@ -300,55 +336,100 @@ private fun AuthorContent(
                     ) {
                         AuthorTabs(count = if (profile.works > 0) profile.works else state.works.size)
                     }
-                    when {
-                        state.loadingWorks && state.works.isEmpty() -> item(
-                            key = "author-works-loading",
-                            span = StaggeredGridItemSpan.FullLine,
-                        ) {
-                            AuthorLoadingRow("加载中…")
-                        }
-
-                        state.worksError != null && state.works.isEmpty() -> item(
-                            key = "author-works-error",
-                            span = StaggeredGridItemSpan.FullLine,
-                        ) {
-                            AuthorErrorBlock(
-                                message = state.worksError.orEmpty().ifBlank { "加载失败" },
-                                onRetry = vm::retryWorks,
+                    // 作品区四态交给共享 McmStateView（loading→骨架 / empty / error 可重试 / content 时卡片照旧进栅格）
+                    val worksState: McmState<Unit> = when {
+                        state.loadingWorks && state.works.isEmpty() -> McmState.Loading
+                        state.worksError != null && state.works.isEmpty() -> McmState.Error(state.worksError)
+                        state.works.isEmpty() -> McmState.Empty
+                        else -> McmState.Content(Unit)
+                    }
+                    item(
+                        key = "author-works-state",
+                        span = StaggeredGridItemSpan.FullLine,
+                    ) {
+                        McmStateView(
+                            state = worksState,
+                            onRetry = vm::retryWorks,
+                            loading = { AuthorWorksSkeleton() },
+                            empty = { AuthorEmptyBlock() },
+                            error = { message ->
+                                AuthorErrorBlock(
+                                    message = message.orEmpty().ifBlank { "加载失败" },
+                                    onRetry = vm::retryWorks,
+                                )
+                            },
+                            content = { /* 作品卡片仍作为栅格 item 懒加载（见下方 items） */ },
+                        )
+                    }
+                    if (worksState is McmState.Content) {
+                        items(state.works, key = { it.id }) { item ->
+                            McmNoteCard(
+                                item = item,
+                                imageRatio = authorNoteRatio(item.id),
+                                onClick = {
+                                    nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) }
+                                },
                             )
                         }
-
-                        state.works.isEmpty() -> item(
-                            key = "author-works-empty",
+                        item(
+                            key = "author-works-footer",
                             span = StaggeredGridItemSpan.FullLine,
                         ) {
-                            AuthorEmptyBlock()
-                        }
-
-                        else -> {
-                            items(state.works, key = { it.id }) { item ->
-                                McmNoteCard(
-                                    item = item,
-                                    imageRatio = authorNoteRatio(item.id),
-                                    onClick = {
-                                        nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) }
-                                    },
-                                )
-                            }
-                            item(
-                                key = "author-works-footer",
-                                span = StaggeredGridItemSpan.FullLine,
-                            ) {
-                                AuthorFooter(
-                                    state = state,
-                                    onRetry = vm::retryWorks,
-                                    onLoadMore = vm::loadMore,
-                                )
-                            }
+                            AuthorFooter(
+                                state = state,
+                                onRetry = vm::retryWorks,
+                                onLoadMore = vm::loadMore,
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+
+    // 模板 B 底部固定操作条：48dp，右侧唯一品牌红主按钮「关注 / 已关注」
+    if (!profile.isSelf) {
+        AuthorBottomBar(
+            following = following,
+            busy = followBusy,
+            onFollow = onFollow,
+        )
+    }
+    }
+}
+
+/** 作者主页底部操作条：48dp + 唯一主按钮（关注 / 已关注）。 */
+@Composable
+private fun AuthorBottomBar(
+    following: Boolean,
+    busy: Boolean,
+    onFollow: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(McmColors.bg),
+    ) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(McmColors.line))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .padding(horizontal = McmSpace.gutter, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Spacer(Modifier.weight(1f))
+            McmLoadingButton(
+                text = if (following) "已关注" else "关注",
+                loading = busy,
+                loadingText = "请稍候…",
+                onClick = onFollow,
+                modifier = Modifier.width(120.dp).height(40.dp),
+                containerColor = if (following) McmColors.bg2 else McmColors.brandFill,
+                contentColor = if (following) McmColors.text2 else McmColors.onBrand,
+                shape = RoundedCornerShape(McmRadius.full),
+                textStyle = TextStyle(fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold),
+            )
         }
     }
 }
@@ -429,10 +510,11 @@ private fun AuthorHeader(
             ) {
                 Text(
                     text = displayName,
-                    fontSize = 19.sp,
+                    fontSize = McmFont.f20,
+                    lineHeight = McmFont.f20 * 1.3f,
                     fontWeight = FontWeight.Bold,
                     color = McmColors.text,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
@@ -458,24 +540,29 @@ private fun AuthorHeader(
             ) {
                 Text(
                     text = if (profile.login.isBlank()) "落叶号：-" else "落叶号：${profile.login}",
-                    fontSize = 11.5.sp,
-                    color = McmColors.text4,
+                    fontSize = McmFont.caption,
+                    color = McmColors.text3,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (profile.login.isNotBlank()) {
                     Spacer(Modifier.width(5.dp))
-                    Text(
-                        text = "复制",
-                        fontSize = 10.sp,
-                        color = McmColors.text4,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(McmRadius.xs))
-                            .background(McmColors.bg2)
-                            .clickable(onClick = { copyLogin() })
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
+                    McmPressable(
+                        onClick = { copyLogin() },
+                        shape = RoundedCornerShape(McmRadius.xs),
+                        disabledAlpha = 1f,
+                    ) {
+                        Text(
+                            text = "复制",
+                            fontSize = McmFont.caption,
+                            color = McmColors.brandText,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(McmRadius.xs))
+                                .background(McmColors.bg2)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(2.dp))
@@ -541,36 +628,36 @@ private fun AuthorFollowBlock(
                 )
             }
         } else {
-            FollowPillButton(
-                following = following,
-                busy = followBusy,
-                onClick = onFollow,
-            )
+            // 关注主按钮移到底部固定操作条（模板 B：作者页主按钮=关注），此处只保留拉黑入口
             if (showBlacklist) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "拉黑 / 解除拉黑",
-                    fontSize = McmFont.f12,
-                    color = McmColors.text4,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(McmRadius.xs))
-                        .clickable(enabled = !blockBusy) {
-                            blockBusy = true
-                            scope.launch {
-                                try {
-                                    val blocked = ProfileApi.toggleBlacklist(profile.id)
-                                    toast.show(if (blocked) "已拉黑该用户" else "已解除拉黑")
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    toast.show(e.message?.ifBlank { "操作失败" } ?: "操作失败")
-                                } finally {
-                                    blockBusy = false
-                                }
+                McmPressable(
+                    onClick = {
+                        blockBusy = true
+                        scope.launch {
+                            try {
+                                val blocked = ProfileApi.toggleBlacklist(profile.id)
+                                toast.show(if (blocked) "已拉黑该用户" else "已解除拉黑")
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                toast.show(e.message?.ifBlank { "操作失败" } ?: "操作失败")
+                            } finally {
+                                blockBusy = false
                             }
                         }
-                        .padding(vertical = 4.dp, horizontal = 6.dp),
-                )
+                    },
+                    enabled = !blockBusy,
+                    shape = RoundedCornerShape(McmRadius.xs),
+                    disabledAlpha = 1f,
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    Text(
+                        text = "拉黑 / 解除拉黑",
+                        fontSize = McmFont.f12,
+                        color = McmColors.text4,
+                        modifier = Modifier.padding(vertical = 4.dp, horizontal = 6.dp),
+                    )
+                }
             }
         }
         Spacer(Modifier.height(4.dp))
@@ -625,135 +712,202 @@ private fun AuthorStatsRow(
 
 @Composable
 private fun AuthorStatItem(label: String, value: Int, onClick: (() -> Unit)? = null) {
-    Row(
-        modifier = if (onClick != null) {
-            Modifier.clip(RoundedCornerShape(McmRadius.xs)).clickable(onClick = onClick)
-        } else {
-            Modifier
-        },
-    ) {
-        Text(
-            text = compactCount(value),
-            fontSize = 15.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = McmColors.text,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline(),
-        )
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            color = McmColors.text4,
-            maxLines = 1,
-            modifier = Modifier.alignByBaseline(),
-        )
+    val content: @Composable () -> Unit = {
+        Row {
+            Text(
+                text = compactCount(value),
+                fontSize = 15.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = McmColors.text,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                fontSize = 11.5.sp,
+                color = McmColors.text4,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline(),
+            )
+        }
+    }
+    if (onClick != null) {
+        McmPressable(
+            onClick = onClick,
+            shape = RoundedCornerShape(McmRadius.xs),
+            disabledAlpha = 1f,
+        ) { content() }
+    } else {
+        content()
     }
 }
 
+/**
+ * 关注按钮：改用共享 [McmLoadingButton]（M3 Button）：忙碌时禁用并显示 14dp 进度 +「请稍候…」，
+ * 已关注 / 未关注只切配色文案，回调与防重复仍由调用方 onFollow 负责。
+ */
 @Composable
-private fun FollowPillButton(
+internal fun FollowPillButton(
     following: Boolean,
     busy: Boolean,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(AuthorDims.btnRadius)
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(AuthorDims.btnHeight)
-            .clip(shape)
-            .background(if (following) McmColors.bg2 else McmColors.brand)
-            .clickable(enabled = !busy, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = when {
-                busy -> "请稍候…"
-                following -> "已关注"
-                else -> "关注"
-            },
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (following) McmColors.text2 else McmColors.bg,
-            maxLines = 1,
-        )
-    }
+    McmLoadingButton(
+        text = if (following) "已关注" else "关注",
+        loading = busy,
+        loadingText = "请稍候…",
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = if (following) McmColors.bg2 else McmColors.brand,
+        contentColor = if (following) McmColors.text2 else McmColors.bg,
+        shape = RoundedCornerShape(AuthorDims.btnRadius),
+        textStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+    )
 }
 
 // ───────────────────────────── 作品 tab ─────────────────────────────
 
+/**
+ * 作者页内容 Tab：改用共享 [McmAnimatedTabs]（内部 M3 PrimaryTabRow + Tab，16×2 品牌色短横）。
+ * 当前只有「作品与动态」一个分区：用 tabContent 保留旧版「左侧标题 + 右侧共 N 篇」排布，
+ * 仍保留 Tab 的选中语义与 ≥48dp 热区；之后若新增分区，直接往 tabs 里加即可。
+ */
 @Composable
 private fun AuthorTabs(count: Int) {
+    val tab = "作品与动态"
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 10.dp),
+            .padding(top = 10.dp, start = AuthorDims.inner, end = AuthorDims.inner),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AuthorDims.inner),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                    .padding(horizontal = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = "作品与动态",
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = McmColors.text,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.height(8.dp))
-                Box(
-                    modifier = Modifier
-                        .width(AuthorDims.tabUnderlineW)
-                        .height(AuthorDims.tabUnderlineH)
-                        .clip(RoundedCornerShape(McmRadius.full))
-                        .background(McmColors.brand),
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "共 $count 篇",
-                fontSize = 11.5.sp,
-                color = McmColors.text4,
-                modifier = Modifier.padding(bottom = 10.dp),
+        // 0.6：内容 Tab 行放白卡（12 圆角 + 1px line2 描边）承载，去掉底部灰线
+        McmTabCard {
+            McmAnimatedTabs(
+                tabs = listOf(tab),
+                selected = tab,
+                onSelect = {},
+                modifier = Modifier.fillMaxWidth(),
+                tabsModifier = Modifier.fillMaxWidth(),
+                indicatorColor = McmColors.brand,
+                tabContent = { current, active ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = current,
+                            fontSize = 13.5.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                            color = if (active) McmColors.text else McmColors.text3,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "共 $count 篇",
+                            fontSize = 11.5.sp,
+                            color = McmColors.text4,
+                            maxLines = 1,
+                        )
+                    }
+                },
+                content = {},
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = AuthorDims.inner)
-                .height(1.dp)
-                .background(McmColors.line),
-        )
     }
 }
 
 // ───────────────────────────── 状态 / 页脚 ─────────────────────────────
 
+/** 作品区首屏骨架：双列同构卡片（封面块 + 标题线 + 元信息线），用共享 [McmSkeleton] 扫光。 */
 @Composable
-private fun AuthorLoadingRow(text: String) {
+private fun AuthorWorksSkeleton() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 40.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(vertical = McmSpace.s2)
+            .semantics { contentDescription = "正在加载作品" },
+        horizontalArrangement = Arrangement.spacedBy(AuthorDims.gridPad),
+        verticalAlignment = Alignment.Top,
     ) {
-        CircularProgressIndicator(
-            color = McmColors.brand,
-            strokeWidth = 2.dp,
-            modifier = Modifier.size(18.dp),
+        listOf(0.78f, 1.0f).forEach { ratio ->
+            Column(modifier = Modifier.weight(1f)) {
+                McmSkeleton(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(ratio),
+                    shape = RoundedCornerShape(McmRadius.md),
+                )
+                Spacer(Modifier.height(McmSpace.s2))
+                McmSkeleton(
+                    modifier = Modifier
+                        .fillMaxWidth(0.86f)
+                        .height(14.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+                Spacer(Modifier.height(6.dp))
+                McmSkeleton(
+                    modifier = Modifier
+                        .fillMaxWidth(0.5f)
+                        .height(12.dp),
+                    shape = RoundedCornerShape(McmRadius.xs),
+                )
+            }
+        }
+    }
+}
+
+/** 资料区首屏骨架：banner 块 + 头像圆 + 昵称/落叶号线 + 数据行 + 关注按钮块。 */
+@Composable
+private fun AuthorProfileSkeleton() {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(McmColors.bg2)
+            .semantics { contentDescription = "正在加载作者主页" },
+    ) {
+        McmSkeleton(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(AuthorDims.bannerHeight),
+            shape = RoundedCornerShape(0.dp),
         )
-        Spacer(Modifier.width(McmSpace.s2))
-        Text(text, fontSize = McmFont.f12, color = McmColors.text4)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AuthorDims.gridPad + AuthorDims.inner),
+        ) {
+            McmSkeleton(
+                modifier = Modifier.size(AuthorDims.avatarWithBg),
+                shape = CircleShape,
+            )
+            Spacer(Modifier.height(AuthorDims.nameTop))
+            McmSkeleton(
+                modifier = Modifier.width(140.dp).height(20.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            Spacer(Modifier.height(AuthorDims.uidTop + 4.dp))
+            McmSkeleton(
+                modifier = Modifier.width(96.dp).height(12.dp),
+                shape = RoundedCornerShape(McmRadius.xs),
+            )
+            Spacer(Modifier.height(AuthorDims.statsTop + 4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(AuthorDims.statsGap)) {
+                repeat(3) {
+                    McmSkeleton(
+                        modifier = Modifier.width(52.dp).height(18.dp),
+                        shape = RoundedCornerShape(McmRadius.xs),
+                    )
+                }
+            }
+            Spacer(Modifier.height(AuthorDims.btnTop + 4.dp))
+            McmSkeleton(
+                modifier = Modifier.fillMaxWidth().height(AuthorDims.btnHeight),
+                shape = RoundedCornerShape(AuthorDims.btnRadius),
+            )
+        }
     }
 }
 
@@ -774,16 +928,19 @@ private fun AuthorErrorBlock(message: String, onRetry: () -> Unit) {
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(McmSpace.s2))
-        Text(
-            text = "点击重试",
-            fontSize = McmFont.f13,
-            fontWeight = FontWeight.SemiBold,
-            color = McmColors.brand,
-            modifier = Modifier
-                .clip(RoundedCornerShape(McmRadius.full))
-                .clickable(onClick = onRetry)
-                .padding(horizontal = McmSpace.s4, vertical = 6.dp),
-        )
+        McmPressable(
+            onClick = onRetry,
+            shape = RoundedCornerShape(McmRadius.full),
+            disabledAlpha = 1f,
+        ) {
+            Text(
+                text = "点击重试",
+                fontSize = McmFont.f13,
+                fontWeight = FontWeight.SemiBold,
+                color = McmColors.brand,
+                modifier = Modifier.padding(horizontal = McmSpace.s4, vertical = 6.dp),
+            )
+        }
     }
 }
 
@@ -861,15 +1018,18 @@ private fun AuthorFooterAction(
     color: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = text,
-        fontSize = McmFont.f12,
-        color = color,
-        modifier = Modifier
-            .clip(RoundedCornerShape(McmRadius.full))
-            .clickable(onClick = onClick)
-            .padding(horizontal = McmSpace.s4, vertical = McmSpace.s2),
-    )
+    McmPressable(
+        onClick = onClick,
+        shape = RoundedCornerShape(McmRadius.full),
+        disabledAlpha = 1f,
+    ) {
+        Text(
+            text = text,
+            fontSize = McmFont.f12,
+            color = color,
+            modifier = Modifier.padding(horizontal = McmSpace.s4, vertical = McmSpace.s2),
+        )
+    }
 }
 
 /** ≥1 万显示「万」，与首页笔记卡片、小红书一致。 */

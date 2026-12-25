@@ -2,7 +2,6 @@ package com.maizll.leafcommunity.ui.video
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -75,10 +74,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.maizll.leafcommunity.data.PostItem
@@ -86,11 +81,16 @@ import com.maizll.leafcommunity.data.VideoEpisode
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.data.api.reader.ReaderApi
 import com.maizll.leafcommunity.data.api.reader.ReaderComment
+import com.maizll.leafcommunity.ui.common.HtmlContent
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmBottomSheet
 import com.maizll.leafcommunity.ui.common.McmDarkFieldColors
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmImage
+import com.maizll.leafcommunity.ui.common.player.McmPlayerController
+import com.maizll.leafcommunity.ui.common.player.McmPlayerProgress
+import com.maizll.leafcommunity.ui.common.player.McmPlayerStatusOverlay
+import com.maizll.leafcommunity.ui.common.player.rememberMcmPlayerLifecycle
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.reader.ReaderScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
@@ -210,59 +210,56 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
     var muted by remember { mutableStateOf(false) }
     var speed by remember { mutableFloatStateOf(1f) }
     var liked by remember { mutableStateOf(false) }
-    var position by remember { mutableFloatStateOf(0f) }
-    var duration by remember { mutableFloatStateOf(0f) }
-    var player by remember { mutableStateOf<ExoPlayer?>(null) }
-    var aspect by remember { mutableFloatStateOf(0f) }
+    val player = remember { McmPlayerController() }
+    val position = player.state.positionMs.toFloat()
+    val duration = player.state.durationMs.toFloat()
+    val aspect = player.state.aspectRatio
+    val boundPlayer = player.platformPlayer
+    rememberMcmPlayerLifecycle(player)
 
+    // 播放器生命周期统一交给共享 McmPlayerController（ExoPlayer 创建/释放、进度/缓冲/错误/宽高比状态）
     DisposableEffect(url) {
         if (url.isBlank()) return@DisposableEffect onDispose { }
         val saved = prefs.getInt(key, 0).toLong()
-        val p = ExoPlayer.Builder(context).build()
-        p.setMediaItem(MediaItem.Builder().setUri(Uri.parse(url)).build())
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED && autoNext && epIndex < episodes.lastIndex) {
-                    epIndex += 1
-                }
-            }
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                val r = if (videoSize.height > 0) {
-                    (videoSize.width * videoSize.pixelWidthHeightRatio) / videoSize.height
-                } else 0f
-                if (r > 0f) aspect = r.coerceIn(0.25f, 4f)
+        player.onEnded = {
+            if (autoNext && epIndex < episodes.lastIndex) {
+                epIndex += 1
             }
         }
-        p.addListener(listener)
-        p.prepare()
-        if (saved > 1000) p.seekTo(saved)
-        p.playWhenReady = active
-        p.setPlaybackSpeed(speed)
-        player = p
+        player.attach(
+            context = context,
+            url = url,
+            playWhenReady = active,
+            startPositionMs = if (saved > 1000) saved else 0L,
+        )
+        player.setSpeed(speed)
         onDispose {
-            val pos = p.currentPosition
-            if (pos > 1000 && pos < (p.duration.takeIf { it > 0 } ?: Long.MAX_VALUE) - 1500) {
+            // 释放前先同步一次进度；进度记忆只从 state 读取
+            player.syncProgress()
+            val pos = player.state.positionMs
+            val dur = player.state.durationMs
+            if (McmPlayerProgress.shouldSave(pos, dur)) {
                 prefs.edit().putInt(key, pos.toInt()).apply()
             } else {
                 prefs.edit().remove(key).apply()
             }
-            p.release()
-            player = null
+            player.release()
         }
     }
-    LaunchedEffect(active, player) {
-        val p = player ?: return@LaunchedEffect
-        p.playWhenReady = active && !paused
-        while (active && player === p) {
-            position = p.currentPosition.toFloat()
-            p.duration.takeIf { it > 0 }?.let { duration = it.toFloat() }
+    LaunchedEffect(active, url, player) {
+        if (url.isBlank()) return@LaunchedEffect
+        player.setPlayWhenReady(active && !paused)
+        while (active) {
+            player.syncProgress()
             delay(400)
         }
     }
-    LaunchedEffect(paused, active, player) {
-        player?.playWhenReady = active && !paused
+    LaunchedEffect(paused, active, url, player) {
+        if (url.isNotBlank()) player.setPlayWhenReady(active && !paused)
     }
-    LaunchedEffect(muted, player) { player?.volume = if (muted) 0f else 1f }
+    LaunchedEffect(muted, url, player) {
+        if (url.isNotBlank()) player.setVolume(if (muted) 0f else 1f)
+    }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black).clipToBounds()) {
         // 自适应：横屏/方形/竖屏都按真实比例 contain 居中，不拉伸；背景用封面模糊填充
@@ -292,7 +289,6 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                 vw = if (safeAspect > screenRatio) maxWidth else maxHeight * safeAspect
                 vh = vw / safeAspect
             }
-            val exo = player
             AndroidView(
                 factory = { ctx ->
                     PlayerView(ctx).apply {
@@ -300,11 +296,11 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                         setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        player = exo
+                        setPlayer(boundPlayer)
                     }
                 },
                 update = { pv ->
-                    pv.player = player
+                    pv.player = boundPlayer
                     pv.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 },
                 modifier = Modifier
@@ -323,6 +319,12 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
         } else {
             Text("该内容没有视频地址", color = Color.White, modifier = Modifier.align(Alignment.Center))
         }
+        // 统一缓冲/错误提示（共享 McmPlayerStatusOverlay：缓冲转圈 / 失败原因 + 重试）
+        McmPlayerStatusOverlay(
+            state = player.state,
+            onRetry = { player.retry() },
+            modifier = Modifier.align(Alignment.Center),
+        )
         // 视频右上角：更多（顶栏已由页面统一承载）；视觉 36dp 圆，触控热区 48dp（M3 IconButton）
         IconButton(
             onClick = { showMore = true },
@@ -390,7 +392,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            if (epIndex < episodes.lastIndex) "下一集 ›" else "已看最后",
+                            if (epIndex < episodes.lastIndex) "下一集 ›" else "已是最后一集",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
@@ -501,7 +503,13 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                                     Text(c.user.ifBlank { "用户" }, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.weight(1f))
                                     Text(c.time, fontSize = 10.sp, color = Color(0xFF737780))
                                 }
-                                Text(c.content, fontSize = 12.sp, color = Color(0xFFD6D8DF), modifier = Modifier.padding(top = 3.dp))
+                                HtmlContent(
+                                    html = c.content,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
+                                    textColor = Color(0xFFD6D8DF),
+                                    fontSize = 12.sp,
+                                    lineHeightMultiplier = 1.5f,
+                                )
                             }
                         }
                     }
@@ -677,7 +685,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                         listOf(1f, 1.25f, 1.5f, 2f).forEach { v ->
                             FilterChip(
                                 selected = speed == v,
-                                onClick = { speed = v; player?.setPlaybackSpeed(v) },
+                                onClick = { speed = v; player.setSpeed(v) },
                                 label = { Text("${v}x", fontSize = 11.sp, maxLines = 1) },
                                 modifier = Modifier.padding(start = 6.dp),
                                 shape = RoundedCornerShape(99.dp),

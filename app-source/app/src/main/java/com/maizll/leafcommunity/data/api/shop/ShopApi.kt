@@ -297,17 +297,21 @@ object ShopApi {
         sort: String = "",
         perPage: Int = 10,
         tax: String = "",
+        minPrice: String = "",
+        maxPrice: String = "",
+        inStock: Boolean = false,
     ): ShopPage {
-        val env = ApiClient.post(
-            ACT_GET_LIST,
-            mapOf(
-                "page" to page.toString(),
-                "per_page" to perPage.toString(),
-                "type" to "shop",
-                "tax" to tax,
-                "sort" to sort,
-            ),
-        )
+        val params = LinkedHashMap<String, String>()
+        params["page"] = page.toString()
+        params["per_page"] = perPage.toString()
+        params["type"] = "shop"
+        params["tax"] = tax
+        params["sort"] = sort
+        // 价格区间（元）与「只看有货」：后端 get_list 已支持（min_price/max_price/in_stock=1）
+        if (minPrice.isNotBlank()) params["min_price"] = minPrice
+        if (maxPrice.isNotBlank()) params["max_price"] = maxPrice
+        if (inStock) params["in_stock"] = "1"
+        val env = ApiClient.post(ACT_GET_LIST, params)
         val items = env.data.mapNotNull { runCatching { ShopProduct.fromJson(it) }.getOrNull() }
         return ShopPage(items = items, hasMore = env.hasMore, total = env.total)
     }

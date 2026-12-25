@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.maizll.leafcommunity.data.api.profile.PrivacyPrefs
@@ -32,11 +33,12 @@ import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.data.session.Session
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmIcons
-import com.maizll.leafcommunity.ui.common.StateUi
-import com.maizll.leafcommunity.ui.common.StateView
+import com.maizll.leafcommunity.ui.common.McmLoadingButton
+import com.maizll.leafcommunity.ui.common.McmStateLoading
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
+import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSpace
 import kotlinx.coroutines.CancellationException
@@ -59,7 +61,7 @@ fun PrivacyScreen(modifier: Modifier = Modifier) {
             .background(McmColors.bg2),
     ) {
         when {
-            session.user == null && !session.ready -> StateView(StateUi.Loading)
+            session.user == null && !session.ready -> Box(Modifier.fillMaxSize()) { McmStateLoading() }
             session.user == null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -115,79 +117,64 @@ private fun PrivacyContent() {
     ) {
         Text(
             text = "与子比主题个人中心设置一致",
-            fontSize = McmFont.f12,
+            fontSize = McmFont.caption,
             color = McmColors.text3,
         )
         Spacer(Modifier.height(McmSpace.s3))
-        ProfileListCard {
-            PrivacyRow(
-                title = "隐藏我的作品列表",
-                desc = "别人看不到你发布的帖子",
-                icon = ProfileIcons.Note,
-                checked = prefs.hideList,
-                enabled = !saving,
-                onChange = { prefs = prefs.copy(hideList = it) },
-            )
-            ProfileDivider()
-            PrivacyRow(
-                title = "隐藏我的关注列表",
-                desc = "别人看不到你关注的人",
-                icon = McmIcons.Me,
-                checked = prefs.hideFollow,
-                enabled = !saving,
-                onChange = { prefs = prefs.copy(hideFollow = it) },
-            )
-            ProfileDivider()
-            PrivacyRow(
-                title = "隐藏我的点赞记录",
-                desc = "别人看不到你赞过的内容",
-                icon = McmIcons.Like,
-                checked = prefs.hideLike,
-                enabled = !saving,
-                onChange = { prefs = prefs.copy(hideLike = it) },
-            )
-            ProfileDivider()
-            PrivacyRow(
-                title = "隐藏我的收藏列表",
-                desc = "别人看不到你收藏的内容",
-                icon = McmIcons.Star,
-                checked = prefs.hideFavorite,
-                enabled = !saving,
-                onChange = { prefs = prefs.copy(hideFavorite = it) },
-            )
-        }
+        // 模板 A：白卡圆角 12 + 56dp 开关行（副标题 12sp text3），整行可点切换
+        SettingsGroup(
+            title = "资料隐私",
+            rows = listOf(
+                ProfileRowSpec(
+                    title = "隐藏我的作品列表",
+                    subtitle = "别人看不到你发布的帖子",
+                    icon = ProfileIcons.Note,
+                    switch = prefs.hideList,
+                    enabled = !saving,
+                    onClick = { prefs = prefs.copy(hideList = !prefs.hideList) },
+                ),
+                ProfileRowSpec(
+                    title = "隐藏我的关注列表",
+                    subtitle = "别人看不到你关注的人",
+                    icon = McmIcons.Me,
+                    switch = prefs.hideFollow,
+                    enabled = !saving,
+                    onClick = { prefs = prefs.copy(hideFollow = !prefs.hideFollow) },
+                ),
+                ProfileRowSpec(
+                    title = "隐藏我的点赞记录",
+                    subtitle = "别人看不到你赞过的内容",
+                    icon = McmIcons.Like,
+                    switch = prefs.hideLike,
+                    enabled = !saving,
+                    onClick = { prefs = prefs.copy(hideLike = !prefs.hideLike) },
+                ),
+                ProfileRowSpec(
+                    title = "隐藏我的收藏列表",
+                    subtitle = "别人看不到你收藏的内容",
+                    icon = McmIcons.Star,
+                    switch = prefs.hideFavorite,
+                    enabled = !saving,
+                    onClick = { prefs = prefs.copy(hideFavorite = !prefs.hideFavorite) },
+                ),
+            ),
+        )
         ProfileInlineError(error)
         Spacer(Modifier.height(McmSpace.s4))
-        ProfilePrimaryButton(
-            text = if (saving) "保存中…" else "保存",
+        McmLoadingButton(
+            text = "保存",
+            loading = saving,
+            loadingText = "保存中…",
             onClick = { submit() },
             enabled = !saving,
+            containerColor = McmColors.brandAction,
+            contentColor = McmColors.onBrand,
+            shape = RoundedCornerShape(McmProfile.buttonRadius),
+            textStyle = TextStyle(fontSize = McmFont.body, fontWeight = FontWeight.SemiBold),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(McmProfile.buttonHeight),
         )
         Spacer(Modifier.height(McmSpace.s6))
     }
-}
-
-@Composable
-private fun PrivacyRow(
-    title: String,
-    desc: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    checked: Boolean,
-    enabled: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    ProfileRow(
-        title = title,
-        subtitle = desc,
-        icon = icon,
-        showArrow = false,
-        trailing = {
-            Switch(
-                checked = checked,
-                onCheckedChange = onChange,
-                enabled = enabled,
-                colors = profileSwitchColors(),
-            )
-        },
-    )
 }
