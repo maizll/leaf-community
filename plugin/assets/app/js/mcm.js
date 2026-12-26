@@ -2442,7 +2442,10 @@
   function forumListHtml(rows, opts) {
     return '<div class="mcm-thread-list">' + rows.map(function (r) { return threadCardHtml(r, opts); }).join('') + '</div>';
   }
-  /* 商品网格 */
+  /* 商品网格（0.5.2 稿结构：图（+角标）→ 标题 → 价格 → 销量 + 分类标签）
+     角标与分类标签口径与原生 App ShopScreen 同源：
+       · stock=0 → 「已售罄」中性深底角标；1≤stock≤5 → 「仅剩 N 件」品牌承载档底角标；
+       · cat 取 card_item 已下发的 shop_cat 名称（接口不改，前端直接渲染）。 */
   function shopGridHtml(rows) {
     return '<div class="mcm-shop-grid">' + rows.map(function (r) {
       var unit = (r.priceUnit === 'points') ? '积分' : '￥';
@@ -2451,18 +2454,25 @@
       var sales = Number(r.sales || 0);
       var soldTxt = sales >= 10000 ? (Math.round(sales / 1000) / 10) + '万' : sales;
       var stock = Number(r.stock);
-      var lowStock = (stock >= 0 && stock > 0 && stock <= 5);
+      var soldOut = (stock === 0);
+      var lowStock = (stock > 0 && stock <= 5);
+      var badge = soldOut ? '已售罄' : (lowStock ? '仅剩 ' + stock + ' 件' : '');
+      var salesTxt = sales > 0 ? ('已售 ' + soldTxt) : '新品上架';
+      if (soldOut) salesTxt += ' · 已售罄';
+      var cat = String(r.cat || '').trim();
       return '<div class="mcm-shop-card" data-post-id="' + esc(r.id) + '">' +
         '<div class="mcm-shop-cover-wrap">' +
           '<img class="mcm-shop-cover mcm-lazy" data-src="' + esc(r.cover || '') + '" alt="">' +
-          (lowStock ? '<span class="mcm-shop-stock-tip">仅剩 ' + stock + ' 件</span>' : '') +
+          (badge ? '<span class="mcm-shop-stock-tip' + (soldOut ? ' off' : '') + '">' + badge + '</span>' : '') +
         '</div>' +
         '<div class="mcm-shop-body">' +
           '<div class="mcm-shop-title">' + esc(r.title) + '</div>' +
-          '<div class="mcm-shop-sub">' + (sales > 0 ? '已售 ' + soldTxt : '新品上架') +
-            (lowStock ? ' · 库存紧张' : '') + '</div>' +
           '<div class="mcm-shop-foot">' +
             '<span class="mcm-shop-price">' + price + '</span>' +
+          '</div>' +
+          '<div class="mcm-shop-meta">' +
+            '<span class="mcm-shop-meta-txt">' + salesTxt + '</span>' +
+            (cat ? '<span class="mcm-shop-cat">' + esc(cat) + '</span>' : '') +
           '</div>' +
         '</div>' +
       '</div>';

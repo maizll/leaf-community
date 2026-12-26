@@ -2730,7 +2730,7 @@ button.mcm-icon-btn, button.mcm-tab-item {
 }
 .mcm-app .mcm-shop-body { padding: 8px 9px 10px; }
 .mcm-app .mcm-shop-title {
-  font-size: var(--mcm-f-14, 14px); color: var(--mcm-text, #16181c);
+  font-size: var(--mcm-f-14, 14px); font-weight: 600; color: var(--mcm-text, #16181c);
   line-height: 1.4;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
@@ -2942,17 +2942,33 @@ button.mcm-icon-btn, button.mcm-tab-item {
 
 /* ---------- 商品卡增强 ---------- */
 .mcm-app .mcm-shop-cover-wrap { position: relative; }
+/* 商品卡角标（0.5.2 稿 pbadge）：10px 全圆角胶囊 + 品牌承载档底（白字用第七档，不用裸 --mcm-brand）；
+   售罄用中性深底，与 App ShopStockBadge 同口径（text.copy(alpha .65)）。 */
 .mcm-app .mcm-shop-stock-tip {
-  position: absolute; left: 0; top: 0;
-  font-size: 11px; color: #fff; background: rgba(225,29,72,.92);
-  padding: 2px 8px; border-radius: 0 0 8px 0; line-height: 16px;
+  position: absolute; left: 8px; top: 8px;
+  max-width: calc(100% - 16px);
+  font-size: 10px; font-weight: 500; color: #fff;
+  background: var(--mcm-brand-on-white);
+  padding: 2px 6px; border-radius: var(--mcm-r-full, 999px); line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.mcm-app .mcm-shop-sub {
-  font-size: var(--mcm-f-12, 12px); color: var(--mcm-text-3, #6e747c);
-  margin-top: 4px;
+.mcm-app .mcm-shop-stock-tip.off { background: rgba(22, 24, 28, .65); }
+/* 卡内信息行：销量（左）+ 分类小标签（右），11px 辅助色（0.5.2 稿 pmeta） */
+.mcm-app .mcm-shop-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 4px;
+  margin-top: 3px; font-size: var(--mcm-f-11, 11px); color: var(--mcm-text-3, #6e747c);
 }
-.mcm-app .mcm-shop-foot { margin-top: 6px; justify-content: flex-start; }
-.mcm-app .mcm-shop-price { font-size: 18px; }
+.mcm-app .mcm-shop-meta-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 分类小标签（浅灰底，与 App ShopCategoryTag 同口径：10px / text3 / bg2 / r-xs） */
+.mcm-app .mcm-shop-cat {
+  flex: none; max-width: 60%;
+  font-size: 10px; color: var(--mcm-text-3, #6e747c);
+  background: var(--mcm-bg-2, #f5f6f8);
+  padding: 1px 5px; border-radius: var(--mcm-r-xs, 4px);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mcm-app .mcm-shop-foot { margin-top: 4px; justify-content: flex-start; }
+.mcm-app .mcm-shop-price { font-size: var(--mcm-f-16, 16px); }
 
 /* ---------- 商品相册（小红书式大图横滑） ---------- */
 .mcm-app .mcm-pg { position: relative; }
@@ -3186,9 +3202,9 @@ button.mcm-icon-btn, button.mcm-tab-item {
   border-radius: var(--mcm-r-full, 999px);
 }
 .mcm-app .mcm-shop-filter-chip .mcm-ic { width: 13px; height: 13px; }
-/* 选中：品牌红浅底（运行时派生）+ 1px 品牌红描边 + 品牌红字 —— 不用未跟随主题的珊瑚红 token */
+/* 选中：品牌浅底令牌（--mcm-brand-soft）+ 1px 品牌红描边 + 品牌浅底字色 —— 不用未跟随主题的珊瑚红 token */
 .mcm-app .mcm-shop-filter-chip.on {
-  background: color-mix(in srgb, var(--mcm-brand) 12%, #fff);
+  background: var(--mcm-brand-soft);
   color: var(--mcm-brand-text-on-soft); font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--mcm-brand);
 }
@@ -3227,7 +3243,7 @@ button.mcm-icon-btn, button.mcm-tab-item {
   border-radius: var(--mcm-r-full, 999px);
 }
 .mcm-app .mcm-sheet-chip.on {
-  background: color-mix(in srgb, var(--mcm-brand) 12%, #fff);
+  background: var(--mcm-brand-soft);
   color: var(--mcm-brand-text-on-soft); font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--mcm-brand);
 }
@@ -3247,7 +3263,8 @@ button.mcm-icon-btn, button.mcm-tab-item {
   background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .2);
   transition: left .16s ease;
 }
-.mcm-app .mcm-sheet-switch.on { background: var(--mcm-brand); }
+/* 开关开启底 = 品牌承载档（--mcm-brand-on-white，白字 ≥4.5:1），不用裸 --mcm-brand */
+.mcm-app .mcm-sheet-switch.on { background: var(--mcm-brand-on-white); }
 .mcm-app .mcm-sheet-switch.on i { left: 21px; }
 .mcm-app .mcm-sheet-actions { display: flex; align-items: center; gap: 8px; }
 .mcm-app .mcm-sheet-reset {

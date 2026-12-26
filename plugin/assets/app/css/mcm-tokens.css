@@ -57,9 +57,11 @@
      渐变深端与 App brandOnWhiteDeep（Tokens.kt:123-126）逐字一致。
      ⚠ 基础规则**只给静态字面值**：老 WebView 不支持 color-mix，属性写成派生式就整条失效；
        自定义品牌色下本档的值来自 JS 的逐档对比度校正（js/mcm.js brandOnWhiteFor() →
-       ensureWhiteOnBrand()，与 App Tokens.kt:278-293 同式同序），
-       CSS 的 color-mix 表达不了「取最浅满足白字 ≥4.5 的一档」，所以 @supports 段只给
-       **默认品牌色下的精确值**（推导见下面第三个 @supports 块内的说明）。 */
+       ensureWhiteOnBrand()，与 App Tokens.kt:278-293 同式同序）。
+       CSS 的 color-mix 表达不了「取最浅满足白字 ≥4.5 的一档」，固定比例派生在自定义色下
+       白字对比度不达标（实测最低 2.4458），所以本档**不再有任何 @supports 派生块**：
+       自定义色一律由 JS inline 写（applyBrandVars 写在 .mcm-app 元素的 inline style 上，
+       优先级高于本条声明）；JS 未执行时退回本条静态值 #C01B32（纯白 6.0973:1，仍过 AA）。 */
   --mcm-brand-on-white: #C01B32;   /* 承载白字的品牌底（实心按钮/角标/气泡/主按钮…） */
   --mcm-brand-on-white-deep: #A5172B;  /* 承载档的渐变深端（再压深 14% 黑） */
   --mcm-accent-blue: #3d7eff;
@@ -166,25 +168,17 @@
   }
 }
 
-/* 第七档（品牌色承载白字时的底色）单独一个 @supports 块：
-   ── 口径：这一档的**默认值是契约常量**（与原生 App DefaultBrandOnWhite = 0xFFC01B32 逐字相同），
-      所以 CSS 派生式必须让默认品牌色 #FF2442 经它恰好得到 #C01B32。
-      推导链（两步 sRGB 通道插值，与 App mixSrgb 同口径）：
-        ① press  = 品牌 86% + 黑 14%   → 255*.86=219.3→219 / 36*.86=30.96→31 / 66*.86=56.76→57 = #DB1F39
-        ② 承载档 = press 87.5% + 黑 12.5% → 219*.875=191.625→192 / 31*.875=27.125→27 / 57*.875=49.875→50 = #C01B32
-        ③ 渐变深端 = 承载档 86% + 黑 14% → 192*.86=165.12→165 / 27*.86=23.22→23 / 50*.86=43 = #A5172B
-      与 App 逐字相等：Tokens.kt:39-43 DefaultBrandOnWhite、Tokens.kt:123-126 brandOnWhiteDeep。
-      ── 自定义品牌色：这里只能给**近似值**（固定两步压深），CSS 写不出 App/H5 JS 的
-         「以 brandPress 为起点逐档向黑、取**最浅**满足白字（含 85% 半透明合成）≥4.5 的一档」
-         （ensureWhiteOnBrand，Tokens.kt:278-293 / js/mcm.js）。
-         实际生效的一定是 JS inline（applyBrandVars 写在 .mcm-app 的 inline style 上，
-         优先级高于本条声明），线上不存在两套值打架；若 JS 未执行则退化到本行的近似值。 */
-@supports (color: color-mix(in srgb, color-mix(in srgb, red 86%, black) 87.5%, black)) {
-  .mcm-app {
-    --mcm-brand-on-white: color-mix(in srgb, color-mix(in srgb, var(--mcm-brand) 86%, #000) 87.5%, #000);
-    --mcm-brand-on-white-deep: color-mix(in srgb, var(--mcm-brand-on-white) 86%, #000);
-  }
-}
+/* 第七档（品牌色承载白字时的底色）**不再有 @supports 派生块**：
+   ── 为什么删：原来的固定两步 color-mix 派生式
+      color-mix(in srgb, color-mix(in srgb, var(--mcm-brand) 86%, #000) 87.5%, #000)
+      表达不了「从 brandPress 起逐档向黑、取**最浅**满足白字 ≥4.5 的一档」
+      （ensureWhiteOnBrand，Tokens.kt:278-293 / js/mcm.js），于是在自定义色下与 JS 不等价，
+      且白字对比度不达标（实测 #7FD8FF→#5fa3c0 仅 2.4458、#1F9EE4→#1877ac 4.0298、
+      #00AA55→#008040 4.0961，均 < 4.5）。
+   ── 现在的口径：基础规则给**默认品牌色**下的契约常量（#C01B32 / 深端 #A5172B），
+      自定义品牌色一律由 JS inline 写（applyBrandVars 写到 .mcm-app 元素的 inline style，
+      优先级高于本文件 .mcm-app 规则）；JS 未执行时退回基础规则的静态 #C01B32，
+      纯白在其上 6.0973:1（AA 达标），严格优于保留一个在自定义色下不达标的派生式。 */
 
 /* ---------- 令牌化后的基础组件（覆盖旧硬编码） ---------- */
 .mcm-app .mcm-header { height: var(--mcm-header-h); }
