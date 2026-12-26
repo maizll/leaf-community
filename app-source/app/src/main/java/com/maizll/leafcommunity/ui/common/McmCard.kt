@@ -2,7 +2,6 @@ package com.maizll.leafcommunity.ui.common
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,18 +41,36 @@ fun McmCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(McmRadius.md)
+    val shape = RoundedCornerShape(McmRadius.sm) // B 规则⑤：卡片 12→8
+    // 第一阶段接线：卡片改走 McmPressable —— 裸 clickable 只有 ripple，没有按压缩放，
+    // 列表里按下去「没反应」。McmPressable 的缩放走 graphicsLayer，不影响测量尺寸。
     val cardModifier = modifier
         .fillMaxWidth()
         .clip(shape)
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-    Card(
-        modifier = cardModifier,
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = McmColors.bg),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        McmCardBody(item)
+    if (onClick != null) {
+        McmPressable(
+            onClick = onClick,
+            modifier = cardModifier,
+            shape = shape,
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = shape,
+                colors = CardDefaults.cardColors(containerColor = McmColors.bg),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            ) {
+                McmCardBody(item)
+            }
+        }
+    } else {
+        Card(
+            modifier = cardModifier,
+            shape = shape,
+            colors = CardDefaults.cardColors(containerColor = McmColors.bg),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        ) {
+            McmCardBody(item)
+        }
     }
 }
 

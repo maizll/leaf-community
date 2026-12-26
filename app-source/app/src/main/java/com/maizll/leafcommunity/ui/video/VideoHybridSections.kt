@@ -116,7 +116,7 @@ internal fun VideoHotCard(
                 Icon(
                     imageVector = McmIcons.Like,
                     contentDescription = null,
-                    tint = McmColors.text3,
+                    tint = McmColors.text2,
                     modifier = Modifier.size(11.dp),
                 )
                 Spacer(Modifier.width(2.dp))

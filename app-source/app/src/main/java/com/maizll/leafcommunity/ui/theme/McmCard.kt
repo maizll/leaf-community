@@ -16,6 +16,6 @@ fun Modifier.mcmCard(shape: Shape): Modifier {
     var m: Modifier = this
     if (McmFx.cardStyle == "shadow") m = m.shadow(elevation = 3.dp, shape = shape, clip = false)
     m = m.clip(shape).background(McmColors.bg)
-    if (McmFx.cardStyle == "border") m = m.border(1.dp, McmColors.line2, shape)
+    if (McmFx.cardStyle == "border") m = m.border(0.5.dp, McmColors.line, shape)
     return m
 }

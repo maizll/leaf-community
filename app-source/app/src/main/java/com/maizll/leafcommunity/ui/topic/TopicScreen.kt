@@ -98,7 +98,7 @@ fun TopicScreen(modifier: Modifier = Modifier) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(McmRadius.md))
                             .background(McmColors.bg)
-                            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                            .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                             .padding(McmSpace.s4),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -133,7 +133,7 @@ fun TopicScreen(modifier: Modifier = Modifier) {
                         Icon(
                             imageVector = McmIcons.ChevronRight,
                             contentDescription = null,
-                            tint = McmColors.text3,
+                            tint = McmColors.text2,
                             modifier = Modifier.size(McmProfile.arrow),
                         )
                     }
@@ -194,7 +194,7 @@ private fun TopicPostsScreen(topicId: Long, topicName: String) {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(McmRadius.md))
                                 .background(McmColors.bg)
-                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                 .padding(McmSpace.s4),
                         ) {
                             Text(

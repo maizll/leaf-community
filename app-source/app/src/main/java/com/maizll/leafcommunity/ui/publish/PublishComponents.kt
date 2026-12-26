@@ -227,7 +227,7 @@ internal fun PublishSettingCard(
             .fillMaxWidth()
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, shape),
+            .border(0.5.dp, McmColors.line, shape),
         content = content,
     )
 }
@@ -293,7 +293,7 @@ internal fun PublishSettingRow(
             Icon(
                 imageVector = McmIcons.Back,
                 contentDescription = if (expanded) "收起" else "展开",
-                tint = McmColors.text4,
+                tint = McmColors.text3,
                 modifier = Modifier
                     .size(16.dp)
                     .rotate(arrowAngle),
@@ -366,7 +366,7 @@ internal fun PublishDashedAddTile(
                 Icon(
                     imageVector = McmIcons.Plus,
                     contentDescription = null,
-                    tint = McmColors.text3,
+                    tint = McmColors.text2,
                     modifier = Modifier.size(22.dp),
                 )
             }

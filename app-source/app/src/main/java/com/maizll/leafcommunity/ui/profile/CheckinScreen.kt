@@ -389,7 +389,7 @@ private fun CheckinRewardStrip(d: CheckinInfo) {
                         Icon(
                             imageVector = McmIcons.Check,
                             contentDescription = "已领",
-                            tint = McmColors.text4,
+                            tint = McmColors.text3,
                             modifier = Modifier.size(14.dp),
                         )
                     } else {

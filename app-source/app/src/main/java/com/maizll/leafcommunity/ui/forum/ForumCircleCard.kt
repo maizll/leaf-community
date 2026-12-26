@@ -90,7 +90,7 @@ fun ForumCircleCard(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape)
+                .border(0.5.dp, McmColors.line, shape)
                 .padding(horizontal = 13.dp, vertical = 12.dp),
         ) {
             // ── 标题（置顶/公告角标在标题前 inline）──
@@ -278,7 +278,7 @@ fun ForumCircleCard(
                         Icon(
                             imageVector = McmIcons.Comment,
                             contentDescription = "评论",
-                            tint = McmColors.text3,
+                            tint = McmColors.text2,
                             modifier = Modifier.size(12.dp),
                         )
                         Spacer(Modifier.width(2.dp))

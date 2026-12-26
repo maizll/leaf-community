@@ -75,7 +75,7 @@ fun ForumFeedCard(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape)
+                .border(0.5.dp, McmColors.line, shape)
                 .padding(McmSpace.s4),
             verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
         ) {
@@ -220,7 +220,7 @@ fun ForumFeedCard(
                 Icon(
                     imageVector = McmIcons.Like,
                     contentDescription = "点赞",
-                    tint = McmColors.text4,
+                    tint = McmColors.text3,
                     modifier = Modifier.size(13.dp),
                 )
                 Spacer(Modifier.width(2.dp))
@@ -234,7 +234,7 @@ fun ForumFeedCard(
                 Icon(
                     imageVector = McmIcons.Comment,
                     contentDescription = "评论",
-                    tint = McmColors.text4,
+                    tint = McmColors.text3,
                     modifier = Modifier.size(13.dp),
                 )
                 Spacer(Modifier.width(2.dp))

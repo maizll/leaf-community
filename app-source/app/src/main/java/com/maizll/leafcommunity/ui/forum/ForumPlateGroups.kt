@@ -180,7 +180,7 @@ private fun PlateGridSkeleton() {
                                 .weight(1f)
                                 .clip(RoundedCornerShape(McmRadius.md))
                                 .background(McmColors.bg)
-                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                 .padding(McmSpace.s3),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -276,7 +276,7 @@ private fun ForumPlateCard(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape)
+                .border(0.5.dp, McmColors.line, shape)
                 .padding(McmSpace.s3),
             verticalAlignment = Alignment.CenterVertically,
         ) {

@@ -100,7 +100,7 @@ fun UserListScreen(type: String, uid: Long, modifier: Modifier = Modifier) {
                         .fillMaxWidth()
                         .clip(shape)
                         .background(McmColors.bg)
-                        .border(1.dp, McmColors.line2, shape),
+                        .border(0.5.dp, McmColors.line, shape),
                 ) {
                     itemsIndexed(list, key = { _, u -> u.id }) { index, u ->
                         if (index > 0) {

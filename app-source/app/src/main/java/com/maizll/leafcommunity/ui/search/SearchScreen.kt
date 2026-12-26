@@ -57,6 +57,7 @@ import com.maizll.leafcommunity.data.AppConfig
 import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
+import com.maizll.leafcommunity.ui.common.mcmAnimateItem
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmNoteCard
 import com.maizll.leafcommunity.ui.common.McmPressable
@@ -266,14 +267,14 @@ private fun SearchInputBar(
                 .height(36.dp)
                 .clip(RoundedCornerShape(McmRadius.full))
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.full))
+                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.full))
                 .padding(start = McmSpace.s3, end = McmSpace.s2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = McmIcons.Search,
                 contentDescription = null,
-                tint = McmColors.text4,
+                tint = McmColors.text3,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(6.dp))
@@ -375,7 +376,7 @@ private fun SearchLanding(
                     Icon(
                         imageVector = McmIcons.Search,
                         contentDescription = null,
-                        tint = McmColors.text4,
+                        tint = McmColors.text3,
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -534,6 +535,10 @@ private fun SearchResults(
     LaunchedEffect(filters) { if (filters.none { it.key == filterKey }) filterKey = filters.first().key }
     val filter = filters.firstOrNull { it.key == filterKey } ?: filters.first()
     val visible = remember(state.items, filter.key) { state.items.filter(filter.match) }
+    // 首屏阶梯入场的序号表（id → 下标），瀑布流 scope 没有 itemsIndexed，用稳定映射取下标
+    val searchIndexById = remember(visible) {
+        visible.mapIndexed { index, item -> item.id to index }.toMap()
+    }
 
     LaunchedEffect(filter.key, state.keyword) {
         if (gridState.firstVisibleItemIndex > 0) gridState.scrollToItem(0)
@@ -599,9 +604,12 @@ private fun SearchResults(
             }
         } else {
             items(visible, key = { it.id }) { item ->
+                // 首屏阶梯入场 + 增删动画（第一阶段接线）
+                // 动画挂在卡片自身的 modifier 上，不额外插入布局节点 → 不影响卡片测量尺寸与占位
                 McmNoteCard(
                     item = item,
                     imageRatio = searchNoteRatio(item.id),
+                    modifier = mcmAnimateItem(searchIndexById[item.id] ?: 0),
                     onClick = { nav.push("帖子详情") { ReaderScreen.Open(postId = item.id) } },
                 )
             }
@@ -666,7 +674,7 @@ private fun SearchEmptyPage(keyword: String) {
             Icon(
                 imageVector = McmIcons.Search,
                 contentDescription = null,
-                tint = McmColors.text4,
+                tint = McmColors.text3,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -707,7 +715,7 @@ private fun SearchEmptyBlock(title: String, subtitle: String) {
             Icon(
                 imageVector = McmIcons.Search,
                 contentDescription = null,
-                tint = McmColors.text4,
+                tint = McmColors.text3,
                 modifier = Modifier.size(24.dp),
             )
         }

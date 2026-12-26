@@ -54,13 +54,13 @@ fun MomentCard(
         if (list.isNotEmpty()) list.take(9)
         else listOf(absoluteUrl(item.imageUrl)).filter { it.isNotBlank() }
     }
-    val shape = RoundedCornerShape(McmRadius.md)
+    val shape = RoundedCornerShape(McmRadius.sm) // B 规则⑤：卡片 12→8
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, shape)
+            .border(0.5.dp, McmColors.line, shape)
             .clickable(onClick = onClick)
             .padding(McmSpace.s3),
     ) {

@@ -1405,7 +1405,7 @@ private fun VoteFields(state: PublishUiState, vm: PublishViewModel, enabled: Boo
                         Icon(
                             imageVector = McmIcons.Close,
                             contentDescription = "删除选项",
-                            tint = McmColors.text3,
+                            tint = McmColors.text2,
                             modifier = Modifier.size(18.dp),
                         )
                     }

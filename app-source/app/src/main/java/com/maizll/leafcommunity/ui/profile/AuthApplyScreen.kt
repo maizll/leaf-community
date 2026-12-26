@@ -381,7 +381,7 @@ private fun AuthStatusCard(title: String, desc: String, color: Color) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, RoundedCornerShape(16.dp))
+            .border(0.5.dp, McmColors.line, RoundedCornerShape(16.dp))
             .padding(18.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

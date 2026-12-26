@@ -415,7 +415,7 @@ private fun QrSlot(
                         .height(130.dp)
                         .clip(RoundedCornerShape(McmRadius.md))
                         .background(McmColors.bg2)
-                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md)),
+                        .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

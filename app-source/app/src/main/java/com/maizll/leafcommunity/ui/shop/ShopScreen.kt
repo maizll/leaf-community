@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextStyle
 import com.maizll.leafcommunity.data.ShopCat
 import com.maizll.leafcommunity.ui.common.McmBottomSheet
+import com.maizll.leafcommunity.ui.common.mcmAnimateItem
 import com.maizll.leafcommunity.ui.common.McmLoadingButton
 import androidx.compose.foundation.background
 import com.maizll.leafcommunity.ui.theme.McmText
@@ -212,6 +213,10 @@ internal fun ShopContent(
     modifier: Modifier = Modifier,
 ) {
     val gridState = rememberLazyStaggeredGridState()
+    // 首屏阶梯入场的序号表（id → 下标），瀑布流 scope 没有 itemsIndexed，用稳定映射取下标
+    val shopIndexById = remember(state.items) {
+        state.items.mapIndexed { index, item -> item.id to index }.toMap()
+    }
     // 已生效筛选数：分类 1 + 价格区间 1 + 只看有货 1
     val filterCount = shopFilterCount(state.tax, state.minPrice, state.maxPrice, state.inStock)
     // 排序项：插件后台配置 + 与金刚区筛选去重（热卖=销量 / 新品=最新 / 全部=综合）
@@ -373,6 +378,9 @@ internal fun ShopContent(
                         ) {
                             items(state.items, key = { it.id }) { product ->
                                 val onClick = { onProduct(product) }
+                                // 首屏阶梯入场 + 增删动画（第一阶段接线）
+                                // 动画挂在卡片自身的 modifier 上，不额外插入布局节点 → 不影响卡片测量尺寸与占位
+                                val motionModifier = mcmAnimateItem(shopIndexById[product.id] ?: 0)
                                 if (cfg.shopColumns == 1) {
                                     ShopProductRowCard(
                                         product = product,
@@ -380,6 +388,7 @@ internal fun ShopContent(
                                         showCategory = "category" in cfg.shopCardFields,
                                         showBadge = "badge" in cfg.shopCardFields,
                                         onClick = onClick,
+                                        modifier = motionModifier,
                                     )
                                 } else {
                                     ShopProductCard(
@@ -394,6 +403,7 @@ internal fun ShopContent(
                                         showCategory = "category" in cfg.shopCardFields,
                                         showBadge = "badge" in cfg.shopCardFields,
                                         onClick = onClick,
+                                        modifier = motionModifier,
                                     )
                                 }
                             }
@@ -466,7 +476,7 @@ private fun ShopSearchEntry(onClick: () -> Unit) {
                 Icon(
                     imageVector = McmIcons.Search,
                     contentDescription = "搜索商品",
-                    tint = McmColors.text4,
+                    tint = McmColors.text3,
                     modifier = Modifier.size(16.dp),
                 )
                 Spacer(Modifier.width(6.dp))
@@ -503,7 +513,7 @@ private fun ShopExchangeGrid(
             .padding(horizontal = SHOP_GUTTER)
             .clip(RoundedCornerShape(McmRadius.md))
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+            .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
             .padding(horizontal = 4.dp, vertical = McmSpace.s3),
     ) {
         items.chunked(5).forEachIndexed { rowIndex, row ->
@@ -615,7 +625,7 @@ internal fun ShopSortBar(
             .padding(horizontal = SHOP_GUTTER)
             .clip(RoundedCornerShape(McmRadius.md))
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md)),
+            .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md)),
     ) {
         McmAnimatedTabs(
             tabs = sorts,
@@ -711,10 +721,11 @@ private fun ShopProductCard(
     showSales: Boolean = true,
     showCategory: Boolean = true,
     showBadge: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     McmPressable(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(McmRadius.md),
         scaleOnPress = true,
     ) {
@@ -800,10 +811,11 @@ private fun ShopProductRowCard(
     showSales: Boolean = true,
     showCategory: Boolean = true,
     showBadge: Boolean = true,
+    modifier: Modifier = Modifier,
 ) {
     McmPressable(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(McmRadius.md),
         scaleOnPress = true,
     ) {

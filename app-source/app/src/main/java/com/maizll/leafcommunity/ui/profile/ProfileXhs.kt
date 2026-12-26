@@ -81,6 +81,7 @@ import com.maizll.leafcommunity.data.User
 import com.maizll.leafcommunity.data.api.profile.ProfileApi
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
+import com.maizll.leafcommunity.ui.common.mcmAnimateItem
 import com.maizll.leafcommunity.ui.common.McmTabCard
 import com.maizll.leafcommunity.ui.common.McmAvatar
 import com.maizll.leafcommunity.ui.common.McmIcons
@@ -307,12 +308,14 @@ internal fun ProfileXhsScreen(
                 itemsIndexed(
                     items = items,
                     key = { _, item -> "post-${item.id}" },
-                ) { _, item ->
+                ) { postIndex, item ->
+                    // 首屏阶梯入场 + 增删动画（第一阶段接线）
+                    // 动画挂在卡片自身的 modifier 上，不额外插入布局节点 → 不影响卡片测量尺寸与占位
                     McmNoteCard(
                         item = item,
                         // 与首页同一套按 id 稳定派生的宽高比：刷新前后不跳版
                         imageRatio = profileNoteRatio(item.id),
-                        modifier = Modifier.padding(bottom = McmProfile.noteRowGap),
+                        modifier = mcmAnimateItem(postIndex).padding(bottom = McmProfile.noteRowGap),
                         // 作品：身份已知，去掉作者行，标题下只留「♡ 数 · 时间」；收藏 / 赞过保留作者
                         showAuthorRow = selected != "works",
                         metaTime = selected == "works",
@@ -588,7 +591,7 @@ private fun LevelCapsule(lv: Int) {
     Box(
         modifier = Modifier
             .height(20.dp)
-            .border(1.dp, McmColors.line2, shape)
+            .border(0.5.dp, McmColors.line, shape)
             .clip(shape)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,

@@ -220,7 +220,7 @@ internal fun HiddenBoxCard(
         Icon(
             imageVector = HiddenIcons.Lock,
             contentDescription = "隐藏内容",
-            tint = McmColors.text3,
+            tint = McmColors.text2,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(McmSpace.s2))

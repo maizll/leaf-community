@@ -153,7 +153,7 @@ private fun ForumBoardHeader(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape)
+                .border(0.5.dp, McmColors.line, shape)
                 .padding(14.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -174,7 +174,7 @@ private fun ForumBoardHeader(
                             Icon(
                                 imageVector = McmIcons.Forum,
                                 contentDescription = null,
-                                tint = McmColors.text3,
+                                tint = McmColors.text2,
                                 modifier = Modifier.size(22.dp),
                             )
                         },

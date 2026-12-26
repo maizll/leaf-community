@@ -101,7 +101,7 @@ fun FollowPlatesScreen(modifier: Modifier = Modifier) {
                         .fillMaxWidth()
                         .clip(shape)
                         .background(McmColors.bg)
-                        .border(1.dp, McmColors.line2, shape),
+                        .border(0.5.dp, McmColors.line, shape),
                     contentPadding = PaddingValues(bottom = McmSpace.s1),
                 ) {
                     itemsIndexed(plates, key = { _, plate -> plate.id }) { index, plate ->
@@ -143,7 +143,7 @@ fun FollowPlatesScreen(modifier: Modifier = Modifier) {
                                             Icon(
                                                 imageVector = McmIcons.Forum,
                                                 contentDescription = null,
-                                                tint = McmColors.text3,
+                                                tint = McmColors.text2,
                                                 modifier = Modifier.size(20.dp),
                                             )
                                         },
@@ -219,7 +219,7 @@ private fun FollowPlatesSkeleton() {
                 .fillMaxWidth()
                 .clip(shape)
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape)
+                .border(0.5.dp, McmColors.line, shape)
                 .padding(horizontal = McmSpace.s4),
             verticalArrangement = Arrangement.spacedBy(McmSpace.s3),
         ) {

@@ -458,7 +458,7 @@ private fun BindContactDialog(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(20.dp))
                     .background(McmColors.bg)
-                    .border(1.dp, McmColors.line2, RoundedCornerShape(20.dp))
+                    .border(0.5.dp, McmColors.line, RoundedCornerShape(20.dp))
                     .padding(20.dp),
             ) {
                 Text(

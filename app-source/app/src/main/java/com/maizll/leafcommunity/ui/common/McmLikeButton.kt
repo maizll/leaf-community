@@ -96,10 +96,13 @@ fun McmLikeButton(
             // 取消点赞（含 burst 动画中途被取消）：立刻复位到 1.0，避免心形停在放大态
             scale.snapTo(1f)
         } else if (!previousLiked && animations) {
+            // 第一阶段接线：点赞心形改用弹簧（过冲回弹），不再走固定 tween ——
+            // 「弹一下」的弹性回弹是情绪反馈的主要来源。
             scale.snapTo(1f)
+            // 冲起保留弹簧过冲手感；回落消费 LikeBurst 令牌（规范一轮 1.0→1.2→1.0 共 280ms）
             scale.animateTo(
                 targetValue = 1.2f,
-                animationSpec = tween(durationMillis = McmMotion.LikeBurst / 2, easing = McmMotion.Standard),
+                animationSpec = McmMotion.bounce(),
             )
             scale.animateTo(
                 targetValue = 1f,

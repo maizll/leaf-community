@@ -305,7 +305,7 @@ private fun ShopOrderCard(order: ShopOrder, onClick: () -> Unit) {
                 .fillMaxWidth()
                 .clip(shape)
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape)
+                .border(0.5.dp, McmColors.line, shape)
                 .padding(McmSpace.s4),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -719,7 +719,7 @@ private fun ShopOrderDetailContent(
                         .padding(start = McmSpace.gutter, end = McmSpace.gutter, top = McmSpace.s3)
                         .clip(shape)
                         .background(McmColors.bg)
-                        .border(1.dp, McmColors.line2, shape)
+                        .border(0.5.dp, McmColors.line, shape)
                         .padding(McmSpace.s4),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -748,7 +748,7 @@ private fun ShopOrderDetailContent(
                     .padding(start = McmSpace.gutter, end = McmSpace.gutter, top = McmSpace.s3)
                     .clip(headShape)
                     .background(McmColors.bg)
-                    .border(1.dp, McmColors.line2, headShape)
+                    .border(0.5.dp, McmColors.line, headShape)
                     .padding(McmSpace.s4),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1070,7 +1070,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
             .padding(start = McmSpace.gutter, end = McmSpace.gutter, top = McmSpace.s2)
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, shape)
+            .border(0.5.dp, McmColors.line, shape)
             .padding(McmSpace.s4),
     ) {
         Text(

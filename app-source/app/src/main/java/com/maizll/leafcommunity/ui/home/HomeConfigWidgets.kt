@@ -136,7 +136,7 @@ fun HomeNoticeBar(
             Icon(
                 imageVector = McmIcons.Close,
                 contentDescription = "关闭公告",
-                tint = McmColors.text3,
+                tint = McmColors.text2,
                 modifier = Modifier.size(15.dp),
             )
         }

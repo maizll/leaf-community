@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
@@ -62,6 +63,7 @@ import com.maizll.leafcommunity.data.api.reader.ReaderApi
 import com.maizll.leafcommunity.ui.common.EmptyState
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.common.McmBottomSheet
+import com.maizll.leafcommunity.ui.common.mcmAnimateItem
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmLoadingButton
 import com.maizll.leafcommunity.ui.common.McmAvatar
@@ -170,12 +172,16 @@ fun ForumPostList(
                         if (header != null) {
                             item(key = "list_header") { header() }
                         }
-                        items(state.items, key = { it.id }) { item ->
+                        itemsIndexed(state.items, key = { _, it -> it.id }) { listIndex, item ->
                             val like = likes[item.id]
+                            // 首屏阶梯入场 + 增删动画（第一阶段接线）
+                            // 动画挂在卡片自身的 modifier 上，不额外插入布局节点 → 不影响卡片测量尺寸与占位
+                            val motionModifier = mcmAnimateItem(listIndex)
                             ForumCircleCard(
                                 item = item,
                                 liked = like?.liked ?: false,
                                 likeCount = like?.count ?: item.likes,
+                                modifier = motionModifier,
                                 showPlateAndTopic = showPlateAndTopic,
                                 onClick = { onPostClick(item) },
                                 onLike = onToggleLike?.let { toggle -> { toggle(item) } },
@@ -207,21 +213,26 @@ fun ForumPostList(
                         if (header != null) {
                             item(key = "list_header") { header() }
                         }
-                        items(state.items, key = { it.id }) { item ->
+                        itemsIndexed(state.items, key = { _, it -> it.id }) { listIndex, item ->
+                            // 首屏阶梯入场 + 增删动画（第一阶段接线）
+                            // 动画挂在卡片自身的 modifier 上，不额外插入布局节点 → 不影响卡片测量尺寸与占位
+                            val motionModifier = mcmAnimateItem(listIndex)
                             when (cfg.forumStyle) {
                                 "moment" -> MomentCard(
                                     item = item,
                                     likeCount = item.likes,
                                     onClick = { onPostClick(item) },
-                                    modifier = Modifier,
+                                    modifier = motionModifier,
                                 )
                                 "feed" -> ForumFeedCard(
                                     item = item,
+                                    modifier = motionModifier,
                                     showPlateAndTopic = showPlateAndTopic,
                                     onClick = { onPostClick(item) },
                                 )
                                 else -> ForumThreadCard(
                                     item = item,
+                                    modifier = motionModifier,
                                     showPlateAndTopic = showPlateAndTopic,
                                     onClick = { onPostClick(item) },
                                 )
@@ -330,7 +341,7 @@ private fun ForumActionRow(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = McmColors.text3,
+                tint = McmColors.text2,
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(McmSpace.s3))
@@ -557,7 +568,7 @@ private fun ForumFeedSkeleton() {
             .fillMaxWidth()
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, shape)
+            .border(0.5.dp, McmColors.line, shape)
             .padding(McmSpace.s4),
         verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
     ) {
@@ -614,7 +625,7 @@ private fun ForumCircleSkeleton() {
             .fillMaxWidth()
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, shape)
+            .border(0.5.dp, McmColors.line, shape)
             .padding(horizontal = 13.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
     ) {
@@ -658,7 +669,7 @@ private fun ForumThreadSkeleton() {
             .fillMaxWidth()
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, shape)
+            .border(0.5.dp, McmColors.line, shape)
             .padding(McmSpace.s4),
     ) {
         McmSkeleton(
@@ -782,7 +793,7 @@ fun ForumThreadCard(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape)
+                .border(0.5.dp, McmColors.line, shape)
                 .padding(McmSpace.s4),
         ) {
             // ── 封面：有图用图，无图铺灰底占位 ──
@@ -807,7 +818,7 @@ fun ForumThreadCard(
                     Icon(
                         imageVector = McmIcons.Image,
                         contentDescription = null,
-                        tint = McmColors.text4,
+                        tint = McmColors.text3,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .size(36.dp),
@@ -884,7 +895,7 @@ fun ForumThreadCard(
                 Icon(
                     imageVector = McmIcons.Like,
                     contentDescription = "点赞",
-                    tint = McmColors.text4,
+                    tint = McmColors.text3,
                     modifier = Modifier.size(13.dp),
                 )
                 Spacer(Modifier.width(2.dp))
@@ -898,7 +909,7 @@ fun ForumThreadCard(
                 Icon(
                     imageVector = McmIcons.Comment,
                     contentDescription = "评论",
-                    tint = McmColors.text4,
+                    tint = McmColors.text3,
                     modifier = Modifier.size(13.dp),
                 )
                 Spacer(Modifier.width(2.dp))

@@ -15,6 +15,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * 并行开发时各页面只改各自包，不会互相冲突。
  */
 data class McmOverlay(
+    /** push 时分配的单调自增唯一键：title 会重名（登录×23/帖子详情×12），
+     *  无捕获 content lambda 又会被编译器单例化（连续 push 同页 equals 相等），
+     *  AnimatedContent 的 contentKey 只能认它。 */
+    val id: Int,
     val title: String,
     val content: @Composable (McmNavigator) -> Unit,
     /** 页面自带顶栏（如全屏深色短视频/短剧页）时置 true，壳层不再叠加通用白色顶栏。 */
@@ -43,6 +47,9 @@ class McmNavigator {
 
     private val stack = mutableStateListOf<McmOverlay>()
 
+    /** overlay 单调自增 id（UI 线程串行调用，普通 Int 足够） */
+    private var nextOverlayId = 0
+
     val overlay: McmOverlay? get() = stack.lastOrNull()
 
     val canGoBack: Boolean get() = stack.isNotEmpty()
@@ -58,7 +65,7 @@ class McmNavigator {
         fullBleed: Boolean = false,
         content: @Composable (McmNavigator) -> Unit,
     ) {
-        stack.add(McmOverlay(title = title, content = content, ownTopBar = ownTopBar, fullBleed = fullBleed))
+        stack.add(McmOverlay(id = ++nextOverlayId, title = title, content = content, ownTopBar = ownTopBar, fullBleed = fullBleed))
     }
 
     /** @return true 表示消费了本次返回（栈非空已弹出一页） */

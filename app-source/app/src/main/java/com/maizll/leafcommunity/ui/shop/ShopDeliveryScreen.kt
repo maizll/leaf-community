@@ -122,7 +122,7 @@ fun ShopDeliveryScreen(orderId: Long) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(McmRadius.md))
                             .background(McmColors.bg)
-                            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                            .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                             .padding(McmSpace.s4),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +176,7 @@ fun ShopDeliveryScreen(orderId: Long) {
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(McmRadius.md))
                             .background(McmColors.bg)
-                            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                            .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                             .padding(McmSpace.s3),
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -213,7 +213,7 @@ fun ShopDeliveryScreen(orderId: Long) {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(McmRadius.md))
                                 .background(McmColors.bg)
-                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                 .padding(McmSpace.s4),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
@@ -236,7 +236,7 @@ fun ShopDeliveryScreen(orderId: Long) {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(McmRadius.md))
                                 .background(McmColors.bg)
-                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                 .padding(McmSpace.s3),
                             verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
                         ) {
@@ -331,7 +331,7 @@ fun ShopDeliveryScreen(orderId: Long) {
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(McmRadius.md))
                                     .background(McmColors.bg)
-                                    .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                    .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                     .padding(McmSpace.s3),
                                 verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
                             ) {
@@ -399,7 +399,7 @@ private fun ShopDeliverySkeleton() {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.md))
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                 .padding(McmSpace.s3),
             verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
         ) {
@@ -424,7 +424,7 @@ private fun ShopDeliverySkeleton() {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.md))
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                 .padding(McmSpace.s3),
             verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
         ) {

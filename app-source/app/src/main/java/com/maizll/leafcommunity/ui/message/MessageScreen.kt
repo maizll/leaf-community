@@ -75,6 +75,7 @@ import com.maizll.leafcommunity.ui.common.rememberMcmSnackbarState
 import com.maizll.leafcommunity.ui.nav.LocalMcmNavigator
 import com.maizll.leafcommunity.ui.nav.McmTabReselect
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmWeight
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSpace
@@ -218,7 +219,7 @@ private fun MessageLoginGuide(onLogin: () -> Unit) {
             Icon(
                 imageVector = McmIcons.Message,
                 contentDescription = null,
-                tint = McmColors.text3,
+                tint = McmColors.text2,
                 modifier = Modifier.size(24.dp),
             )
         }
@@ -878,7 +879,7 @@ private fun MessageCategoryAvatar(cat: String) {
         Icon(
             imageVector = messageCatIcon(cat),
             contentDescription = null,
-            tint = McmColors.text3,
+            tint = McmColors.text2,
             modifier = Modifier.size(20.dp),
         )
     }
@@ -943,7 +944,8 @@ private fun MessageRow(
                         Spacer(Modifier.width(McmSpace.s2))
                         Text(
                             text = item.time,
-                            fontSize = McmFont.caption,
+                            fontSize = McmFont.captionLight,
+                            fontWeight = McmWeight.light, // B 规则①：时间戳降为轻字档
                             color = McmColors.text3,
                             style = McmText.tnum,
                             maxLines = 1,
@@ -1054,7 +1056,7 @@ internal fun MessageLvTag(lv: Int) {
     Box(
         modifier = Modifier
             .height(20.dp)
-            .border(1.dp, McmColors.line2, shape)
+            .border(0.5.dp, McmColors.line, shape)
             .clip(shape)
             .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
@@ -1258,7 +1260,7 @@ internal fun MessageUnreadSummary(
                 Icon(
                     imageVector = McmIcons.ChevronRight,
                     contentDescription = null,
-                    tint = McmColors.text4,
+                    tint = McmColors.text3,
                     modifier = Modifier.size(16.dp),
                 )
             }
@@ -1385,7 +1387,7 @@ internal fun MessageCategoryCard(
                             Icon(
                                 imageVector = McmIcons.ChevronRight,
                                 contentDescription = null,
-                                tint = McmColors.text4,
+                                tint = McmColors.text3,
                                 modifier = Modifier.size(16.dp),
                             )
                         }

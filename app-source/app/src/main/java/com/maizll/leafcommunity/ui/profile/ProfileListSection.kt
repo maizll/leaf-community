@@ -79,7 +79,7 @@ internal fun SettingsGroup(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, shape),
+                .border(0.5.dp, McmColors.line, shape),
         ) {
             rows.forEachIndexed { index, row ->
                 SettingsRow(row)
@@ -237,7 +237,7 @@ internal fun ProfileSectionCard(
             .fillMaxWidth()
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, shape)
+            .border(0.5.dp, McmColors.line, shape)
             .padding(McmSpace.s4),
         content = content,
     )

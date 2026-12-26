@@ -124,7 +124,7 @@ class BrandTokenConsumerPointsTest {
         "ui/video/ShortVideoScreen.kt" to listOf(554, 608, 651, 695, 713),
         "ui/author/AuthorScreen.kt" to listOf(762),
         "ui/message/MessageChatScreen.kt" to listOf(271),
-        "ui/common/McmNoteCard.kt" to listOf(318),
+        "ui/common/McmNoteCard.kt" to listOf(319),
         "ui/profile/AuthApplyScreen.kt" to listOf(213, 359),
         "ui/profile/BanAppealScreen.kt" to listOf(327),
         "ui/profile/BindingsScreen.kt" to listOf(523, 586),
@@ -134,8 +134,8 @@ class BrandTokenConsumerPointsTest {
         "ui/reader/ReaderScreen.kt" to listOf(1219, 1469, 1852),
         "ui/reader/ReaderEpisodePlayer.kt" to listOf(202),
         "ui/shop/ShopCartScreen.kt" to listOf(312),
-        "ui/shop/ShopOrderActions.kt" to listOf(221),
-        "ui/shop/ShopScreen.kt" to listOf(897, 1172),
+        "ui/shop/ShopOrderActions.kt" to listOf(222),
+        "ui/shop/ShopScreen.kt" to listOf(909, 1184),
         "ui/shop/ShopWidgets.kt" to listOf(53),
         "update/UpdateDialog.kt" to listOf(186, 208),
     )
@@ -146,10 +146,10 @@ class BrandTokenConsumerPointsTest {
      */
     private val graphicSites: Map<String, List<Int>> = mapOf(
         "ui/common/McmTabBar.kt" to listOf(71),
-        "ui/forum/ForumPostList.kt" to listOf(386),
+        "ui/forum/ForumPostList.kt" to listOf(397),
         "ui/home/HomeConfigWidgets.kt" to listOf(238),
-        "ui/message/MessageScreen.kt" to listOf(928),
-        "ui/nav/McmBottomBar.kt" to listOf(194),
+        "ui/message/MessageScreen.kt" to listOf(929),
+        "ui/nav/McmBottomBar.kt" to listOf(206),
         "ui/profile/CheckinScreen.kt" to listOf(349),
         "ui/profile/LevelScreen.kt" to listOf(179),
         "ui/profile/VipScreen.kt" to listOf(459),
@@ -157,7 +157,7 @@ class BrandTokenConsumerPointsTest {
         "ui/reader/ReaderScreen.kt" to listOf(2443, 2512),
         "ui/shop/ShopDeliveryScreen.kt" to listOf(346),
         "ui/shop/ShopNativePayScreen.kt" to listOf(308),
-        "ui/shop/ShopScreen.kt" to listOf(557),
+        "ui/shop/ShopScreen.kt" to listOf(567),
     )
 
     /** 全量「裸 brand 作底」扫描（与 tools/scan_raw_brand.py 同口径）。 */

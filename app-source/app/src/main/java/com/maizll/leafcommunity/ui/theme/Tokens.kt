@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -344,6 +345,15 @@ object McmFx {
     fun applyCardStyle(v: String) { cardStyle = if (v == "border" || v == "shadow") v else "border" }
 }
 
+/** 字重令牌（B 减重规则①：全站此前无 Light 档，层级只能靠加粗拉，越加越沉） */
+object McmWeight {
+    val light: FontWeight = FontWeight.Light      // 次级信息：简介 / 时间 / 计数 / 占位
+    val normal: FontWeight = FontWeight.Normal
+    val medium: FontWeight = FontWeight.Medium
+    val semibold: FontWeight = FontWeight.SemiBold
+    val bold: FontWeight = FontWeight.Bold
+}
+
 /** 字号刻度（sp） */
 object McmFont {
     val f10 = 10.sp
@@ -362,6 +372,8 @@ object McmFont {
     val title = 18.sp      // 昵称、数据数字
     val body = 14.sp       // 正文、按钮、Tab、设置行标题
     val caption = 12.sp    // 次要说明、分组标题、数值、图标标签
+    val captionLight = 11.sp  // 轻量说明（配 McmWeight.light）：时间戳、计数等第三层信息
+    val microLight = 10.sp    // 轻量微字（配 McmWeight.light）：占位、脚注
     val titleLine = 24.sp  // 主标题行高
     val bodyLine = 22.sp   // 正文行高（T14）
 
@@ -411,8 +423,8 @@ object McmSize {
     val noteAvatar = 16.dp                 // 瀑布流卡片作者头像
     val noteGutter = 8.dp                  // 瀑布流左右边距 / 列间距（比正文页更窄，图片占比更大）
     val addBtn = 44.dp                     // 底栏中间「+」按钮
-    val tabIcon = 23.dp                    // 底栏图标（1.8 描边）
-    val topBarBack = 22.dp                 // 顶栏返回箭头
+    val tabIcon = 24.dp                    // 底栏图标（收 20/24 两档整数；1.75 描边）
+    val topBarBack = 24.dp                 // 顶栏返回箭头（收 20/24 两档整数）
 }
 
 /**
@@ -426,7 +438,7 @@ object McmProfile {
     val gutter = 16.dp
     val blockGap = 20.dp                 // 头部 / 功能入口 / Tab 之间的块间距
     val noteGap = 12.dp                  // 双列笔记列距（旧名）
-    val noteColGap = 12.dp               // 双列列距
+    val noteColGap = 16.dp               // 双列列距（B 规则⑤：12→16）
     val noteRowGap = 16.dp               // 双列行距
     val touchMin = 48.dp                 // 最小触控目标
 

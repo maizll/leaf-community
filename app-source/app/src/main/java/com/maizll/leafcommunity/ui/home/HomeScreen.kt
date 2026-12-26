@@ -57,6 +57,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
 import com.maizll.leafcommunity.ui.profile.LoginScreen
 import com.maizll.leafcommunity.ui.common.McmAnimatedTabs
+import com.maizll.leafcommunity.ui.common.mcmAnimateItem
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.common.McmNoteCard
 import com.maizll.leafcommunity.ui.common.McmPressable
@@ -76,6 +77,7 @@ import com.maizll.leafcommunity.ui.search.SearchScreen
 import com.maizll.leafcommunity.ui.video.ShortVideoScreen
 import com.maizll.leafcommunity.ui.video.VideoChannelScreen
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmProfile
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
 import com.maizll.leafcommunity.ui.theme.McmSize
@@ -254,6 +256,11 @@ internal fun HomeContent(
                             }
                         }
                         val (featured, feedItems) = homeFeaturedSplit(state.items)
+                        // 首屏阶梯入场的序号表（id → 下标）：瀑布流 scope 没有 itemsIndexed，
+                        // 用稳定映射取下标，避免重组时计数器漂移导致延迟错位。
+                        val feedIndexById = remember(feedItems) {
+                            feedItems.mapIndexed { index, item -> item.id to index }.toMap()
+                        }
                         val nearEnd by remember {
                             derivedStateOf {
                                 val info = gridState.layoutInfo
@@ -278,7 +285,8 @@ internal fun HomeContent(
                                 top = McmSpace.s2,
                                 bottom = McmSpace.s6,
                             ),
-                            horizontalArrangement = Arrangement.spacedBy(McmSize.noteGutter),
+                            // B 规则⑤：瀑布列距 8→16，留白降密（左右边距仍 noteGutter，不破坏图片占比）
+                            horizontalArrangement = Arrangement.spacedBy(McmProfile.noteColGap),
                             verticalItemSpacing = McmSpace.s4,
                         ) {
                             // 首页模块：公告/频道条已由顶部两行替代；这里只保留可选的运营 Banner
@@ -308,10 +316,14 @@ internal fun HomeContent(
                                 )
                             }
                             items(feedItems, key = { it.id }) { item ->
+                                val feedIndex = feedIndexById[item.id] ?: 0
                                 val like = noteLikes[item.id]
                                 val liked = like?.liked ?: false
                                 val likeCount = like?.count ?: item.likes
                                 val onClick: () -> Unit = { openPost(item) }
+                                // 首屏阶梯入场 + 增删动画（第一阶段接线）
+                                // 动画挂在卡片自身的 modifier 上，不额外插入布局节点 → 不影响卡片测量尺寸与占位
+                                val motionModifier = mcmAnimateItem(feedIndex)
                                 // 首页列表样式 DIY：moment = QQ空间式动态九宫格；waterfall = 小红书瀑布流
                                 if (cfg.homeStyle == "moment") {
                                     MomentCard(
@@ -320,7 +332,7 @@ internal fun HomeContent(
                                         likeCount = likeCount,
                                         onLike = { onToggleLike(item) },
                                         onClick = onClick,
-                                        modifier = Modifier.padding(horizontal = McmSize.noteGutter),
+                                        modifier = motionModifier.padding(horizontal = McmSize.noteGutter),
                                     )
                                 } else {
                                     McmNoteCard(
@@ -331,6 +343,7 @@ internal fun HomeContent(
                                         likeCount = likeCount,
                                         onLike = { onToggleLike(item) },
                                         onClick = onClick,
+                                        modifier = motionModifier,
                                     )
                                 }
                             }

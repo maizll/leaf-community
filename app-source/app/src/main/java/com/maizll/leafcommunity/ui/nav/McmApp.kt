@@ -59,7 +59,14 @@ import com.maizll.leafcommunity.ui.publish.PublishScreen
 import com.maizll.leafcommunity.ui.shop.openShopCart
 import com.maizll.leafcommunity.ui.shop.ShopScreen
 import com.maizll.leafcommunity.data.ReaderPrefs
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmMotion
 import com.maizll.leafcommunity.ui.theme.McmSize
 import com.maizll.leafcommunity.ui.theme.McmSpace
 
@@ -148,30 +155,60 @@ fun McmApp() {
             val overlay = navigator.overlay
             if (overlay != null) {
                 BackHandler { navigator.back() }
-                Scaffold(
-                    containerColor = McmColors.bg2,
-                    // 自带顶栏的全屏页（短视频/短剧）自己处理状态栏，壳层不再补留白
-                    contentWindowInsets = if (overlay.ownTopBar) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
-                    topBar = {
-                        if (!overlay.ownTopBar) {
-                            McmTopBar(
-                                title = overlay.title,
-                                onBack = { navigator.back() },
-                            )
-                        }
+                // 第一阶段接线：overlay 页面转场（此前是硬切，push 出来的页面瞬间出现）。
+                // 进出场各接 McmMotion.Page = 300ms：进入淡入 + 轻微上移（12dp），
+                // 退出淡出。位移幅度刻意做小 —— 大位移在中文长标题页上会「飘」。
+                AnimatedContent(
+                    targetState = overlay,
+                    transitionSpec = {
+                        val enter = slideInVertically(
+                            animationSpec = tween(
+                                durationMillis = McmMotion.Page,
+                                easing = McmMotion.EmphasizedDecelerate,
+                            ),
+                            initialOffsetY = { it / 24 },
+                        ) + fadeIn(
+                            animationSpec = tween(
+                                durationMillis = McmMotion.Page,
+                                easing = McmMotion.Standard,
+                            ),
+                        )
+                        val exit = fadeOut(
+                            animationSpec = tween(
+                                durationMillis = McmMotion.Exit,
+                                easing = McmMotion.EmphasizedAccelerate,
+                            ),
+                        )
+                        enter togetherWith exit
                     },
-                ) { padding ->
-                    Box(
-                        modifier = Modifier
-                            .padding(padding)
-                            .fillMaxSize(),
-                    ) {
-                        // 正文统一限宽：顶栏/底栏在 Scaffold 外层不受影响；ownTopBar/fullBleed 页面（短剧、短视频、视频频道）保持全宽
-                        McmContentContainer(
-                            modifier = Modifier.fillMaxSize(),
-                            fullBleed = overlay.ownTopBar || overlay.fullBleed,
+                    contentKey = { it.id }, // title 重名 + 无捕获 lambda 会被单例化，push 分配的单调 id 才是真唯一键
+                    label = "mcmOverlay",
+                ) { current ->
+                    Scaffold(
+                        containerColor = McmColors.bg2,
+                        // 自带顶栏的全屏页（短视频/短剧）自己处理状态栏，壳层不再补留白
+                        contentWindowInsets = if (current.ownTopBar) WindowInsets(0, 0, 0, 0) else ScaffoldDefaults.contentWindowInsets,
+                        topBar = {
+                            if (!current.ownTopBar) {
+                                McmTopBar(
+                                    title = current.title,
+                                    onBack = { navigator.back() },
+                                )
+                            }
+                        },
+                    ) { padding ->
+                        Box(
+                            modifier = Modifier
+                                .padding(padding)
+                                .fillMaxSize(),
                         ) {
-                            overlay.content(navigator)
+                            // 正文统一限宽：顶栏/底栏在 Scaffold 外层不受影响；ownTopBar/fullBleed 页面（短剧、短视频、视频频道）保持全宽
+                            McmContentContainer(
+                                modifier = Modifier.fillMaxSize(),
+                                fullBleed = current.ownTopBar || current.fullBleed,
+                            ) {
+                                current.content(navigator)
+                            }
                         }
                     }
                 }

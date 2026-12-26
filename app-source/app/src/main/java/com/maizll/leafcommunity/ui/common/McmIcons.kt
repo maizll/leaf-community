@@ -36,7 +36,7 @@ object McmIcons {
     ).apply(block).build()
 
     private fun ImageVector.Builder.stroke(
-        width: Float = 2f,
+        width: Float = 1.75f, // B 减重规则②：24 viewport 相对线宽 8.33%→7.29%，与 Remix 视觉对齐
         fillType: PathFillType = PathFillType.NonZero,
         block: PathBuilder.() -> Unit,
     ) {

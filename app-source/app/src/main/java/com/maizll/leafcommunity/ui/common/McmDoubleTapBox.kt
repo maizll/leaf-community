@@ -116,10 +116,13 @@ fun McmDoubleTapBox(
         burstVisible = true
         burstScale.snapTo(0.4f)
         burstAlpha.snapTo(1f)
-        // 总时长 = LikeBurst（280ms）：放大 100 + 回落 80 + 淡出 100
-        burstScale.animateTo(1.16f, tween(durationMillis = 100, easing = McmMotion.Standard))
-        burstScale.animateTo(1f, tween(durationMillis = 80, easing = McmMotion.Standard))
-        burstAlpha.animateTo(0f, tween(durationMillis = 100, easing = McmMotion.Standard))
+        // 冲起保留弹簧过冲手感；回落与淡出消费 LikeBurst 令牌（一轮 280ms，淡出覆盖整轮渐隐）。
+        burstScale.animateTo(1.16f, animationSpec = McmMotion.bounce())
+        burstScale.animateTo(
+            1f,
+            tween(durationMillis = McmMotion.LikeBurst / 2, easing = McmMotion.Standard),
+        )
+        burstAlpha.animateTo(0f, tween(durationMillis = McmMotion.LikeBurst, easing = McmMotion.Standard))
         burstVisible = false
     }
 

@@ -298,7 +298,7 @@ fun ShopCartCheckoutScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(McmRadius.md))
                     .background(McmColors.bg)
-                    .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                    .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                     .padding(McmSpace.s4),
                 verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
             ) {
@@ -355,7 +355,7 @@ fun ShopCartCheckoutScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(McmRadius.md))
                     .background(McmColors.bg)
-                    .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                    .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                     .padding(McmSpace.s3),
             ) {
                 Text("优惠码", fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold, color = McmColors.text)
@@ -393,7 +393,7 @@ fun ShopCartCheckoutScreen(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(McmRadius.md))
                         .background(McmColors.bg)
-                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                        .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                         .padding(McmSpace.s4),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -429,7 +429,7 @@ fun ShopCartCheckoutScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(McmRadius.md))
                                         .background(McmColors.bg)
-                                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                        .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                         .padding(McmSpace.s3),
                                 ) {
                                     Text("商品信息", fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold, color = McmColors.text)
@@ -453,7 +453,7 @@ fun ShopCartCheckoutScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(McmRadius.md))
                                         .background(McmColors.bg)
-                                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                        .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                         .padding(McmSpace.s3),
                                 ) {
                                     Text(
@@ -479,7 +479,7 @@ fun ShopCartCheckoutScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(McmRadius.md))
                                         .background(McmColors.bg)
-                                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                        .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                         .padding(McmSpace.s3),
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -541,7 +541,7 @@ fun ShopCartCheckoutScreen(
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(McmRadius.md))
                                         .background(McmColors.bg)
-                                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                        .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                         .padding(McmSpace.s3),
                                 ) {
                                     Text("支付方式", fontSize = McmFont.noteTitle, fontWeight = FontWeight.SemiBold, color = McmColors.text)
@@ -574,7 +574,7 @@ fun ShopCartCheckoutScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(McmRadius.md))
                                     .background(McmColors.bg)
-                                    .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                    .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                     .padding(McmSpace.s3),
                                 verticalArrangement = Arrangement.spacedBy(McmSpace.s1),
                             ) {
@@ -705,7 +705,7 @@ private fun CheckoutPreviewSkeleton() {
             .fillMaxWidth()
             .clip(RoundedCornerShape(McmRadius.md))
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+            .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
             .padding(McmSpace.s3),
         verticalArrangement = Arrangement.spacedBy(McmSpace.s2),
     ) {

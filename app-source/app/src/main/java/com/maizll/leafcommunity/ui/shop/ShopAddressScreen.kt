@@ -438,7 +438,7 @@ internal fun ShopAddressPickerDialog(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.lg))
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.lg))
+                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.lg))
                 .padding(McmSpace.s4),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -720,7 +720,7 @@ internal fun ShopAddressEditDialog(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.lg))
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.lg))
+                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.lg))
                 .verticalScroll(rememberScrollState())
                 .padding(McmSpace.s4),
         ) {

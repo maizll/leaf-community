@@ -220,7 +220,7 @@ private fun NotifySkeleton() {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.md))
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md)),
+                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md)),
         ) {
             repeat(3) { index ->
                 if (index > 0) ProfileDivider()

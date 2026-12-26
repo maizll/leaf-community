@@ -55,6 +55,7 @@ import com.maizll.leafcommunity.data.PostItem
 import com.maizll.leafcommunity.data.AppConfig
 import com.maizll.leafcommunity.data.absoluteUrl
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmWeight
 import com.maizll.leafcommunity.ui.theme.McmFx
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -145,11 +146,11 @@ fun McmNoteCard(
     // border/shadow 态封面贴卡边（上角随卡 12），去掉旧 4dp 内边距，文字改用 8dp 内边距。
     val cardStyle = McmFx.cardStyle
     val bordered = cardStyle != "flat"
-    val cardShape = RoundedCornerShape(McmRadius.md)
+    val cardShape = RoundedCornerShape(McmRadius.sm) // B 规则⑤：卡片 12→8
     val coverShape = if (bordered) {
-        RoundedCornerShape(topStart = McmRadius.md, topEnd = McmRadius.md)
+        RoundedCornerShape(topStart = McmRadius.sm, topEnd = McmRadius.sm)
     } else {
-        RoundedCornerShape(McmRadius.md)
+        RoundedCornerShape(McmRadius.sm)
     }
     val hPad = if (bordered) McmSpace.s2 else 2.dp
     McmDoubleTapBox(
@@ -160,7 +161,7 @@ fun McmNoteCard(
                     var m: Modifier = Modifier
                     if (cardStyle == "shadow") m = m.shadow(3.dp, cardShape)
                     m = m.clip(cardShape).background(McmColors.bg)
-                    if (cardStyle == "border") m = m.border(1.dp, McmColors.line2, cardShape)
+                    if (cardStyle == "border") m = m.border(0.5.dp, McmColors.line, cardShape)
                     m
                 } else {
                     Modifier
@@ -359,7 +360,8 @@ fun McmNoteCard(
                     Spacer(Modifier.width(3.dp))
                     Text(
                         text = likeText(likeCount),
-                        fontSize = McmFont.caption,
+                        fontSize = McmFont.captionLight,
+                        fontWeight = McmWeight.light, // B 规则①：计数降为轻字档
                         color = McmColors.text3,
                         style = McmText.tnum,
                         maxLines = 1,
@@ -367,7 +369,8 @@ fun McmNoteCard(
                     if (item.time.isNotBlank()) {
                         Text(
                             text = " · " + item.time,
-                            fontSize = McmFont.caption,
+                            fontSize = McmFont.captionLight,
+                            fontWeight = McmWeight.light, // B 规则①：时间戳降为轻字档
                             color = McmColors.text3,
                             style = McmText.tnum,
                             maxLines = 1,
@@ -497,7 +500,7 @@ private fun CoverFailPlaceholder() {
         Icon(
             imageVector = McmIcons.Image,
             contentDescription = null,
-            tint = McmColors.text4.copy(alpha = 0.55f),
+            tint = McmColors.text3.copy(alpha = 0.55f),
             modifier = Modifier.size(44.dp),
         )
     }

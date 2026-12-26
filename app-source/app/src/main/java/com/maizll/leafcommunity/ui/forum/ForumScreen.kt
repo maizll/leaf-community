@@ -287,7 +287,7 @@ private fun ForumHomeHeader(
                                 .height(52.dp)
                                 .clip(RoundedCornerShape(McmRadius.md))
                                 .background(McmColors.bg)
-                                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                                 .padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -308,7 +308,7 @@ private fun ForumHomeHeader(
                                         Icon(
                                             imageVector = McmIcons.Forum,
                                             contentDescription = null,
-                                            tint = McmColors.text3,
+                                            tint = McmColors.text2,
                                             modifier = Modifier.size(16.dp),
                                         )
                                     },
@@ -387,7 +387,7 @@ private fun ForumQuickCard(
             .padding(vertical = McmSpace.s2)
             .clip(shape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, shape),
+            .border(0.5.dp, McmColors.line, shape),
     ) {
         ForumQuickRow(
             icon = McmIcons.Draft,
@@ -440,7 +440,7 @@ private fun ForumQuickRow(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = McmColors.text3,
+                    tint = McmColors.text2,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -459,7 +459,7 @@ private fun ForumQuickRow(
             Icon(
                 imageVector = McmIcons.ChevronRight,
                 contentDescription = null,
-                tint = McmColors.text3,
+                tint = McmColors.text2,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -610,7 +610,7 @@ private fun ForumHomeSkeleton() {
                 .height(McmSize.homeTabs)
                 .clip(RoundedCornerShape(McmRadius.md))
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                 .padding(horizontal = McmSpace.s4),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(McmSpace.s4),

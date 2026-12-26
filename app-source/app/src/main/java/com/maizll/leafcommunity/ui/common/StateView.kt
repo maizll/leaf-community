@@ -95,7 +95,7 @@ private fun StateMessage(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = McmColors.text3,
+                    tint = McmColors.text2,
                     modifier = Modifier.size(24.dp),
                 )
             }

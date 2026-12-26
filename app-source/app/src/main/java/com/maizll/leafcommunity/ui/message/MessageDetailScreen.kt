@@ -125,7 +125,7 @@ fun MessageDetailScreen(id: Long, onRead: () -> Unit = {}) {
                         .padding(top = McmSpace.s3, bottom = McmSpace.s4)
                         .clip(RoundedCornerShape(McmRadius.md))
                         .background(McmColors.bg)
-                        .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                        .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                         .verticalScroll(rememberScrollState())
                         .padding(McmSpace.s4),
                 ) {
@@ -196,7 +196,7 @@ fun MessageDetailScreen(id: Long, onRead: () -> Unit = {}) {
                                     .fillMaxWidth()
                                     .clip(shape)
                                     .background(McmColors.bg)
-                                    .border(1.dp, McmColors.line2, shape)
+                                    .border(0.5.dp, McmColors.line, shape)
                                     .padding(horizontal = McmSpace.s4, vertical = McmSpace.s3)
                                     .heightIn(min = 48.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -211,7 +211,7 @@ fun MessageDetailScreen(id: Long, onRead: () -> Unit = {}) {
                                 Icon(
                                     imageVector = McmIcons.ChevronRight,
                                     contentDescription = null,
-                                    tint = McmColors.text3,
+                                    tint = McmColors.text2,
                                     modifier = Modifier.size(McmProfile.arrow),
                                 )
                             }

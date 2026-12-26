@@ -1923,7 +1923,7 @@ internal fun CommentRow(
             .padding(horizontal = McmSpace.gutter, vertical = McmSpace.s1)
             .clip(cardShape)
             .background(McmColors.bg)
-            .border(1.dp, McmColors.line2, cardShape),
+            .border(0.5.dp, McmColors.line, cardShape),
     ) {
     Row(
         modifier = Modifier

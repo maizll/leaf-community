@@ -52,6 +52,7 @@ import com.maizll.leafcommunity.data.api.shop.ShopApi
 import com.maizll.leafcommunity.data.api.shop.afterSaleNeedsPrice
 import com.maizll.leafcommunity.data.api.shop.formatShopPrice
 import com.maizll.leafcommunity.ui.common.LocalMcmToast
+import com.maizll.leafcommunity.ui.theme.rememberMcmSubmitFeedback
 import com.maizll.leafcommunity.ui.theme.McmColors
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmRadius
@@ -151,7 +152,7 @@ internal fun ShopOrderCommentDialog(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(McmRadius.lg))
                 .background(McmColors.bg)
-                .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.lg))
+                .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.lg))
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .padding(McmSpace.s4),
@@ -278,6 +279,8 @@ internal fun ShopAfterSaleDialog(
 ) {
     val toast = LocalMcmToast.current
     val scope = rememberCoroutineScope()
+    // 第一阶段接线：提交结果的触觉反馈（成功 Confirm / 失败 Reject）
+    val submitFeedback = rememberMcmSubmitFeedback()
     var loading by remember { mutableStateOf(true) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var info by remember { mutableStateOf<AfterSaleInfo?>(null) }
@@ -349,6 +352,7 @@ internal fun ShopAfterSaleDialog(
                     price = priceValue,
                 )
                 toast.show("已提交，等待商家处理")
+                submitFeedback(true)
                 submitting = false
                 onDone()
                 onDismiss()
@@ -356,6 +360,7 @@ internal fun ShopAfterSaleDialog(
                 throw e
             } catch (e: Exception) {
                 submitting = false
+                submitFeedback(false)
                 error = shopErrorMessage(e)
             }
         }

@@ -50,7 +50,7 @@ internal fun HomeFeaturedCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(McmRadius.md)
+    val shape = RoundedCornerShape(McmRadius.lg) // B 规则⑤：焦点大卡 12→16（唯一焦点层）
     McmPressable(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
@@ -130,7 +130,7 @@ internal fun HomeFeaturedCard(
                     Icon(
                         imageVector = McmIcons.Like,
                         contentDescription = null,
-                        tint = McmColors.text3,
+                        tint = McmColors.text2,
                         modifier = Modifier.size(12.dp),
                     )
                     Spacer(Modifier.width(3.dp))
@@ -146,7 +146,7 @@ internal fun HomeFeaturedCard(
                     Icon(
                         imageVector = McmIcons.Comment,
                         contentDescription = null,
-                        tint = McmColors.text3,
+                        tint = McmColors.text2,
                         modifier = Modifier.size(12.dp),
                     )
                     Spacer(Modifier.width(3.dp))

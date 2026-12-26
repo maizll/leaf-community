@@ -108,7 +108,7 @@ fun ModeratorScreen(modifier: Modifier = Modifier) {
                                 .fillMaxWidth()
                                 .clip(cardShape)
                                 .background(McmColors.bg)
-                                .border(1.dp, McmColors.line2, cardShape)
+                                .border(0.5.dp, McmColors.line, cardShape)
                                 .padding(McmSpace.s4),
                         ) {
                             Text(
@@ -132,7 +132,7 @@ fun ModeratorScreen(modifier: Modifier = Modifier) {
                             .fillMaxWidth()
                             .clip(cardShape)
                             .background(McmColors.bg)
-                            .border(1.dp, McmColors.line2, cardShape),
+                            .border(0.5.dp, McmColors.line, cardShape),
                     ) {
                         ModEntryRow(
                             title = "版块管理",
@@ -169,7 +169,7 @@ fun ModeratorScreen(modifier: Modifier = Modifier) {
                                 .fillMaxWidth()
                                 .clip(cardShape)
                                 .background(McmColors.bg)
-                                .border(1.dp, McmColors.line2, cardShape),
+                                .border(0.5.dp, McmColors.line, cardShape),
                         ) {
                             d.plates.forEachIndexed { index, p ->
                                 if (index > 0) {
@@ -365,7 +365,7 @@ private fun ModeratorSkeleton() {
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(McmRadius.md))
                     .background(McmColors.bg)
-                    .border(1.dp, McmColors.line2, RoundedCornerShape(McmRadius.md))
+                    .border(0.5.dp, McmColors.line, RoundedCornerShape(McmRadius.md))
                     .padding(McmSpace.s4),
                 verticalArrangement = Arrangement.spacedBy(McmSpace.s1),
             ) {

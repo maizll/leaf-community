@@ -35,10 +35,20 @@ import com.maizll.leafcommunity.ui.theme.rememberAnimationsEnabled
  * - 列表行只开 ripple（默认不缩放）；卡片 / 图片类目标传 `scaleOnPress = true` 得到 0.98 按压缩放，
  *   按压 120ms、松手 160ms（[McmMotion.Press] / [McmMotion.State]）。
  *
+ * 第一阶段接线变更：**默认改为按压有缩放**（原默认 false，144 处调用里只有 26 处显式开启，
+ * 导致「按下去没反应」的体感）。这是「灵动」感知最直接的一环。
+ *
+ * 关于版式安全：缩放走 [Modifier.graphicsLayer] 的 scaleX/scaleY，**不参与测量与布局**，
+ * 因此不会改变父容器的 840dp 限宽、顶栏 44–48dp 高度或任何元素的实际占位 ——
+ * 只是绘制层面的视觉缩放，抬手即恢复原状。
+ *
+ * 需要「整行不缩放」的场合（行内已有其他可点子元素、或该行是纯文本列表行），
+ * 显式传 `scaleOnPress = false` 即可。
+ *
  * 用法：
  * ```
  * McmPressable(onClick = { ... }, shape = RoundedCornerShape(McmRadius.md)) { ... }
- * McmPressable(onClick = { ... }, scaleOnPress = true) { Cover() }
+ * McmPressable(onClick = { ... }, scaleOnPress = false) { RowOfText() }
  * ```
  */
 @Composable
@@ -48,7 +58,7 @@ fun McmPressable(
     enabled: Boolean = true,
     shape: Shape = RoundedCornerShape(McmRadius.md),
     minTouchSize: Dp = 48.dp,
-    scaleOnPress: Boolean = false,
+    scaleOnPress: Boolean = true,
     pressedScale: Float = 0.98f,
     disabledAlpha: Float = 0.38f,
     role: Role? = Role.Button,

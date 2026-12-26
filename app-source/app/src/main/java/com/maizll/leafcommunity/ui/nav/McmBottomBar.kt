@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.maizll.leafcommunity.ui.common.McmIcons
 import com.maizll.leafcommunity.ui.theme.McmColors
+import com.maizll.leafcommunity.ui.theme.McmHapticEvent
+import com.maizll.leafcommunity.ui.theme.rememberMcmHaptic
 import com.maizll.leafcommunity.ui.theme.McmFont
 import com.maizll.leafcommunity.ui.theme.McmSize
 
@@ -70,13 +72,23 @@ fun McmBottomBar(
     val left = tabs.subList(0, half)
     val right = tabs.subList(half, tabs.size)
     val itemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = McmColors.text,
-        selectedTextColor = McmColors.text,
+        // B 减重规则④：选中保持线性图标只换品牌色，不再实心替换（指示器 brandSoft 已恢复）
+        selectedIconColor = McmColors.brandText,
+        selectedTextColor = McmColors.brandText,
         unselectedIconColor = McmColors.text3,
         unselectedTextColor = McmColors.text3,
-        // 设计现状没有 M3 默认的胶囊选中底：只换色与字重
-        indicatorColor = Color.Transparent,
+        // 第一阶段接线：恢复 M3 选中指示器（原为 Color.Transparent，把 M3 自带的
+        // 滑动胶囊主动关掉了 —— 切 Tab 时没有任何位置反馈，只有颜色突变）。
+        // 指示器用品牌浅底档（brandSoft），是纯图形不承载文字，
+        // 保留纯图形裸 brand 的用法规律不受影响。
+        indicatorColor = McmColors.brandSoft,
     )
+    // Tab 切换触觉：McmHapticEvent.TabSwitch 早已定义但此前 0 处调用。
+    val haptic = rememberMcmHaptic()
+    val switchTab: (BottomTab) -> Unit = { tab ->
+        if (tab != selected) haptic(McmHapticEvent.TabSwitch)
+        onSelect(tab)
+    }
 
     Box(
         modifier = modifier
@@ -116,7 +128,7 @@ fun McmBottomBar(
                             selected = tab == selected,
                             badge = badges[tab] ?: 0,
                             colors = itemColors,
-                            onClick = { onSelect(tab) },
+                            onClick = { switchTab(tab) },
                         )
                     }
                 }
@@ -163,7 +175,7 @@ fun McmBottomBar(
                             selected = tab == selected,
                             badge = badges[tab] ?: 0,
                             colors = itemColors,
-                            onClick = { onSelect(tab) },
+                            onClick = { switchTab(tab) },
                         )
                     }
                 }
