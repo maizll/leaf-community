@@ -264,11 +264,11 @@ private fun BubbleRow(
                     text = msg.content,
                     fontSize = 15.sp,
                     lineHeight = 24.sp, // 正文 15sp / 行高 1.6
-                    color = if (msg.me) McmColors.bg else McmColors.text,
+                    color = if (msg.me) McmColors.onBrand else McmColors.text,
                     modifier = Modifier
                         .widthIn(max = 276.dp)
                         .clip(shape)
-                        .background(if (msg.me) McmColors.brand else McmColors.bg2)
+                        .background(if (msg.me) McmColors.brandOnWhite else McmColors.bg2)
                         .padding(horizontal = 13.dp, vertical = 9.dp),
                 )
                 if (msg.me) {

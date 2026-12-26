@@ -324,7 +324,7 @@ private fun AppealForm(
                 }
             },
             enabled = !submitting,
-            containerColor = McmColors.brand,
+            containerColor = McmColors.brandOnWhite,
             contentColor = Color.White,
             shape = RoundedCornerShape(McmRadius.full),
             textStyle = TextStyle(fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold),

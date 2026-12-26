@@ -19,8 +19,8 @@ android {
         applicationId = "com.maizll.leafcommunity"
         minSdk = 24
         targetSdk = 34
-        versionCode = 317
-        versionName = "5.0.191-native"
+        versionCode = 331
+        versionName = "5.0.205-native"
         vectorDrawables { useSupportLibrary = true }
         buildConfigField(
             "String",
@@ -82,6 +82,21 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Roborazzi + Robolectric 原生图形渲染（JVM 端静态截图）
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                // 直接调用 captureRoboImage(filePath) 时需要显式开启录制
+                it.systemProperty("roborazzi.test.record", "true")
+                // 截图输出目录：绝对路径，避免仓库树相对路径指向不存在的目录
+                it.systemProperty("mcm.shot.dir", "/root/app/design-mockups/emu-shots")
+                it.maxHeapSize = "3g"
+            }
+        }
+    }
 }
 
 dependencies {
@@ -108,4 +123,14 @@ dependencies {
     implementation("io.coil-kt:coil-svg:2.7.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // JVM 端静态截图（无真机/模拟器）：Roborazzi + Robolectric 原生图形渲染
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.test.ext:junit:1.2.1")
+    testImplementation("org.robolectric:robolectric:4.15.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.51.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.51.0")
+    testImplementation(platform("androidx.compose:compose-bom:2025.06.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

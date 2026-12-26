@@ -255,11 +255,11 @@ internal fun HiddenBoxCard(
             text = buttonLabel,
             fontSize = McmFont.f13,
             fontWeight = FontWeight.SemiBold,
-            color = McmColors.bg,
+            color = McmColors.onBrand,
             maxLines = 1,
             modifier = Modifier
                 .clip(RoundedCornerShape(McmRadius.full))
-                .background(McmColors.brand)
+                .background(McmColors.brandOnWhite)
                 .clickable(role = Role.Button) { onAction(action) }
                 .padding(horizontal = 12.dp, vertical = 6.dp),
         )

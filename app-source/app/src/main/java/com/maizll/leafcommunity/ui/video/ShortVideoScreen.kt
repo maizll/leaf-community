@@ -396,7 +396,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
-                            modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(McmColors.brand).padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(McmRadius.full)).background(McmColors.brandOnWhite).padding(horizontal = 12.dp, vertical = 6.dp),
                         )
                     }
                 }
@@ -551,7 +551,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                             enabled = commentText.isNotBlank() && !commentSending,
                             shape = CircleShape,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = McmColors.brand,
+                                containerColor = McmColors.brandOnWhite,
                                 contentColor = Color.White,
                                 disabledContainerColor = Color(0xFF2B2B30),
                                 disabledContentColor = Color.White.copy(alpha = 0.4f),
@@ -605,13 +605,13 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                                         shape = RoundedCornerShape(10.dp),
                                         contentPadding = PaddingValues(0.dp),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = McmColors.brand,
+                                            containerColor = McmColors.brandOnWhite,
                                             contentColor = Color.White,
                                         ),
                                     ) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                             Text("${ep.index}", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                            Text("播放中", fontSize = 7.sp, color = Color.White.copy(alpha = 0.8f))
+                                            Text("播放中", fontSize = 7.sp, color = Color.White)
                                         }
                                     }
                                 } else {
@@ -648,7 +648,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                             modifier = Modifier.semantics { contentDescription = "自动连播下一集" },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = McmColors.brand,
+                                checkedTrackColor = McmColors.brandOnWhite,
                                 uncheckedThumbColor = Color.White,
                                 uncheckedTrackColor = Color(0xFF3A3D45),
                                 uncheckedBorderColor = Color.Transparent,
@@ -692,7 +692,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                                 colors = FilterChipDefaults.filterChipColors(
                                     containerColor = Color(0xFF25272E),
                                     labelColor = Color(0xFFC9CCD4),
-                                    selectedContainerColor = McmColors.brand,
+                                    selectedContainerColor = McmColors.brandOnWhite,
                                     selectedLabelColor = Color.White,
                                 ),
                                 border = null,
@@ -710,7 +710,7 @@ private fun ShortVideoPage(item: PostItem, active: Boolean, onBack: () -> Unit) 
                             modifier = Modifier.semantics { contentDescription = "声音" },
                             colors = SwitchDefaults.colors(
                                 checkedThumbColor = Color.White,
-                                checkedTrackColor = McmColors.brand,
+                                checkedTrackColor = McmColors.brandOnWhite,
                                 uncheckedThumbColor = Color.White,
                                 uncheckedTrackColor = Color(0xFF3A3D45),
                                 uncheckedBorderColor = Color.Transparent,

@@ -315,7 +315,7 @@ fun McmNoteCard(
                             modifier = Modifier
                                 .padding(top = 3.dp, end = 4.dp)
                                 .clip(RoundedCornerShape(McmRadius.full))
-                                .background(if (item.isTop) McmColors.brand else McmColors.accentOrange)
+                                .background(if (item.isTop) McmColors.brandOnWhite else McmColors.accentOrange)
                                 .padding(horizontal = 5.dp, vertical = 1.dp),
                             fontSize = McmFont.f10,
                             lineHeight = McmFont.f10 * 1.25f,

@@ -218,8 +218,8 @@ internal fun ShopOrderCommentDialog(
                     onClick = { submit() },
                     enabled = !submitting,
                     modifier = Modifier.weight(1f).height(48.dp),
-                    containerColor = McmColors.brand,
-                    contentColor = McmColors.bg,
+                    containerColor = McmColors.brandOnWhite,
+                    contentColor = McmColors.onBrand,
                     shape = RoundedCornerShape(McmRadius.full),
                     textStyle = TextStyle(fontSize = McmFont.f14),
                 )

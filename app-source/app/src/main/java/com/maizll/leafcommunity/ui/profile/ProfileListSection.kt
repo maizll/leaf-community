@@ -166,7 +166,7 @@ internal fun SettingsRow(row: ProfileRowSpec) {
                     enabled = enabled,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = McmColors.onBrand,
-                        checkedTrackColor = McmColors.brand,
+                        checkedTrackColor = McmColors.brandOnWhite,
                         uncheckedThumbColor = McmColors.bg,
                         uncheckedTrackColor = McmColors.bg3,
                         uncheckedBorderColor = McmColors.line2,

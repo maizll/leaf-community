@@ -1,0 +1,348 @@
+{
+  "generator": "tools/gen-brand-token-expected.js（2026-12-26 升级，审校）；公式=定稿版：start=70%品牌+30%#7D0610，base2={soft10%,#FFE9EC}取暗，base3={soft10%,chip12%,#FFE9EC}取暗，text5=ensureContrast(start,base2)，text6=ensureContrast(start,base3)，onWhite=ensureWhiteOnBrand(brandPress)，onWhiteDeep=mixHex(onWhite,#000,86)；默认 #FF2442 走常量 #D81B33/#C2182E/#C01B32。relLum/contrastRatio 直接 eval 自 mobile-community-panel/assets/app/js/mcm.js。",
+  "formula": {
+    "start": "mixHex(brand,'#7D0610',70)",
+    "soft10": "mixHex(brand,'#ffffff',10)",
+    "chip12": "mixHex(brand,'#ffffff',12)",
+    "base2": "{soft10,#FFE9EC} 取相对亮度更低者",
+    "base3": "{soft10,chip12,#FFE9EC} 取相对亮度更低者",
+    "text5": "ensureContrast(start,base2)",
+    "text6": "ensureContrast(start,base3)",
+    "ensureContrast": "阈值 4.5，24 档，逐档向黑 mix(fg,#000,100-i/24*100)",
+    "onWhite": "ensureWhiteOnBrand(brandPress)：brandPress=mixHex(brand,#000,86)；i=0..24 逐档向黑，v=mixHex(base,#000,100-i/24*100)，白字=blendWhiteOn(v,0.85)=逐通道 round((c/255*0.15+0.85)*255)，contrastRatio(on,v)>=4.5 即取该档（最浅一档）",
+    "onWhiteDeep": "mixHex(onWhite,'#000000',86)（承载档再压深 14% 黑）",
+    "defaultBranch": {
+      "brand": "#FF2442",
+      "text5": "#D81B33",
+      "text6": "#C2182E",
+      "onWhite": "#C01B32",
+      "onWhiteDeep": "#A5172B"
+    },
+    "appEquivalent": {
+      "mixSrgb": "mixSrgb(a,b,f)=a*(1-f)+b*f（Tokens.kt:239-242）",
+      "soft": "mixSrgb(base,White,0.90f) ≡ soft10%",
+      "chip12": "mixSrgb(base,White,0.88f) ≡ chip12%",
+      "start": "mixSrgb(BrandTextMixBase,base,0.70f) ≡ start",
+      "onWhite": "ensureWhiteOnBrand(brandPress)（Tokens.kt:278-293），mixSrgb(base,Black,i/24f)",
+      "onWhiteDeep": "mixSrgb(brandOnWhite,Black,0.14f)（Tokens.kt:126）"
+    }
+  },
+  "contrastRounding": "对比度保留 4 位小数；hex 一律大写。",
+  "sourceMcmJs": {
+    "path": "/root/app/mobile-community-panel/assets/app/js/mcm.js",
+    "md5": "b18ab7ce89561d6d25e6279be37cdf7f"
+  },
+  "cases": [
+    {
+      "brand": "#FF2442",
+      "vivid": "#FF3A55",
+      "press": "#DB1F39",
+      "soft": "#FFE9EC",
+      "text5": "#D81B33",
+      "text6": "#C2182E",
+      "onWhite": "#C01B32",
+      "onWhiteDeep": "#A5172B",
+      "base2": "#FFE9EC",
+      "base3": "#FFE5E8",
+      "contrast5_on_base2": 4.3931,
+      "contrast6_on_base3": 5.0881,
+      "text6_on_chip12": 5.0881,
+      "c5_on_white": 5.0917,
+      "c5_on_bg2": 4.7057,
+      "onWhite_whiteContrast": 6.0973,
+      "onWhite_white85Contrast": 4.7436,
+      "onWhiteDeep_whiteContrast": 7.6161,
+      "soft10": "#FFE9EC",
+      "chip12": "#FFE5E8",
+      "start": "#D81B33",
+      "note": "默认品牌色走常量分支（text5=#D81B33 / text6=#C2182E / onWhite=#C01B32），不参与公式不变式"
+    },
+    {
+      "brand": "#7FD8FF",
+      "vivid": "#8CDCFF",
+      "press": "#6DBADB",
+      "soft": "#F2FBFF",
+      "text5": "#596C82",
+      "text6": "#596C82",
+      "onWhite": "#406C80",
+      "onWhiteDeep": "#375D6E",
+      "base2": "#FFE9EC",
+      "base3": "#FFE9EC",
+      "contrast5_on_base2": 4.6552,
+      "contrast6_on_base3": 4.6552,
+      "text6_on_chip12": 5.0932,
+      "c5_on_white": 5.3955,
+      "c5_on_bg2": 4.9864,
+      "onWhite_whiteContrast": 5.7147,
+      "onWhite_white85Contrast": 4.6536,
+      "onWhiteDeep_whiteContrast": 7.1106,
+      "soft10": "#F2FBFF",
+      "chip12": "#F0FAFF",
+      "start": "#7E99B7"
+    },
+    {
+      "brand": "#8E1B2E",
+      "vivid": "#993243",
+      "press": "#7A1728",
+      "soft": "#F4E8EA",
+      "text5": "#891525",
+      "text6": "#891525",
+      "onWhite": "#7A1728",
+      "onWhiteDeep": "#691422",
+      "base2": "#F4E8EA",
+      "base3": "#F1E4E6",
+      "contrast5_on_base2": 7.9982,
+      "contrast6_on_base3": 7.7265,
+      "text6_on_chip12": 7.7265,
+      "c5_on_white": 9.5556,
+      "c5_on_bg2": 8.8312,
+      "onWhite_whiteContrast": 10.6022,
+      "onWhite_white85Contrast": 7.9947,
+      "onWhiteDeep_whiteContrast": 12.1823,
+      "soft10": "#F4E8EA",
+      "chip12": "#F1E4E6",
+      "start": "#891525"
+    },
+    {
+      "brand": "#1F9EE4",
+      "vivid": "#35A8E7",
+      "press": "#1B88C4",
+      "soft": "#E9F5FC",
+      "text5": "#396B9D",
+      "text6": "#396B9D",
+      "onWhite": "#156C9B",
+      "onWhiteDeep": "#125D85",
+      "base2": "#FFE9EC",
+      "base3": "#FFE9EC",
+      "contrast5_on_base2": 4.8138,
+      "contrast6_on_base3": 4.8138,
+      "text6_on_chip12": 4.9217,
+      "c5_on_white": 5.5793,
+      "c5_on_bg2": 5.1563,
+      "onWhite_whiteContrast": 5.7531,
+      "onWhite_white85Contrast": 4.6455,
+      "onWhiteDeep_whiteContrast": 7.1669,
+      "soft10": "#E9F5FC",
+      "chip12": "#E4F3FC",
+      "start": "#3B70A4"
+    },
+    {
+      "brand": "#0D982E",
+      "vivid": "#25A243",
+      "press": "#0B8328",
+      "soft": "#E7F5EA",
+      "text5": "#2F6C25",
+      "text6": "#2F6C25",
+      "onWhite": "#0A7825",
+      "onWhiteDeep": "#096720",
+      "base2": "#FFE9EC",
+      "base3": "#FFE9EC",
+      "contrast5_on_base2": 5.5029,
+      "contrast6_on_base3": 5.5029,
+      "text6_on_chip12": 5.5265,
+      "c5_on_white": 6.3779,
+      "c5_on_bg2": 5.8944,
+      "onWhite_whiteContrast": 5.6358,
+      "onWhite_white85Contrast": 4.5406,
+      "onWhiteDeep_whiteContrast": 7.0646,
+      "soft10": "#E7F5EA",
+      "chip12": "#E2F3E6",
+      "start": "#2F6C25"
+    },
+    {
+      "brand": "#997F5C",
+      "vivid": "#A38C6C",
+      "press": "#846D4F",
+      "soft": "#F5F2EF",
+      "text5": "#915B45",
+      "text6": "#915B45",
+      "onWhite": "#796448",
+      "onWhiteDeep": "#68563E",
+      "base2": "#FFE9EC",
+      "base3": "#FFE9EC",
+      "contrast5_on_base2": 4.7853,
+      "contrast6_on_base3": 4.7853,
+      "text6_on_chip12": 4.8793,
+      "c5_on_white": 5.5463,
+      "c5_on_bg2": 5.1258,
+      "onWhite_whiteContrast": 5.6309,
+      "onWhite_white85Contrast": 4.6107,
+      "onWhiteDeep_whiteContrast": 7.0251,
+      "soft10": "#F5F2EF",
+      "chip12": "#F3F0EB",
+      "start": "#915B45"
+    },
+    {
+      "brand": "#C2764D",
+      "vivid": "#C8845F",
+      "press": "#A76542",
+      "soft": "#F9F1ED",
+      "text5": "#A65139",
+      "text6": "#A65139",
+      "onWhite": "#92583A",
+      "onWhiteDeep": "#7E4C32",
+      "base2": "#FFE9EC",
+      "base3": "#FFE9EC",
+      "contrast5_on_base2": 4.6971,
+      "contrast6_on_base3": 4.6971,
+      "text6_on_chip12": 4.8027,
+      "c5_on_white": 5.444,
+      "c5_on_bg2": 5.0313,
+      "onWhite_whiteContrast": 5.7078,
+      "onWhite_white85Contrast": 4.6413,
+      "onWhiteDeep_whiteContrast": 7.078,
+      "soft10": "#F9F1ED",
+      "chip12": "#F8EFEA",
+      "start": "#AD543B"
+    },
+    {
+      "brand": "#C935F6",
+      "vivid": "#CE49F7",
+      "press": "#AD2ED4",
+      "soft": "#FAEBFE",
+      "text5": "#B227B1",
+      "text6": "#B227B1",
+      "onWhite": "#9F2AC2",
+      "onWhiteDeep": "#8924A7",
+      "base2": "#FFE9EC",
+      "base3": "#F9E7FE",
+      "contrast5_on_base2": 4.7455,
+      "contrast6_on_base3": 4.6855,
+      "text6_on_chip12": 4.6855,
+      "c5_on_white": 5.5002,
+      "c5_on_bg2": 5.0832,
+      "onWhite_whiteContrast": 5.8588,
+      "onWhite_white85Contrast": 4.6385,
+      "onWhiteDeep_whiteContrast": 7.3068,
+      "soft10": "#FAEBFE",
+      "chip12": "#F9E7FE",
+      "start": "#B227B1"
+    },
+    {
+      "brand": "#00AA55",
+      "vivid": "#1AB366",
+      "press": "#009249",
+      "soft": "#E6F7EE",
+      "text5": "#267940",
+      "text6": "#267940",
+      "onWhite": "#00743A",
+      "onWhiteDeep": "#006432",
+      "base2": "#FFE9EC",
+      "base3": "#FFE9EC",
+      "contrast5_on_base2": 4.6561,
+      "contrast6_on_base3": 4.6561,
+      "text6_on_chip12": 4.7361,
+      "c5_on_white": 5.3965,
+      "c5_on_bg2": 4.9874,
+      "onWhite_whiteContrast": 5.9001,
+      "onWhite_white85Contrast": 4.722,
+      "onWhiteDeep_whiteContrast": 7.3198,
+      "soft10": "#E6F7EE",
+      "chip12": "#E0F5EB",
+      "start": "#267940"
+    },
+    {
+      "brand": "#1E88E5",
+      "vivid": "#3594E8",
+      "press": "#1A75C5",
+      "soft": "#E9F3FC",
+      "text5": "#3B61A5",
+      "text6": "#3B61A5",
+      "onWhite": "#1766AC",
+      "onWhiteDeep": "#145894",
+      "base2": "#FFE9EC",
+      "base3": "#FFE9EC",
+      "contrast5_on_base2": 5.2684,
+      "contrast6_on_base3": 5.2684,
+      "text6_on_chip12": 5.3172,
+      "c5_on_white": 6.1061,
+      "c5_on_bg2": 5.6432,
+      "onWhite_whiteContrast": 5.9445,
+      "onWhite_white85Contrast": 4.7782,
+      "onWhiteDeep_whiteContrast": 7.36,
+      "soft10": "#E9F3FC",
+      "chip12": "#E4F1FC",
+      "start": "#3B61A5"
+    }
+  ],
+  "diffsVsCurrentMcmJs": [
+    {
+      "brand": "#FF2442",
+      "changes": []
+    },
+    {
+      "brand": "#7FD8FF",
+      "changes": []
+    },
+    {
+      "brand": "#8E1B2E",
+      "changes": []
+    },
+    {
+      "brand": "#1F9EE4",
+      "changes": []
+    },
+    {
+      "brand": "#0D982E",
+      "changes": []
+    },
+    {
+      "brand": "#997F5C",
+      "changes": []
+    },
+    {
+      "brand": "#C2764D",
+      "changes": []
+    },
+    {
+      "brand": "#C935F6",
+      "changes": []
+    },
+    {
+      "brand": "#00AA55",
+      "changes": []
+    },
+    {
+      "brand": "#1E88E5",
+      "changes": []
+    }
+  ],
+  "historyBeforeH5Fix": [
+    {
+      "brand": "#7FD8FF",
+      "changes": []
+    },
+    {
+      "brand": "#8E1B2E",
+      "changes": []
+    },
+    {
+      "brand": "#1F9EE4",
+      "changes": []
+    },
+    {
+      "brand": "#0D982E",
+      "changes": []
+    },
+    {
+      "brand": "#997F5C",
+      "changes": []
+    },
+    {
+      "brand": "#C2764D",
+      "changes": []
+    },
+    {
+      "brand": "#C935F6",
+      "changes": []
+    },
+    {
+      "brand": "#00AA55",
+      "changes": []
+    },
+    {
+      "brand": "#1E88E5",
+      "changes": []
+    }
+  ]
+}

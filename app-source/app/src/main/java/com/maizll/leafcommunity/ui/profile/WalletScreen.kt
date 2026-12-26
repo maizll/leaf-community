@@ -286,8 +286,8 @@ private fun WalletHint(
                 androidx.compose.material3.Button(
                     onClick = onAction,
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
-                        contentColor = McmColors.bg,
+                        containerColor = McmColors.brandOnWhite,
+                        contentColor = McmColors.onBrand,
                     ),
                     shape = RoundedCornerShape(McmRadius.full),
                     modifier = Modifier.height(40.dp),

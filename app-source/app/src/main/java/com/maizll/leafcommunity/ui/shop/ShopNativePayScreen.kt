@@ -407,7 +407,7 @@ fun ShopNativePayScreen(
                         enabled = !busy && d.methods.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth().height(48.dp),
                         containerColor = McmColors.brandFill,
-                        contentColor = McmColors.bg,
+                        contentColor = McmColors.onBrand,
                         shape = RoundedCornerShape(McmRadius.full),
                         textStyle = TextStyle(fontSize = McmFont.f15, fontWeight = FontWeight.SemiBold),
                     )

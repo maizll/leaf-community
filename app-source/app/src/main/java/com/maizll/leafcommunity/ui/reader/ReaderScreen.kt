@@ -1216,8 +1216,8 @@ private fun ReaderVoteSection(
                     enabled = picked.isNotEmpty() && !busy,
                     shape = RoundedCornerShape(McmRadius.full),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
-                        contentColor = McmColors.bg,
+                        containerColor = McmColors.brandOnWhite,
+                        contentColor = McmColors.onBrand,
                         disabledContainerColor = McmColors.bg3,
                         disabledContentColor = McmColors.text4,
                     ),
@@ -1350,7 +1350,7 @@ private fun ReaderResourceSection(post: ReaderPost, res: ResourceInfo) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(McmRadius.sm))
-                            .background(McmColors.brand)
+                            .background(McmColors.brandOnWhite)
                             .clickable { openLink(idx) }
                             .padding(horizontal = McmSpace.s3, vertical = McmSpace.s2),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1359,7 +1359,7 @@ private fun ReaderResourceSection(post: ReaderPost, res: ResourceInfo) {
                             text = link.name.ifBlank { "下载" },
                             fontSize = McmFont.f14,
                             fontWeight = FontWeight.SemiBold,
-                            color = McmColors.bg,
+                            color = McmColors.onBrand,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -1367,7 +1367,7 @@ private fun ReaderResourceSection(post: ReaderPost, res: ResourceInfo) {
                         Text(
                             text = if (link.code.isNotBlank()) "复制提取码并打开" else "立即下载",
                             fontSize = McmFont.f12,
-                            color = McmColors.bg,
+                            color = McmColors.onBrand,
                         )
                     }
                 }
@@ -1466,11 +1466,11 @@ private fun ReaderFollowButton(
             text = if (following) "已关注" else "关注",
             modifier = Modifier
                 .clip(RoundedCornerShape(McmRadius.full))
-                .background(if (following) McmColors.bg2 else McmColors.brand)
+                .background(if (following) McmColors.bg2 else McmColors.brandOnWhite)
                 .padding(horizontal = 14.dp, vertical = 6.dp),
             fontSize = McmFont.f13,
             fontWeight = FontWeight.SemiBold,
-            color = if (following) McmColors.text3 else McmColors.bg,
+            color = if (following) McmColors.text3 else McmColors.onBrand,
             maxLines = 1,
         )
     }
@@ -1849,15 +1849,15 @@ private fun CommentComposer(
                     shape = RoundedCornerShape(McmRadius.full),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
-                        contentColor = McmColors.bg,
+                        containerColor = McmColors.brandOnWhite,
+                        contentColor = McmColors.onBrand,
                         disabledContainerColor = McmColors.bg3,
                         disabledContentColor = McmColors.text4,
                     ),
                 ) {
                     if (state.sending) {
                         CircularProgressIndicator(
-                            color = McmColors.bg,
+                            color = McmColors.onBrand,
                             strokeWidth = 2.dp,
                             modifier = Modifier.size(16.dp),
                         )

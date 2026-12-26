@@ -115,9 +115,18 @@ object McmColors {
      */
     val brandTextOnSoftSurface: Color get() = if (dark) mixSrgb(brand, Color.White, 0.50f) else brandTextOnSoftLight
 
-    /** 品牌主按钮 / 角标底色：默认 #E01B36，配 [onBrand] 白字。 */
-    val brandFill: Color get() = brandPress
-    val brandAction: Color get() = brandPress
+    /**
+     * 品牌主按钮 / 角标底色：默认 #C01B32（[brandOnWhite] 白字承载档），配 [onBrand] 白字。
+     * 白字对比度 6.0973（≥4.5 达标）；旧值 brandPress 仅 4.9214，余量不足。
+     * 自定义品牌色由 [brandOnWhite] 按 ensureWhiteOnBrand 逐档取最浅达标档。
+     */
+    val brandFill: Color get() = brandOnWhite
+
+    /**
+     * 品牌操作位底色（按钮 / 开关轨道）：同样指向 [brandOnWhite] 白字承载档。
+     * 旧值 brandPress 只有 4.9214（余量不足），承载档为 6.0973。
+     */
+    val brandAction: Color get() = brandOnWhite
 
     /**
      * 白字承载档的渐变深端：在 [brandOnWhite] 基础上再压深一档（sRGB 通道 14% 黑）。

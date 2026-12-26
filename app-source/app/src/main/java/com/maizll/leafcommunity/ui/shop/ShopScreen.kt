@@ -889,12 +889,12 @@ private fun ShopStockBadge(product: ShopProduct, show: Boolean, modifier: Modifi
             text = badge,
             fontSize = McmFont.f10,
             fontWeight = FontWeight.Medium,
-            color = McmColors.bg,
+            color = McmColors.onBrand,
             maxLines = 1,
             modifier = modifier
                 .clip(RoundedCornerShape(McmRadius.full))
                 .background(
-                    if (product.stock == 0) McmColors.text.copy(alpha = 0.65f) else McmColors.brand,
+                    if (product.stock == 0) McmColors.text.copy(alpha = 0.65f) else McmColors.brandOnWhite,
                 )
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         )
@@ -1169,7 +1169,7 @@ private fun ShopFilterSheet(
                     onCheckedChange = onInStock,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = McmColors.onBrand,
-                        checkedTrackColor = McmColors.brand,
+                        checkedTrackColor = McmColors.brandOnWhite,
                         uncheckedThumbColor = McmColors.bg,
                         uncheckedTrackColor = McmColors.bg3,
                         uncheckedBorderColor = McmColors.line2,

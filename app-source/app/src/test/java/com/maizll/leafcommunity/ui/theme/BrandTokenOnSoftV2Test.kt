@@ -33,30 +33,13 @@ import kotlin.math.pow
 class BrandTokenOnSoftV2Test {
 
     /**
-     * 9 个自定义色的定稿期望表。
-     * 顺序：vivid / press / soft / text5 / text6。
-     * 默认品牌色 #FF2442 走契约常量分支（#FF3A55 / #DB1F39 / #FFE9EC / #D81B33 / #C2182E）。
+     * 期望值唯一来源：品牌色真值表 tools/brand-token-expected.json
+     * （由 tools/gen-brand-token-expected.js 直接 eval H5 mcm.js 真实函数体生成）。
+     * 字段：vivid / press / soft / text5 / text6。
+     * 默认品牌色 #FF2442 走契约常量分支（#FF3A55 / #DB1F39 / #FFE9EC / #D81B33 / #C2182E），
+     * 也含在真值表内，因此这里统一从真值表取，不再在测试里维护第二份表。
      */
-    private data class Expect(
-        val color: String,
-        val vivid: String,
-        val press: String,
-        val soft: String,
-        val text5: String,
-        val text6: String,
-    )
-
-    private val expects = listOf(
-        Expect("#7FD8FF", "#8CDCFF", "#6DBADB", "#F2FBFF", "#596C82", "#596C82"),
-        Expect("#8E1B2E", "#993243", "#7A1728", "#F4E8EA", "#891525", "#891525"),
-        Expect("#1F9EE4", "#35A8E7", "#1B88C4", "#E9F5FC", "#396B9D", "#396B9D"),
-        Expect("#0D982E", "#25A243", "#0B8328", "#E7F5EA", "#2F6C25", "#2F6C25"),
-        Expect("#997F5C", "#A38C6C", "#846D4F", "#F5F2EF", "#915B45", "#915B45"),
-        Expect("#C2764D", "#C8845F", "#A76542", "#F9F1ED", "#A65139", "#A65139"),
-        Expect("#C935F6", "#CE49F7", "#AD2ED4", "#FAEBFE", "#B227B1", "#B227B1"),
-        Expect("#00AA55", "#1AB366", "#009249", "#E6F7EE", "#267940", "#267940"),
-        Expect("#1E88E5", "#3594E8", "#1A75C5", "#E9F3FC", "#3B61A5", "#3B61A5"),
-    )
+    private val expects: List<BrandTruthTable.BrandCase> by lazy { BrandTruthTable.cases() }
 
     /**
      * 「chip 底真正起作用」的自定义色：chip12%（品牌 12% + 白 88%）比 brandSoft 与 #FFE9EC 都暗，
@@ -65,6 +48,11 @@ class BrandTokenOnSoftV2Test {
      */
     private data class ChipCase(val color: String, val text5: String, val text6: String, val chip: String)
 
+    /**
+     * 这 3 个色**不在**真值表覆盖范围内（真值表只含默认色 + 9 个自定义色），
+     * 它们专门用来证明「chip12% 底真正决定基准底」。因此这 3 例的期望值仍在本文件内维护，
+     * 并按 Δ=0 严格比对（Kotlin 与 JS 在这三色上逐字一致，已实测）。
+     */
     private val chipCases = listOf(
         ChipCase("#F420E0", "#C7179B", "#BF1695", "#FEE4FB"),
         ChipCase("#ED367F", "#CB285E", "#C3265A", "#FDE7F0"),
@@ -131,10 +119,10 @@ class BrandTokenOnSoftV2Test {
     @Test
     fun customBrand_derivedRamp_matchesH5MixHex() {
         for (e in expects) {
-            assertTrue("setBrand(${e.color}) 应成功", McmColors.setBrand(e.color))
-            assertOne(e.color, "brandVivid", hex(McmColors.brandVivid), e.vivid)
-            assertOne(e.color, "brandPress", hex(McmColors.brandPress), e.press)
-            assertOne(e.color, "brandSoft", hex(McmColors.brandSoft), e.soft)
+            assertTrue("setBrand(${e.brand}) 应成功", McmColors.setBrand(e.brand))
+            assertOne(e.brand, "brandVivid", hex(McmColors.brandVivid), e.vivid)
+            assertOne(e.brand, "brandPress", hex(McmColors.brandPress), e.press)
+            assertOne(e.brand, "brandSoft", hex(McmColors.brandSoft), e.soft)
         }
     }
 
@@ -143,10 +131,10 @@ class BrandTokenOnSoftV2Test {
     @Test
     fun customBrand_textOnSoft_matchesH5FinalFormula() {
         for (e in expects) {
-            assertTrue("setBrand(${e.color}) 应成功", McmColors.setBrand(e.color))
-            assertOne(e.color, "brandTextOnSoft", hex(McmColors.brandTextOnSoft), e.text6)
+            assertTrue("setBrand(${e.brand}) 应成功", McmColors.setBrand(e.brand))
+            assertOne(e.brand, "brandTextOnSoft", hex(McmColors.brandTextOnSoft), e.text6)
             // 第五档公式未变，也要一起锁定（防止改第六档时误伤第五档）
-            assertOne(e.color, "brandText", hex(McmColors.brandText), e.text5)
+            assertOne(e.brand, "brandText", hex(McmColors.brandText), e.text5)
         }
     }
 
@@ -155,9 +143,9 @@ class BrandTokenOnSoftV2Test {
     @Test
     fun customBrand_textOnSoft_contrastOnChipBase_isAtLeast4_5() {
         for (e in expects) {
-            McmColors.setBrand(e.color)
-            val cr = contrast(McmColors.brandTextOnSoft, chipBottom(e.color))
-            assertTrue("${e.color} 第六档对 chip 底对比度 $cr 应 ≥ 4.5", cr >= 4.5f)
+            McmColors.setBrand(e.brand)
+            val cr = contrast(McmColors.brandTextOnSoft, chipBottom(e.brand))
+            assertTrue("${e.brand} 第六档对 chip 底对比度 $cr 应 ≥ 4.5", cr >= 4.5f)
         }
         // chip 底真正决定基准底的三例：旧实现（base3 无 chip）在这些色上只有 4.39~4.46
         for (c in chipCases) {
@@ -177,10 +165,10 @@ class BrandTokenOnSoftV2Test {
     @Test
     fun customBrand_textOnSoft_isNeverLighterThanText() {
         for (e in expects) {
-            McmColors.setBrand(e.color)
+            McmColors.setBrand(e.brand)
             val l5 = luminance(McmColors.brandText)
             val l6 = luminance(McmColors.brandTextOnSoft)
-            assertTrue("${e.color} 第六档亮度 $l6 应 ≤ 第五档亮度 $l5", l6 <= l5 + 1e-6f)
+            assertTrue("${e.brand} 第六档亮度 $l6 应 ≤ 第五档亮度 $l5", l6 <= l5 + 1e-6f)
         }
         for (c in chipCases) {
             McmColors.setBrand(c.color)
@@ -197,9 +185,16 @@ class BrandTokenOnSoftV2Test {
         }
     }
 
-    /** 逐字相等（允许 ±1/255 覆盖 Compose float32 与 JS double 的取整差）。 */
+    /**
+     * 逐字相等（Δ=0）。
+     *
+     * 第五/第六档（text5 / text6）在 Kotlin float32 与 JS double 下逐字一致，
+     * 因此这里要求 Δ=0：一旦出现差异，说明真值表与实现已经漂移，必须直接失败。
+     * （第七档 onWhite / onWhiteDeep 的 9 处 float32 边界差由 BrandTokenOnWhiteTest 的
+     *   已知边界差名单单独放行，不在本文件范围内。）
+     */
     private fun assertOne(color: String, what: String, actual: String, expected: String) {
         val d = diffChannels(actual, expected)
-        assertTrue("$color $what 实测 $actual，期望 $expected，差 $d 应 ≤ 1", d <= 1)
+        assertTrue("$color $what 实测 $actual，期望 $expected，差 $d 应 = 0（真值表与实现不一致）", d == 0)
     }
 }

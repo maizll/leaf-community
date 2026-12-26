@@ -158,7 +158,7 @@ private fun LevelContent() {
                                 text = "${d.percent.coerceIn(0, 100)}%",
                                 fontSize = McmFont.f20,
                                 fontWeight = FontWeight.Bold,
-                                color = McmColors.brand,
+                                color = McmColors.brandText,
                             )
                         }
                     }

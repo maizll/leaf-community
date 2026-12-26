@@ -41,26 +41,12 @@ import kotlin.math.pow
 @Config(sdk = [35])
 class BrandTokenOnWhiteTest {
 
-    private data class Case(
-        val color: String,
-        val press: String,
-        val onWhite: String,
-        val onWhiteDeep: String,
-    )
-
-    private val cases = listOf(
-        // 默认色走契约常量分支（公式只作用于自定义色）
-        Case("#FF2442", "#DB1F39", "#C01B32", "#A5172B"),
-        Case("#7FD8FF", "#6DBADB", "#406C80", "#375D6E"),
-        Case("#8E1B2E", "#7A1728", "#7A1728", "#691422"),
-        Case("#1F9EE4", "#1B88C4", "#156C9B", "#125D85"),
-        Case("#0D982E", "#0B8328", "#0A7824", "#09671F"),
-        Case("#997F5C", "#846D4F", "#796449", "#68563E"),
-        Case("#C2764D", "#A76542", "#92593A", "#7E4C32"),
-        Case("#C935F6", "#AD2ED4", "#9E2AC2", "#8824A7"),
-        Case("#00AA55", "#009249", "#00743A", "#006432"),
-        Case("#1E88E5", "#1A75C5", "#1766AC", "#135894"),
-    )
+    /**
+     * 期望值唯一来源：品牌色真值表 tools/brand-token-expected.json
+     * （由 tools/gen-brand-token-expected.js 直接 eval H5 mcm.js 真实函数体生成）。
+     * 本文件不再持有第二份硬编码表 —— 找不到真值表或缺字段会直接抛异常。
+     */
+    private val cases: List<BrandTruthTable.BrandCase> by lazy { BrandTruthTable.cases() }
 
     @After
     fun tearDown() {
@@ -103,10 +89,40 @@ class BrandTokenOnWhiteTest {
         return worst
     }
 
-    /** 逐字相等（允许 ±1/255 覆盖 Compose float32 与 JS double 的取整差）。 */
+    /**
+     * 已知 float32 边界差名单（Kotlin Compose float32 与 JS double 的取整边界）。
+     * 只有这些 (brand, 字段) 允许差恰好 = 1；名单外任何 Δ>0 都直接失败 —— 这样才能抓住真实漂移。
+     */
+    private val knownFloat32Edge = setOf(
+        "#7FD8FF" to "brandOnWhite",
+        "#7FD8FF" to "brandOnWhiteDeep",
+        "#0D982E" to "brandOnWhite",
+        "#0D982E" to "brandOnWhiteDeep",
+        "#997F5C" to "brandOnWhite",
+        "#C2764D" to "brandOnWhite",
+        "#C935F6" to "brandOnWhite",
+        "#C935F6" to "brandOnWhiteDeep",
+        "#1E88E5" to "brandOnWhiteDeep",
+    )
+
+    /**
+     * 逐字相等（Δ=0）；仅已知 float32 边界差名单内的 (brand, 字段) 允许恰好 Δ=1。
+     */
     private fun assertOne(color: String, what: String, actual: String, expected: String) {
         val d = diffChannels(actual, expected)
-        assertTrue("$color $what 实测 $actual，期望 $expected，差 $d 应 ≤ 1", d <= 1)
+        if (d == 0) return
+        val allowed = (color to what) in knownFloat32Edge
+        assertTrue(
+            "$color $what 实测 $actual，期望 $expected，差 $d" +
+                if (allowed) "（已知 float32 边界差，名单内允许恰好 1）" else "（不在已知边界差名单内，属真实漂移）",
+            allowed && d == 1,
+        )
+    }
+
+    /** 宽松断言：允许 Δ≤1（仅用于 Kotlin 内部自洽性比较，不用于真值表比对）。 */
+    private fun assertWithinOne(color: String, what: String, actual: String, expected: String) {
+        val d = diffChannels(actual, expected)
+        assertTrue("$color $what 实测 $actual，复算 $expected，差 $d 应 ≤ 1", d <= 1)
     }
 
     /** 独立复算「最浅达标档」，用来锁算法本身而不只是锁数值表。 */
@@ -132,15 +148,38 @@ class BrandTokenOnWhiteTest {
         )
     }
 
+    // ── 1b) brandFill 已改指白字承载档 ─────────────────────────────────
+
+    @Test
+    fun brandFill_pointsTo_onWhiteCarrier() {
+        assertTrue(McmColors.setBrand("#FF2442"))
+        assertEquals(
+            "brandFill 必须与 brandOnWhite 同值（白字承载档）",
+            hex(McmColors.brandOnWhite),
+            hex(McmColors.brandFill),
+        )
+        // 承载档压白字 ≥4.5；旧值 brandPress 只有 4.9214，余量不足
+        val cr = contrast(Color.White, McmColors.brandFill)
+        assertTrue("brandFill 上纯白对比度 $cr 应 ≥ 4.5", cr >= 4.5f)
+        // 且必须比旧承载更暗（承载档不应比 brandPress 亮）
+        assertTrue(
+            "brandFill 亮度应 ≤ brandPress 亮度",
+            luminance(McmColors.brandFill) <= luminance(McmColors.brandPress) + 1e-6f,
+        )
+        // 自定义色下同样指向承载档
+        assertTrue(McmColors.setBrand("#1F9EE4"))
+        assertEquals(hex(McmColors.brandOnWhite), hex(McmColors.brandFill))
+    }
+
     // ── 2) 9 色：承载档 / 渐变深端取值 ─────────────────────────────────
 
     @Test
     fun allBrands_onWhiteAndDeep_matchTable() {
         for (e in cases) {
-            assertTrue("setBrand(${e.color}) 应成功", McmColors.setBrand(e.color))
-            assertOne(e.color, "brandPress", hex(McmColors.brandPress), e.press)
-            assertOne(e.color, "brandOnWhite", hex(McmColors.brandOnWhite), e.onWhite)
-            assertOne(e.color, "brandOnWhiteDeep", hex(McmColors.brandOnWhiteDeep), e.onWhiteDeep)
+            assertTrue("setBrand(${e.brand}) 应成功", McmColors.setBrand(e.brand))
+            assertOne(e.brand, "brandPress", hex(McmColors.brandPress), e.press)
+            assertOne(e.brand, "brandOnWhite", hex(McmColors.brandOnWhite), e.onWhite)
+            assertOne(e.brand, "brandOnWhiteDeep", hex(McmColors.brandOnWhiteDeep), e.onWhiteDeep)
         }
     }
 
@@ -149,13 +188,15 @@ class BrandTokenOnWhiteTest {
     @Test
     fun allBrands_onWhite_isShallowestPassingStep() {
         for (e in cases) {
-            assertTrue(McmColors.setBrand(e.color))
+            assertTrue(McmColors.setBrand(e.brand))
             val expect = shallowestWhiteOnBrand(McmColors.brandPress)
-            assertOne(e.color, "brandOnWhite(最浅达标档)", hex(McmColors.brandOnWhite), hex(expect))
+            // 这里比的是「Kotlin 自己复算的最浅达标档」与「Kotlin 实现产出的承载档」，
+            // 属算法自洽性检查（两端同为 Kotlin float32），与真值表数值口径不同 → 用 Δ≤1 的宽松断言。
+            assertWithinOne(e.brand, "brandOnWhite(最浅达标档)", hex(McmColors.brandOnWhite), hex(expect))
             // 且必须真的达标（半透明白字 85%）
             val on = over(McmColors.brandOnWhite, Color.White, 0.85f)
             val cr = contrast(on, McmColors.brandOnWhite)
-            assertTrue("${e.color} 承载档白字 85% 对比度 $cr 应 ≥ 4.5", cr >= 4.5f)
+            assertTrue("${e.brand} 承载档白字 85% 对比度 $cr 应 ≥ 4.5", cr >= 4.5f)
         }
     }
 
@@ -164,18 +205,18 @@ class BrandTokenOnWhiteTest {
     @Test
     fun allBrands_whiteText_onCarrier_and_onDeepEnd_atLeast4_5() {
         for (e in cases) {
-            assertTrue(McmColors.setBrand(e.color))
+            assertTrue(McmColors.setBrand(e.brand))
             val carrier = McmColors.brandOnWhite
             val deep = McmColors.brandOnWhiteDeep
             for (alpha in listOf(1.0f, 0.90f, 0.85f)) {
                 val cr = contrast(over(carrier, Color.White, alpha), carrier)
-                assertTrue("${e.color} 承载档白字 alpha=$alpha 对比度 $cr 应 ≥ 4.5", cr >= 4.5f)
+                assertTrue("${e.brand} 承载档白字 alpha=$alpha 对比度 $cr 应 ≥ 4.5", cr >= 4.5f)
                 val crd = contrast(over(deep, Color.White, alpha), deep)
-                assertTrue("${e.color} 渐变深端白字 alpha=$alpha 对比度 $crd 应 ≥ 4.5", crd >= 4.5f)
+                assertTrue("${e.brand} 渐变深端白字 alpha=$alpha 对比度 $crd 应 ≥ 4.5", crd >= 4.5f)
             }
             // 渐变深端必须不浅于承载档（更深 ⇒ 白字对比更高）
             assertTrue(
-                "${e.color} 渐变深端亮度应 ≤ 承载档亮度",
+                "${e.brand} 渐变深端亮度应 ≤ 承载档亮度",
                 luminance(deep) <= luminance(carrier) + 1e-6f,
             )
         }
@@ -186,18 +227,18 @@ class BrandTokenOnWhiteTest {
     @Test
     fun allBrands_heroChip_and_iconCircle_whiteText_atLeast4_5() {
         for (e in cases) {
-            assertTrue(McmColors.setBrand(e.color))
+            assertTrue(McmColors.setBrand(e.brand))
             val carrier = McmColors.brandOnWhite
             // 最坏几何：文字同时压在白色装饰光斑（白 10%）上
             val onBlob = over(carrier, Color.White, 0.10f)
             // HeroChip 底 = 承载档（或光斑）上叠黑 20%
             val chip = over(onBlob, Color.Black, 0.20f)
             val crChip = contrast(over(chip, Color.White, 0.85f), chip)
-            assertTrue("${e.color} HeroChip 白字 85% 对比度 $crChip 应 ≥ 4.5", crChip >= 4.5f)
+            assertTrue("${e.brand} HeroChip 白字 85% 对比度 $crChip 应 ≥ 4.5", crChip >= 4.5f)
             // 图标圆底 = 叠黑 18%，图标属非文本，阈值 3.0
             val icon = over(onBlob, Color.Black, 0.18f)
             val crIcon = contrast(Color.White, icon)
-            assertTrue("${e.color} 图标圆底白图标对比度 $crIcon 应 ≥ 3.0", crIcon >= 3.0f)
+            assertTrue("${e.brand} 图标圆底白图标对比度 $crIcon 应 ≥ 3.0", crIcon >= 3.0f)
         }
     }
 

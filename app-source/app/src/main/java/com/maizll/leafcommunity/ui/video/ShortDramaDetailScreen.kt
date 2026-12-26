@@ -881,7 +881,7 @@ private fun DramaFollowButton(
                 .background(
                     when {
                         !enabled || following || busy -> if (onVideo) McmColors.coverBadgeScrim else McmColors.bg3
-                        else -> McmColors.brand
+                        else -> McmColors.brandOnWhite
                     },
                 )
                 .border(
@@ -1076,7 +1076,7 @@ private fun DramaBottomInfo(
                         modifier = Modifier
                             .size(20.dp)
                             .clip(RoundedCornerShape(McmRadius.xs))
-                            .background(if (danmuEnabled) McmColors.brand else Color.Transparent)
+                            .background(if (danmuEnabled) McmColors.brandOnWhite else Color.Transparent)
                             .border(
                                 width = 1.dp,
                                 color = if (danmuEnabled) Color.Transparent else McmColors.line2,
@@ -1346,7 +1346,7 @@ private fun DramaCommentsSheet(
                     enabled = text.isNotBlank() && !sending,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = McmColors.brand,
+                        containerColor = McmColors.brandOnWhite,
                         contentColor = McmColors.onBrand,
                         disabledContainerColor = McmColors.bg3,
                         disabledContentColor = McmColors.text4,
@@ -1462,7 +1462,7 @@ private fun DramaEpisodesSheet(
                                     shape = RoundedCornerShape(10.dp),
                                     contentPadding = PaddingValues(0.dp),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = McmColors.brand,
+                                        containerColor = McmColors.brandOnWhite,
                                         contentColor = McmColors.onBrand,
                                     ),
                                 ) {
@@ -1475,7 +1475,7 @@ private fun DramaEpisodesSheet(
                                         )
                                         Text(
                                             text = "播放中",
-                                            color = McmColors.onBrand.copy(alpha = 0.8f),
+                                            color = McmColors.onBrand,
                                             fontSize = 7.sp,
                                         )
                                     }
@@ -1525,7 +1525,7 @@ private fun DramaEpisodesSheet(
                     modifier = Modifier.semantics { contentDescription = "自动连播下一集" },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = McmColors.onBrand,
-                        checkedTrackColor = McmColors.brand,
+                        checkedTrackColor = McmColors.brandOnWhite,
                         uncheckedThumbColor = McmColors.bg,
                         uncheckedTrackColor = McmColors.line2,
                         uncheckedBorderColor = Color.Transparent,
@@ -1590,7 +1590,7 @@ private fun DramaMoreSheet(
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = McmColors.bg3,
                             labelColor = McmColors.text2,
-                            selectedContainerColor = McmColors.brand,
+                            selectedContainerColor = McmColors.brandOnWhite,
                             selectedLabelColor = McmColors.onBrand,
                         ),
                         border = null,
@@ -1615,7 +1615,7 @@ private fun DramaMoreSheet(
                     modifier = Modifier.semantics { contentDescription = "声音" },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = McmColors.onBrand,
-                        checkedTrackColor = McmColors.brand,
+                        checkedTrackColor = McmColors.brandOnWhite,
                         uncheckedThumbColor = McmColors.bg,
                         uncheckedTrackColor = McmColors.line2,
                         uncheckedBorderColor = Color.Transparent,

@@ -50,7 +50,7 @@ internal fun SelectChip(
                 .background(
                     when {
                         !enabled -> McmColors.bg3
-                        selected -> McmColors.brand
+                        selected -> McmColors.brandOnWhite
                         else -> McmColors.bg2
                     },
                 )
@@ -64,7 +64,7 @@ internal fun SelectChip(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = when {
                     !enabled -> McmColors.text4
-                    selected -> McmColors.bg
+                    selected -> McmColors.onBrand
                     else -> McmColors.text3
                 },
                 maxLines = 1,

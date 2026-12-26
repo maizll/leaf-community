@@ -199,7 +199,7 @@ fun ReaderEpisodePlayer(episodes: List<VideoEpisode>, fallbackUrl: String = "") 
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             modifier = Modifier.clip(RoundedCornerShape(4.dp))
-                                .background(if (active) McmColors.brand else McmColors.text4)
+                                .background(if (active) McmColors.brandOnWhite else McmColors.text4)
                                 .padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                         Spacer(Modifier.size(6.dp))

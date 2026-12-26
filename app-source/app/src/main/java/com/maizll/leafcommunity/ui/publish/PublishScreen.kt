@@ -250,8 +250,8 @@ private fun PublishLoginGuide(modifier: Modifier = Modifier, onLogin: () -> Unit
             onClick = onLogin,
             shape = RoundedCornerShape(23.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = McmColors.bg,
+                containerColor = McmColors.brandOnWhite,
+                contentColor = McmColors.onBrand,
             ),
             contentPadding = PaddingValues(horizontal = McmSpace.s7),
             modifier = Modifier.height(46.dp),

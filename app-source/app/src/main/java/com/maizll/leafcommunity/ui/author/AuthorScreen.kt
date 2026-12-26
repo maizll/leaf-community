@@ -759,8 +759,8 @@ internal fun FollowPillButton(
         loadingText = "请稍候…",
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        containerColor = if (following) McmColors.bg2 else McmColors.brand,
-        contentColor = if (following) McmColors.text2 else McmColors.bg,
+        containerColor = if (following) McmColors.bg2 else McmColors.brandOnWhite,
+        contentColor = if (following) McmColors.text2 else McmColors.onBrand,
         shape = RoundedCornerShape(AuthorDims.btnRadius),
         textStyle = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
     )

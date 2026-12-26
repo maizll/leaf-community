@@ -309,8 +309,8 @@ private fun CartLoginPrompt(onLogin: () -> Unit) {
             onClick = onLogin,
             shape = RoundedCornerShape(McmRadius.full),
             colors = ButtonDefaults.buttonColors(
-                containerColor = McmColors.brand,
-                contentColor = McmColors.bg,
+                containerColor = McmColors.brandOnWhite,
+                contentColor = McmColors.onBrand,
             ),
             contentPadding = PaddingValues(horizontal = McmSpace.s5, vertical = McmSpace.s1),
         ) {

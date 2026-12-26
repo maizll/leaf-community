@@ -210,7 +210,7 @@ fun AuthApplyScreen(modifier: Modifier = Modifier) {
                         listOf("填写资料", "上传证明", "等待审核").forEachIndexed { i, label ->
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                 Box(
-                                    modifier = Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(if (i == 0) McmColors.brand else McmColors.bg3),
+                                    modifier = Modifier.size(22.dp).clip(RoundedCornerShape(11.dp)).background(if (i == 0) McmColors.brandOnWhite else McmColors.bg3),
                                     contentAlignment = Alignment.Center,
                                 ) { Text("${i + 1}", fontSize = 11.sp, color = if (i == 0) Color.White else McmColors.text3, fontWeight = FontWeight.Bold) }
                                 Spacer(Modifier.width(5.dp))
@@ -356,7 +356,7 @@ fun AuthApplyScreen(modifier: Modifier = Modifier) {
                                 loadingText = "提交中…",
                                 onClick = ::submit,
                                 enabled = !submitting && !uploading,
-                                containerColor = McmColors.brand,
+                                containerColor = McmColors.brandOnWhite,
                                 contentColor = Color.White,
                                 shape = RoundedCornerShape(McmRadius.full),
                                 textStyle = TextStyle(fontSize = McmFont.f14, fontWeight = FontWeight.SemiBold),
